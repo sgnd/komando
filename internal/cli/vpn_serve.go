@@ -90,7 +90,7 @@ func vpnServeCmd() *cobra.Command {
 					ln.Close()
 				}()
 			}
-			cm := &connMgr{cl: cl, ctx: ctx, st: st, vpnDial: d}
+			cm := &connMgr{cl: cl, ctx: ctx, st: st, vpnDial: netx.GuardOwnAddresses(v, d)}
 			logger := log.New(cl.out.W, "", log.LstdFlags)
 			// only a client that logged in keeps the session from going
 			// idle, for as long as its connection stays open

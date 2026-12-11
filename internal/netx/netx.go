@@ -39,6 +39,9 @@ type Kind struct {
 	Session  bool
 	Client   []string
 	Protocol string // openconnect --protocol
+	// Local: the dialer is this computer's own network stack, so a destination
+	// can be this computer (GuardOwnAddresses)
+	Local bool
 }
 
 // Kinds are the VPN kinds komando knows.
@@ -46,7 +49,7 @@ var Kinds = map[string]Kind{
 	"wireguard":     {Desc: "WireGuard, run inside komando (no admin rights, many at once)"},
 	"socks":         {Desc: "a SOCKS5 proxy that is already running (`komando host ssh tunnel start TARGET -D`, a company proxy)"},
 	"proxy":         {Desc: "an HTTP proxy (CONNECT), such as a company proxy: every connection is tunneled through it"},
-	"system":        {Desc: "a VPN set up in your computer's settings; --service lets `vpn KIND start` connect it"},
+	"system":        {Desc: "a VPN set up in your computer's settings; --service lets `vpn KIND start` connect it", Local: true},
 	"l2tp":          {Desc: "L2TP/IPsec with a pre-shared key, run inside komando (no admin rights)", Session: true},
 	"ipsec":         {Desc: "Cisco-style IPsec (IKEv1, group name and XAUTH login), run inside komando", Session: true},
 	"ikev2":         {Desc: "IKEv2/IPsec (pre-shared key or EAP login with a server certificate), run inside komando", Session: true},

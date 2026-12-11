@@ -496,7 +496,7 @@ func tunnelServeCmd() *cobra.Command {
 					return fail(err)
 				}
 				defer closer.Close()
-				cm.vpnDial = d
+				cm.vpnDial = netx.GuardOwnAddresses(vpn, d)
 			} else if _, err := cm.get(); err != nil {
 				return fail(err)
 			}
@@ -762,8 +762,12 @@ func socks5Auth(conn net.Conn, cm *connMgr, logger *log.Logger, user, pass strin
 	addr := net.JoinHostPort(host, strconv.Itoa(int(binary.BigEndian.Uint16(pb))))
 	rc, err := cm.dial(addr)
 	if err != nil {
-		logger.Printf("socks dial %s: %v", addr, err)
-		conn.Write([]byte{5, 5, 0, 1, 0, 0, 0, 0, 0, 0})
+		logger.Printf("socks dial %q: %v", addr, err)
+		reply := byte(5) // connection refused
+		if oe := (*out.Error)(nil); errors.As(err, &oe) && oe.Code == netx.OwnAddressDenied {
+			reply = 2 // not allowed by the rule set
+		}
+		conn.Write([]byte{5, reply, 0, 1, 0, 0, 0, 0, 0, 0})
 		return
 	}
 	_ = conn.SetDeadline(time.Time{}) // the stream itself may stay idle

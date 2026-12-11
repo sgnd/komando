@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **The proxy komando serves for a VPN set up in the computer's settings checks where a connection goes before it makes it.** A tunnel started with `-D` and the proxy of a VPN session refuse a destination that is an address of this computer, as written or as a name resolves, with the new error `OWN_ADDRESS_DENIED`; the VPN's saved `--check` address is the one exception.
+
 ## [0.29.0] - 2026-12-09
 
 ### Highlights

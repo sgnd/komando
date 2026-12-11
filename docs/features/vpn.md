@@ -454,7 +454,11 @@ komando test office
   komando does not switch it to UDP (ESP).
 - A `system` VPN changes your computer's routes. `vpn KIND start` compares the
   routes before and after, and warns when two networks claim the same
-  addresses.
+  addresses. The SOCKS proxy komando serves for one (a tunnel started with `-D`, or the
+  VPN's own session) does not connect to this computer's own addresses: a client that asks for
+  `localhost`, a loopback or interface address, or a name that resolves to one,
+  is refused. The one exception is the VPN's saved `--check` address, written as
+  saved.
 
 ## Troubleshooting
 
@@ -466,6 +470,7 @@ komando test office
 | `VPN_CLIENT_MISSING` (exit 3) | `openconnect` or `ocproxy` is not installed | install the program the message names |
 | `VPN_IN_USE` (exit 8) | `vpn KIND remove` on a VPN still on a `--via` path | change those `--via` paths first |
 | `VPN_KEY_IN_USE` (exit 8) | another komando session runs the same WireGuard key (another home, or one that does not answer) | stop it with the `vpn KIND stop` command the hint names, or give this VPN its own key |
+| `OWN_ADDRESS_DENIED` (exit 5) | the proxy of a `system` VPN was asked for an address of this computer | reach that service directly; or, when it is the VPN's own target, save it as `--check` |
 | `VPN_CONFIG` (exit 2) | the stored settings or config file are wrong | fix them with `komando vpn wireguard add NAME ... --overwrite` |
 | `OVPN_UNSUPPORTED` (exit 2) | the OpenVPN profile has an option komando's client does not support | change the profile; the message names the option |
 | `SECRET_EXISTS` (exit 8) | a vault secret with the VPN's name exists already | pick another VPN name, or move the secret away first |
