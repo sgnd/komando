@@ -179,13 +179,13 @@ point your database app or psql at the local address it prints. With a server, g
 				cl.out.Print("tunnel.start", tunnelInfo{Host: hostName, Via: via, Conn: conn, Kind: kind, Spec: spec, Target: ts.TargetAddr, would: true}, nil)
 				return nil
 			}
+			if err := localPortFree(kind, ts.BindAddr); err != nil {
+				return err
+			}
 			if vpn != nil && netx.RestartUnguarded(cmd.Context(), vpn) {
 				fmt.Fprintf(cl.out.Err, "komando: VPN %s has a session an older komando started.\n", vpn.Name)
 				fmt.Fprintln(cl.out.Err, "komando: Its proxy checks nothing about where a connection goes, so it")
 				fmt.Fprintln(cl.out.Err, "komando: was stopped, and a new one starts now.")
-			}
-			if err := localPortFree(kind, ts.BindAddr); err != nil {
-				return err
 			}
 			logins, err := pathLogins(cl, st, h) // tunnel serve asks nobody: typed now
 			if err != nil {

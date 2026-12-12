@@ -3,12 +3,15 @@ package cli
 import (
 	"bytes"
 	"context"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -235,10 +238,10 @@ func TestTunnelServeByHandNamesHostSSHTunnelStart(t *testing.T) {
 	}
 }
 
-// tunnel start tells the person, on its own output, when it stops a VPN session
-// that an older komando started, which has no check in its proxy.
-func TestTunnelStartSaysItRestartsAnOldSession(t *testing.T) {
-	invHome(t)
+// oldTailnetSession records a Tailscale VPN "office" and a live session of it
+// that has no guard stamp, as an older komando left it.
+func oldTailnetSession(t *testing.T) *exec.Cmd {
+	t.Helper()
 	child := exec.Command("sleep", "60")
 	if err := child.Start(); err != nil {
 		t.Skip("no sleep program:", err)
@@ -256,6 +259,14 @@ func TestTunnelStartSaysItRestartsAnOldSession(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	return child
+}
+
+// tunnel start tells the person, on its own output, when it stops a VPN session
+// that an older komando started, which has no check in its proxy.
+func TestTunnelStartSaysItRestartsAnOldSession(t *testing.T) {
+	invHome(t)
+	child := oldTailnetSession(t)
 	var serve *exec.Cmd
 	saved := tunnelServeCommand
 	tunnelServeCommand = func(string, []string) *exec.Cmd { serve = sleeperCmd(); return serve }
@@ -282,5 +293,35 @@ func TestTunnelStartSaysItRestartsAnOldSession(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Error("the old session's process was not stopped")
+	}
+}
+
+// A port that is taken stops the start before the old session is touched: the
+// session is kept and the person is told nothing about a restart.
+func TestTunnelStartChecksThePortBeforeItStopsAnOldSession(t *testing.T) {
+	invHome(t)
+	child := oldTailnetSession(t)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	port := strconv.Itoa(ln.Addr().(*net.TCPAddr).Port)
+	root := newRoot(tcl)
+	t.Cleanup(endCommand)
+	root.SetArgs([]string{"-o", "json", "host", "ssh", "tunnel", "start", "office", "-D", port})
+	var buf, errBuf bytes.Buffer
+	savedW, savedErr := tcl.out.W, tcl.out.Err
+	tcl.out.W, tcl.out.Err = &buf, &errBuf
+	err = root.ExecuteContext(withCall(context.Background(), tcl))
+	tcl.out.W, tcl.out.Err = savedW, savedErr
+	if err == nil || strings.Contains(errBuf.String(), "older komando") {
+		t.Errorf("a taken port: %v %q", err, errBuf.String())
+	}
+	if st := mustState(t); st.Sessions["office"] == nil {
+		t.Error("the old session was forgotten before the port was checked")
+	}
+	if child.Process.Signal(syscall.Signal(0)) != nil {
+		t.Error("the old session's process was stopped before the port was checked")
 	}
 }
