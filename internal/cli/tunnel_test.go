@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -321,7 +320,7 @@ func TestTunnelStartChecksThePortBeforeItStopsAnOldSession(t *testing.T) {
 	if st := mustState(t); st.Sessions["office"] == nil {
 		t.Error("the old session was forgotten before the port was checked")
 	}
-	if child.Process.Signal(syscall.Signal(0)) != nil {
+	if !netx.Alive(child.Process.Pid) {
 		t.Error("the old session's process was stopped before the port was checked")
 	}
 }

@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -460,7 +459,7 @@ func TestRestartUnguarded(t *testing.T) {
 		}
 		return c, s
 	}
-	alive := func(c *exec.Cmd) bool { return c.Process.Signal(syscall.Signal(0)) == nil }
+	alive := func(c *exec.Cmd) bool { return Alive(c.Process.Pid) } // Signal(0) is not supported on Windows
 	gone := func(name string) bool { st, _ := store.Load(); return st.Sessions[name] == nil }
 
 	old, _ := start("tn-old", 0)
