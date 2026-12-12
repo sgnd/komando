@@ -68,7 +68,7 @@ func ParseSnowflakeURL(raw string) (SnowflakeConn, error) {
 	}
 	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
 	if len(parts) > 2 {
-		return SnowflakeConn{}, out.Usage("snowflake URL path is /DATABASE/SCHEMA, not %q", u.Path)
+		return SnowflakeConn{}, out.Usage("the snowflake URL path is /DATABASE/SCHEMA")
 	}
 	s.Database = parts[0]
 	if len(parts) == 2 {

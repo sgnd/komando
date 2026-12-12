@@ -23,6 +23,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/sgnd/komando/internal/cli/kit/term"
+	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
@@ -86,6 +87,7 @@ func execute(cl *call, ctx context.Context, args []string) int {
 	cl.enter()
 	defer cl.leave()
 	cl.out.HideInErrors(pairWords(args)...)
+	cl.out.ShowInErrors(urlWords(args)...)
 	// errors raised before flag parsing still need the right format; the
 	// command before in this call does not choose it
 	if agent, ok := guardHookArgs(args); ok {
@@ -111,6 +113,9 @@ func execute(cl *call, ctx context.Context, args []string) int {
 		args = filled
 		cl.args = append([]string{cl.args[0]}, filled...) // what the audit and the approval window name
 	}
+	// the words the menu or a form filled in are hidden and shown like typed ones
+	cl.out.HideInErrors(pairWords(args)...)
+	cl.out.ShowInErrors(urlWords(args)...)
 	inheritScreenAsk(cl)
 	// Ctrl-C stops the command only once the questions are answered: one
 	// at a question (or at a preview it offers) stops just that
@@ -257,10 +262,13 @@ func usageErr(cl *call, cmd *cobra.Command, err error) error {
 		// cobra.NoArgs says "unknown command" too, but a leaf has no
 		// commands to list: say it takes no arguments, and where it
 		// filters with --target, how to give one
-		e.Message = fmt.Sprintf("%s takes no arguments (got %q)", cmd.CommandPath(), name)
+		e.Message = fmt.Sprintf("%s takes no arguments (got %q)", cmd.CommandPath(), inventory.Shown(name))
 		e.Hint = commandHint(cmd)
 		if cmd.Flags().Lookup("target") != nil {
 			e.Hint = "pick targets with --target: " + cmd.CommandPath() + " --target " + name
+			if inventory.Shown(name) != name {
+				e.Hint = "pick targets with --target: " + cmd.CommandPath() + " --target NAME"
+			}
 		}
 		return e
 	} else if ok {
@@ -278,32 +286,13 @@ func usageErr(cl *call, cmd *cobra.Command, err error) error {
 		}
 		return unknownCommandErr(cl, cmd, name, rest)
 	}
-	// a flag value's own message and hint (flagHint), without pflag's
-	// "invalid argument ... for ... flag:" around it
 	if strings.HasPrefix(m, "invalid argument ") {
-		if head, own, ok := strings.Cut(m, " flag: "); ok {
-			name := head[strings.LastIndex(head, " ")+1:] // "--warn" or "-n, --namespace"
-			name = strings.Trim(name, `"`)
-			if len(name) == 3 { // a one-letter flag (cluster -n): its short spelling
-				name = name[1:]
-			}
-			msg, hint, hinted := strings.Cut(own, flagHintSep)
-			e.Message = name + ": " + msg
-			switch {
-			case hinted:
-				e.Hint = hint
-			case exampleWith(cmd, name) != "":
-				e.Hint = "for example: " + exampleWith(cmd, name)
-			}
-			return e
+		if fe, ok := flagValueErr(cmd, e, m); ok {
+			return fe
 		}
 	}
 	if rest, ok := strings.CutPrefix(m, "unknown shorthand flag: '"); ok && len(rest) > 1 {
-		_, word, _ := strings.Cut(rest, " in ")
-		if s := shorthandSuggest(cmd, rest[:1], strings.TrimSpace(word)); s != "" {
-			e.Message += "; " + s
-		}
-		return e
+		return noShorthand(cmd, e, rest)
 	}
 	if flag, ok := strings.CutPrefix(m, "unknown flag: "); ok {
 		if n, _, _ := strings.Cut(strings.TrimLeft(flag, "-"), "="); (n == "store" || n == "item") && strings.HasPrefix(cmd.CommandPath(), "komando credential ") {

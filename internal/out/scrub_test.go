@@ -96,3 +96,23 @@ func TestBlockedHidesTheTypedWords(t *testing.T) {
 		t.Errorf("blocked %+v", p.Blocked())
 	}
 }
+
+// A URL typed on the command line is shown by its scheme and hosts in an
+// error's message, hint and details, a URL holding & too (JSON writes it
+// &); a copy that goes on into a longer URL is another URL and stays.
+func TestTypedURLShownByItsOrigin(t *testing.T) {
+	const typed = "https://usrQ@h.example/a?x=1&sig=tokG97"
+	var w bytes.Buffer
+	p := &Printer{Format: "json", W: &w}
+	p.ShowInErrors(typed, "https://h.example/")
+	e := Errf(ExitUsage, "USAGE", "hint "+typed, "no %s, see https://h.example/x or https://h.example/", typed)
+	e.Details = map[string]any{"url": typed}
+	p.Fail("x", e)
+	got := w.String()
+	if strings.Contains(got, "tokG97") || strings.Contains(got, "usrQ") {
+		t.Errorf("the typed URL is in the answer: %s", got)
+	}
+	if !strings.Contains(got, "see https://h.example/x or https://h.example\"") || !strings.Contains(got, `"url":"https://h.example"`) {
+		t.Errorf("the origin is not where the URL was, or a longer URL was cut: %s", got)
+	}
+}

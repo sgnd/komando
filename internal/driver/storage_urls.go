@@ -160,7 +160,7 @@ func parseSMB(u *url.URL, t Target) (Target, error) {
 	t.User, t.Domain = u.User.Username(), q.Get("domain")
 	if d, user, ok := strings.Cut(t.User, ";"); ok {
 		if t.Domain != "" && !strings.EqualFold(t.Domain, d) {
-			return Target{}, out.Usage("smb URL names two domains (%q before the user and %q in ?domain=): keep one", d, t.Domain)
+			return Target{}, out.Usage("smb URL names two domains, one before the user and one in ?domain=: keep one")
 		}
 		t.Domain, t.User = d, user
 	}

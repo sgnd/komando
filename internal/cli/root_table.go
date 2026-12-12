@@ -733,7 +733,10 @@ func withTargets(cl *call, targets []string, typ, provider, verb string) error {
 // providerOfURL is nil when the URL is one of this provider; a URL of
 // another provider of the same type, or of another type, is WRONG_KIND with
 // the path that fits it. A URL that does not parse is left to the add or the
-// edit to say.
+// edit to say. The refusal names the URL by its scheme and hosts only
+// (out.SafeOrigin): what stands before the @ (a login name, or a password
+// url.Parse read as a port and a path), the path and the query are not
+// repeated.
 func providerOfURL(raw, typ, provider, verb string) error {
 	t, err := driver.Parse(normConnURL(strings.TrimSpace(raw)))
 	if err != nil || (typeWord(t.Kind.Family) == typ && providerWord(t.Kind) == provider) {
@@ -744,7 +747,7 @@ func providerOfURL(raw, typ, provider, verb string) error {
 		hint = "an edit keeps the provider: give a URL of this kind, or " + hint
 	}
 	return out.Errf(out.ExitUsage, "WRONG_KIND", hint,
-		"%s is a %s URL, not one for `komando %s %s %s`", raw, providerWord(t.Kind), typ, provider, verb)
+		"%s is a %s URL, not one for `komando %s %s %s`", out.SafeOrigin(raw), providerWord(t.Kind), typ, provider, verb)
 }
 
 // providerIDs are the IDs of a moved type's commands that more than one

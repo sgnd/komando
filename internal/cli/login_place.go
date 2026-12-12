@@ -110,16 +110,22 @@ func connPlaceChanges(old, now *store.Conn) []string {
 	if !now.AskLogin() {
 		return nil
 	}
-	dest := connPlace(now).dest
+	// the places as connPlace shows them: no login name, no setting values
+	place, before := connPlace(now), secretPlace{}
+	if old != nil {
+		before = connPlace(old)
+	}
 	switch {
 	case old == nil:
-		return []string{fmt.Sprintf("conn %s would log in at %s with a typed password", now.Name, dest)}
+		return []string{fmt.Sprintf("conn %s would log in at %s with a typed password", now.Name, place.text())}
 	case !old.AskLogin():
-		return []string{fmt.Sprintf("conn %s would ask for a typed password for %s", now.Name, dest)}
-	case connPlace(old).dest != dest:
-		return []string{fmt.Sprintf("conn %s would send its typed password to %s instead of %s", now.Name, dest, connPlace(old).dest)}
+		return []string{fmt.Sprintf("conn %s would ask for a typed password for %s", now.Name, place.text())}
+	case before.dest != place.dest && before.text() == place.text():
+		return []string{fmt.Sprintf("conn %s would send its typed password to %s with other values in its URL's settings", now.Name, place.text())}
+	case before.dest != place.dest:
+		return []string{fmt.Sprintf("conn %s would send its typed password to %s instead of %s", now.Name, place.text(), before.text())}
 	case connURLUser(old) != connURLUser(now):
-		return []string{fmt.Sprintf("conn %s would ask for the password of user %q instead of %q", now.Name, connURLUser(now), connURLUser(old))}
+		return []string{fmt.Sprintf("conn %s would ask for the password of another user of %s", now.Name, place.text())}
 	}
 	return nil
 }

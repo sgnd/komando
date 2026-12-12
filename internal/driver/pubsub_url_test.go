@@ -39,7 +39,7 @@ func TestParsePubsubRefuses(t *testing.T) {
 		"pubsub://my-project-":                     "pubsub://PROJECT",
 		"pubsub://my-project:443":                  "pubsub://PROJECT",
 		"pubsub://me@my-project":                   "has no user",
-		"pubsub://my-project/topics/orders":        "drop \"/topics/orders\"",
+		"pubsub://my-project/topics/orders":        "drop the path",
 		"pubsub://my-project?topic=orders":         "unknown pubsub URL option",
 		"pubsub://my-project?endpoint=ftp://x":     "endpoint is a URL",
 		"pubsub://my-project?endpoint=http://x/v1": "server only",

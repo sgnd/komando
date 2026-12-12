@@ -82,7 +82,7 @@ func resolveSelection(cl *call, st *store.State, expr string) (selection, error)
 		} else {
 			near = closestSelector(st, expr)
 		}
-		msg := fmt.Sprintf("target %q matched nothing", expr)
+		msg := fmt.Sprintf("target %q matched nothing", inventory.Shown(expr))
 		if e := strings.TrimSpace(expr); !strings.Contains(e, ",") {
 			if gr, ok := strings.CutPrefix(e, "@"); ok {
 				msg = fmt.Sprintf("no group named %q", gr)

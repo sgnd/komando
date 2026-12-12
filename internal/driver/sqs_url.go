@@ -27,10 +27,10 @@ var (
 func parseSQS(u *url.URL, t Target) (Target, error) {
 	t.Region = u.Host
 	if !awsRegion.MatchString(t.Region) {
-		return Target{}, out.Usage("sqs URL is sqs://REGION, such as sqs://eu-west-1 (the AWS region; queues are given to each command), not %q", u.Host)
+		return Target{}, out.Usage("sqs URL is sqs://REGION, such as sqs://eu-west-1 (the AWS region; queues are given to each command)")
 	}
 	if p := strings.Trim(u.Path, "/"); p != "" {
-		return Target{}, out.Usage("an sqs URL names a region only: drop %q from it (queues are given to each command)", "/"+p)
+		return Target{}, out.Usage("an sqs URL names a region only: drop the path from it (queues are given to each command)")
 	}
 	t.User = u.User.Username()
 	q := u.Query()
@@ -45,10 +45,10 @@ func parseSQS(u *url.URL, t Target) (Target, error) {
 		return Target{}, err
 	}
 	if t.Path != "" {
-		return Target{}, out.Usage("the sqs endpoint is a server only, such as http://localhost:4566: drop %q from it", "/"+t.Path)
+		return Target{}, out.Usage("the sqs endpoint is a server only, such as http://localhost:4566: drop the path from it")
 	}
 	if t.Account = q.Get("account"); t.Account != "" && !awsAccount.MatchString(t.Account) {
-		return Target{}, out.Usage("sqs account option is the 12-digit AWS account ID, not %q", t.Account)
+		return Target{}, out.Usage("the sqs account option takes the 12-digit AWS account ID")
 	}
 	if v := q.Get("insecure"); v != "" && v != "1" {
 		return Target{}, out.Usage("sqs insecure option can only be 1")

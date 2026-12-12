@@ -7,6 +7,17 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Security
+
+- **An address or a value typed in the wrong place is no longer repeated.** The errors below used to repeat the text as typed: a URL's login name, its path, its query (a `?token=`, a `?sig=`) and a password `url.Parse` reads as a port and a path (`app:123/secret@db`). The printed answer already hid a typed `user:password`; the message itself now holds none of it.
+  - A conn URL of another provider in an `add` or an `edit --url`, for every type and the site type, is refused with `WRONG_KIND` naming the URL by its scheme and hosts (`postgres://db2 is a postgres URL`).
+  - A URL given anywhere on the command line before `--`, as a name, a target, an argument or a flag's value, or filled in by the menu or a form, is shown by its scheme and hosts in every error, hint, warning and stop of that command and in its audit record, whichever code wrote the text (a name or a target that is not found, a group, a setting, a rule, a topic, the "nothing to change" example, the "did you mean" line). In an `add` or a `rename`, a URL where the name goes is not repeated at all. The audit's record of what ran on a server or in a database (`remote`, `sql`) keeps the text as it ran, matching its hash.
+  - The stop on where a conn's login goes (an AI agent's add or edit of a conn that asks for a typed password, or of one that sends a stored password) names the hosts and the values of the settings that say where and how (`host=`, `sslmode=`, `ca=`, `sasl=` and the like); other settings by their names only, and no login name.
+  - The audit record of a stopped command keeps a URL's scheme and hosts in its command line.
+  - The flag parser repeats no value: a short flag the command does not have is named by its letter (`-pSECRET`, the mysql habit), and a flag given a value it does not take (`--ask-password=SECRET`) is named with what it takes. A value of digits only, a count, may still be named.
+  - The errors about a conn URL's options name the option and what it takes, not the value typed: NATS `creds=` and `tls=`, `ca=`, `tls=` and `sasl=` of the other kinds, Redis `cluster=` and `sentinel_auth=`, SQL Server, Oracle, SQS and BigQuery options, the paths of Snowflake, BigQuery, ClickHouse and SQL Server URLs, the region, project and paths of SQS and Pub/Sub URLs, the user of a NATS URL with `creds=` and the domains of an SMB URL.
+  - Audit records written before stay as they are.
+
 ## [0.30.0] - 2026-12-12
 
 ### Highlights
