@@ -7,13 +7,18 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **`komando site web` saves a web page by name, with the route that reaches it.** `site web add`, `edit`, `list`, `show`, `remove`, `rename` and `test` keep a page's address and `--via` route, groups, tags and notes like any other entry, so `komando list` shows it, a server or VPN that a site goes through cannot be removed while the site names it, and `site web test` checks that the route is up and the host answers on its port without sending a request to the page. The address holds no user name or password (`SITE_URL_INVALID`), and the JSON of `list`, `show` and `add` gains `origin`: the scheme, host and port, in one spelling. [Web sites](docs/features/sites.md).
+
 ### Changed
 
 - **`edit --url` of a saved database, cache, queue, storage, cluster, registry or site keeps its provider.** A URL of another provider or type stops with `WRONG_KIND` and a hint, as the help of `--url` already said, instead of turning the entry into another kind.
 
-### Added
+### Security
 
-- **`komando site web` saves a web page by name, with the route that reaches it.** `site web add`, `edit`, `list`, `show`, `remove`, `rename` and `test` keep a page's address and `--via` route, groups, tags and notes like any other entry, so `komando list` shows it, a server or VPN that a site goes through cannot be removed while the site names it, and `site web test` checks that the route is up and the host answers on its port without sending a request to the page. The address holds no user name or password (`SITE_URL_INVALID`), and the JSON of `list`, `show` and `add` gains `origin`: the scheme, host and port, in one spelling. [Web sites](docs/features/sites.md).
+- **Built with Go 1.27.5.** It fixes the standard library's security issues in `encoding/json`, `encoding/json/v2`, `mime`, `mime/multipart` and `net/http` (among them GO-2026-7037 and GO-2026-7038). Building from source now needs Go 1.27.5 or newer.
+- **`golang.org/x/net` v0.64.0 and `github.com/pkg/sftp` v1.13.13.** They fix GO-2026-7051 (long work on a crafted host name in the proxy settings), GO-2026-7052 and GO-2026-7077. `golang.org/x/crypto` moves to v0.60.0 with them.
 
 ## [0.29.0] - 2026-12-09
 
