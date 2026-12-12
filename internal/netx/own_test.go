@@ -485,3 +485,32 @@ func TestRestartUnguarded(t *testing.T) {
 		t.Error("no session, and one was stopped")
 	}
 }
+
+// A SOCKS or HTTP proxy on this computer is judged as written, with no lookup,
+// so this computer's own name (the full one, the short one, and .local) is
+// refused there; where names are looked up the same name is judged by its answer.
+func TestProxyOnThisComputerRefusesItsOwnName(t *testing.T) {
+	fakeHere(t)
+	saved := ownHostName
+	ownHostName = func() (string, error) { return "MacStudio.local", nil }
+	t.Cleanup(func() { ownHostName = saved })
+	r := newRig()
+	r.answers["macstudio"] = [][]net.IP{ips("203.0.113.50")}
+	r.answers["other.local"] = [][]net.IP{ips("203.0.113.51")}
+	proxy := GuardOwnAddresses(&store.Vpn{Kind: "socks", Address: "127.0.0.1:1080"}, r.dial, nil)
+	for _, name := range []string{"MacStudio.local", "macstudio.local.", "macstudio"} {
+		if err := r.ask(proxy, name+":80"); !denied(err) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := r.ask(proxy, "other.local:80"); err != nil {
+		t.Errorf("another .local name: %v", err)
+	}
+	if len(r.lookups) != 0 {
+		t.Errorf("looked up %v", r.lookups)
+	}
+	full := GuardOwnAddresses(&store.Vpn{Kind: "system"}, r.dial, r.lookup)
+	if err := r.ask(full, "macstudio:80"); err != nil || r.dialed[len(r.dialed)-1] != "203.0.113.50:80" {
+		t.Errorf("a name looked up is judged by its answer: %v %v", err, r.dialed)
+	}
+}

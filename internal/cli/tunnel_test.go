@@ -234,3 +234,53 @@ func TestTunnelServeByHandNamesHostSSHTunnelStart(t *testing.T) {
 		}
 	}
 }
+
+// tunnel start tells the person, on its own output, when it stops a VPN session
+// that an older komando started, which has no check in its proxy.
+func TestTunnelStartSaysItRestartsAnOldSession(t *testing.T) {
+	invHome(t)
+	child := exec.Command("sleep", "60")
+	if err := child.Start(); err != nil {
+		t.Skip("no sleep program:", err)
+	}
+	t.Cleanup(func() { _ = child.Process.Kill(); _, _ = child.Process.Wait() })
+	if err := store.Update(store.Save(), func(s *store.State) error {
+		s.Vpns["office"] = &store.Vpn{Name: "office", Kind: "tailscale"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdateRuntime(store.Save(), func(s *store.State) error {
+		s.Sessions["office"] = &store.VpnSession{Vpn: "office", PID: child.Process.Pid, ProcStart: netx.ProcessStart(child.Process.Pid), StartedAt: time.Now(), LastUsed: time.Now()}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var serve *exec.Cmd
+	saved := tunnelServeCommand
+	tunnelServeCommand = func(string, []string) *exec.Cmd { serve = sleeperCmd(); return serve }
+	t.Cleanup(func() { tunnelServeCommand = saved })
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(500*time.Millisecond, cancel)
+	root := newRoot(tcl)
+	t.Cleanup(endCommand)
+	root.SetArgs([]string{"-o", "json", "host", "ssh", "tunnel", "start", "office", "-D", "0"})
+	var buf, errBuf bytes.Buffer
+	savedW, savedErr := tcl.out.W, tcl.out.Err
+	tcl.out.W, tcl.out.Err = &buf, &errBuf
+	_ = root.ExecuteContext(withCall(ctx, tcl))
+	tcl.out.W, tcl.out.Err = savedW, savedErr
+	if !strings.Contains(errBuf.String(), "VPN office has a session an older komando started") {
+		t.Errorf("the person was not told: %q", errBuf.String())
+	}
+	if st := mustState(t); st.Sessions["office"] != nil {
+		t.Error("the old session is still recorded")
+	}
+	done := make(chan struct{})
+	go func() { _, _ = child.Process.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Error("the old session's process was not stopped")
+	}
+}

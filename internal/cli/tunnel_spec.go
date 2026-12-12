@@ -144,3 +144,16 @@ func tunnelShown(spec, part string) string {
 	}
 	return part
 }
+
+// localPortFree: a port already taken here is said so before anything starts
+// (a remote forward binds on the server, not here).
+func localPortFree(kind, bind string) error {
+	if kind == "remote" {
+		return nil
+	}
+	ln, err := net.Listen("tcp", bind)
+	if err != nil {
+		return portInUse(bind, "this computer", err)
+	}
+	return ln.Close()
+}

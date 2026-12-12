@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -237,7 +238,7 @@ func guard(v *store.Vpn, d Dialer, lookup Lookup, asWritten bool) Dialer {
 				return nil, ownDenied(&Refusal{Why: WhyUnresolved, Host: host})
 			case strings.Contains(host, "%"):
 				return nil, ownDenied(&Refusal{Why: WhyZone, Host: host})
-			case WrittenHere(host):
+			case WrittenHere(host) || isOwnName(host):
 				return nil, ownDenied(&Refusal{Why: WhyHere, Host: host})
 			}
 			return d(ctx, network, addr)
@@ -248,6 +249,25 @@ func guard(v *store.Vpn, d Dialer, lookup Lookup, asWritten bool) Dialer {
 		}
 		return DialShared(ctx, d, network, addrs)
 	}
+}
+
+// ownHostName is this computer's own name; tests answer for it.
+var ownHostName = os.Hostname
+
+// isOwnName: a host written as this computer's own name: the full one, the short
+// one, or the short one with .local. No lookup is made where a proxy on this
+// computer is judged as written, so what it would resolve to cannot be asked and
+// a false refusal costs little; where names are looked up, such a name is judged
+// by its answer instead.
+func isOwnName(host string) bool {
+	me, err := ownHostName()
+	if err != nil || me == "" {
+		return false
+	}
+	norm := func(h string) string { return strings.ToLower(strings.TrimSuffix(h, ".")) }
+	h, me := norm(host), norm(me)
+	short, _, _ := strings.Cut(me, ".")
+	return h != "" && (h == me || h == short || h == short+".local")
 }
 
 // proxyIsHere: the address of a socks or proxy VPN is on this computer: as
