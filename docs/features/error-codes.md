@@ -145,6 +145,7 @@ This page is made from the code (`komando schema` lists the same under
 | `OPTION_LIKE_VAR` | 2 | the value of … may not start with '-' (… would be read as an option) | for a path that starts with -, write ./… |
 | `OUTPUT_TRUNCATED` | 1 | the rows are more than the output size cap (--max-output) allows; nothing was printed | raise --max-output (bytes, for example --max-output 104857600), or narrow the SQL with WHERE or LIMIT; a whole database copies with `komando database … backup …` |
 | `OVPN_UNSUPPORTED` | 2 | the OpenVPN profile has an option komando's own client does not support (the message names it) | change the profile, or report the option you need at …/issues |
+| `OWN_ADDRESS_DENIED` | 5 | the proxy does not connect to this computer's own addresses, and … is one | reach a service on this computer directly, not through a VPN's proxy; `komando vpn --help` lists the kinds of VPN |
 | `PARTIAL_FAILURE` | 1 | some targets failed and some worked (see each result) | each server's result has its own exit code and error output (data.results in -o json) |
 | `PARTIAL_TRANSFER` | 5 | … could not be copied; the other files were copied | fix the listed ones (permissions?) and run it again |
 | `PARTITION_NOT_FOUND` | 3 | topic … has no partition … (it has …) | partitions are numbered from 0; see them with `komando queue kafka topic show NAME …` |

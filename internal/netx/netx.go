@@ -39,24 +39,38 @@ type Kind struct {
 	Session  bool
 	Client   []string
 	Protocol string // openconnect --protocol
+	// Dials says where the route's dialer connects from (GuardOwnAddresses): the
+	// zero value is this computer's own network, which is guarded in full, so a
+	// new kind is guarded until it says otherwise
+	Dials Dials
 }
+
+// Dials is where a kind's connections to a destination leave from.
+type Dials uint8
+
+const (
+	DialsHere    Dials = iota // this computer's own network stack: a system VPN
+	DialsFar                  // a network of its own (user space, or an outside client's): the far side's addresses
+	DialsProxy                // an outer proxy connects: this computer only when that proxy is on it
+	DialsTailnet              // a tailnet for its own names, this computer's network for the rest
+)
 
 // Kinds are the VPN kinds komando knows.
 var Kinds = map[string]Kind{
-	"wireguard":     {Desc: "WireGuard, run inside komando (no admin rights, many at once)"},
-	"socks":         {Desc: "a SOCKS5 proxy that is already running (`komando host ssh tunnel start TARGET -D`, a company proxy)"},
-	"proxy":         {Desc: "an HTTP proxy (CONNECT), such as a company proxy: every connection is tunneled through it"},
+	"wireguard":     {Desc: "WireGuard, run inside komando (no admin rights, many at once)", Dials: DialsFar},
+	"socks":         {Desc: "a SOCKS5 proxy that is already running (`komando host ssh tunnel start TARGET -D`, a company proxy)", Dials: DialsProxy},
+	"proxy":         {Desc: "an HTTP proxy (CONNECT), such as a company proxy: every connection is tunneled through it", Dials: DialsProxy},
 	"system":        {Desc: "a VPN set up in your computer's settings; --service lets `vpn KIND start` connect it"},
-	"l2tp":          {Desc: "L2TP/IPsec with a pre-shared key, run inside komando (no admin rights)", Session: true},
-	"ipsec":         {Desc: "Cisco-style IPsec (IKEv1, group name and XAUTH login), run inside komando", Session: true},
-	"ikev2":         {Desc: "IKEv2/IPsec (pre-shared key or EAP login with a server certificate), run inside komando", Session: true},
-	"tailscale":     {Desc: "Tailscale or Headscale, run inside komando (no tailscaled, no admin rights)", Session: true},
-	"globalprotect": {Desc: "Palo Alto GlobalProtect", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "gp"},
-	"fortinet":      {Desc: "Fortinet SSL VPN (FortiClient)", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "fortinet"},
-	"anyconnect":    {Desc: "Cisco AnyConnect / ocserv, run inside komando (no openconnect)", Session: true},
-	"pulse":         {Desc: "Pulse Secure / Ivanti Connect Secure", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "pulse"},
-	"f5":            {Desc: "F5 BIG-IP SSL VPN", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "f5"},
-	"openvpn":       {Desc: "OpenVPN, also Pritunl profiles, run inside komando (no openvpn program, Docker or admin rights)", Session: true},
+	"l2tp":          {Desc: "L2TP/IPsec with a pre-shared key, run inside komando (no admin rights)", Session: true, Dials: DialsFar},
+	"ipsec":         {Desc: "Cisco-style IPsec (IKEv1, group name and XAUTH login), run inside komando", Session: true, Dials: DialsFar},
+	"ikev2":         {Desc: "IKEv2/IPsec (pre-shared key or EAP login with a server certificate), run inside komando", Session: true, Dials: DialsFar},
+	"tailscale":     {Desc: "Tailscale or Headscale, run inside komando (no tailscaled, no admin rights)", Session: true, Dials: DialsTailnet},
+	"globalprotect": {Desc: "Palo Alto GlobalProtect", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "gp", Dials: DialsFar},
+	"fortinet":      {Desc: "Fortinet SSL VPN (FortiClient)", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "fortinet", Dials: DialsFar},
+	"anyconnect":    {Desc: "Cisco AnyConnect / ocserv, run inside komando (no openconnect)", Session: true, Dials: DialsFar},
+	"pulse":         {Desc: "Pulse Secure / Ivanti Connect Secure", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "pulse", Dials: DialsFar},
+	"f5":            {Desc: "F5 BIG-IP SSL VPN", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "f5", Dials: DialsFar},
+	"openvpn":       {Desc: "OpenVPN, also Pritunl profiles, run inside komando (no openvpn program, Docker or admin rights)", Session: true, Dials: DialsFar},
 }
 
 // KindNames lists the kinds, sorted.

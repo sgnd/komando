@@ -7,6 +7,16 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-12
+
+### Highlights
+
+- **Save a web page by name, with the route that reaches it.** `komando site web add`, `edit`, `list`, `show`, `remove`, `rename` and `test` keep a page's address and `--via` route like any other entry. The address holds no user name or password, and `list` and `show` print its `origin`.
+- **The edit of a database, cache, queue, storage, cluster, registry or site entry takes several names or a selector, as `host ssh edit` does.** Protection can be turned off on entries that share one server.
+- **The proxy komando serves for a route checks where a connection goes before it makes it.** A destination that is this computer is refused with the new error `OWN_ADDRESS_DENIED`.
+- **Built with Go 1.27.5**, with `golang.org/x/net` and `github.com/pkg/sftp` updated for the security issues they fix.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. Two error codes (`SITE_URL_INVALID`, `OWN_ADDRESS_DENIED`) and one JSON field (`origin`) are new. `edit --url` of a saved entry now stops with `WRONG_KIND` where it used to change the entry's provider. A route's proxy refuses a destination that is this computer (SOCKS reply "not allowed"). Update with `komando update`; [the install page](docs/features/install.md#update-to-v0300) says what changed.
+
 ### Added
 
 - **`komando site web` saves a web page by name, with the route that reaches it.** `site web add`, `edit`, `list`, `show`, `remove`, `rename` and `test` keep a page's address and `--via` route, groups, tags and notes like any other entry, so `komando list` shows it, a server or VPN that a site goes through cannot be removed while the site names it, and `site web test` checks that the route is up and the host answers on its port without sending a request to the page. The address holds no user name or password (`SITE_URL_INVALID`), and the JSON of `list`, `show` and `add` gains `origin`: the scheme, host and port, in one spelling. [Web sites](docs/features/sites.md).
@@ -18,12 +28,17 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Fixed
 
+- **The proxy komando serves for a route checks where a connection goes before it makes it.** For a `system` VPN, a Tailscale VPN and a SOCKS or HTTP proxy VPN on this computer, a tunnel started with `-D` and the proxy of a VPN session refuse a destination that is an address of this computer (as written, or as a name resolves, by the ssh-gate's own check) with the new error `OWN_ADDRESS_DENIED`; a forward (`-L`) over them is checked too. A Tailscale session that an older komando started is stopped and started again when a tunnel asks for it. The page [VPNs](docs/features/vpn.md) lists which routes are checked.
 - **Protection can be turned off on entries that share one server.** `edit NAME --protected=false` and `--unset protected` answered "nothing to change" when another entry of the same server or resource was protected: the edit copied that entry's mark back, every entry did the same, and none could be unprotected. The edit now takes the entry's own mark off, with the same yes as before. The entry stays protected while another entry there keeps its mark (a second name for the same address, or a server and an `sftp://` entry to it), and the edit names exactly the entries the guard counts and the edits that clear them all. An edit that leaves protection alone no longer copies a twin's mark onto the entry either; an edit that moves an entry to a protected server or resource still does, as `add` does. Servers (`host ssh edit`) follow the same rule.
 
 ### Security
 
 - **Built with Go 1.27.5.** It fixes the standard library's security issues in `encoding/json`, `encoding/json/v2`, `mime`, `mime/multipart` and `net/http` (among them GO-2026-7037 and GO-2026-7038). Building from source now needs Go 1.27.5 or newer.
 - **`golang.org/x/net` v0.64.0 and `github.com/pkg/sftp` v1.13.13.** They fix GO-2026-7051 (long work on a crafted host name in the proxy settings), GO-2026-7052 and GO-2026-7077. `golang.org/x/crypto` moves to v0.60.0 with them.
+
+### Known issues
+
+- **On Windows on an Intel processor with AMX, an unexpected fault inside komando can end the program with a Go runtime message** (`fatal error: exception dispatched below goroutine stack bottom`). It is a fault in Go's Windows runtime ([Go issue 81238](https://github.com/golang/go/issues/81238)), not in komando; normal use does not take such a fault. It will be fixed when Go ships the fix.
 
 ## [0.29.0] - 2026-12-09
 
@@ -6151,7 +6166,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/sgnd/komando/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/sgnd/komando/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/sgnd/komando/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/sgnd/komando/compare/v0.26.2...v0.27.0

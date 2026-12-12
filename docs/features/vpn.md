@@ -456,6 +456,26 @@ komando test office
   routes before and after, and warns when two networks claim the same
   addresses.
 
+### What a route's proxy does not connect to
+
+The SOCKS proxy komando serves for a route (a tunnel started with `-D`, or a VPN's
+own session) does not connect to this computer's own addresses: `localhost`, this
+computer's name, a loopback, interface or link-local address, a zone, and a name
+that resolves to one. It refuses with `OWN_ADDRESS_DENIED`, and the client gets
+"connection not allowed". Which routes are checked:
+
+| Route | Checked |
+|---|---|
+| `system` VPN | every destination, by the addresses a name resolves to |
+| `tailscale` VPN | every destination, by the addresses a name resolves to: the tailnet's own DNS first, then this computer's resolver for a name the tailnet cannot answer. A session that an older komando started has no check: a tunnel that asks for it stops that session and starts a new one |
+| `socks` or `proxy` VPN whose address is on this computer | the destination as written (no lookup): an address of this computer, `localhost`, a zone. What the local proxy does with any other name is its own |
+| `socks` or `proxy` VPN elsewhere, WireGuard, OpenVPN, IPsec, L2TP, IKEv2, AnyConnect, GlobalProtect, Fortinet, Pulse, F5 | not checked: they connect inside their own network or from the proxy's, where an address of this computer is the far side's |
+| a tunnel over an SSH server | not checked: the server connects, not this computer |
+
+A name that does not resolve is not refused: the client gets "host unreachable". A forward (`-L`) over a `system` or `tailscale` VPN is checked the same way. The one
+destination let through is the VPN's `--check` address, written as an address and a
+port.
+
 ## Troubleshooting
 
 | Code | What it means | What to do |
@@ -466,6 +486,7 @@ komando test office
 | `VPN_CLIENT_MISSING` (exit 3) | `openconnect` or `ocproxy` is not installed | install the program the message names |
 | `VPN_IN_USE` (exit 8) | `vpn KIND remove` on a VPN still on a `--via` path | change those `--via` paths first |
 | `VPN_KEY_IN_USE` (exit 8) | another komando session runs the same WireGuard key (another home, or one that does not answer) | stop it with the `vpn KIND stop` command the hint names, or give this VPN its own key |
+| `OWN_ADDRESS_DENIED` (exit 5) | the proxy of a route was asked for an address of this computer (see above) | reach that service directly, not through the VPN |
 | `VPN_CONFIG` (exit 2) | the stored settings or config file are wrong | fix them with `komando vpn wireguard add NAME ... --overwrite` |
 | `OVPN_UNSUPPORTED` (exit 2) | the OpenVPN profile has an option komando's client does not support | change the profile; the message names the option |
 | `SECRET_EXISTS` (exit 8) | a vault secret with the VPN's name exists already | pick another VPN name, or move the secret away first |

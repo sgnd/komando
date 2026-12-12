@@ -1,7 +1,7 @@
 # The documented keys of komando's JSON output at the newest release.
 # TestContractNumber (contract_test.go) compares this tree with it.
 # Recorded, never edited by hand: see the comment above TestContractNumber.
-release v0.29.0
+release v0.30.0
 contract 3
 command agent
 command agent skill
@@ -357,6 +357,15 @@ command registry oci rename
 command registry oci show
 command registry oci test
 command schema
+command site
+command site web
+command site web add
+command site web edit
+command site web list
+command site web remove
+command site web rename
+command site web show
+command site web test
 command snippet
 command snippet create
 command snippet exec
@@ -1245,6 +1254,7 @@ error_code OPEN_BIND
 error_code OPTION_LIKE_VAR
 error_code OUTPUT_TRUNCATED
 error_code OVPN_UNSUPPORTED
+error_code OWN_ADDRESS_DENIED
 error_code PARTIAL_FAILURE
 error_code PARTIAL_TRANSFER
 error_code PARTITION_NOT_FOUND
@@ -1321,6 +1331,7 @@ error_code SFTP_UNAVAILABLE
 error_code SHARED_FOLDER_CONFLICT
 error_code SHELL_IDLE_TIMEOUT
 error_code SHORTER_SCRIPT_REQUIRED
+error_code SITE_URL_INVALID
 error_code SIZE_CONFLICT
 error_code SKIPPED
 error_code SNIPPET_BUILTIN
