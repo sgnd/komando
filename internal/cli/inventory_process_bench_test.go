@@ -73,3 +73,19 @@ func BenchmarkInventoryProcess(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkSecurityToolSpawn is what one `security` child process costs
+// before it reads any keychain: the start of macOS's tool, run with -h (its
+// usage text). It touches no keychain. In keychain mode a komando call starts
+// this tool for the store's key, for `default-keychain` and for the change
+// count, and the real calls cost more than this (they read the keychain), so
+// this is the least a call pays for each.
+func BenchmarkSecurityToolSpawn(b *testing.B) {
+	const tool = "/usr/bin/security"
+	if _, err := os.Stat(tool); err != nil {
+		b.Skip("no", tool)
+	}
+	for b.Loop() {
+		_ = exec.Command(tool, "-h").Run() // exit status 2 after its usage text
+	}
+}
