@@ -24,7 +24,7 @@ var connKindTitles = map[string]string{
 	"kafka": "Apache Kafka", "rabbitmq": "RabbitMQ", "nats": "NATS JetStream", "sqs": "Amazon SQS", "pubsub": "Google Cloud Pub/Sub",
 	"k8s": "Kubernetes", "registry": "Container registry",
 	"s3": "S3 or S3-compatible storage", "ftps": "FTPS", "ftp": "FTP", "sftp": "SFTP", "gcs": "Google Cloud Storage",
-	"azblob": "Azure Blob Storage", "webdav": "WebDAV", "smb": "SMB share",
+	"azblob": "Azure Blob Storage", "webdav": "WebDAV", "smb": "SMB share", "web": "Web page",
 }
 
 // connKindNeeds are the flags the add of kind k needs: a Kubernetes cluster

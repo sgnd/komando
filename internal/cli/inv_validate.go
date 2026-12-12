@@ -294,8 +294,9 @@ func (r connResult) MarshalJSON() ([]byte, error) {
 	}
 	return json.Marshal(struct {
 		plain
-		Login string `json:"login"`
-	}{plain(r), r.LoginMode()})
+		Login  string `json:"login"`
+		Origin string `json:"origin,omitempty"`
+	}{plain(r), r.LoginMode(), siteOrigin(r.Conn)})
 }
 
 // sameTwinWarning is the warning when an entry turns out to be a protected

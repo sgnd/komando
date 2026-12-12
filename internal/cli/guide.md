@@ -326,6 +326,11 @@ upgrade stay with helm).
 changes, `registry oci image delete` and `registry oci image prune` delete (need
 `--allow-dangerous`; `prune --dry-run` shows which tags would go).
 
+**Web sites**: `komando site web add NAME https://HOST/PAGE --via ROUTE` saves a page by name
+with the route that reaches it (no user name or password in the address); `site web list|show`
+read it and print its `origin`, `site web test NAME` checks the route and the port and sends no
+request to the page.
+
 `--dry-run` never changes anything. In `database` it runs the SQL inside a
 transaction and rolls it back (sequences still advance); in `cache`,
 `queue` and `storage` nothing is sent.

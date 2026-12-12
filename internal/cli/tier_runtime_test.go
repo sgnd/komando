@@ -70,6 +70,7 @@ var tierRuns = []tierRun{
 	{"cache edit --protected=false safety", "cache.redis.edit", []string{"r-prot", "--protected=false"}, false},
 	{"storage edit --protected=false safety", "storage.s3.edit", []string{"s3-prot", "--protected=false"}, false},
 	{"registry edit --protected=false safety", "registry.oci.edit", []string{"reg-prot", "--protected=false"}, false},
+	{"site edit --protected=false safety", "site.web.edit", []string{"site-prot", "--protected=false"}, false},
 	{"cluster edit --protected=false safety", "cluster.kubernetes.edit", []string{"k8s-prot", "--protected=false"}, false},
 	{"credential password remove dangerous", "credential.password.remove", []string{"pw"}, false},
 	{"credential token remove dangerous", "credential.token.remove", []string{"pw"}, false},
@@ -146,6 +147,10 @@ var tierRuns = []tierRun{
 	{"floor", "registry.oci.rename", []string{"reg", "reg9"}, false},
 	{"registry add dynamic safety", "registry.oci.add", []string{"reg3", "registry://127.0.0.1:1?tls=false"}, false},
 	{"floor", "registry.oci.image.copy", []string{"reg:app:1", "reg:app:2"}, false},
+	{"floor", "site.web.add", []string{"site2", "https://site2.example/"}, false},
+	{"floor", "site.web.edit", []string{"site", "--notes", "x"}, false},
+	{"floor", "site.web.remove", []string{"site"}, false},
+	{"floor", "site.web.rename", []string{"site", "site9"}, false},
 	{"credential run dynamic safety", "credential.run", []string{"--env", "X=credential:pw", "--", "true"}, false},
 	{"floor", "ssh-gate.line", []string{"--name", "phone", "ca.pub"}, false},
 	{"floor", "storage.s3.add", []string{"s4", "s3://key@bucket/p?endpoint=http://127.0.0.1:1"}, false},
@@ -251,6 +256,7 @@ var tierDisagree = map[string]string{
 	"cache.redis.edit r-prot --protected=false":          "PROTECTED_TARGET",
 	"storage.s3.edit s3-prot --protected=false":          "PROTECTED_TARGET",
 	"registry.oci.edit reg-prot --protected=false":       "PROTECTED_TARGET",
+	"site.web.edit site-prot --protected=false":          "PROTECTED_TARGET",
 	"cluster.kubernetes.edit k8s-prot --protected=false": "PROTECTED_TARGET",
 	// stricter than its read tier: an AI agent's raw command whose reply
 	// can hold stored data asks a person (cachex.RepliesWithData), as key
@@ -696,6 +702,8 @@ func tierSeed(t *testing.T) {
 			st.Conns[q.name+"-prot"] = &store.Conn{Name: q.name + "-prot", Kind: q.provider, URL: strings.Replace(q.url, "127.0.0.1:1", "127.0.0.1:3", 1), Protected: true} // another address: one address is one target
 		}
 		st.Conns["reg"] = &store.Conn{Name: "reg", Kind: "registry", URL: "registry://127.0.0.1:1?tls=false"}
+		st.Conns["site"] = &store.Conn{Name: "site", Kind: "web", URL: "https://site.example/"}
+		st.Conns["site-prot"] = &store.Conn{Name: "site-prot", Kind: "web", URL: "https://site-prot.example/", Protected: true}
 		st.Conns["k8s"] = &store.Conn{Name: "k8s", Kind: "k8s", URL: "k8s://127.0.0.1:1"}
 		for i, p := range capability.Children("vpn") { // one VPN of each kind, with its two twins
 			addr := "127.0.0.1:" + strconv.Itoa(2000+i)

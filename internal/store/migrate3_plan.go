@@ -40,6 +40,7 @@ var connTypes3 = map[string][2]string{
 	"ftp": {"storage", "ftp"}, "ftps": {"storage", "ftp"}, "smb": {"storage", "smb"}, "webdav": {"storage", "webdav"},
 	"k8s":      {"cluster", "kubernetes"},
 	"registry": {"registry", "oci"},
+	"web":      {"site", "web"},
 }
 
 // plan3 is the migration's work.

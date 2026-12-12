@@ -104,6 +104,7 @@ var commandKinds = map[safetyKey]cmdKind{
 	{"storage", "", "add"}:  changes,
 	{"cluster", "", "add"}:  changes,
 	{"registry", "", "add"}: changes,
+	{"site", "", "add"}:     changes,
 
 	{"", "", "copy"}: dependsOn("changes the destination: a server or bucket when it is the DESTINATION, only this computer when it is the SOURCE"),
 
@@ -199,6 +200,14 @@ var commandKinds = map[safetyKey]cmdKind{
 	{"registry", "image", "list"}:   reads,
 	{"registry", "image", "prune"}:  changes,
 	{"registry", "image", "delete"}: changes,
+
+	{"site", "", ""}:       reads,
+	{"site", "", "edit"}:   changes,
+	{"site", "", "list"}:   reads,
+	{"site", "", "remove"}: changes,
+	{"site", "", "rename"}: changes,
+	{"site", "", "show"}:   reads,
+	{"site", "", "test"}:   reads,
 
 	{"", "", "schema"}: reads,
 

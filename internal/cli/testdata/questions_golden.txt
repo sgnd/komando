@@ -1959,6 +1959,51 @@ title: Check that a saved oci registry answers and lets you in
 title: Every command, flag and exit code, machine-readable
 - arg0 | Command | For which command? (leave empty for all) | Its words, like database postgres query. The list is for programs and AI agents. | database postgres query | optional,check
 - flag:compact | --compact | Only paths and short descriptions |  |  | advanced,default,choices
+### komando site
+title: Web pages: save them by name, with the route that reaches each
+### komando site web
+title: Web pages (https and http): save them by name, check their route
+### komando site web add
+title: Save a web site under a short name
+- arg0 | Name | Name? |  |  | check
+- arg1 | URL | URL? |  |  | optional,check
+- flag:group | --group | Put it in these groups |  |  | optional,advanced,check
+- flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
+- flag:notes | --notes | Free-form notes, shown to people and agents |  |  | optional,advanced,check
+- flag:overwrite | --overwrite | Replace an entry that has the same name |  |  | advanced,default,choices
+- flag:protected | --protected | Changes need a person's yes |  |  | advanced,default,choices
+- flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
+- flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
+### komando site web edit
+title: Change saved web sites (only the flags you pass change)
+- arg0 | Target | Which web pages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
+- flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | https://grafana.corp.example/d/overview | optional,check
+- flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
+- flag:via | --via | Reach it through which server or VPN? | The name of a server or VPN in your list, when it only answers inside that network. Leave empty to keep how it is reached now. | bastion | optional,free,choices
+- flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
+- flag:notes | --notes | Any notes to keep with it? | Free text, like who owns it or what runs there. AI agents read it too. Leave empty to keep the old notes. | main shop database | optional,check
+- flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
+- flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
+- flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
+- flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
+- flag:unset | --unset | Clear these settings: via, notes, protected |  |  | optional,advanced,check
+### komando site web list
+title: List the saved web sites
+- arg0 | Target | Which web pages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
+- flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
+### komando site web remove
+title: Forget a saved web site (the site is not touched)
+- arg0 | Target | Which web pages should come off your list? | Only komando's list changes; the web page itself is not touched. |  | free,choices,check
+### komando site web rename
+title: Rename a saved web site and every reference to it
+- arg0 | Name | Which web page do you want to rename? | Groups, notes and everything else that names it are changed too. |  | choices,check
+- arg1 | New | What should the new name be? | Letters, digits, dot, dash and underscore, starting with a letter or digit. | web2 | check
+### komando site web show
+title: Show a saved web site's settings (credentials as names)
+- arg0 | Name | Which web page? | A web page from your list. Add one first: komando site web add. |  | choices,check
+### komando site web test
+title: Check that a saved web site's route is up and its host answers
+- arg0 | Target | Which web pages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 ### komando snippet
 title: Ready-made and saved commands: run them, save your own
 ### komando snippet create
@@ -3978,6 +4023,14 @@ title: Add the registries you use with docker
 - file | File | Where is docker's config file? | docker login keeps your logins there. With Docker Desktop they are in its credential helper; komando asks it. |  | default,check
 - group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
 - overwrite | Replace | Replace registries you added before under the same name? | Without it, a name komando knows already is left as it is. |  | advanced,default,choices
+### add form: Web pages / A web page
+title: Add a web page
+- name | Name | What do you want to call this web page? | A short name you type later, like komando test grafana. Letters, digits, dot, dash, underscore. | grafana | check
+- url | Address | What is the page's address? | The address you open in a browser, https:// or http://. A path is kept as the page it starts on. No user name or password in it. | https://grafana.corp.example/d/overview | check
+- via | Reached | How does this computer reach the web page? | Many web pages only answer on their own server: then pick that server. |  | default,choices,when
+- protected | Production | Can a mistake on this web page hurt real users or real data? | Production: komando asks you before every change, and an AI agent needs your yes in a window. |  | default,choices
+- group | Group | Put it in a group? | A group lets one command reach many, like komando test @web. Empty for none. | web | optional,advanced,check
+- notes | Notes | Any notes for later? | Free text, shown in komando show and to AI agents. Never put a password here. |  | optional,advanced
 ### add form: VPN / GlobalProtect
 title: Add a GlobalProtect VPN
 - name | Name | What do you want to call this VPN? | A short name you type later, like komando test client-x. Letters, digits, dot, dash, underscore. | client-x | check

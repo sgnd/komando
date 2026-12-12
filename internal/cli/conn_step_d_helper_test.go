@@ -75,7 +75,7 @@ var sampleEntryHead = regexp.MustCompile(`^(TYPE|[a-z]+) (KIND|PROVIDER)\b`)
 
 // sampleProviders stand for an unfilled provider in the reference checks.
 var sampleProviders = map[string]string{"database": "postgres", "cache": "redis", "queue": "kafka",
-	"storage": "s3", "cluster": "kubernetes", "registry": "oci"}
+	"storage": "s3", "cluster": "kubernetes", "registry": "oci", "site": "web"}
 
 // sampleEntryPath writes an entry's path that a hint leaves for fillHint
 // (TYPE, and KIND or PROVIDER after a type) with a sample provider, so the

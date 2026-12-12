@@ -114,7 +114,7 @@ func commandFamily(c *cobra.Command) string {
 	for ; c.HasParent(); c = c.Parent() {
 		if !c.Parent().HasParent() {
 			switch c.Name() {
-			case "db", "cache", "queue", "storage", "cluster", "registry":
+			case "db", "cache", "queue", "storage", "cluster", "registry", "site":
 				return c.Name()
 			}
 		}

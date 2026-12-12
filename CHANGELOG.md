@@ -9,7 +9,12 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Added
 
-- **The edit of a database, cache, queue, storage, cluster or registry entry takes several names or a selector, as `host ssh edit` does.** `komando database postgres edit pg1 pg2 --protected=false` changes both in one change, behind one yes. Several at once take the marks only (`--protected`, `--notes`, `--label`, `--add-group`, `--rm-group`, `--add-tag`, `--rm-tag`, `--unset notes` or `protected`); where and how komando reaches an entry is still edited one entry at a time, and stops with `USAGE` otherwise.
+- **`komando site web` saves a web page by name, with the route that reaches it.** `site web add`, `edit`, `list`, `show`, `remove`, `rename` and `test` keep a page's address and `--via` route, groups, tags and notes like any other entry, so `komando list` shows it, a server or VPN that a site goes through cannot be removed while the site names it, and `site web test` checks that the route is up and the host answers on its port without sending a request to the page. The address holds no user name or password (`SITE_URL_INVALID`), and the JSON of `list`, `show` and `add` gains `origin`: the scheme, host and port, in one spelling. [Web sites](docs/features/sites.md).
+- **The edit of a database, cache, queue, storage, cluster, registry or site entry takes several names or a selector, as `host ssh edit` does.** `komando database postgres edit pg1 pg2 --protected=false` changes both in one change, behind one yes. Several at once take the marks only (`--protected`, `--notes`, `--label`, `--add-group`, `--rm-group`, `--add-tag`, `--rm-tag`, `--unset notes` or `protected`); where and how komando reaches an entry is still edited one entry at a time, and stops with `USAGE` otherwise.
+
+### Changed
+
+- **`edit --url` of a saved database, cache, queue, storage, cluster, registry or site keeps its provider.** A URL of another provider or type stops with `WRONG_KIND` and a hint, as the help of `--url` already said, instead of turning the entry into another kind.
 
 ### Fixed
 
