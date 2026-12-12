@@ -7,6 +7,16 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-12
+
+### Highlights
+
+- **Save a web page by name, with the route that reaches it.** `komando site web add`, `edit`, `list`, `show`, `remove`, `rename` and `test` keep a page's address and `--via` route like any other entry. The address holds no user name or password, and `list` and `show` print its `origin`.
+- **The edit of a database, cache, queue, storage, cluster, registry or site entry takes several names or a selector, as `host ssh edit` does.** Protection can be turned off on entries that share one server.
+- **The proxy komando serves for a route checks where a connection goes before it makes it.** A destination that is this computer is refused with the new error `OWN_ADDRESS_DENIED`.
+- **Built with Go 1.27.5**, with `golang.org/x/net` and `github.com/pkg/sftp` updated for the security issues they fix.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. Two error codes (`SITE_URL_INVALID`, `OWN_ADDRESS_DENIED`) and one JSON field (`origin`) are new. `edit --url` of a saved entry now stops with `WRONG_KIND` where it used to change the entry's provider. A route's proxy refuses a destination that is this computer (SOCKS reply "not allowed"). Update with `komando update`; [the install page](docs/features/install.md#update-to-v0300) says what changed.
+
 ### Added
 
 - **`komando site web` saves a web page by name, with the route that reaches it.** `site web add`, `edit`, `list`, `show`, `remove`, `rename` and `test` keep a page's address and `--via` route, groups, tags and notes like any other entry, so `komando list` shows it, a server or VPN that a site goes through cannot be removed while the site names it, and `site web test` checks that the route is up and the host answers on its port without sending a request to the page. The address holds no user name or password (`SITE_URL_INVALID`), and the JSON of `list`, `show` and `add` gains `origin`: the scheme, host and port, in one spelling. [Web sites](docs/features/sites.md).
@@ -6152,7 +6162,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/sgnd/komando/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/sgnd/komando/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/sgnd/komando/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/sgnd/komando/compare/v0.26.2...v0.27.0
