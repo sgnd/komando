@@ -41,7 +41,8 @@ import (
 const benchLive = 20
 
 // benchLiveName is the name of the k-th live host: the servers of an inventory
-// are the entries i with i%8 < 4, and the first benchLive of them are live.
+// are the entries i with i%8 < 4, and the first benchLive of them are live (the
+// group "live").
 func benchLiveName(k int) string { return fmt.Sprintf("h%05d", (k/4)*8+k%4) }
 
 // benchSizes are the numbers of entries (servers, conns and VPNs together).
@@ -130,6 +131,7 @@ func benchTemplate(b *testing.B, n int) string {
 					User: "deploy", Identity: key, Groups: g, Tags: tags, Protected: i%20 == 0}
 				if k := i/8*4 + i%8; k < benchLive {
 					h.Address, h.Port = "127.0.0.1", port
+					h.Groups = append(h.Groups, "live") // `test @live`
 				}
 				s.Hosts[name] = h
 			case 4, 5:
@@ -218,10 +220,6 @@ type benchOp struct {
 
 // benchOps are the calls an app or a script makes most.
 func benchOps() []benchOp {
-	var live []string
-	for i := range benchLive {
-		live = append(live, benchLiveName(i))
-	}
 	return []benchOp{
 		{"version", []string{"version"}, false},
 		{"list", []string{"list", "-o", "json"}, false},
@@ -232,7 +230,7 @@ func benchOps() []benchOp {
 		{"show-conn", []string{"database", "postgres", "show", "c00004", "-o", "json"}, false},
 		{"status", []string{"status", "-o", "json"}, false},
 		{"status-changed", []string{"status", "--changed", "-o", "json"}, false},
-		{"test20", append([]string{"test", "-o", "json"}, live...), false},
+		{"test20", []string{"test", "@live", "-o", "json"}, false},
 	}
 }
 
@@ -251,8 +249,16 @@ func BenchmarkInventory(b *testing.B) {
 					if strings.HasPrefix(op.name, "test") {
 						benchPointLive(b)
 					}
-					if out, code := benchRun(home, op.args...); code > 1 && !strings.HasPrefix(op.name, "test") {
+					out, code := benchRun(home, op.args...)
+					if code > 1 && !strings.HasPrefix(op.name, "test") {
 						b.Fatalf("%v: exit %d: %.300s", op.args, code, out)
+					}
+					if strings.HasPrefix(op.name, "test") { // the targets must be reached, not refused
+						i := strings.Index(out, `"summary"`)
+						if i < 0 || !strings.Contains(out[i:], fmt.Sprintf(`"total":%d`, benchLive)) {
+							b.Fatalf("%v: exit %d: %.400s", op.args, code, out)
+						}
+						b.Logf("%s: %.120s", op.name, out[i:])
 					}
 					steps, scans, loads := sealdb.Steps(), sealdb.PolicyScans(), store.Loads()
 					b.ResetTimer()
