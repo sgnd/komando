@@ -334,11 +334,12 @@ func RestartUnguarded(ctx context.Context, v *store.Vpn) bool {
 	if err != nil {
 		return false
 	}
+	unguarded := func(x *store.VpnSession) bool { return x.Guard < GuardVersion }
 	s := st.Sessions[v.Name]
-	if s == nil || s.Guard >= GuardVersion || !SessionAlive(s) {
+	if s == nil || !unguarded(s) || !SessionAlive(s) {
 		return false
 	}
-	stopIfStale(writeFor(ctx), v.Name, s, func(x *store.VpnSession) bool { return x.Guard < GuardVersion })
+	stopIfStale(writeFor(ctx), v.Name, s, unguarded)
 	st, err = store.Load()
 	return err == nil && st.Sessions[v.Name] == nil
 }
