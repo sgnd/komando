@@ -110,7 +110,7 @@ func connPlaceChanges(old, now *store.Conn) []string {
 	if !now.AskLogin() {
 		return nil
 	}
-	// the places as connPlace shows them: no login name, no setting values
+	// the places as connPlace shows them: no setting values but the ones that say where and how
 	place, before := connPlace(now), secretPlace{}
 	if old != nil {
 		before = connPlace(old)
@@ -125,7 +125,10 @@ func connPlaceChanges(old, now *store.Conn) []string {
 	case before.dest != place.dest:
 		return []string{fmt.Sprintf("conn %s would send its typed password to %s instead of %s", now.Name, place.text(), before.text())}
 	case connURLUser(old) != connURLUser(now):
-		return []string{fmt.Sprintf("conn %s would ask for the password of another user of %s", now.Name, place.text())}
+		// which account the typed password is for is what this stop is about, and a login name
+		// is not a secret here: it is the account the person types the password of (the URL's
+		// password is never in it, and the places and settings stay as connPlace shows them)
+		return []string{fmt.Sprintf("conn %s would ask for the password of user %q instead of %q at %s", now.Name, connURLUser(now), connURLUser(old), place.text())}
 	}
 	return nil
 }
