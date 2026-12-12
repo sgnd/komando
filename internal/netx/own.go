@@ -164,11 +164,9 @@ func dialShare(ctx context.Context, dial Dialer, network, a string, left int) (n
 // words. The error catalog takes the message of the first literal code in the
 // source, so the case that the proxy mostly gives comes first.
 func ownDenied(r *Refusal) error {
-	if r.Why == WhyUnresolved && r.Err != nil {
-		var dns *net.DNSError
-		if errors.As(r.Err, &dns) {
-			return fmt.Errorf("cannot resolve %s: %w", r.Host, r.Err) // a name that is not there is not a refusal
-		}
+	var dns *net.DNSError
+	if r.Why == WhyUnresolved && errors.As(r.Err, &dns) {
+		return fmt.Errorf("cannot resolve %s: %w", r.Host, r.Err) // a name that is not there is not a refusal
 	}
 	// exit 5: S-8.2 gives _DENIED exit 5, and exit 6 is a stop a person's yes clears; no yes clears this one
 	const hint = "reach a service on this computer directly, not through a VPN's proxy; `komando vpn --help` lists the kinds of VPN"

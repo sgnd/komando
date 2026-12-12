@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -512,5 +513,66 @@ func TestProxyOnThisComputerRefusesItsOwnName(t *testing.T) {
 	full := GuardOwnAddresses(&store.Vpn{Kind: "system"}, r.dial, r.lookup)
 	if err := r.ask(full, "macstudio:80"); err != nil || r.dialed[len(r.dialed)-1] != "203.0.113.50:80" {
 		t.Errorf("a name looked up is judged by its answer: %v %v", err, r.dialed)
+	}
+}
+
+// The words of a refusal name the destination, and the program's own lookup
+// answers for an address without asking anyone.
+func TestRefusalWordsAndSystemLookup(t *testing.T) {
+	msg := (&Refusal{Why: WhyHere, Host: "evil.example"}).Error()
+	if !strings.Contains(msg, "not allowed") || !strings.Contains(msg, "evil.example") {
+		t.Errorf("%q", msg)
+	}
+	got, err := SystemLookup(context.Background(), "127.0.0.1")
+	if err != nil || len(got) != 1 || !got[0].Equal(net.ParseIP("127.0.0.1")) {
+		t.Errorf("%v %v", got, err)
+	}
+	// an unresolved refusal with no lookup error behind it is a refusal, not a lookup failure
+	if err := ownDenied(&Refusal{Why: WhyUnresolved, Host: "x.example"}); err == nil || strings.Contains(err.Error(), "cannot resolve") {
+		t.Errorf("%v", err)
+	}
+}
+
+// Whether the address of a socks or proxy VPN is on this computer: an address is
+// judged as written and never looked up; a name by what it resolves to, once;
+// a name nobody answers is no proxy on this computer.
+func TestProxyIsHereByWhatItResolvesTo(t *testing.T) {
+	fakeHere(t)
+	r := newRig()
+	r.answers["203.0.113.9"] = [][]net.IP{ips("127.0.0.1")} // never asked: an address is not looked up
+	r.answers["proxy.corp.example"] = [][]net.IP{ips("203.0.113.7")}
+	r.answers["mine.corp.example"] = [][]net.IP{ips("203.0.113.7", "192.168.1.50")}
+	r.answers["third.corp.example"] = [][]net.IP{ips("127.0.0.1")}
+	saved := SystemLookup
+	SystemLookup = r.lookup
+	t.Cleanup(func() { SystemLookup = saved })
+	for addr, want := range map[string]bool{
+		"127.0.0.1:1080":                 true,
+		"203.0.113.9:1080":               false,
+		"socks5://203.0.113.9:1080":      false,
+		"proxy.corp.example:1080":        false,
+		"mine.corp.example:1080":         true,
+		"http://third.corp.example:3128": true,
+		"nobody.corp.example:1080":       false,
+	} {
+		if got := proxyIsHere(&store.Vpn{Kind: "socks", Address: addr}); got != want {
+			t.Errorf("proxyIsHere(%q) = %v, want %v", addr, got, want)
+		}
+	}
+	if r.lookups["203.0.113.9"] != 0 {
+		t.Error("an address was looked up")
+	}
+}
+
+// A store that cannot be read stops nothing.
+func TestRestartUnguardedWithAnUnreadableStore(t *testing.T) {
+	f := t.TempDir() + "/not-a-folder"
+	if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("KOMANDO_HOME", f)
+	t.Setenv("KOMANDO_KEYCHAIN", "off")
+	if RestartUnguarded(context.Background(), &store.Vpn{Name: "tn", Kind: "tailscale"}) {
+		t.Error("stopped a session with no store")
 	}
 }
