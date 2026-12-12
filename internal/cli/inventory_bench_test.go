@@ -40,6 +40,10 @@ import (
 // (the targets of `test`).
 const benchLive = 20
 
+// benchLiveName is the name of the k-th live host: the servers of an inventory
+// are the entries i with i%8 < 4, and the first benchLive of them are live.
+func benchLiveName(k int) string { return fmt.Sprintf("h%05d", (k/4)*8+k%4) }
+
 // benchSizes are the numbers of entries (servers, conns and VPNs together).
 var benchSizes = []int{200, 2000, 10000}
 
@@ -124,7 +128,7 @@ func benchTemplate(b *testing.B, n int) string {
 				name := fmt.Sprintf("h%05d", i)
 				h := &store.Host{Name: name, Address: fmt.Sprintf("10.%d.%d.%d", i>>16&255, i>>8&255, i&255), Port: 22,
 					User: "deploy", Identity: key, Groups: g, Tags: tags, Protected: i%20 == 0}
-				if i/4 < benchLive {
+				if k := i/8*4 + i%8; k < benchLive {
 					h.Address, h.Port = "127.0.0.1", port
 				}
 				s.Hosts[name] = h
@@ -161,7 +165,7 @@ func benchPointLive(b *testing.B) {
 	port, key := benchSSH(b)
 	err := store.Update(store.Save(), func(s *store.State) error {
 		for i := range benchLive {
-			h := s.Hosts[fmt.Sprintf("h%05d", i*4)]
+			h := s.Hosts[benchLiveName(i)]
 			h.Port, h.Identity = port, key
 		}
 		return nil
@@ -216,7 +220,7 @@ type benchOp struct {
 func benchOps() []benchOp {
 	var live []string
 	for i := range benchLive {
-		live = append(live, fmt.Sprintf("h%05d", i*4))
+		live = append(live, benchLiveName(i))
 	}
 	return []benchOp{
 		{"version", []string{"version"}, false},
