@@ -275,12 +275,15 @@ func (p *Printer) ScrubText(s string) string { return p.scrubText(s) }
 
 // scrubText is s as an error, a warning or a stop may show it.
 func (p *Printer) scrubText(s string) string {
+	// the typed URLs first: a pair word's pieces (a login name read as a
+	// password after --from=) would cut them before they are found whole
+	s = p.ShowTyped(s)
 	for _, w := range p.errHide {
 		if w != "" {
 			s = strings.ReplaceAll(s, w, Hidden)
 		}
 	}
-	return ScrubPairs(p.ShowTyped(s))
+	return ScrubPairs(s)
 }
 
 // scrubErr is e with scrubText applied to every text of it.
