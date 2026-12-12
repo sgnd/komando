@@ -41,10 +41,14 @@ func BenchmarkInventoryProcess(b *testing.B) {
 			tmpl := benchTemplate(b, n)
 			for _, op := range ops {
 				b.Run(op.name, func(b *testing.B) {
-					home := benchCopy(b, tmpl)
+					// the home of a throwaway user: .komando in its HOME, which is
+					// where komando looks without KOMANDO_HOME (a redirected home is
+					// refused for what it is: NEEDS_PERSON)
+					user := b.TempDir()
+					benchCopyTo(b, tmpl, filepath.Join(user, ".komando"))
 					run := func() (inside time.Duration) {
 						cmd := exec.Command(bin, op.args...)
-						cmd.Env = []string{"KOMANDO_HOME=" + home, "KOMANDO_KEYCHAIN=off", "HOME=" + home, "PATH=" + os.Getenv("PATH")}
+						cmd.Env = []string{"KOMANDO_KEYCHAIN=off", "HOME=" + user, "PATH=" + os.Getenv("PATH")}
 						var o bytes.Buffer
 						cmd.Stdout = &o
 						if err := cmd.Run(); err != nil {

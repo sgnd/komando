@@ -181,7 +181,11 @@ func benchPointLive(b *testing.B) {
 // benchCopy gives a benchmark its own copy of the template, so one that
 // writes (test) never changes what the next one reads.
 func benchCopy(b *testing.B, from string) string {
-	to := filepath.Join(b.TempDir(), "home")
+	return benchCopyTo(b, from, filepath.Join(b.TempDir(), "home"))
+}
+
+// benchCopyTo is benchCopy into the folder to.
+func benchCopyTo(b *testing.B, from, to string) string {
 	err := filepath.WalkDir(from, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
