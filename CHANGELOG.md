@@ -7,9 +7,6 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
-### Fixed
-
-- **The proxy komando serves for a route checks where a connection goes before it makes it.** For a `system` VPN, a Tailscale VPN and a SOCKS or HTTP proxy VPN on this computer, a tunnel started with `-D` and the proxy of a VPN session refuse a destination that is an address of this computer (as written, or as a name resolves, by the ssh-gate's own check) with the new error `OWN_ADDRESS_DENIED`; a forward (`-L`) over them is checked too. A Tailscale session that an older komando started is stopped and started again when a tunnel asks for it. The page [VPNs](docs/features/vpn.md) lists which routes are checked.
 ### Added
 
 - **`komando site web` saves a web page by name, with the route that reaches it.** `site web add`, `edit`, `list`, `show`, `remove`, `rename` and `test` keep a page's address and `--via` route, groups, tags and notes like any other entry, so `komando list` shows it, a server or VPN that a site goes through cannot be removed while the site names it, and `site web test` checks that the route is up and the host answers on its port without sending a request to the page. The address holds no user name or password (`SITE_URL_INVALID`), and the JSON of `list`, `show` and `add` gains `origin`: the scheme, host and port, in one spelling. [Web sites](docs/features/sites.md).
@@ -17,6 +14,10 @@ its highlights; the sections below them give the details. Versions follow
 ### Changed
 
 - **`edit --url` of a saved database, cache, queue, storage, cluster, registry or site keeps its provider.** A URL of another provider or type stops with `WRONG_KIND` and a hint, as the help of `--url` already said, instead of turning the entry into another kind.
+
+### Fixed
+
+- **The proxy komando serves for a route checks where a connection goes before it makes it.** For a `system` VPN, a Tailscale VPN and a SOCKS or HTTP proxy VPN on this computer, a tunnel started with `-D` and the proxy of a VPN session refuse a destination that is an address of this computer (as written, or as a name resolves, by the ssh-gate's own check) with the new error `OWN_ADDRESS_DENIED`; a forward (`-L`) over them is checked too. A Tailscale session that an older komando started is stopped and started again when a tunnel asks for it. The page [VPNs](docs/features/vpn.md) lists which routes are checked.
 
 ### Security
 
