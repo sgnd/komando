@@ -27,8 +27,17 @@ var connManyFlags = []string{"protected", "unset", "add-group", "rm-group", "add
 func runConnEditMany(cmd *cobra.Command, args []string, f *connFlags) error {
 	cl := callOf(cmd)
 	fl := cmd.Flags()
+	typ, prov, leaf := runningEditLeaf(cl)
+	one := "NAME"
+	if !isSelector(args[0]) {
+		one = args[0]
+	}
+	example := connEntryCmd(one, "edit")
+	if leaf {
+		example = "komando " + typ + " " + prov + " edit " + one
+	}
 	manyOnly := out.Errf(out.ExitUsage, "USAGE",
-		"edit the entries one at a time for this, for example "+connEntryCmd(args[0], "edit")+"; several at once take --protected, --notes, --label, --add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected",
+		"edit the entries one at a time for this, for example "+example+"; several at once take --protected, --notes, --label, --add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected",
 		"where and how komando reaches an entry is edited one entry at a time")
 	for _, n := range changedFlags(cmd) {
 		if !slices.Contains(connManyFlags, n) {
@@ -52,10 +61,19 @@ func runConnEditMany(cmd *cobra.Command, args []string, f *connFlags) error {
 		if err != nil {
 			return err
 		}
+		if leaf { // again inside the lock: a selector may pick more by now
+			for _, cn := range conns {
+				if err := connIsOf(cn, typ, prov, "edit"); err != nil {
+					return err
+				}
+			}
+		}
 		befores := map[string][]byte{}
+		olds := map[string]store.Conn{}
 		var off []string
 		for _, cn := range conns {
 			befores[cn.Name], _ = json.Marshal(cn)
+			olds[cn.Name] = *cn
 			was := cn.Protected
 			if err := applyConnMarks(cn, f, fl); err != nil {
 				return editErr(err, cn.Name, false)
@@ -78,12 +96,8 @@ func runConnEditMany(cmd *cobra.Command, args []string, f *connFlags) error {
 			}
 		}
 		for _, cn := range conns { // after every entry changed: a twin in this edit no longer counts
-			if !cn.Protected && clears {
-				if twins := protectedTwinConns(s, cn); len(twins) > 0 {
-					edit := strings.TrimSuffix(entryVerbCmd(s, "conn", cn.Name, "edit"), " "+cn.Name)
-					res.Warnings = append(res.Warnings, stillProtectedWarning(cn.Kind+" resource", cn.Name, twins, edit))
-				}
-			}
+			old := olds[cn.Name]
+			res.Warnings = append(res.Warnings, connTwinMark(s, &old, cn, clears)...)
 			if after, _ := json.Marshal(cn); string(after) != string(befores[cn.Name]) {
 				cn.UpdatedAt = time.Now().UTC()
 				res.Changed = append(res.Changed, cn.Name)
@@ -106,6 +120,16 @@ func runConnEditMany(cmd *cobra.Command, args []string, f *connFlags) error {
 	res.Changed, res.Unchanged = orEmpty(res.Changed), orEmpty(res.Unchanged)
 	cl.out.Print(runningLeaf(cl), res, nil)
 	return nil
+}
+
+// runningEditLeaf is the type and provider of the edit leaf this call
+// runs (database postgres edit), and false when it runs no such leaf.
+func runningEditLeaf(cl *call) (typ, provider string, ok bool) {
+	parts := strings.Split(runningLeaf(cl), ".")
+	if len(parts) != 3 || parts[2] != "edit" {
+		return "", "", false
+	}
+	return parts[0], parts[1], true
 }
 
 // applyConnMarks applies the flags of connManyFlags to cn.

@@ -13,7 +13,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Fixed
 
-- **Protection can be turned off on entries that share one server.** `edit NAME --protected=false` and `--unset protected` answered "nothing to change" when another entry of the same server or resource was protected: the edit copied that entry's mark back, every entry did the same, and none could be unprotected. The edit now takes the entry's own mark off, with the same yes as before. The entry stays protected while another entry there keeps its mark, and the edit says which ones and names the one edit that clears them all. An edit that leaves protection alone no longer copies a twin's mark onto the entry either; an edit that moves an entry to a protected server or resource still does, as `add` does. Servers (`host ssh edit`) follow the same rule.
+- **Protection can be turned off on entries that share one server.** `edit NAME --protected=false` and `--unset protected` answered "nothing to change" when another entry of the same server or resource was protected: the edit copied that entry's mark back, every entry did the same, and none could be unprotected. The edit now takes the entry's own mark off, with the same yes as before. The entry stays protected while another entry there keeps its mark (a second name for the same address, or a server and an `sftp://` entry to it), and the edit names exactly the entries the guard counts and the edits that clear them all. An edit that leaves protection alone no longer copies a twin's mark onto the entry either; an edit that moves an entry to a protected server or resource still does, as `add` does. Servers (`host ssh edit`) follow the same rule.
 
 ## [0.29.0] - 2026-12-09
 

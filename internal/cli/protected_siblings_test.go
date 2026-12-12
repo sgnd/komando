@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/store"
 )
 
 // addProtectedPostgres adds n postgres entries on one server, each with
@@ -183,5 +185,133 @@ func TestHostEditUnprotectsEntryOfSharedServer(t *testing.T) {
 	closeStoreAtEnd(t)
 	if st.Hosts["a1"].Protected || st.Hosts["a2"].Protected || protectedHost(st, st.Hosts["a1"]) {
 		t.Error("both edits ran, a server is still protected")
+	}
+}
+
+// The warning names exactly what the guard counts: a twin written another
+// way (localhost for 127.0.0.1) and a server behind a protected sftp conn,
+// with an edit per kind; running what it names leaves nothing protected.
+func TestStillProtectedNamesWhatTheGuardCounts(t *testing.T) {
+	t.Run("same server by IP", func(t *testing.T) {
+		invHome(t)
+		noAgent(t)
+		mustRun(t, "database", "postgres", "add", "db", "postgres://app@127.0.0.1:5432/app", "--protected")
+		mustRun(t, "database", "postgres", "add", "db2", "postgres://app@localhost:5432/other", "--protected")
+		w := fmt.Sprint(mustRun(t, "database", "postgres", "edit", "db2", "--protected=false", "--yes")["warnings"])
+		if !strings.Contains(w, "db2 is still protected through db") || !strings.Contains(w, "`komando database postgres edit db2 db --protected=false`") {
+			t.Fatalf("warnings %s", w)
+		}
+		mustRun(t, "database", "postgres", "edit", "db2", "db", "--protected=false", "--yes")
+		st, err := loadState()
+		if err != nil {
+			t.Fatal(err)
+		}
+		closeStoreAtEnd(t)
+		if protectedConn(st, st.Conns["db"]) || protectedConn(st, st.Conns["db2"]) {
+			t.Error("the named edit left an entry protected")
+		}
+	})
+	t.Run("server and sftp conn", func(t *testing.T) {
+		invHome(t)
+		noAgent(t)
+		mustRun(t, "host", "ssh", "add", "a1", "u@10.0.0.9", "--protected")
+		mustRun(t, "storage", "sftp", "add", "files", "sftp://u@10.0.0.9/srv", "--protected")
+		w := fmt.Sprint(mustRun(t, "host", "ssh", "edit", "a1", "--protected=false", "--yes")["warnings"])
+		if !strings.Contains(w, "a1 is still protected through files") ||
+			!strings.Contains(w, "`komando host ssh edit a1 --protected=false` and `komando storage sftp edit files --protected=false`") {
+			t.Fatalf("server: warnings %s", w)
+		}
+		mustRun(t, "host", "ssh", "edit", "a1", "--protected", "--yes")
+		w = fmt.Sprint(mustRun(t, "storage", "sftp", "edit", "files", "--protected=false", "--yes")["warnings"])
+		if !strings.Contains(w, "files is still protected through a1") ||
+			!strings.Contains(w, "`komando storage sftp edit files --protected=false` and `komando host ssh edit a1 --protected=false`") {
+			t.Fatalf("sftp conn: warnings %s", w)
+		}
+		mustRun(t, "host", "ssh", "edit", "a1", "--protected=false", "--yes")
+		st, err := loadState()
+		if err != nil {
+			t.Fatal(err)
+		}
+		closeStoreAtEnd(t)
+		if protectedHost(st, st.Hosts["a1"]) || protectedConn(st, st.Conns["files"]) {
+			t.Error("both edits ran, something is still protected")
+		}
+	})
+}
+
+// An edit that moves an entry onto a protected server or resource gives it
+// the mark, as add does for a new name.
+func TestEditMovingOntoProtectedTakesTheMark(t *testing.T) {
+	invHome(t)
+	noAgent(t)
+	mustRun(t, "database", "postgres", "add", "pg1", "postgres://app@10.0.0.7:5432/app", "--protected")
+	mustRun(t, "database", "postgres", "add", "pgx", "postgres://app@10.0.0.8:5432/app")
+	d := mustRun(t, "database", "postgres", "edit", "pgx", "--url", "postgres://app@10.0.0.7:5432/x")
+	if d["protected"] != true || !strings.Contains(fmt.Sprint(d["warnings"]), "as protected pg1") {
+		t.Errorf("conn moved onto pg1's server: %v", d)
+	}
+	mustRun(t, "host", "ssh", "add", "a1", "u@10.0.0.7", "--protected")
+	mustRun(t, "host", "ssh", "add", "a3", "u@10.0.0.8")
+	d = mustRun(t, "host", "ssh", "edit", "a3", "--address", "10.0.0.7")
+	if d["protected"] != true || !strings.Contains(fmt.Sprint(d["warnings"]), "as protected a1") {
+		t.Errorf("server moved onto a1's address: %v", d)
+	}
+}
+
+// An edit of several entries by selector: a group clears them all; a
+// script without --yes, an unknown name, an entry of another kind or a
+// failure on one entry changes none of them.
+func TestEditSeveralConnsAllOrNothing(t *testing.T) {
+	invHome(t)
+	noAgent(t)
+	names := addProtectedPostgres(t, 3)
+	mustRun(t, append(append([]string{"database", "postgres", "edit"}, names...), "--add-group", "shared", "--yes")...)
+	unchanged := func(why string) {
+		t.Helper()
+		for name, p := range ownMarks(t, names...) {
+			if !p {
+				t.Errorf("%s: %s lost its mark", why, name)
+			}
+		}
+	}
+	if e := wantCode(t, "PROTECTED_TARGET", "database", "postgres", "edit", "@shared", "--protected=false"); e.Exit != 6 {
+		t.Errorf("script without --yes: exit %d", e.Exit)
+	}
+	unchanged("script without --yes")
+	wantCode(t, "TARGET_NOT_FOUND", "database", "postgres", "edit", "pg1", "nope", "--protected=false", "--yes")
+	unchanged("unknown name")
+	err := store.Update(tcl.storeWrite(), func(s *store.State) error {
+		s.Conns["pg2"].Via = "gone" // a step that is no longer in the list: checkConn refuses it
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, e := invRun(t, "database", "postgres", "edit", "pg1", "pg2", "--protected=false", "--yes"); e == nil || !strings.HasPrefix(e.Message, "pg2: ") {
+		t.Errorf("failure on pg2: %+v", e)
+	}
+	unchanged("failure on the second entry")
+	err = store.Update(tcl.storeWrite(), func(s *store.State) error {
+		s.Conns["pg2"].Via = ""
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, "cache", "redis", "add", "r1", "redis://127.0.0.1:6379/0", "--group", "shared")
+	wantCode(t, "WRONG_KIND", "database", "postgres", "edit", "@shared", "--protected=false", "--yes")
+	unchanged("selector with a cache")
+	if e := wantCode(t, "USAGE", "database", "postgres", "edit", "@shared", "--via", "web1"); !strings.Contains(e.Hint, "komando database postgres edit NAME") {
+		t.Errorf("usage hint %q does not name the command", e.Hint)
+	}
+	mustRun(t, "cache", "redis", "edit", "r1", "--rm-group", "shared")
+	d := mustRun(t, "database", "postgres", "edit", "@shared", "--protected=false", "--yes")
+	if fmt.Sprint(d["changed"]) != fmt.Sprint(names) {
+		t.Errorf("@shared changed %v, want %v", d["changed"], names)
+	}
+	for name, p := range ownMarks(t, names...) {
+		if p {
+			t.Errorf("@shared left %s protected", name)
+		}
 	}
 }
