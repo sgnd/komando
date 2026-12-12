@@ -24,7 +24,7 @@ This page is made from the code (`komando schema` lists the same under
 | `BUCKET_NOT_FOUND` | 3 | container does not exist | check the container name in the conn URL (`komando storage azblob show NAME`) |
 | `BUILTIN_RULE` | 2 | … is a built-in rule and cannot be removed | a built-in rule cannot be removed; switch it off with `komando policy edit RULE --off` |
 | `CACHE_AUTH` | 4 | memcached refused the login: … | check the user in the URL and the password reference (`komando cache memcached show NAME`) |
-| `CACHE_CONNECT` | 4 | cannot connect to …: … | the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando cache PROVIDER edit NAME --via HOST --url ...`) |
+| `CACHE_CONNECT` | 4 | cannot connect to …: … | the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando cache PROVIDER edit TARGET --via HOST --url ...`) |
 | `CACHE_ERROR` | 5 | this memcached cannot list keys: … | start memcached with the LRU crawler on (the default since 1.5); `komando cache memcached raw NAME -- get KEY` works without it |
 | `CACHE_KEY_NOT_FOUND` | 3 | no cache key named … | list keys with `komando cache redis key list NAME --pattern 'pattern*'` |
 | `CANCELLED` | 1 | interrupted | it stopped before the end (Ctrl-C or a signal); check what it left, then run it again |
@@ -236,7 +236,7 @@ This page is made from the code (`komando schema` lists the same under
 | `SOURCE_BUILD` | 8 | this komando was built from source (version …), so update does not replace it | build it again (git pull, then make build), or install a release with the install line: https://github.com/sgnd/komando#install |
 | `SOURCE_EMPTY` | 3 | … has no files to sync, so --delete would remove everything in …; nothing was deleted | check the source path |
 | `SQL_HIDDEN_CODE` | 2 | -- is followed by a non-ASCII byte | put a space after -- to start a comment: whether this one starts a comment depends on the server's character set |
-| `SQL_SAFE_SETTINGS_REQUIRED` | 6 | this user's queries are read as …, not ClickHouse SQL | komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando database clickhouse edit NAME --url URL`) |
+| `SQL_SAFE_SETTINGS_REQUIRED` | 6 | this user's queries are read as …, not ClickHouse SQL | komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando database clickhouse edit TARGET --url URL`) |
 | `SQL_STRING_RULES` | 2 | changing … is not allowed in komando database query | leave this setting alone: komando checks SQL with the server's default string rules |
 | `SQL_TX_CHECK_REQUIRED` | 6 | statement … (…) ended komando's transaction, so komando stopped (…) | leave transactions to komando, and tell the user: what ran before this point may have been committed; look at the data with `komando database KIND query NAME -- SELECT ...` |
 | `SQL_TX_CONTROL` | 2 | … is not allowed in komando database query | leave transactions to komando: without --write it runs a read-only transaction, with --write one transaction that --dry-run rolls back |

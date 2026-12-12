@@ -118,6 +118,7 @@ komando test kind:database                   # reachable? does the password work
 komando database postgres show prod-db      # its settings (passwords stay references)
 komando database postgres edit prod-db --add-tag critical
 komando database postgres edit prod-db --protected # every change then needs a person's yes
+komando database postgres edit prod-db prod-db-ro --protected=false # every entry of one server at once, one yes
 komando database postgres rename prod-db shop-db # every reference follows
 komando database postgres remove staging-db # komando forgets it; the database is untouched
 ```

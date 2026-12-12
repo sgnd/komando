@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/spf13/pflag"
+
 	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sshx"
@@ -301,6 +303,102 @@ func (r connResult) MarshalJSON() ([]byte, error) {
 // one under another name. The entry is protected too.
 func sameTwinWarning(kind, name, twin string) string {
 	return fmt.Sprintf("%s is the same %s as protected %s, so it is protected too (changes need --yes)", name, kind, twin)
+}
+
+// stillProtectedWarning is the warning when an edit took name's own
+// protected mark off while other entries keep theirs: the guard still
+// treats name as protected through them (protectedConn, protectedHost
+// list them: connProtectors, hostProtectors). kind is what they share (a
+// server, a postgres resource); cmds are the edits that take the mark off
+// all of them.
+func stillProtectedWarning(kind, name string, through, cmds []string) string {
+	return fmt.Sprintf("%s is still protected through %s, the same %s; to turn protection off for all of them: `%s`",
+		name, strings.Join(through, ", "), kind, strings.Join(cmds, "` and `"))
+}
+
+// unprotectCmds are the edits that take the protected mark off every
+// entry named: one per command path, in the order the entries come
+// (servers first), so entries of one kind share one edit.
+func unprotectCmds(s *store.State, hosts, conns []string) []string {
+	var paths []string
+	names := map[string][]string{}
+	add := func(path, name string) {
+		if _, ok := names[path]; !ok {
+			paths = append(paths, path)
+		}
+		names[path] = append(names[path], name)
+	}
+	for _, n := range hosts {
+		p := "komando host ssh edit"
+		if h := s.Hosts[n]; h != nil {
+			p = "komando host " + hostProvider(h) + " edit"
+		}
+		add(p, n)
+	}
+	for _, n := range conns {
+		add(strings.TrimSuffix(entryVerbCmd(s, "conn", n, "edit"), " "+n), n)
+	}
+	cmds := make([]string, len(paths))
+	for i, p := range paths {
+		cmds[i] = p + " " + strings.Join(names[p], " ") + " --protected=false"
+	}
+	return cmds
+}
+
+// connTwinMark applies the twin rule after an edit of cn (old is cn
+// before it). An edit that moves cn onto a protected resource gives it the
+// resource's mark, as add does for a new name. An edit that takes cn's own
+// mark off (clears) keeps it off, and the warning names what the guard
+// still counts. Any other edit leaves the mark as it is.
+func connTwinMark(s *store.State, old, cn *store.Conn, clears bool) []string {
+	if cn.Protected {
+		return nil
+	}
+	if inventory.ConnAddrKey(old) != inventory.ConnAddrKey(cn) {
+		if twin := protectedTwinConn(s, cn); twin != "" {
+			cn.Protected = true
+			return []string{sameTwinWarning(cn.Kind+" resource", cn.Name, twin)}
+		}
+		return nil
+	}
+	if !clears {
+		return nil
+	}
+	if conns, hosts := connProtectors(s, cn, false); len(conns)+len(hosts) > 0 {
+		cmds := append(unprotectCmds(s, nil, append([]string{cn.Name}, conns...)), unprotectCmds(s, hosts, nil)...)
+		return []string{stillProtectedWarning(cn.Kind+" resource", cn.Name, append(conns, hosts...), cmds)}
+	}
+	return nil
+}
+
+// hostTwinMark is connTwinMark for a server: an edit that moves h to the
+// address and port of a protected server gives it that server's mark; an
+// edit that takes h's own mark off keeps it off and names what the guard
+// still counts.
+func hostTwinMark(s *store.State, old, h *store.Host, clears bool) []string {
+	if h.Protected {
+		return nil
+	}
+	if !sameAddress(old.Address, h.Address) || old.EffectivePort() != h.EffectivePort() {
+		if twin := protectedTwinHost(s, h); twin != "" {
+			h.Protected = true
+			return []string{sameTwinWarning("server", h.Name, twin)}
+		}
+		return nil
+	}
+	if !clears {
+		return nil
+	}
+	if hosts, conns := hostProtectors(s, h, false); len(hosts)+len(conns) > 0 {
+		return []string{stillProtectedWarning("server", h.Name, append(hosts, conns...), unprotectCmds(s, append([]string{h.Name}, hosts...), conns))}
+	}
+	return nil
+}
+
+// clearsProtection reports whether an edit's flags take the protected mark
+// off: --protected=false or --unset protected.
+func clearsProtection(fl *pflag.FlagSet, protected bool, unset []string) bool {
+	return (fl.Changed("protected") && !protected) || slices.Contains(unset, "protected")
 }
 
 // loginClouds are the subcommands of `komando login`: a server with one of

@@ -663,8 +663,13 @@ func inventoryHandlers(typ string, providers ...string) {
 			return runBody(cl, ctx, connAddCmdFor(familyOfType(typ)), in, nil)
 		}
 		leafBodies[key("edit")] = connEditCmd
+		details["komando "+typ+" "+p+" edit"] = connEditLong(typ)
 		handlers[key("edit")] = func(cl *call, ctx context.Context, in leafInput) error {
-			if err := withEntry(cl, in.Args[0], typ, p, "edit"); err != nil {
+			check := func() error { return withTargets(cl, in.Args, typ, p, "edit") }
+			if len(in.Args) == 1 && !isSelector(in.Args[0]) {
+				check = func() error { return withEntry(cl, in.Args[0], typ, p, "edit") }
+			}
+			if err := check(); err != nil {
 				return err
 			}
 			if in.Changed("url") { // the provider may not change: a page does not become a database, nor the other way round

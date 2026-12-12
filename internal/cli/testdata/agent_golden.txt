@@ -65,25 +65,25 @@ Hint: for example: komando cache memcached add app memcached://cache.internal:11
 ### komando -o json cache memcached edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"cache.memcached.edit","error":{"code":"USAGE","message":"cache memcached edit takes NAME","hint":"for example: komando cache memcached edit app --add-tag critical (more in `komando cache memcached edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cache.memcached.edit","error":{"code":"USAGE","message":"cache memcached edit takes TARGET...","hint":"for example: komando cache memcached edit app --add-tag critical (more in `komando cache memcached edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text cache memcached edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: cache memcached edit takes NAME
+Error: cache memcached edit takes TARGET...
 Hint: for example: komando cache memcached edit app --add-tag critical (more in `komando cache memcached edit --help`)
 (code USAGE, exit 2)
 ### komando -o json cache memcached edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"cache.memcached.edit","error":{"code":"USAGE","message":"cache memcached edit takes NAME","hint":"for example: komando cache memcached edit app --add-tag critical (more in `komando cache memcached edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cache.memcached.edit","error":{"code":"USAGE","message":"cache memcached edit takes TARGET...","hint":"for example: komando cache memcached edit app --add-tag critical (more in `komando cache memcached edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text cache memcached edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: cache memcached edit takes NAME
+Error: cache memcached edit takes TARGET...
 Hint: for example: komando cache memcached edit app --add-tag critical (more in `komando cache memcached edit --help`)
 (code USAGE, exit 2)
 ### komando -o json cache memcached raw (agent json)
@@ -281,25 +281,25 @@ Hint: for example: komando cache redis add prod-redis redis://default@10.0.0.7:6
 ### komando -o json cache redis edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"cache.redis.edit","error":{"code":"USAGE","message":"cache redis edit takes NAME","hint":"for example: komando cache redis edit prod-redis --add-tag critical (more in `komando cache redis edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cache.redis.edit","error":{"code":"USAGE","message":"cache redis edit takes TARGET...","hint":"for example: komando cache redis edit prod-redis --add-tag critical (more in `komando cache redis edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text cache redis edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: cache redis edit takes NAME
+Error: cache redis edit takes TARGET...
 Hint: for example: komando cache redis edit prod-redis --add-tag critical (more in `komando cache redis edit --help`)
 (code USAGE, exit 2)
 ### komando -o json cache redis edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"cache.redis.edit","error":{"code":"USAGE","message":"cache redis edit takes NAME","hint":"for example: komando cache redis edit prod-redis --add-tag critical (more in `komando cache redis edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cache.redis.edit","error":{"code":"USAGE","message":"cache redis edit takes TARGET...","hint":"for example: komando cache redis edit prod-redis --add-tag critical (more in `komando cache redis edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text cache redis edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: cache redis edit takes NAME
+Error: cache redis edit takes TARGET...
 Hint: for example: komando cache redis edit prod-redis --add-tag critical (more in `komando cache redis edit --help`)
 (code USAGE, exit 2)
 ### komando -o json cache redis key list (agent json)
@@ -569,25 +569,25 @@ Hint: for example: komando cluster kubernetes add prod-k8s k8s://api.cluster.exa
 ### komando -o json cluster kubernetes edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"cluster.kubernetes.edit","error":{"code":"USAGE","message":"cluster kubernetes edit takes NAME","hint":"for example: komando cluster kubernetes edit prod-k8s --add-tag critical (more in `komando cluster kubernetes edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cluster.kubernetes.edit","error":{"code":"USAGE","message":"cluster kubernetes edit takes TARGET...","hint":"for example: komando cluster kubernetes edit prod-k8s --add-tag critical (more in `komando cluster kubernetes edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text cluster kubernetes edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: cluster kubernetes edit takes NAME
+Error: cluster kubernetes edit takes TARGET...
 Hint: for example: komando cluster kubernetes edit prod-k8s --add-tag critical (more in `komando cluster kubernetes edit --help`)
 (code USAGE, exit 2)
 ### komando -o json cluster kubernetes edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"cluster.kubernetes.edit","error":{"code":"USAGE","message":"cluster kubernetes edit takes NAME","hint":"for example: komando cluster kubernetes edit prod-k8s --add-tag critical (more in `komando cluster kubernetes edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"cluster.kubernetes.edit","error":{"code":"USAGE","message":"cluster kubernetes edit takes TARGET...","hint":"for example: komando cluster kubernetes edit prod-k8s --add-tag critical (more in `komando cluster kubernetes edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text cluster kubernetes edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: cluster kubernetes edit takes NAME
+Error: cluster kubernetes edit takes TARGET...
 Hint: for example: komando cluster kubernetes edit prod-k8s --add-tag critical (more in `komando cluster kubernetes edit --help`)
 (code USAGE, exit 2)
 ### komando -o json cluster kubernetes exec (agent json)
@@ -1649,25 +1649,25 @@ Hint: for example: komando database bigquery add bq bigquery://my-project/shop -
 ### komando -o json database bigquery edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.bigquery.edit","error":{"code":"USAGE","message":"database bigquery edit takes NAME","hint":"for example: komando database bigquery edit bq --add-tag critical (more in `komando database bigquery edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.bigquery.edit","error":{"code":"USAGE","message":"database bigquery edit takes TARGET...","hint":"for example: komando database bigquery edit bq --add-tag critical (more in `komando database bigquery edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database bigquery edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database bigquery edit takes NAME
+Error: database bigquery edit takes TARGET...
 Hint: for example: komando database bigquery edit bq --add-tag critical (more in `komando database bigquery edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database bigquery edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.bigquery.edit","error":{"code":"USAGE","message":"database bigquery edit takes NAME","hint":"for example: komando database bigquery edit bq --add-tag critical (more in `komando database bigquery edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.bigquery.edit","error":{"code":"USAGE","message":"database bigquery edit takes TARGET...","hint":"for example: komando database bigquery edit bq --add-tag critical (more in `komando database bigquery edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database bigquery edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database bigquery edit takes NAME
+Error: database bigquery edit takes TARGET...
 Hint: for example: komando database bigquery edit bq --add-tag critical (more in `komando database bigquery edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database bigquery query (agent json)
@@ -1865,25 +1865,25 @@ Hint: for example: komando database clickhouse add events-ch clickhouse://app@10
 ### komando -o json database clickhouse edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.clickhouse.edit","error":{"code":"USAGE","message":"database clickhouse edit takes NAME","hint":"for example: komando database clickhouse edit events-ch --add-tag critical (more in `komando database clickhouse edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.clickhouse.edit","error":{"code":"USAGE","message":"database clickhouse edit takes TARGET...","hint":"for example: komando database clickhouse edit events-ch --add-tag critical (more in `komando database clickhouse edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database clickhouse edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database clickhouse edit takes NAME
+Error: database clickhouse edit takes TARGET...
 Hint: for example: komando database clickhouse edit events-ch --add-tag critical (more in `komando database clickhouse edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database clickhouse edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.clickhouse.edit","error":{"code":"USAGE","message":"database clickhouse edit takes NAME","hint":"for example: komando database clickhouse edit events-ch --add-tag critical (more in `komando database clickhouse edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.clickhouse.edit","error":{"code":"USAGE","message":"database clickhouse edit takes TARGET...","hint":"for example: komando database clickhouse edit events-ch --add-tag critical (more in `komando database clickhouse edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database clickhouse edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database clickhouse edit takes NAME
+Error: database clickhouse edit takes TARGET...
 Hint: for example: komando database clickhouse edit events-ch --add-tag critical (more in `komando database clickhouse edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database clickhouse query (agent json)
@@ -2177,25 +2177,25 @@ Hint: for example: komando database mongodb add prod-mongo mongodb://app@10.0.0.
 ### komando -o json database mongodb edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.mongodb.edit","error":{"code":"USAGE","message":"database mongodb edit takes NAME","hint":"for example: komando database mongodb edit prod-mongo --add-tag critical (more in `komando database mongodb edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.mongodb.edit","error":{"code":"USAGE","message":"database mongodb edit takes TARGET...","hint":"for example: komando database mongodb edit prod-mongo --add-tag critical (more in `komando database mongodb edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database mongodb edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database mongodb edit takes NAME
+Error: database mongodb edit takes TARGET...
 Hint: for example: komando database mongodb edit prod-mongo --add-tag critical (more in `komando database mongodb edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database mongodb edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.mongodb.edit","error":{"code":"USAGE","message":"database mongodb edit takes NAME","hint":"for example: komando database mongodb edit prod-mongo --add-tag critical (more in `komando database mongodb edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.mongodb.edit","error":{"code":"USAGE","message":"database mongodb edit takes TARGET...","hint":"for example: komando database mongodb edit prod-mongo --add-tag critical (more in `komando database mongodb edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database mongodb edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database mongodb edit takes NAME
+Error: database mongodb edit takes TARGET...
 Hint: for example: komando database mongodb edit prod-mongo --add-tag critical (more in `komando database mongodb edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database mongodb query (agent json)
@@ -2393,25 +2393,25 @@ Hint: for example: komando database mysql backup shop-mysql --to backups/ (more 
 ### komando -o json database mysql edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.mysql.edit","error":{"code":"USAGE","message":"database mysql edit takes NAME","hint":"for example: komando database mysql edit shop-mysql --add-tag critical (more in `komando database mysql edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.mysql.edit","error":{"code":"USAGE","message":"database mysql edit takes TARGET...","hint":"for example: komando database mysql edit shop-mysql --add-tag critical (more in `komando database mysql edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database mysql edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database mysql edit takes NAME
+Error: database mysql edit takes TARGET...
 Hint: for example: komando database mysql edit shop-mysql --add-tag critical (more in `komando database mysql edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database mysql edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.mysql.edit","error":{"code":"USAGE","message":"database mysql edit takes NAME","hint":"for example: komando database mysql edit shop-mysql --add-tag critical (more in `komando database mysql edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.mysql.edit","error":{"code":"USAGE","message":"database mysql edit takes TARGET...","hint":"for example: komando database mysql edit shop-mysql --add-tag critical (more in `komando database mysql edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database mysql edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database mysql edit takes NAME
+Error: database mysql edit takes TARGET...
 Hint: for example: komando database mysql edit shop-mysql --add-tag critical (more in `komando database mysql edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database mysql query (agent json)
@@ -2729,25 +2729,25 @@ Hint: for example: komando database oracle add erp-oracle oracle://app@10.0.0.8:
 ### komando -o json database oracle edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.oracle.edit","error":{"code":"USAGE","message":"database oracle edit takes NAME","hint":"for example: komando database oracle edit erp-oracle --add-tag critical (more in `komando database oracle edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.oracle.edit","error":{"code":"USAGE","message":"database oracle edit takes TARGET...","hint":"for example: komando database oracle edit erp-oracle --add-tag critical (more in `komando database oracle edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database oracle edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database oracle edit takes NAME
+Error: database oracle edit takes TARGET...
 Hint: for example: komando database oracle edit erp-oracle --add-tag critical (more in `komando database oracle edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database oracle edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.oracle.edit","error":{"code":"USAGE","message":"database oracle edit takes NAME","hint":"for example: komando database oracle edit erp-oracle --add-tag critical (more in `komando database oracle edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.oracle.edit","error":{"code":"USAGE","message":"database oracle edit takes TARGET...","hint":"for example: komando database oracle edit erp-oracle --add-tag critical (more in `komando database oracle edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database oracle edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database oracle edit takes NAME
+Error: database oracle edit takes TARGET...
 Hint: for example: komando database oracle edit erp-oracle --add-tag critical (more in `komando database oracle edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database oracle query (agent json)
@@ -3065,25 +3065,25 @@ Hint: for example: komando database postgres backup prod-db --to backups/ (more 
 ### komando -o json database postgres edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.postgres.edit","error":{"code":"USAGE","message":"database postgres edit takes NAME","hint":"for example: komando database postgres edit prod-db --add-tag critical (more in `komando database postgres edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.postgres.edit","error":{"code":"USAGE","message":"database postgres edit takes TARGET...","hint":"for example: komando database postgres edit prod-db --add-tag critical (more in `komando database postgres edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database postgres edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database postgres edit takes NAME
+Error: database postgres edit takes TARGET...
 Hint: for example: komando database postgres edit prod-db --add-tag critical (more in `komando database postgres edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database postgres edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.postgres.edit","error":{"code":"USAGE","message":"database postgres edit takes NAME","hint":"for example: komando database postgres edit prod-db --add-tag critical (more in `komando database postgres edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.postgres.edit","error":{"code":"USAGE","message":"database postgres edit takes TARGET...","hint":"for example: komando database postgres edit prod-db --add-tag critical (more in `komando database postgres edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database postgres edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database postgres edit takes NAME
+Error: database postgres edit takes TARGET...
 Hint: for example: komando database postgres edit prod-db --add-tag critical (more in `komando database postgres edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database postgres query (agent json)
@@ -3401,25 +3401,25 @@ Hint: for example: komando database snowflake add analytics snowflake://app_ro@m
 ### komando -o json database snowflake edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.snowflake.edit","error":{"code":"USAGE","message":"database snowflake edit takes NAME","hint":"for example: komando database snowflake edit analytics --add-tag critical (more in `komando database snowflake edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.snowflake.edit","error":{"code":"USAGE","message":"database snowflake edit takes TARGET...","hint":"for example: komando database snowflake edit analytics --add-tag critical (more in `komando database snowflake edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database snowflake edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database snowflake edit takes NAME
+Error: database snowflake edit takes TARGET...
 Hint: for example: komando database snowflake edit analytics --add-tag critical (more in `komando database snowflake edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database snowflake edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.snowflake.edit","error":{"code":"USAGE","message":"database snowflake edit takes NAME","hint":"for example: komando database snowflake edit analytics --add-tag critical (more in `komando database snowflake edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.snowflake.edit","error":{"code":"USAGE","message":"database snowflake edit takes TARGET...","hint":"for example: komando database snowflake edit analytics --add-tag critical (more in `komando database snowflake edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database snowflake edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database snowflake edit takes NAME
+Error: database snowflake edit takes TARGET...
 Hint: for example: komando database snowflake edit analytics --add-tag critical (more in `komando database snowflake edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database snowflake query (agent json)
@@ -3641,25 +3641,25 @@ Hint: for example: komando database sqlite backup local --to backup.db (more in 
 ### komando -o json database sqlite edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.sqlite.edit","error":{"code":"USAGE","message":"database sqlite edit takes NAME","hint":"for example: komando database sqlite edit local --add-tag critical (more in `komando database sqlite edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlite.edit","error":{"code":"USAGE","message":"database sqlite edit takes TARGET...","hint":"for example: komando database sqlite edit local --add-tag critical (more in `komando database sqlite edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database sqlite edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database sqlite edit takes NAME
+Error: database sqlite edit takes TARGET...
 Hint: for example: komando database sqlite edit local --add-tag critical (more in `komando database sqlite edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database sqlite edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.sqlite.edit","error":{"code":"USAGE","message":"database sqlite edit takes NAME","hint":"for example: komando database sqlite edit local --add-tag critical (more in `komando database sqlite edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlite.edit","error":{"code":"USAGE","message":"database sqlite edit takes TARGET...","hint":"for example: komando database sqlite edit local --add-tag critical (more in `komando database sqlite edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database sqlite edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database sqlite edit takes NAME
+Error: database sqlite edit takes TARGET...
 Hint: for example: komando database sqlite edit local --add-tag critical (more in `komando database sqlite edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database sqlite query (agent json)
@@ -3857,25 +3857,25 @@ Hint: for example: komando database sqlserver add sales-mssql sqlserver://app@10
 ### komando -o json database sqlserver edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.sqlserver.edit","error":{"code":"USAGE","message":"database sqlserver edit takes NAME","hint":"for example: komando database sqlserver edit sales-mssql --add-tag critical (more in `komando database sqlserver edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlserver.edit","error":{"code":"USAGE","message":"database sqlserver edit takes TARGET...","hint":"for example: komando database sqlserver edit sales-mssql --add-tag critical (more in `komando database sqlserver edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database sqlserver edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: database sqlserver edit takes NAME
+Error: database sqlserver edit takes TARGET...
 Hint: for example: komando database sqlserver edit sales-mssql --add-tag critical (more in `komando database sqlserver edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database sqlserver edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"database.sqlserver.edit","error":{"code":"USAGE","message":"database sqlserver edit takes NAME","hint":"for example: komando database sqlserver edit sales-mssql --add-tag critical (more in `komando database sqlserver edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"database.sqlserver.edit","error":{"code":"USAGE","message":"database sqlserver edit takes TARGET...","hint":"for example: komando database sqlserver edit sales-mssql --add-tag critical (more in `komando database sqlserver edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text database sqlserver edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: database sqlserver edit takes NAME
+Error: database sqlserver edit takes TARGET...
 Hint: for example: komando database sqlserver edit sales-mssql --add-tag critical (more in `komando database sqlserver edit --help`)
 (code USAGE, exit 2)
 ### komando -o json database sqlserver query (agent json)
@@ -5009,25 +5009,25 @@ Hint: for example: komando queue kafka consumer show prod-kafka billing (more in
 ### komando -o json queue kafka edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.kafka.edit","error":{"code":"USAGE","message":"queue kafka edit takes NAME","hint":"for example: komando queue kafka edit prod-kafka --add-tag critical (more in `komando queue kafka edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.kafka.edit","error":{"code":"USAGE","message":"queue kafka edit takes TARGET...","hint":"for example: komando queue kafka edit prod-kafka --add-tag critical (more in `komando queue kafka edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue kafka edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: queue kafka edit takes NAME
+Error: queue kafka edit takes TARGET...
 Hint: for example: komando queue kafka edit prod-kafka --add-tag critical (more in `komando queue kafka edit --help`)
 (code USAGE, exit 2)
 ### komando -o json queue kafka edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.kafka.edit","error":{"code":"USAGE","message":"queue kafka edit takes NAME","hint":"for example: komando queue kafka edit prod-kafka --add-tag critical (more in `komando queue kafka edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.kafka.edit","error":{"code":"USAGE","message":"queue kafka edit takes TARGET...","hint":"for example: komando queue kafka edit prod-kafka --add-tag critical (more in `komando queue kafka edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue kafka edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: queue kafka edit takes NAME
+Error: queue kafka edit takes TARGET...
 Hint: for example: komando queue kafka edit prod-kafka --add-tag critical (more in `komando queue kafka edit --help`)
 (code USAGE, exit 2)
 ### komando -o json queue kafka info (agent json)
@@ -5585,25 +5585,25 @@ Hint: for example: komando queue nats consumer show prod-nats billing (more in `
 ### komando -o json queue nats edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.nats.edit","error":{"code":"USAGE","message":"queue nats edit takes NAME","hint":"for example: komando queue nats edit prod-nats --add-tag critical (more in `komando queue nats edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.nats.edit","error":{"code":"USAGE","message":"queue nats edit takes TARGET...","hint":"for example: komando queue nats edit prod-nats --add-tag critical (more in `komando queue nats edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue nats edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: queue nats edit takes NAME
+Error: queue nats edit takes TARGET...
 Hint: for example: komando queue nats edit prod-nats --add-tag critical (more in `komando queue nats edit --help`)
 (code USAGE, exit 2)
 ### komando -o json queue nats edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.nats.edit","error":{"code":"USAGE","message":"queue nats edit takes NAME","hint":"for example: komando queue nats edit prod-nats --add-tag critical (more in `komando queue nats edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.nats.edit","error":{"code":"USAGE","message":"queue nats edit takes TARGET...","hint":"for example: komando queue nats edit prod-nats --add-tag critical (more in `komando queue nats edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue nats edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: queue nats edit takes NAME
+Error: queue nats edit takes TARGET...
 Hint: for example: komando queue nats edit prod-nats --add-tag critical (more in `komando queue nats edit --help`)
 (code USAGE, exit 2)
 ### komando -o json queue nats info (agent json)
@@ -6113,25 +6113,25 @@ Hint: for example: komando queue pubsub consumer list prod-pubsub (more in `koma
 ### komando -o json queue pubsub edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.pubsub.edit","error":{"code":"USAGE","message":"queue pubsub edit takes NAME","hint":"for example: komando queue pubsub edit prod-pubsub --add-tag critical (more in `komando queue pubsub edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.pubsub.edit","error":{"code":"USAGE","message":"queue pubsub edit takes TARGET...","hint":"for example: komando queue pubsub edit prod-pubsub --add-tag critical (more in `komando queue pubsub edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue pubsub edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: queue pubsub edit takes NAME
+Error: queue pubsub edit takes TARGET...
 Hint: for example: komando queue pubsub edit prod-pubsub --add-tag critical (more in `komando queue pubsub edit --help`)
 (code USAGE, exit 2)
 ### komando -o json queue pubsub edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.pubsub.edit","error":{"code":"USAGE","message":"queue pubsub edit takes NAME","hint":"for example: komando queue pubsub edit prod-pubsub --add-tag critical (more in `komando queue pubsub edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.pubsub.edit","error":{"code":"USAGE","message":"queue pubsub edit takes TARGET...","hint":"for example: komando queue pubsub edit prod-pubsub --add-tag critical (more in `komando queue pubsub edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue pubsub edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: queue pubsub edit takes NAME
+Error: queue pubsub edit takes TARGET...
 Hint: for example: komando queue pubsub edit prod-pubsub --add-tag critical (more in `komando queue pubsub edit --help`)
 (code USAGE, exit 2)
 ### komando -o json queue pubsub info (agent json)
@@ -6617,25 +6617,25 @@ Hint: for example: komando queue rabbitmq add prod-rabbit amqps://app@10.0.0.9/ 
 ### komando -o json queue rabbitmq edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.rabbitmq.edit","error":{"code":"USAGE","message":"queue rabbitmq edit takes NAME","hint":"for example: komando queue rabbitmq edit prod-rabbit --add-tag critical (more in `komando queue rabbitmq edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.rabbitmq.edit","error":{"code":"USAGE","message":"queue rabbitmq edit takes TARGET...","hint":"for example: komando queue rabbitmq edit prod-rabbit --add-tag critical (more in `komando queue rabbitmq edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue rabbitmq edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: queue rabbitmq edit takes NAME
+Error: queue rabbitmq edit takes TARGET...
 Hint: for example: komando queue rabbitmq edit prod-rabbit --add-tag critical (more in `komando queue rabbitmq edit --help`)
 (code USAGE, exit 2)
 ### komando -o json queue rabbitmq edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.rabbitmq.edit","error":{"code":"USAGE","message":"queue rabbitmq edit takes NAME","hint":"for example: komando queue rabbitmq edit prod-rabbit --add-tag critical (more in `komando queue rabbitmq edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.rabbitmq.edit","error":{"code":"USAGE","message":"queue rabbitmq edit takes TARGET...","hint":"for example: komando queue rabbitmq edit prod-rabbit --add-tag critical (more in `komando queue rabbitmq edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue rabbitmq edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: queue rabbitmq edit takes NAME
+Error: queue rabbitmq edit takes TARGET...
 Hint: for example: komando queue rabbitmq edit prod-rabbit --add-tag critical (more in `komando queue rabbitmq edit --help`)
 (code USAGE, exit 2)
 ### komando -o json queue rabbitmq info (agent json)
@@ -7121,25 +7121,25 @@ Hint: for example: komando queue sqs add prod-sqs sqs://eu-west-1 --via web1. A 
 ### komando -o json queue sqs edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.sqs.edit","error":{"code":"USAGE","message":"queue sqs edit takes NAME","hint":"for example: komando queue sqs edit prod-sqs --add-tag critical (more in `komando queue sqs edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.sqs.edit","error":{"code":"USAGE","message":"queue sqs edit takes TARGET...","hint":"for example: komando queue sqs edit prod-sqs --add-tag critical (more in `komando queue sqs edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue sqs edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: queue sqs edit takes NAME
+Error: queue sqs edit takes TARGET...
 Hint: for example: komando queue sqs edit prod-sqs --add-tag critical (more in `komando queue sqs edit --help`)
 (code USAGE, exit 2)
 ### komando -o json queue sqs edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"queue.sqs.edit","error":{"code":"USAGE","message":"queue sqs edit takes NAME","hint":"for example: komando queue sqs edit prod-sqs --add-tag critical (more in `komando queue sqs edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"queue.sqs.edit","error":{"code":"USAGE","message":"queue sqs edit takes TARGET...","hint":"for example: komando queue sqs edit prod-sqs --add-tag critical (more in `komando queue sqs edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text queue sqs edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: queue sqs edit takes NAME
+Error: queue sqs edit takes TARGET...
 Hint: for example: komando queue sqs edit prod-sqs --add-tag critical (more in `komando queue sqs edit --help`)
 (code USAGE, exit 2)
 ### komando -o json queue sqs info (agent json)
@@ -7625,25 +7625,25 @@ Hint: for example: komando registry oci add ghcr registry://myuser@ghcr.io --via
 ### komando -o json registry oci edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"registry.oci.edit","error":{"code":"USAGE","message":"registry oci edit takes NAME","hint":"for example: komando registry oci edit ghcr --add-tag critical (more in `komando registry oci edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"registry.oci.edit","error":{"code":"USAGE","message":"registry oci edit takes TARGET...","hint":"for example: komando registry oci edit ghcr --add-tag critical (more in `komando registry oci edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text registry oci edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: registry oci edit takes NAME
+Error: registry oci edit takes TARGET...
 Hint: for example: komando registry oci edit ghcr --add-tag critical (more in `komando registry oci edit --help`)
 (code USAGE, exit 2)
 ### komando -o json registry oci edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"registry.oci.edit","error":{"code":"USAGE","message":"registry oci edit takes NAME","hint":"for example: komando registry oci edit ghcr --add-tag critical (more in `komando registry oci edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"registry.oci.edit","error":{"code":"USAGE","message":"registry oci edit takes TARGET...","hint":"for example: komando registry oci edit ghcr --add-tag critical (more in `komando registry oci edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text registry oci edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: registry oci edit takes NAME
+Error: registry oci edit takes TARGET...
 Hint: for example: komando registry oci edit ghcr --add-tag critical (more in `komando registry oci edit --help`)
 (code USAGE, exit 2)
 ### komando -o json registry oci image copy (agent json)
@@ -8009,25 +8009,25 @@ Hint: for example: komando site web add app https://app.corp.example/d/overview 
 ### komando -o json site web edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"site.web.edit","error":{"code":"USAGE","message":"site web edit takes NAME","hint":"for example: komando site web edit app --add-tag critical (more in `komando site web edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"site.web.edit","error":{"code":"USAGE","message":"site web edit takes TARGET...","hint":"for example: komando site web edit app --add-tag critical (more in `komando site web edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text site web edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: site web edit takes NAME
+Error: site web edit takes TARGET...
 Hint: for example: komando site web edit app --add-tag critical (more in `komando site web edit --help`)
 (code USAGE, exit 2)
 ### komando -o json site web edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"site.web.edit","error":{"code":"USAGE","message":"site web edit takes NAME","hint":"for example: komando site web edit app --add-tag critical (more in `komando site web edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"site.web.edit","error":{"code":"USAGE","message":"site web edit takes TARGET...","hint":"for example: komando site web edit app --add-tag critical (more in `komando site web edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text site web edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: site web edit takes NAME
+Error: site web edit takes TARGET...
 Hint: for example: komando site web edit app --add-tag critical (more in `komando site web edit --help`)
 (code USAGE, exit 2)
 ### komando -o json site web remove (agent json)
@@ -8345,25 +8345,25 @@ Hint: for example: komando storage azblob add backups azblob://ACCOUNT@my-contai
 ### komando -o json storage azblob edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.azblob.edit","error":{"code":"USAGE","message":"storage azblob edit takes NAME","hint":"for example: komando storage azblob edit backups --add-tag critical (more in `komando storage azblob edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.azblob.edit","error":{"code":"USAGE","message":"storage azblob edit takes TARGET...","hint":"for example: komando storage azblob edit backups --add-tag critical (more in `komando storage azblob edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage azblob edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: storage azblob edit takes NAME
+Error: storage azblob edit takes TARGET...
 Hint: for example: komando storage azblob edit backups --add-tag critical (more in `komando storage azblob edit --help`)
 (code USAGE, exit 2)
 ### komando -o json storage azblob edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.azblob.edit","error":{"code":"USAGE","message":"storage azblob edit takes NAME","hint":"for example: komando storage azblob edit backups --add-tag critical (more in `komando storage azblob edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.azblob.edit","error":{"code":"USAGE","message":"storage azblob edit takes TARGET...","hint":"for example: komando storage azblob edit backups --add-tag critical (more in `komando storage azblob edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage azblob edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: storage azblob edit takes NAME
+Error: storage azblob edit takes TARGET...
 Hint: for example: komando storage azblob edit backups --add-tag critical (more in `komando storage azblob edit --help`)
 (code USAGE, exit 2)
 ### komando -o json storage azblob object create (agent json)
@@ -8753,25 +8753,25 @@ Hint: for example: komando storage ftp add backups ftps://deploy@files.example.c
 ### komando -o json storage ftp edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.ftp.edit","error":{"code":"USAGE","message":"storage ftp edit takes NAME","hint":"for example: komando storage ftp edit backups --add-tag critical (more in `komando storage ftp edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.ftp.edit","error":{"code":"USAGE","message":"storage ftp edit takes TARGET...","hint":"for example: komando storage ftp edit backups --add-tag critical (more in `komando storage ftp edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage ftp edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: storage ftp edit takes NAME
+Error: storage ftp edit takes TARGET...
 Hint: for example: komando storage ftp edit backups --add-tag critical (more in `komando storage ftp edit --help`)
 (code USAGE, exit 2)
 ### komando -o json storage ftp edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.ftp.edit","error":{"code":"USAGE","message":"storage ftp edit takes NAME","hint":"for example: komando storage ftp edit backups --add-tag critical (more in `komando storage ftp edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.ftp.edit","error":{"code":"USAGE","message":"storage ftp edit takes TARGET...","hint":"for example: komando storage ftp edit backups --add-tag critical (more in `komando storage ftp edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage ftp edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: storage ftp edit takes NAME
+Error: storage ftp edit takes TARGET...
 Hint: for example: komando storage ftp edit backups --add-tag critical (more in `komando storage ftp edit --help`)
 (code USAGE, exit 2)
 ### komando -o json storage ftp object create (agent json)
@@ -9113,25 +9113,25 @@ Hint: for example: komando storage gcs add backups gs://my-bucket/backups --via 
 ### komando -o json storage gcs edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.gcs.edit","error":{"code":"USAGE","message":"storage gcs edit takes NAME","hint":"for example: komando storage gcs edit backups --add-tag critical (more in `komando storage gcs edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.gcs.edit","error":{"code":"USAGE","message":"storage gcs edit takes TARGET...","hint":"for example: komando storage gcs edit backups --add-tag critical (more in `komando storage gcs edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage gcs edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: storage gcs edit takes NAME
+Error: storage gcs edit takes TARGET...
 Hint: for example: komando storage gcs edit backups --add-tag critical (more in `komando storage gcs edit --help`)
 (code USAGE, exit 2)
 ### komando -o json storage gcs edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.gcs.edit","error":{"code":"USAGE","message":"storage gcs edit takes NAME","hint":"for example: komando storage gcs edit backups --add-tag critical (more in `komando storage gcs edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.gcs.edit","error":{"code":"USAGE","message":"storage gcs edit takes TARGET...","hint":"for example: komando storage gcs edit backups --add-tag critical (more in `komando storage gcs edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage gcs edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: storage gcs edit takes NAME
+Error: storage gcs edit takes TARGET...
 Hint: for example: komando storage gcs edit backups --add-tag critical (more in `komando storage gcs edit --help`)
 (code USAGE, exit 2)
 ### komando -o json storage gcs object create (agent json)
@@ -9521,25 +9521,25 @@ Hint: for example: komando storage s3 add backups 's3://ACCESS_KEY_ID@my-bucket/
 ### komando -o json storage s3 edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.s3.edit","error":{"code":"USAGE","message":"storage s3 edit takes NAME","hint":"for example: komando storage s3 edit backups --add-tag critical (more in `komando storage s3 edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.s3.edit","error":{"code":"USAGE","message":"storage s3 edit takes TARGET...","hint":"for example: komando storage s3 edit backups --add-tag critical (more in `komando storage s3 edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage s3 edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: storage s3 edit takes NAME
+Error: storage s3 edit takes TARGET...
 Hint: for example: komando storage s3 edit backups --add-tag critical (more in `komando storage s3 edit --help`)
 (code USAGE, exit 2)
 ### komando -o json storage s3 edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.s3.edit","error":{"code":"USAGE","message":"storage s3 edit takes NAME","hint":"for example: komando storage s3 edit backups --add-tag critical (more in `komando storage s3 edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.s3.edit","error":{"code":"USAGE","message":"storage s3 edit takes TARGET...","hint":"for example: komando storage s3 edit backups --add-tag critical (more in `komando storage s3 edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage s3 edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: storage s3 edit takes NAME
+Error: storage s3 edit takes TARGET...
 Hint: for example: komando storage s3 edit backups --add-tag critical (more in `komando storage s3 edit --help`)
 (code USAGE, exit 2)
 ### komando -o json storage s3 object create (agent json)
@@ -9929,25 +9929,25 @@ Hint: for example: komando storage sftp add backups sftp://deploy@files.example.
 ### komando -o json storage sftp edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.sftp.edit","error":{"code":"USAGE","message":"storage sftp edit takes NAME","hint":"for example: komando storage sftp edit backups --add-tag critical (more in `komando storage sftp edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.sftp.edit","error":{"code":"USAGE","message":"storage sftp edit takes TARGET...","hint":"for example: komando storage sftp edit backups --add-tag critical (more in `komando storage sftp edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage sftp edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: storage sftp edit takes NAME
+Error: storage sftp edit takes TARGET...
 Hint: for example: komando storage sftp edit backups --add-tag critical (more in `komando storage sftp edit --help`)
 (code USAGE, exit 2)
 ### komando -o json storage sftp edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.sftp.edit","error":{"code":"USAGE","message":"storage sftp edit takes NAME","hint":"for example: komando storage sftp edit backups --add-tag critical (more in `komando storage sftp edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.sftp.edit","error":{"code":"USAGE","message":"storage sftp edit takes TARGET...","hint":"for example: komando storage sftp edit backups --add-tag critical (more in `komando storage sftp edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage sftp edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: storage sftp edit takes NAME
+Error: storage sftp edit takes TARGET...
 Hint: for example: komando storage sftp edit backups --add-tag critical (more in `komando storage sftp edit --help`)
 (code USAGE, exit 2)
 ### komando -o json storage sftp object create (agent json)
@@ -10289,25 +10289,25 @@ Hint: for example: komando storage smb add backups smb://alice@fileserver.corp.l
 ### komando -o json storage smb edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.smb.edit","error":{"code":"USAGE","message":"storage smb edit takes NAME","hint":"for example: komando storage smb edit backups --add-tag critical (more in `komando storage smb edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.smb.edit","error":{"code":"USAGE","message":"storage smb edit takes TARGET...","hint":"for example: komando storage smb edit backups --add-tag critical (more in `komando storage smb edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage smb edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: storage smb edit takes NAME
+Error: storage smb edit takes TARGET...
 Hint: for example: komando storage smb edit backups --add-tag critical (more in `komando storage smb edit --help`)
 (code USAGE, exit 2)
 ### komando -o json storage smb edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.smb.edit","error":{"code":"USAGE","message":"storage smb edit takes NAME","hint":"for example: komando storage smb edit backups --add-tag critical (more in `komando storage smb edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.smb.edit","error":{"code":"USAGE","message":"storage smb edit takes TARGET...","hint":"for example: komando storage smb edit backups --add-tag critical (more in `komando storage smb edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage smb edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: storage smb edit takes NAME
+Error: storage smb edit takes TARGET...
 Hint: for example: komando storage smb edit backups --add-tag critical (more in `komando storage smb edit --help`)
 (code USAGE, exit 2)
 ### komando -o json storage smb object create (agent json)
@@ -10649,25 +10649,25 @@ Hint: for example: komando storage webdav add backups webdavs://alice@cloud.exam
 ### komando -o json storage webdav edit (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.webdav.edit","error":{"code":"USAGE","message":"storage webdav edit takes NAME","hint":"for example: komando storage webdav edit backups --add-tag critical (more in `komando storage webdav edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.webdav.edit","error":{"code":"USAGE","message":"storage webdav edit takes TARGET...","hint":"for example: komando storage webdav edit backups --add-tag critical (more in `komando storage webdav edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage webdav edit (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: storage webdav edit takes NAME
+Error: storage webdav edit takes TARGET...
 Hint: for example: komando storage webdav edit backups --add-tag critical (more in `komando storage webdav edit --help`)
 (code USAGE, exit 2)
 ### komando -o json storage webdav edit (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.webdav.edit","error":{"code":"USAGE","message":"storage webdav edit takes NAME","hint":"for example: komando storage webdav edit backups --add-tag critical (more in `komando storage webdav edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.webdav.edit","error":{"code":"USAGE","message":"storage webdav edit takes TARGET...","hint":"for example: komando storage webdav edit backups --add-tag critical (more in `komando storage webdav edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage webdav edit (script text)
 exit 2
 --- stdout
 --- stderr
-Error: storage webdav edit takes NAME
+Error: storage webdav edit takes TARGET...
 Hint: for example: komando storage webdav edit backups --add-tag critical (more in `komando storage webdav edit --help`)
 (code USAGE, exit 2)
 ### komando -o json storage webdav object create (agent json)

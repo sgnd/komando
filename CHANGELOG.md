@@ -10,6 +10,7 @@ its highlights; the sections below them give the details. Versions follow
 ### Added
 
 - **`komando site web` saves a web page by name, with the route that reaches it.** `site web add`, `edit`, `list`, `show`, `remove`, `rename` and `test` keep a page's address and `--via` route, groups, tags and notes like any other entry, so `komando list` shows it, a server or VPN that a site goes through cannot be removed while the site names it, and `site web test` checks that the route is up and the host answers on its port without sending a request to the page. The address holds no user name or password (`SITE_URL_INVALID`), and the JSON of `list`, `show` and `add` gains `origin`: the scheme, host and port, in one spelling. [Web sites](docs/features/sites.md).
+- **The edit of a database, cache, queue, storage, cluster, registry or site entry takes several names or a selector, as `host ssh edit` does.** `komando database postgres edit pg1 pg2 --protected=false` changes both in one change, behind one yes. Several at once take the marks only (`--protected`, `--notes`, `--label`, `--add-group`, `--rm-group`, `--add-tag`, `--rm-tag`, `--unset notes` or `protected`); where and how komando reaches an entry is still edited one entry at a time, and stops with `USAGE` otherwise.
 
 ### Changed
 
@@ -18,6 +19,7 @@ its highlights; the sections below them give the details. Versions follow
 ### Fixed
 
 - **The proxy komando serves for a route checks where a connection goes before it makes it.** For a `system` VPN, a Tailscale VPN and a SOCKS or HTTP proxy VPN on this computer, a tunnel started with `-D` and the proxy of a VPN session refuse a destination that is an address of this computer (as written, or as a name resolves, by the ssh-gate's own check) with the new error `OWN_ADDRESS_DENIED`; a forward (`-L`) over them is checked too. A Tailscale session that an older komando started is stopped and started again when a tunnel asks for it. The page [VPNs](docs/features/vpn.md) lists which routes are checked.
+- **Protection can be turned off on entries that share one server.** `edit NAME --protected=false` and `--unset protected` answered "nothing to change" when another entry of the same server or resource was protected: the edit copied that entry's mark back, every entry did the same, and none could be unprotected. The edit now takes the entry's own mark off, with the same yes as before. The entry stays protected while another entry there keeps its mark (a second name for the same address, or a server and an `sftp://` entry to it), and the edit names exactly the entries the guard counts and the edits that clear them all. An edit that leaves protection alone no longer copies a twin's mark onto the entry either; an edit that moves an entry to a protected server or resource still does, as `add` does. Servers (`host ssh edit`) follow the same rule.
 
 ### Security
 
