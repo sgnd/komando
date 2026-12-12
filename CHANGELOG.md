@@ -7,6 +7,18 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.30.1] - 2026-12-13
+
+### Highlights
+
+- **An address or a value typed in the wrong place is no longer repeated in an error, a hint, a warning, a stop or the audit record.** A URL is shown by its scheme and hosts, and a flag that does not take a value is named by what it takes, not by what was typed.
+- **`list`, `show`, `status`, `export` and `test` stay fast with thousands of entries.** They read the store fewer times, and the output is no longer copied once for every hidden value. With 10000 entries `show` and `status` take about 70% less time, `list` about a third less.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. The text of an error that repeated a typed URL, a login name or a flag's value is different (it names the scheme and hosts, or the flag and what it takes); a script that matches an error by its code is not affected. Update with `komando update`; [the install page](docs/features/install.md#update-to-v0301) says what changed.
+
+### Fixed
+
+- **`list`, `show`, `status`, `export` and `test` read the store fewer times, and a hidden value costs the output one copy, not one per value.** A `list` made 7 scans of the safety rows and now makes 3, a `test` of 20 servers 110 and now 44; a server's groups are found in one pass instead of one pass per server; the check that a cached store handle's key is current no longer scans the safety rows; the look for idle VPN sessions reads `runtime.json` first and the inventory only when a session is running; and the output is copied for a hidden value only when the value is in it. With 10000 entries: `show` 987 to 301 ms, `status` 670 to 198, `list` 1864 to 1237, a per-kind list 1035 to 506, `test` of 20 servers 3.4 to 1.3 s. The update notice's copy is repaired by the next command that reads the store. The results of every command are the same.
+
 ### Security
 
 - **An address or a value typed in the wrong place is no longer repeated.** The errors below used to repeat the text as typed: a URL's login name, its path, its query (a `?token=`, a `?sig=`) and a password `url.Parse` reads as a port and a path (`app:123/secret@db`). The printed answer already hid a typed `user:password`; the message itself now holds none of it.
@@ -17,6 +29,10 @@ its highlights; the sections below them give the details. Versions follow
   - The flag parser repeats no value: a short flag the command does not have is named by its letter (`-pSECRET`, the mysql habit), and a flag given a value it does not take (`--ask-password=SECRET`) is named with what it takes. A value of digits only, a count, may still be named.
   - The errors about a conn URL's options name the option and what it takes, not the value typed: NATS `creds=` and `tls=`, `ca=`, `tls=` and `sasl=` of the other kinds, Redis `cluster=` and `sentinel_auth=`, SQL Server, Oracle, SQS and BigQuery options, the paths of Snowflake, BigQuery, ClickHouse and SQL Server URLs, the region, project and paths of SQS and Pub/Sub URLs, the user of a NATS URL with `creds=` and the domains of an SMB URL.
   - Audit records written before stay as they are.
+
+### Known issues
+
+- **On Windows on an Intel processor with AMX, an unexpected fault inside komando can end the program with a Go runtime message** (`fatal error: exception dispatched below goroutine stack bottom`). It is a fault in Go's Windows runtime ([Go issue 81238](https://github.com/golang/go/issues/81238)), not in komando; normal use does not take such a fault. It will be fixed when Go ships the fix.
 
 ## [0.30.0] - 2026-12-12
 
@@ -6177,7 +6193,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.30.1...HEAD
+[0.30.1]: https://github.com/sgnd/komando/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/sgnd/komando/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/sgnd/komando/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/sgnd/komando/compare/v0.27.0...v0.28.0
