@@ -66,6 +66,8 @@ type stored3 struct {
 	groups map[string]*Group           // by record ID
 	stores map[string]*CredentialStore // by record ID
 	ver    map[string]uint64           // record ID: its version
+
+	memberOf map[string][]string // record ID: the names of the groups that list it, sorted (groupsOf)
 }
 
 func (s *stored3) cred(name string) *Credential {
@@ -162,16 +164,25 @@ func (st *stored3) checkRefs3() error {
 	return checkOldRefs3(recs)
 }
 
-// groupsOf is the group names whose members hold id, sorted.
+// groupsOf is the group names whose members hold id, sorted. The groups are
+// walked once, the first time it is asked (not once per entry).
 func (st *stored3) groupsOf(id string) []string {
-	var gs []string
-	for _, g := range st.groups {
-		if slices.Contains(g.Members, id) {
-			gs = append(gs, g.Name)
+	if st.memberOf == nil {
+		st.memberOf = map[string][]string{}
+		last := map[string]*Group{} // the group that added a name to a member's list last
+		for _, g := range st.groups {
+			for _, m := range g.Members {
+				if last[m] != g { // a member listed twice in one group counts once
+					last[m] = g
+					st.memberOf[m] = append(st.memberOf[m], g.Name)
+				}
+			}
+		}
+		for _, ns := range st.memberOf {
+			slices.Sort(ns)
 		}
 	}
-	slices.Sort(gs)
-	return gs
+	return slices.Clone(st.memberOf[id])
 }
 
 // users is every entry that uses credential name, as "host web1".
