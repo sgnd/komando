@@ -304,14 +304,7 @@ func usageErr(cl *call, cmd *cobra.Command, err error) error {
 		}
 	}
 	if rest, ok := strings.CutPrefix(m, "unknown shorthand flag: '"); ok && len(rest) > 1 {
-		_, word, _ := strings.Cut(rest, " in ")
-		// the letter only: the word may be a password glued to it (-pSECRET,
-		// the mysql habit)
-		e.Message = "unknown shorthand flag: '" + rest[:1] + "'"
-		if s := shorthandSuggest(cmd, rest[:1], strings.TrimSpace(word)); s != "" {
-			e.Message += "; " + s
-		}
-		return e
+		return noShorthand(cmd, e, rest)
 	}
 	if flag, ok := strings.CutPrefix(m, "unknown flag: "); ok {
 		if n, _, _ := strings.Cut(strings.TrimLeft(flag, "-"), "="); (n == "store" || n == "item") && strings.HasPrefix(cmd.CommandPath(), "komando credential ") {

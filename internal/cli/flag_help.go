@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	"github.com/sgnd/komando/internal/out"
 )
 
 // Help for a mistyped flag: the closest long flag, a did-you-mean for an
@@ -66,6 +69,18 @@ func shorthandSuggest(cmd *cobra.Command, letter, word string) string {
 		return ""
 	}
 	return "did you mean " + strings.Join(near, " or ") + "?"
+}
+
+// noShorthand is e for a one-letter flag cmd does not have (pflag's text after
+// "unknown shorthand flag: '": "p' in -pSECRET"). It names the letter only: the
+// word may be a password glued to it (-pSECRET, the mysql habit).
+func noShorthand(cmd *cobra.Command, e *out.Error, rest string) *out.Error {
+	_, word, _ := strings.Cut(rest, " in ")
+	e.Message = fmt.Sprintf("%s has no -%s flag", cmd.CommandPath(), rest[:1])
+	if s := shorthandSuggest(cmd, rest[:1], strings.TrimSpace(word)); s != "" {
+		e.Message += "; " + s
+	}
+	return e
 }
 
 // exampleWith is the first example of cmd that uses flag, or "".
