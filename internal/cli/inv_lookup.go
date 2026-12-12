@@ -146,8 +146,8 @@ func pickHosts(cl *call, s *store.State, args []string) ([]*store.Host, error) {
 	return res, nil
 }
 
-// rmConns is pickHosts for conns.
-func rmConns(cl *call, s *store.State, args []string) ([]*store.Conn, error) {
+// pickConns is pickHosts for conns: remove and edit take names and selectors.
+func pickConns(cl *call, s *store.State, args []string) ([]*store.Conn, error) {
 	var res []*store.Conn
 	seen := map[string]bool{}
 	for _, a := range args {

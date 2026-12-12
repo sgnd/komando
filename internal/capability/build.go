@@ -63,6 +63,7 @@ func (inv inventory) leaves(p provider) []Leaf {
 			l.Options = append(append(clone(p.connect), protectedOpt), inv.edit...)
 			l.Stops = nonEmpty(inv.guard, inv.twin)
 			if inv.extra {
+				l.Args = []Arg{{Name: "TARGET", Selector: true, Many: true}}
 				l.Options = append(l.Options, connEditOptions...)
 			}
 		case "list":
@@ -100,6 +101,14 @@ func (inv inventory) leaves(p provider) []Leaf {
 	return out
 }
 
+// plural is the plural of an entry noun: registry gives registries.
+func plural(noun string) string {
+	if stem, ok := strings.CutSuffix(noun, "y"); ok {
+		return stem + "ies"
+	}
+	return noun + "s"
+}
+
 // text is the Short and the Example of one verb of this provider's entries.
 func (inv inventory) text(p provider, verb string) (short, example string) {
 	what := p.name + " " + inv.noun
@@ -109,9 +118,10 @@ func (inv inventory) text(p provider, verb string) (short, example string) {
 	case "add":
 		return "Save a " + what + " under a short name", lines(cmd+"add "+p.entry+" "+p.url+" --via web1", cmd+"add "+p.entry+" "+p.url+" --dry-run")
 	case "edit":
-		return "Change a saved " + what + " (only the flags you pass change)", lines(cmd+"edit "+p.entry+" --add-tag critical", cmd+"edit "+p.entry+" --notes 'main one' --dry-run")
+		return "Change saved " + p.name + " " + plural(inv.noun) + " (only the flags you pass change)", lines(cmd+"edit "+p.entry+" --add-tag critical", cmd+"edit "+p.entry+" --notes 'main one' --dry-run",
+			cmd+"edit "+p.entry+" "+p.entry+"-2 --protected=false")
 	case "list":
-		return "List the saved " + what + "s", lines(cmd+"list", cmd+"list @web")
+		return "List the saved " + p.name + " " + plural(inv.noun), lines(cmd+"list", cmd+"list @web")
 	case "remove":
 		return "Forget a saved " + what + " (the " + inv.noun + " is not touched)", lines(cmd+"remove "+p.entry+" --dry-run", cmd+"remove "+p.entry)
 	case "rename":

@@ -49,22 +49,35 @@ func protectedHost(st *store.State, h *store.Host) bool {
 	if h.Protected {
 		return true
 	}
-	for _, o := range st.Hosts {
+	hosts, conns := hostProtectors(st, h, true)
+	return len(hosts)+len(conns) > 0
+}
+
+// hostProtectors names what makes h protected besides its own mark, by
+// protectedHost's rule: the protected servers at the same address and
+// port, and the protected sftp:// conns that are that server (protectedConn
+// reads the link the other way). With first it stops at the first one; the
+// edit that takes a mark off lists them all, so its warning names exactly
+// what the guard counts.
+func hostProtectors(st *store.State, h *store.Host, first bool) (hosts, conns []string) {
+	for _, o := range st.SortedHosts() {
 		if o.Protected && o.EffectivePort() == h.EffectivePort() && sameServer(o.Address, h.Address) {
-			return true
+			if hosts = append(hosts, o.Name); first {
+				return hosts, nil
+			}
 		}
 	}
-	// a protected sftp:// conn is an SSH server too (protectedConn reads
-	// the link the other way)
-	for _, c := range st.Conns {
+	for _, c := range st.SortedConns() {
 		if !c.Protected {
 			continue
 		}
 		if o := sftpHost(c); o != nil && o.EffectivePort() == h.EffectivePort() && sameServer(o.Address, h.Address) {
-			return true
+			if conns = append(conns, c.Name); first {
+				return hosts, conns
+			}
 		}
 	}
-	return false
+	return hosts, conns
 }
 
 // protectedMark follows a protected target in targetsWhy, and

@@ -44,7 +44,8 @@ func inventoryHints(typ, provider, noun, group, kindLabel string) map[string]for
 	pick := formArg{ask: "Which " + noun + "?", pick: fam, help: "A " + noun + " from your list. Add one first: komando " + typ + " " + provider + " add."}
 	cmd := typ + " " + provider + " "
 	edit := invEntryEdit(typ, provider)
-	edit.args = []formArg{pick}
+	edit.args = []formArg{{ask: "Which " + formPlural(noun) + "?", pick: fam, free: true,
+		help: "Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas."}}
 	return map[string]formHint{
 		typ + " " + provider: {},
 		cmd + "add": {form: func(cl *call) []formGroup { return formKindOnly(cl, group, kindLabel) },

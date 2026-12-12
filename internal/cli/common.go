@@ -468,6 +468,16 @@ func protectedConn(st *store.State, c *store.Conn) bool {
 	if st == nil {
 		return false
 	}
+	conns, hosts := connProtectors(st, c, true)
+	return len(conns)+len(hosts) > 0
+}
+
+// connProtectors names what makes c protected besides its own mark, by
+// protectedConn's rule: the protected conns at the same file, bucket or
+// server (by name or IP, sameConnServer), and for an sftp:// conn what
+// protects its SSH server (hostProtectors). With first it stops at the
+// first one.
+func connProtectors(st *store.State, c *store.Conn, first bool) (conns, hosts []string) {
 	key := func(c *store.Conn) string {
 		t, err := driver.Parse(c.URL)
 		if err != nil {
@@ -481,20 +491,29 @@ func protectedConn(st *store.State, c *store.Conn) bool {
 		}
 		return t.Kind.Family + " " + normHostPort(t.Address)
 	}
-	k := key(c)
-	for _, o := range st.Conns {
-		if !o.Protected || k == "" {
-			continue
-		}
-		if ko := key(o); ko == k || sameConnServer(ko, k) {
-			return true
+	if k := key(c); k != "" {
+		for _, o := range st.SortedConns() {
+			if !o.Protected {
+				continue
+			}
+			if ko := key(o); ko == k || sameConnServer(ko, k) {
+				if conns = append(conns, o.Name); first {
+					return conns, nil
+				}
+			}
 		}
 	}
 	// an SFTP conn is an SSH server: protected when a protected host is it
-	if h := sftpHost(c); h != nil && protectedHost(st, h) {
-		return true
+	if h := sftpHost(c); h != nil {
+		hs, cs := hostProtectors(st, h, first)
+		hosts = hs
+		for _, n := range cs {
+			if n != c.Name && !slices.Contains(conns, n) {
+				conns = append(conns, n)
+			}
+		}
 	}
-	return false
+	return conns, hosts
 }
 
 // sftpHost is the SSH host an sftp:// conn points at, or nil for other kinds.

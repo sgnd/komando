@@ -62,7 +62,10 @@ file is there. A path that names a step twice (`--via a,b,a`) stops with
 `VIA_CYCLE`. A server at the same address and port as a protected one (in
 another case, with a trailing `.`, or a name that resolves to the same IP)
 is protected too, with a warning. `komando doctor` checks the whole list
-the same way.
+the same way. Turning protection off on one of them takes its own mark off;
+it stays protected while another server there keeps its mark, and the edit
+names them and the one edit that clears them all
+(`komando host ssh edit web1 web1-alt --protected=false`, one yes).
 
 `komando test` tells you, per server, the login user and whether sudo works
 without a password (`SUDO`). `komando snippet exec facts` reports the same sudo check,
