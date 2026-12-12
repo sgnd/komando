@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -154,11 +153,6 @@ func TestImportSecureCRTCommand(t *testing.T) {
 		t.Errorf("not imported: %v", st.Hosts)
 	}
 	wantCode(t, "USAGE", "import", "securecrt")
-}
-
-func jsonText(v any) string {
-	b, _ := json.Marshal(v)
-	return string(b)
 }
 
 // crtXMLFile wraps session keys in an export file shaped like SecureCRT's.

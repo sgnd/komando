@@ -45,6 +45,50 @@ func SafeAddress(s string) string {
 	return scheme + auth + path
 }
 
+// SafeOrigin is the part of a URL an error or a record may repeat: its scheme
+// and its hosts, without what stands before the last @ (a login name, or a
+// password url.Parse reads as a port and a path), the path, the query and the
+// fragment. The path goes too: a web hook's or a bot's token is written there,
+// and the scheme and the hosts already say what the URL is. A URL with no host
+// (a file: sqlite:///var/app.db) is its scheme; text with no scheme, or a host
+// part it cannot read, is SafeAddress's.
+func SafeOrigin(s string) string {
+	scheme := schemeRe.FindString(s)
+	if scheme == "" {
+		return SafeAddress(s)
+	}
+	rest := s[len(scheme):]
+	if i := strings.LastIndex(rest, "@"); i >= 0 {
+		rest = rest[i+1:]
+	}
+	if i := strings.IndexAny(rest, "/?#"); i >= 0 {
+		rest = rest[:i]
+	}
+	if rest == "" {
+		return scheme
+	}
+	for _, h := range strings.Split(rest, ",") {
+		if !hostPortRe.MatchString(h) {
+			return Hidden
+		}
+	}
+	return scheme + rest
+}
+
+// ShownWord is a word an error repeats (a name, a target): the word itself,
+// Hidden when it holds a login name with a password, and the scheme and hosts
+// (SafeOrigin) of a URL with a login name, a path, a query or a fragment, typed
+// where a name goes.
+func ShownWord(s string) string {
+	if HoldsPairAt(s) {
+		return Hidden
+	}
+	if scheme := schemeRe.FindString(s); scheme != "" && strings.ContainsAny(s[len(scheme):], "@/?#") {
+		return SafeOrigin(s)
+	}
+	return s
+}
+
 // SchemeOf is the scheme of s with its "://", or "".
 func SchemeOf(s string) string { return schemeRe.FindString(s) }
 
@@ -129,6 +173,30 @@ func (p *Printer) HideInErrors(words ...string) {
 	slices.SortFunc(p.errHide, func(a, b string) int { return len(b) - len(a) })
 }
 
+// ShowInErrors makes the printer show each of the words (URLs of the command
+// line with a login name, a path or a query) by its scheme and hosts
+// (ShownWord) wherever an error, a warning or a stop of a dry run repeats it,
+// whatever the code that wrote the text. It replaces the words of an earlier
+// call; the output of a command that succeeded is not touched.
+func (p *Printer) ShowInErrors(words ...string) {
+	p.errShow = nil
+	for _, w := range words {
+		if s := ShownWord(w); s != w {
+			p.errShow = append(p.errShow, [2]string{w, s})
+		}
+	}
+	slices.SortFunc(p.errShow, func(a, b [2]string) int { return len(b[0]) - len(a[0]) })
+}
+
+// ShowTyped is s with the words ShowInErrors was given shown by their scheme
+// and hosts: for a record that keeps what a command was given.
+func (p *Printer) ShowTyped(s string) string {
+	for _, w := range p.errShow {
+		s = strings.ReplaceAll(s, w[0], w[1])
+	}
+	return s
+}
+
 // ScrubText is s as an error, a warning, a stop or an audit text may show it:
 // the words HideInErrors was given and every login name with a password hidden.
 func (p *Printer) ScrubText(s string) string { return p.scrubText(s) }
@@ -140,7 +208,7 @@ func (p *Printer) scrubText(s string) string {
 			s = strings.ReplaceAll(s, w, Hidden)
 		}
 	}
-	return ScrubPairs(s)
+	return ScrubPairs(p.ShowTyped(s))
 }
 
 // scrubErr is e with scrubText applied to every text of it.

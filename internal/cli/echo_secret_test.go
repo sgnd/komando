@@ -185,13 +185,13 @@ func TestWrongPlaceAddressKeepsItsLoginOut(t *testing.T) {
 		code string
 		says string // what the refusal names instead
 	}{
-		{[]string{"database", "mysql", "add", "d1", other}, "WRONG_KIND", "postgres://db2/a is a postgres URL"},
-		{[]string{"database", "postgres", "add", "d1", misread}, "WRONG_KIND", "mysql://db2/a is a mysql URL"},
-		{[]string{"database", "postgres", "edit", "d0", "--url", "mysql://" + usrTok + "@db2/a?token=" + pwTok}, "WRONG_KIND", "mysql://db2/a is a mysql URL"},
-		{[]string{"database", "postgres", "edit", "d0", "--url=" + misread}, "WRONG_KIND", "mysql://db2/a is a mysql URL"},
-		{[]string{"site", "web", "add", "s1", other}, "WRONG_KIND", "postgres://db2/a is a postgres URL"},
-		{[]string{"site", "web", "edit", "s0", "--url", other}, "WRONG_KIND", "postgres://db2/a is a postgres URL"},
-		{[]string{"cache", "redis", "add", "c1", other}, "WRONG_KIND", "postgres://db2/a is a postgres URL"},
+		{[]string{"database", "mysql", "add", "d1", other}, "WRONG_KIND", "postgres://db2 is a postgres URL"},
+		{[]string{"database", "postgres", "add", "d1", misread}, "WRONG_KIND", "mysql://db2 is a mysql URL"},
+		{[]string{"database", "postgres", "edit", "d0", "--url", "mysql://" + usrTok + "@db2/a?token=" + pwTok}, "WRONG_KIND", "mysql://db2 is a mysql URL"},
+		{[]string{"database", "postgres", "edit", "d0", "--url=" + misread}, "WRONG_KIND", "mysql://db2 is a mysql URL"},
+		{[]string{"site", "web", "add", "s1", other}, "WRONG_KIND", "postgres://db2 is a postgres URL"},
+		{[]string{"site", "web", "edit", "s0", "--url", other}, "WRONG_KIND", "postgres://db2 is a postgres URL"},
+		{[]string{"cache", "redis", "add", "c1", other}, "WRONG_KIND", "postgres://db2 is a postgres URL"},
 		{[]string{"site", "web", "add", "s2", "https://" + usrTok + ":" + pwTok + "@h.example/"}, "SITE_URL_INVALID", ""},
 		{[]string{"site", "web", "edit", "s0", "--url", "https://" + usrTok + ":" + pwTok + "@h.example/"}, "SITE_URL_INVALID", ""},
 		{[]string{"database", "postgres", "add", "postgres://" + usrTok + ":" + pwTok + "@db2/a", "d2"}, "USAGE", "an address cannot be a conn name"},
@@ -227,7 +227,51 @@ func TestWrongPlaceAddressKeepsItsLoginOut(t *testing.T) {
 	if strings.Contains(log, pwTok) || strings.Contains(log, usrTok) {
 		t.Errorf("the audit log holds the typed login: %s", log)
 	}
-	if !strings.Contains(log, "postgres://db2/a") {
+	if !strings.Contains(log, "postgres://db2") {
 		t.Errorf("the stop's record does not say which URL: %s", log)
+	}
+}
+
+// The stop on where a conn's login goes (an AI agent's add or edit of a conn
+// that asks for a typed password, or of one that sends a stored password) and
+// its record name the place by its hosts and by the settings that say where and
+// how: not the URL's login name, and no value of another setting. The hint that
+// hands the line to a person repeats it on purpose and is not recorded.
+func TestLoginPlaceStopKeepsTheURLsLoginOut(t *testing.T) {
+	invHome(t)
+	mustRun(t, "database", "postgres", "add", "pa", "postgres://app@db.internal:5432/app", "--login", "ask")
+	mustRun(t, "database", "postgres", "add", "pg1", "postgres://app@db.internal:5432/app", "--credential", savedName(t, "pg1-pw", "stored-pw"))
+	setCallerEnv(t, "CLAUDECODE", "1")
+	moved := "postgres://" + usrTok + "@db3.internal:5432/app?sslmode=require&sig=" + pwTok
+	for _, c := range []struct {
+		args []string
+		code string
+	}{
+		{[]string{"database", "postgres", "add", "pb", moved, "--login", "ask"}, "NEEDS_PERSON"},
+		{[]string{"database", "postgres", "edit", "pa", "--url", moved}, "NEEDS_PERSON"},
+		{[]string{"database", "postgres", "edit", "pa", "--url", "postgres://" + usrTok + "@db.internal:5432/app"}, "NEEDS_PERSON"},
+		{[]string{"database", "postgres", "edit", "pg1", "--url", moved}, "SECRET_DESTINATION"},
+	} {
+		_, e := invRun(t, c.args...)
+		if e == nil || e.Code != c.code {
+			t.Errorf("%v: %+v, want %s", c.args, e, c.code)
+			continue
+		}
+		if strings.Contains(e.Message, pwTok) || strings.Contains(e.Message, usrTok) {
+			t.Errorf("%v: the stop repeats the URL's login or a setting's value: %s", c.args, e.Message)
+		}
+		if c.code == "SECRET_DESTINATION" && !strings.Contains(e.Message, "db3.internal:5432 (sig&sslmode=require)") {
+			t.Errorf("%v: the stop does not name the place and its settings: %s", c.args, e.Message)
+		}
+		if code, _ := runMain(t, c.args...); code != out.ExitPolicy {
+			t.Errorf("%v: exit %d, want a stop", c.args, code)
+		}
+	}
+	log := auditText(t)
+	if strings.Contains(log, pwTok) || strings.Contains(log, usrTok) {
+		t.Errorf("the audit log holds the URL's login or a setting's value: %s", log)
+	}
+	if !strings.Contains(log, "db3.internal:5432") {
+		t.Errorf("the stops' records do not name the place: %s", log)
 	}
 }

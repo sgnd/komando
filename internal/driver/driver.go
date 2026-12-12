@@ -367,7 +367,7 @@ func parseRegistryOptions(q url.Values, t *Target) error {
 	default:
 		return out.Errf(out.ExitUsage, "USAGE",
 			"leave tls out to check the certificate; for a private CA add ?ca=credential:NAME; ?tls=skip-verify turns the check off; ?tls=false is plain HTTP",
-			"the registry tls option takes skip-verify or false, not %q", t.TLS)
+			"the registry tls option takes skip-verify or false")
 	}
 	if t.CA == "" {
 		if q.Has("ca") {
@@ -379,7 +379,7 @@ func parseRegistryOptions(q url.Values, t *Target) error {
 	if !ok || name == "" {
 		return out.Errf(out.ExitUsage, "USAGE",
 			"store the CA certificate with `komando credential token add NAME < ca.crt`, then use ?ca=credential:NAME",
-			"the registry ca option takes credential:NAME, not %q", t.CA)
+			"the registry ca option takes credential:NAME")
 	}
 	if t.TLS != "" {
 		return out.Usage("registry ca= and tls=%s do not go together: with ca= the certificate is checked against that CA", t.TLS)
@@ -410,7 +410,7 @@ func parseResolve(q url.Values, address string) (string, error) {
 	if err != nil || perr != nil || n < 1 || n > 65535 {
 		return "", out.Errf(out.ExitUsage, "USAGE",
 			"give the IP address to connect to, for example ?resolve=203.0.113.10 or ?resolve=203.0.113.10:8443 (IPv6: ?resolve=[2001:db8::1]:443); TLS keeps using the name in the URL",
-			"the resolve option takes an IP address or IP:PORT, not %q", v)
+			"the resolve option takes an IP address or IP:PORT")
 	}
 	return net.JoinHostPort(ip.String(), port), nil
 }

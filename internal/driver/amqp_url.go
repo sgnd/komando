@@ -53,7 +53,7 @@ func parseAMQP(u *url.URL, t Target) (Target, error) {
 	switch v := q.Get("tls"); {
 	case v == "":
 	case v != "skip-verify":
-		return Target{}, out.Usage("rabbitmq tls option can only be skip-verify (amqps:// is TLS), not %q", v)
+		return Target{}, out.Usage("rabbitmq tls option can only be skip-verify (amqps:// is TLS)")
 	case !t.Secure:
 		return Target{}, out.Usage("tls=skip-verify is for amqps:// (TLS); amqp:// has no TLS")
 	default:
@@ -64,7 +64,7 @@ func parseAMQP(u *url.URL, t Target) (Target, error) {
 		if err != nil || n < 1 || n > 65535 {
 			return Target{}, out.Errf(out.ExitUsage, "USAGE",
 				"give the management API's port on the same host, as in ?management=15672 (15671 for HTTPS)",
-				"the rabbitmq management option takes a port, not %q", q.Get("management"))
+				"the rabbitmq management option takes a port")
 		}
 		t.Management = net.JoinHostPort(u.Hostname(), strconv.Itoa(n))
 	}

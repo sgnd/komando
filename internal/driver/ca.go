@@ -34,7 +34,7 @@ func parseCA(q url.Values, t *Target) error {
 	if name, ok := strings.CutPrefix(ca, "credential:"); !ok || name == "" {
 		return out.Errf(out.ExitUsage, "USAGE",
 			"store the CA certificate with `komando credential token add NAME < ca.crt`, then use ?ca=credential:NAME",
-			"the %s ca option takes credential:NAME, not %q", t.Kind.Name, ca)
+			"the %s ca option takes credential:NAME", t.Kind.Name)
 	}
 	t.CA = ca
 	// with a CA the certificate is checked: it needs TLS, and a setting

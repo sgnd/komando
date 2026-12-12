@@ -47,12 +47,12 @@ func parseKafka(u *url.URL, t Target, brokers []string) (Target, error) {
 	case "skip-verify":
 		t.Secure, t.TLS = true, "skip-verify"
 	default:
-		return Target{}, out.Usage("the kafka tls option takes true or skip-verify, not %q", v)
+		return Target{}, out.Usage("the kafka tls option takes true or skip-verify")
 	}
 	t.SASL = strings.ToLower(q.Get("sasl"))
 	switch {
 	case t.SASL != "" && !slices.Contains(kafkaSASL, t.SASL):
-		return Target{}, out.Usage("the kafka sasl option takes one of %s, not %q", strings.Join(kafkaSASL, ", "), q.Get("sasl"))
+		return Target{}, out.Usage("the kafka sasl option takes one of %s", strings.Join(kafkaSASL, ", "))
 	case t.SASL != "" && t.User == "":
 		return Target{}, out.Usage("sasl=%s logs in as a user: put it in the URL, as in kafka://USER@broker:9092?sasl=%s", t.SASL, t.SASL)
 	case t.SASL == "" && t.User != "":

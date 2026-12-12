@@ -713,11 +713,11 @@ func addKindFits(family, raw, passwordRef string) error {
 	}
 	if t.Kind.Family != family { // `cache redis add` must not quietly save a database
 		return out.Errf(out.ExitUsage, "WRONG_KIND", "add it with `"+entryPath(t.Kind)+" add`",
-			"%s is a %s URL, not one for `komando %s add`", inventory.SafeAddress(raw), t.Kind.Name, family)
+			"%s is a %s URL, not one for `komando %s add`", out.SafeOrigin(raw), t.Kind.Name, family)
 	}
 	if slices.Contains(connKindNeeds(t.Kind), "credential") && passwordRef == "" {
 		return out.Errf(out.ExitUsage, "USAGE", "bring the cluster in with `komando import kubeconfig FILE` (one conn per context), or store the kubeconfig with `komando credential password add NAME` and pass --credential NAME",
-			"a Kubernetes conn logs in with a whole kubeconfig, which %s alone does not give", inventory.SafeAddress(raw))
+			"a Kubernetes conn logs in with a whole kubeconfig, which %s alone does not give", out.SafeOrigin(raw))
 	}
 	return nil
 }

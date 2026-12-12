@@ -23,6 +23,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/sgnd/komando/internal/cli/kit/term"
+	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
@@ -86,6 +87,7 @@ func execute(cl *call, ctx context.Context, args []string) int {
 	cl.enter()
 	defer cl.leave()
 	cl.out.HideInErrors(pairWords(args)...)
+	cl.out.ShowInErrors(urlWords(args)...)
 	// errors raised before flag parsing still need the right format; the
 	// command before in this call does not choose it
 	if agent, ok := guardHookArgs(args); ok {
@@ -257,10 +259,13 @@ func usageErr(cl *call, cmd *cobra.Command, err error) error {
 		// cobra.NoArgs says "unknown command" too, but a leaf has no
 		// commands to list: say it takes no arguments, and where it
 		// filters with --target, how to give one
-		e.Message = fmt.Sprintf("%s takes no arguments (got %q)", cmd.CommandPath(), name)
+		e.Message = fmt.Sprintf("%s takes no arguments (got %q)", cmd.CommandPath(), inventory.Shown(name))
 		e.Hint = commandHint(cmd)
 		if cmd.Flags().Lookup("target") != nil {
 			e.Hint = "pick targets with --target: " + cmd.CommandPath() + " --target " + name
+			if inventory.Shown(name) != name {
+				e.Hint = "pick targets with --target: " + cmd.CommandPath() + " --target NAME"
+			}
 		}
 		return e
 	} else if ok {
@@ -300,6 +305,9 @@ func usageErr(cl *call, cmd *cobra.Command, err error) error {
 	}
 	if rest, ok := strings.CutPrefix(m, "unknown shorthand flag: '"); ok && len(rest) > 1 {
 		_, word, _ := strings.Cut(rest, " in ")
+		// the letter only: the word may be a password glued to it (-pSECRET,
+		// the mysql habit)
+		e.Message = "unknown shorthand flag: '" + rest[:1] + "'"
 		if s := shorthandSuggest(cmd, rest[:1], strings.TrimSpace(word)); s != "" {
 			e.Message += "; " + s
 		}

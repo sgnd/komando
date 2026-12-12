@@ -69,11 +69,26 @@ func findConn(cl *call, s *store.State, name string) (*store.Conn, error) {
 	return nil, notFoundSuggest(cl, "conn", name, slices.Sorted(maps.Keys(s.Conns)))
 }
 
+// listPicksHint is the hint of a target that picked nothing: the list command
+// that shows what it picks, or the whole list for a word an error does not
+// repeat (inventory.Shown: a URL with a login name or a query, a password).
+func listPicksHint(a string) string {
+	if inventory.Shown(a) != a {
+		return "run `komando list` to see servers, conns and VPNs"
+	}
+	return "run `komando list " + a + "` to see what it picks"
+}
+
 // selectorNotName is the not-found error for a selector (@group, web-*,
 // label:k=v) given where one name is expected: it says so and shows the
-// commands that take a selector, so nobody has to guess.
+// commands that take a selector, so nobody has to guess. An address typed
+// there (a URL with a login name or a query) is not repeated.
 func selectorNotName(kind, sel string) *out.Error {
 	e := out.NotFound(kind, sel)
+	if inventory.Shown(sel) != sel {
+		e.Hint = fmt.Sprintf("this command takes one %s name, not an address; see the names with `komando list`", kind)
+		return e
+	}
 	q := sel
 	if strings.ContainsAny(q, " '\"$`\\*?[!") {
 		q = "'" + strings.ReplaceAll(q, "'", `'\''`) + "'"
@@ -140,7 +155,7 @@ func pickHosts(cl *call, s *store.State, args []string) ([]*store.Host, error) {
 			}
 		}
 		if n == 0 {
-			return nil, out.Errf(out.ExitNotFound, "TARGET_EMPTY", "run `komando list "+a+"` to see what it picks", "target %q picked no servers in your list", inventory.Shown(a))
+			return nil, out.Errf(out.ExitNotFound, "TARGET_EMPTY", listPicksHint(a), "target %q picked no servers in your list", inventory.Shown(a))
 		}
 	}
 	return res, nil
@@ -162,7 +177,7 @@ func pickConns(cl *call, s *store.State, args []string) ([]*store.Conn, error) {
 				return nil, err
 			}
 			if cs = sel.Conns; len(cs) == 0 {
-				return nil, out.Errf(out.ExitNotFound, "TARGET_EMPTY", "run `komando list "+a+"` to see what it picks", "target %q picked no conns", a)
+				return nil, out.Errf(out.ExitNotFound, "TARGET_EMPTY", listPicksHint(a), "target %q picked no conns", inventory.Shown(a))
 			}
 		}
 		for _, c := range cs {

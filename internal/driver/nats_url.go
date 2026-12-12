@@ -45,7 +45,7 @@ func parseNATS(u *url.URL, t Target, hosts []string) (Target, error) {
 	switch v := q.Get("tls"); {
 	case v == "":
 	case v != "skip-verify":
-		return Target{}, out.Usage("nats tls option can only be skip-verify (tls:// is TLS), not %q", v)
+		return Target{}, out.Usage("nats tls option can only be skip-verify (tls:// is TLS)")
 	case !t.Secure:
 		return Target{}, out.Usage("tls=skip-verify is for tls:// (TLS); nats:// has no TLS of its own")
 	default:

@@ -243,8 +243,9 @@ type Printer struct {
 	Width   func() int
 	skipped []Skipped
 	blocked *Error
-	errHide []string // see HideInErrors
-	need    []string // meta.would_need
+	errHide []string    // see HideInErrors
+	errShow [][2]string // see ShowInErrors
+	need    []string    // meta.would_need
 	pinned  []HostKey
 	warns   []string
 	mu      sync.Mutex // pinned, warns: connections run side by side

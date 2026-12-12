@@ -48,7 +48,7 @@ func parseSQS(u *url.URL, t Target) (Target, error) {
 		return Target{}, out.Usage("the sqs endpoint is a server only, such as http://localhost:4566: drop %q from it", "/"+t.Path)
 	}
 	if t.Account = q.Get("account"); t.Account != "" && !awsAccount.MatchString(t.Account) {
-		return Target{}, out.Usage("sqs account option is the 12-digit AWS account ID, not %q", t.Account)
+		return Target{}, out.Usage("the sqs account option takes the 12-digit AWS account ID")
 	}
 	if v := q.Get("insecure"); v != "" && v != "1" {
 		return Target{}, out.Usage("sqs insecure option can only be 1")

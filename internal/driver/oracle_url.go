@@ -32,12 +32,12 @@ func ParseOracleOptions(q url.Values) (OracleOptions, error) {
 			if o.TLS != "true" && o.TLS != "skip-verify" && o.TLS != "false" {
 				return o, out.Errf(out.ExitUsage, "USAGE",
 					"tls=true is TCPS with the certificate checked; skip-verify is TCPS without the check; false is plain TCP",
-					"the oracle tls option takes true, skip-verify or false, not %q", v)
+					"the oracle tls option takes true, skip-verify or false")
 			}
 		case "ca":
 		case "sid":
 			if !validOracleName(v) {
-				return o, out.Usage("oracle sid %q: letters, digits, _ $ #", v)
+				return o, out.Usage("the oracle sid option takes letters, digits, _ $ #")
 			}
 			o.SID = v
 		default:
@@ -92,13 +92,13 @@ func parseOracle(u *url.URL, t Target) (Target, error) {
 	service := strings.Trim(u.Path, "/")
 	switch {
 	case service != "" && o.SID != "":
-		return Target{}, out.Usage("the oracle URL names a service (%q) and a sid (%q): keep one", service, o.SID)
+		return Target{}, out.Usage("the oracle URL names a service and a sid: keep one")
 	case service == "" && o.SID == "":
 		return Target{}, out.Errf(out.ExitUsage, "USAGE",
 			"put the service name after the host (oracle://app@db:1521/ORCLPDB1); `lsnrctl status` on the server lists them",
 			"oracle URL needs a service name")
 	case service != "" && !validOracleName(service):
-		return Target{}, out.Usage("oracle service name %q: letters, digits and _ $ # . -", service)
+		return Target{}, out.Usage("the oracle service name takes letters, digits and _ $ # . -")
 	case service == "":
 		service = o.SID
 	}

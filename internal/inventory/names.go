@@ -66,13 +66,14 @@ func HoldsSecretPair(s string) bool {
 // or a password key (out.HoldsPairAt).
 func HoldsPairAt(s string) bool { return out.HoldsPairAt(s) }
 
-// Shown is s as an error may repeat it: s itself, or Hidden when it holds a
-// password.
+// Shown is s as an error may repeat it: s itself, Hidden when it holds a
+// password, or the scheme and hosts of a URL typed where a name goes
+// (out.ShownWord).
 func Shown(s string) string {
 	if HoldsSecretPair(s) {
 		return Hidden
 	}
-	return s
+	return out.ShownWord(s)
 }
 
 func ValidUser(u string) error {

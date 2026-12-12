@@ -19,7 +19,7 @@ func parseRedisTopology(u *url.URL, t *Target) error {
 	case "1", "true":
 		t.Cluster = true
 	default:
-		return out.Usage("redis cluster option is cluster=1, not %q", v)
+		return out.Usage("the redis cluster option takes only 1 (cluster=1)")
 	}
 	t.Sentinel = q.Get("sentinel")
 	switch {
@@ -50,7 +50,7 @@ func parseRedisTopology(u *url.URL, t *Target) error {
 	case "same":
 		t.SentinelAuth = true
 	default:
-		return out.Usage("sentinel_auth=same sends the conn's login to the Sentinels too; %q is not known", v)
+		return out.Usage("the sentinel_auth option takes only same, which sends the conn's login to the Sentinels too")
 	}
 	return nil
 }
