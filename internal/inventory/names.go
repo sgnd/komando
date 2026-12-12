@@ -16,6 +16,11 @@ var NameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$`)
 
 func ValidName(kind, n string) error {
 	if !NameRe.MatchString(n) {
+		if strings.Contains(n, "@") || strings.Contains(n, "://") || HoldsSecretPair(n) {
+			// an address typed where the name goes: its login name and a
+			// password in it are not repeated
+			return out.Usage("an address cannot be a %s name: give the name first, then the address", kind)
+		}
 		return out.Usage("%q cannot be a %s name: use letters, digits and . _ - (at most 63)", n, kind)
 	}
 	if (kind == "host" || kind == "conn" || kind == "vpn") && strings.EqualFold(n, "all") {

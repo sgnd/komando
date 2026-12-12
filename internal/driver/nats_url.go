@@ -56,10 +56,10 @@ func parseNATS(u *url.URL, t Target, hosts []string) (Target, error) {
 		if name, ok := strings.CutPrefix(creds, "credential:"); !ok || name == "" {
 			return Target{}, out.Errf(out.ExitUsage, "USAGE",
 				"store the .creds file with `komando credential token add NAME < user.creds`, then use ?creds=credential:NAME",
-				"the nats creds option takes credential:NAME, not %q", creds)
+				"the nats creds option takes credential:NAME, not the text of a .creds file or another value")
 		}
 		if t.User != "" {
-			return Target{}, out.Usage("a nats URL logs in with a user or with creds=, not both: drop %s@ from it", t.User)
+			return Target{}, out.Usage("a nats URL logs in with a user or with creds=, not both: drop the user and its @ from it")
 		}
 		t.Creds = creds
 	}

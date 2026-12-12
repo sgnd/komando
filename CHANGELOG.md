@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Security
+
+- **An address typed in the wrong place is no longer repeated with its login name, password or query.** A conn URL of another provider in an `add` or an `edit --url` of any type, the site type included, was refused with `WRONG_KIND` and the whole text as typed: its login name, its query (a `?token=` and the like), and a password that `url.Parse` reads as a port and a path (`app:123/secret@db`). The refusal now names the URL by its scheme, hosts and path (`postgres://db2/a is a postgres URL`). An address typed where the name goes, the NATS `creds=` value, the user of a NATS URL with `creds=` and the domains of an SMB URL are no longer repeated either, and the audit record of a stopped command keeps a conn URL's scheme, hosts and path only. The printed answer already hid a typed `user:password`; the message itself no longer holds it.
+
 ## [0.30.0] - 2026-12-12
 
 ### Highlights

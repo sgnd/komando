@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/sgnd/komando/internal/driver"
+	"github.com/sgnd/komando/internal/out"
 )
 
 // A password typed where it does not belong never comes back in an error or
@@ -161,5 +162,72 @@ func TestDryRunStopKeepsATypedPasswordOut(t *testing.T) {
 		if strings.Contains(string(env.Data.Blocked)+string(env.Meta.Blocked), pwTok) {
 			t.Errorf("%v: the stop shows the password: %s", args, env.Data.Blocked)
 		}
+	}
+}
+
+// An address typed in the wrong place (a URL of another provider in an add or
+// an edit --url, a URL where the name goes, a name that is taken) is refused
+// without its login name, its password or its query: the refusal names the URL
+// by its scheme and hosts, or names the entry. The raw error, the printed
+// answer and the audit log hold none of them. usrTok is a login name; pwTok
+// stands where url.Parse reads a password as a port and a path, and in a query.
+const usrTok = "usrQ7K"
+
+func TestWrongPlaceAddressKeepsItsLoginOut(t *testing.T) {
+	invHome(t)
+	mustRun(t, "database", "postgres", "add", "d0", "postgres://app@db/a", "--protected")
+	mustRun(t, "site", "web", "add", "s0", "https://app.example.com/")
+	mustRun(t, "host", "ssh", "add", "h0", "10.0.0.5")
+	other := "postgres://" + usrTok + "@db2/a?token=" + pwTok
+	misread := "mysql://" + usrTok + ":123/" + pwTok + "@db2/a"
+	for _, c := range []struct {
+		args []string
+		code string
+		says string // what the refusal names instead
+	}{
+		{[]string{"database", "mysql", "add", "d1", other}, "WRONG_KIND", "postgres://db2/a is a postgres URL"},
+		{[]string{"database", "postgres", "add", "d1", misread}, "WRONG_KIND", "mysql://db2/a is a mysql URL"},
+		{[]string{"database", "postgres", "edit", "d0", "--url", "mysql://" + usrTok + "@db2/a?token=" + pwTok}, "WRONG_KIND", "mysql://db2/a is a mysql URL"},
+		{[]string{"database", "postgres", "edit", "d0", "--url=" + misread}, "WRONG_KIND", "mysql://db2/a is a mysql URL"},
+		{[]string{"site", "web", "add", "s1", other}, "WRONG_KIND", "postgres://db2/a is a postgres URL"},
+		{[]string{"site", "web", "edit", "s0", "--url", other}, "WRONG_KIND", "postgres://db2/a is a postgres URL"},
+		{[]string{"cache", "redis", "add", "c1", other}, "WRONG_KIND", "postgres://db2/a is a postgres URL"},
+		{[]string{"site", "web", "add", "s2", "https://" + usrTok + ":" + pwTok + "@h.example/"}, "SITE_URL_INVALID", ""},
+		{[]string{"site", "web", "edit", "s0", "--url", "https://" + usrTok + ":" + pwTok + "@h.example/"}, "SITE_URL_INVALID", ""},
+		{[]string{"database", "postgres", "add", "postgres://" + usrTok + ":" + pwTok + "@db2/a", "d2"}, "USAGE", "an address cannot be a conn name"},
+		{[]string{"database", "postgres", "add", other, "d2"}, "USAGE", "an address cannot be a conn name"},
+		{[]string{"database", "postgres", "add", "d0", other}, "CONN_EXISTS", `"d0" already exists`},
+		{[]string{"database", "postgres", "add", "h0", other}, "NAME_TAKEN", "h0"},
+		{[]string{"queue", "nats", "add", "n1", "nats://h:4222?creds=" + pwTok}, "USAGE", "takes credential:NAME"},
+		{[]string{"queue", "nats", "add", "n1", "nats://" + usrTok + "@h:4222?creds=credential:x"}, "USAGE", "drop the user"},
+		{[]string{"storage", "smb", "add", "m1", "smb://" + usrTok + ";u@h/share?domain=" + pwTok}, "USAGE", "two domains"},
+	} {
+		_, e := invRun(t, c.args...)
+		if e == nil || e.Code != c.code {
+			t.Errorf("%v: %+v, want %s", c.args, e, c.code)
+			continue
+		}
+		raw, _ := json.Marshal(e)
+		if strings.Contains(string(raw), pwTok) || strings.Contains(string(raw), usrTok) {
+			t.Errorf("%v: the error repeats the typed login: %s", c.args, raw)
+		}
+		if !strings.Contains(e.Message, c.says) {
+			t.Errorf("%v: the error does not say %q: %s", c.args, c.says, e.Message)
+		}
+		if _, printed := runMain(t, c.args...); strings.Contains(printed, pwTok) || strings.Contains(printed, usrTok) {
+			t.Errorf("%v: the answer repeats the typed login: %s", c.args, printed)
+		}
+	}
+	// a stop on a protected entry is recorded with the command line: the URL in
+	// it keeps its scheme, hosts and path
+	if code, _ := runMain(t, "database", "postgres", "edit", "d0", "--url", other); code != out.ExitPolicy {
+		t.Fatalf("an edit of a protected conn's URL: exit %d, want a stop", code)
+	}
+	log := auditText(t)
+	if strings.Contains(log, pwTok) || strings.Contains(log, usrTok) {
+		t.Errorf("the audit log holds the typed login: %s", log)
+	}
+	if !strings.Contains(log, "postgres://db2/a") {
+		t.Errorf("the stop's record does not say which URL: %s", log)
 	}
 }
