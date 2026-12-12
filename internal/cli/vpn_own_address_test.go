@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"net"
+	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -178,6 +179,8 @@ type proxyCase struct {
 	// (as the address it dialed); looked: names it may have looked up
 	refused []proxyAsk
 	reached []proxyAsk
+	// missing: names nobody answers, which are unreachable and not refused (reply 4)
+	missing []proxyAsk
 }
 
 type proxyAsk struct {
@@ -201,7 +204,10 @@ var routeCases = []proxyCase{
 		reached: []proxyAsk{
 			{what: "an ordinary address", request: socksIP4(203, 0, 113, 9, 80), dialed: "203.0.113.9:80"},
 			{what: "an ordinary name", request: socksName("app.example.com", 443), dialed: "203.0.113.7:443"},
-		}},
+			{what: "digits and hex letters that are no number", request: socksName("3d.de", 443), dialed: "203.0.113.8:443"},
+			{what: "a name like this computer's short name", request: socksName("dev", 22), dialed: "203.0.113.10:22"},
+		},
+		missing: []proxyAsk{{what: "a name nobody answers", request: socksName("nosuch.example.com", 80)}}},
 	{name: "a proxy on this computer", vpn: &store.Vpn{Name: "office", Kind: "socks", Address: "127.0.0.1:1080"},
 		refused: []proxyAsk{
 			{what: "127.0.0.1", request: socksIP4(127, 0, 0, 1, 80)}, {what: "[::1]", request: socksIP6("::1", 80)},
@@ -221,6 +227,7 @@ func routeEnv(t *testing.T) *routeRig {
 	gateStubInterfaces(t)
 	rig := &routeRig{names: map[string][]string{
 		"app.example.com": {"203.0.113.7"}, "loop.example.com": {"127.0.0.1"}, "mixed.example.com": {"203.0.113.7", "127.0.0.1"},
+		"3d.de": {"203.0.113.8"}, "dev": {"203.0.113.10"},
 	}}
 	savedLookup, savedRoute, savedDirect := gateLookup, openRoute, openRouteDirect
 	gateLookup = rig.lookup
@@ -237,6 +244,11 @@ func checkRoute(t *testing.T, c proxyCase, rig *routeRig, addr string) {
 	}
 	if got := rig.dials(); len(got) != 0 {
 		t.Fatalf("%s: a refused destination was dialed: %v", c.name, got)
+	}
+	for _, a := range c.missing {
+		if code := socksTo(t, addr, a.request); code != 4 {
+			t.Errorf("%s: %s: reply %d, want 4 (host unreachable)", c.name, a.what, code)
+		}
 	}
 	for _, a := range c.reached {
 		before := len(rig.dials())
@@ -338,5 +350,54 @@ func TestVpnServeTailnetProxyRefusesThisComputer(t *testing.T) {
 	}
 	if code := socksTo(t, addr, socksIP4(100, 64, 0, 9, 22)); code != 0 {
 		t.Errorf("a tailnet address: reply %d", code)
+	}
+}
+
+// `tunnel serve` over a tailnet whose session was started by a komando with no
+// guard stops that session and says so, so that a new one starts with it.
+func TestTunnelServeRestartsAnOldTailnetSession(t *testing.T) {
+	rig := routeEnv(t)
+	child := exec.Command("sleep", "60")
+	if err := child.Start(); err != nil {
+		t.Skip("no sleep program:", err)
+	}
+	t.Cleanup(func() { _ = child.Process.Kill(); _, _ = child.Process.Wait() })
+	if err := store.Update(store.Save(), func(s *store.State) error {
+		s.Vpns["office"] = &store.Vpn{Name: "office", Kind: "tailscale"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdateRuntime(store.Save(), func(s *store.State) error {
+		s.Tunnels["t-1"] = &store.Tunnel{ID: "t-1", Via: "office", Kind: "dynamic", Spec: "127.0.0.1:0"}
+		s.Sessions["office"] = &store.VpnSession{Vpn: "office", PID: child.Process.Pid, ProcStart: netx.ProcessStart(child.Process.Pid), StartedAt: time.Now(), LastUsed: time.Now()}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	opened := false
+	openRoute = func(context.Context, *store.Vpn, time.Duration) (netx.Dialer, io.Closer, error) {
+		st, _ := store.Load()
+		opened = st.Sessions["office"] == nil // a new session would start here
+		return rig.dial, plainCloser{}, nil
+	}
+	_, stop := startDaemon(t, "tunnel", "serve", "t-1")
+	defer stop()
+	if !opened {
+		t.Error("the old session was still there when the route was opened")
+	}
+	waited := make(chan error, 1)
+	go func() { waited <- child.Wait() }()
+	select {
+	case <-waited:
+	case <-time.After(5 * time.Second):
+		t.Error("the old session's process was not stopped")
+	}
+}
+
+// A session records the version of the proxy guard its process runs.
+func TestNewSessionIsStamped(t *testing.T) {
+	if s := newVpnSession("office", "office.log"); s.Guard != netx.GuardVersion || netx.GuardVersion < 1 || s.Vpn != "office" || s.LogFile != "office.log" {
+		t.Errorf("%+v", s)
 	}
 }

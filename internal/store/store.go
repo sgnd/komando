@@ -355,6 +355,7 @@ type VpnSession struct {
 	LogFile   string    `json:"log_file,omitempty"`
 	StartedAt time.Time `json:"started_at"`
 	LastUsed  time.Time `json:"last_used"`
+	Guard     int       `json:"guard,omitempty"` // the version of the proxy guard the session's process runs (netx.GuardVersion); 0: a komando without one
 	// SharedWith names the VPN whose WireGuard session this one uses: both
 	// have the same key, which runs in one session at a time.
 	SharedWith string `json:"shared_with,omitempty"`

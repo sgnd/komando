@@ -13,7 +13,6 @@ import (
 func init() {
 	// what "this computer" is is the gate's own check, for the proxy of a route too
 	netx.HereIP = func(ip net.IP) bool { return gateLocalIP(ip) }
-	netx.HereWritten = func(host string) bool { return gateLocalAsWritten(host) }
 	netx.SystemLookup = func(ctx context.Context, host string) ([]net.IP, error) { return gateLookup(ctx, host) }
 }
 
@@ -44,7 +43,7 @@ func gateDial(dial netx.Dialer) netx.Dialer {
 
 // gateDialAddrs are the addresses gateDial may connect to for addr.
 func gateDialAddrs(ctx context.Context, network, addr string) ([]string, error) {
-	addrs, ref := netx.NotHere(ctx, network, addr, gateLookup)
+	addrs, ref := netx.NotHere(ctx, network, addr, gateLookup, gateLocalAsWritten)
 	if ref == nil {
 		return addrs, nil
 	}

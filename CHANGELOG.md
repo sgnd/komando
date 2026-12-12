@@ -9,7 +9,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Fixed
 
-- **The proxy komando serves for a route checks where a connection goes before it makes it.** For a `system` VPN, a Tailscale VPN and a SOCKS or HTTP proxy VPN on this computer, a tunnel started with `-D` and the proxy of a VPN session refuse a destination that is an address of this computer (as written, or as a name resolves, by the ssh-gate's own check) with the new error `OWN_ADDRESS_DENIED`; a forward (`-L`) over them is checked too. The page [VPNs](docs/features/vpn.md) lists which routes are checked.
+- **The proxy komando serves for a route checks where a connection goes before it makes it.** For a `system` VPN, a Tailscale VPN and a SOCKS or HTTP proxy VPN on this computer, a tunnel started with `-D` and the proxy of a VPN session refuse a destination that is an address of this computer (as written, or as a name resolves, by the ssh-gate's own check) with the new error `OWN_ADDRESS_DENIED`; a forward (`-L`) over them is checked too. A Tailscale session that an older komando started is stopped and started again when a tunnel asks for it. The page [VPNs](docs/features/vpn.md) lists which routes are checked.
 
 ## [0.29.0] - 2026-12-09
 

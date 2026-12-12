@@ -14,6 +14,7 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 	"tailscale.com/ipn"
 	"tailscale.com/tsnet"
+	"tailscale.com/types/dnstype"
 
 	"github.com/sgnd/komando/internal/store"
 )
@@ -91,40 +92,44 @@ func openTailscale(ctx context.Context, v *store.Vpn, timeout time.Duration) (Di
 // tailnet is a joined tailnet: its closer, and the lookup its own dial makes.
 type tailnet struct{ *tsnet.Server }
 
-// LookupIPs resolves a name the way the tailnet does: a name of the tailnet to
-// its tailnet address, any other through the node's own resolvers. Whatever it
-// answers is what the guard judges and what is dialed, as an address, so the
-// node does not resolve the name a second time. A name with no answer is an
-// error.
+// LookupIPs resolves a name as the node's dial does: the tailnet's own names
+// (MagicDNS) first, then the way tsnet resolves any other name, with this
+// computer's resolver. The tailnet's DNS service answers both when the tailnet
+// has name servers, but with none it has nothing to forward a name to, and a
+// site outside the tailnet would not resolve at all. Whichever answers, the guard
+// judges every address and dials one of them.
 func (t tailnet) LookupIPs(ctx context.Context, host string) ([]net.IP, error) {
 	lc, err := t.LocalClient()
 	if err != nil {
 		return nil, err
 	}
-	name := strings.TrimSuffix(host, ".") + "."
-	var ips []net.IP
-	var last error
-	for _, typ := range []string{"A", "AAAA"} {
-		raw, _, err := lc.QueryDNS(ctx, name, typ)
-		if err != nil {
-			last = err
-			continue
-		}
-		got, err := dnsAddresses(raw)
-		if err != nil {
-			last = err
-			continue
-		}
-		ips = append(ips, got...)
-	}
-	if len(ips) == 0 {
-		return nil, cmp.Or(last, errors.New("the tailnet has no address for "+host))
-	}
-	return ips, nil
+	return tailnetLookup(ctx, host, lc.QueryDNS, SystemLookup)
 }
 
-// dnsAddresses are the A and AAAA answers of a raw DNS response.
-func dnsAddresses(raw []byte) ([]net.IP, error) {
+// tailnetLookup asks the node's DNS (query) and, when it has no address for the
+// name (an error, no answer, no name servers to ask), the system's (fallback).
+func tailnetLookup(ctx context.Context, host string, query func(ctx context.Context, name, typ string) ([]byte, []*dnstype.Resolver, error), fallback Lookup) ([]net.IP, error) {
+	name := strings.TrimSuffix(host, ".") + "."
+	var ips []net.IP
+	for _, typ := range []string{"A", "AAAA"} {
+		raw, _, err := query(ctx, name, typ)
+		if err != nil {
+			continue
+		}
+		if got, err := dnsAddresses(raw, name); err == nil {
+			ips = append(ips, got...)
+		}
+	}
+	if len(ips) > 0 {
+		return ips, nil
+	}
+	return fallback(ctx, host)
+}
+
+// dnsAddresses are the A and AAAA answers of a raw DNS response that belong to
+// name, or to a name it is an alias of: an unrelated record in the answer is not
+// an address of the name.
+func dnsAddresses(raw []byte, name string) ([]net.IP, error) {
 	var p dnsmessage.Parser
 	if _, err := p.Start(raw); err != nil {
 		return nil, err
@@ -132,34 +137,32 @@ func dnsAddresses(raw []byte) ([]net.IP, error) {
 	if err := p.SkipAllQuestions(); err != nil {
 		return nil, err
 	}
-	var ips []net.IP
-	for {
-		h, err := p.AnswerHeader()
-		if errors.Is(err, dnsmessage.ErrSectionDone) {
-			return ips, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		switch h.Type {
-		case dnsmessage.TypeA:
-			r, err := p.AResource()
-			if err != nil {
-				return nil, err
-			}
-			ips = append(ips, net.IP(r.A[:]))
-		case dnsmessage.TypeAAAA:
-			r, err := p.AAAAResource()
-			if err != nil {
-				return nil, err
-			}
-			ips = append(ips, net.IP(r.AAAA[:]))
-		default:
-			if err := p.SkipAnswer(); err != nil {
-				return nil, err
+	answers, err := p.AllAnswers()
+	if err != nil {
+		return nil, err
+	}
+	canon := func(n string) string { return strings.ToLower(strings.TrimSuffix(n, ".")) }
+	names := map[string]bool{canon(name): true}
+	for range answers { // an alias may be listed after what it points to: follow the chain
+		for _, r := range answers {
+			if c, ok := r.Body.(*dnsmessage.CNAMEResource); ok && names[canon(r.Header.Name.String())] {
+				names[canon(c.CNAME.String())] = true
 			}
 		}
 	}
+	var ips []net.IP
+	for _, r := range answers {
+		if !names[canon(r.Header.Name.String())] {
+			continue
+		}
+		switch b := r.Body.(type) {
+		case *dnsmessage.AResource:
+			ips = append(ips, net.IP(b.A[:]))
+		case *dnsmessage.AAAAResource:
+			ips = append(ips, net.IP(b.AAAA[:]))
+		}
+	}
+	return ips, nil
 }
 
 // TailscaleLogin logs the node in through the browser: show gets the

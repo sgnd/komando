@@ -177,7 +177,7 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 			return nil, out.Errf(out.ExitNotFound, "SECRET_UNRESOLVED", netx.SecretHint(v.KeyRef), "VPN %s password %s: %v", v.Name, v.KeyRef, err)
 		}
 	}
-	s := &store.VpnSession{Vpn: v.Name, LogFile: logFile, StartedAt: time.Now().UTC(), LastUsed: time.Now().UTC()}
+	s := newVpnSession(v.Name, logFile)
 	k := netx.Kinds[v.Kind]
 	timeout := 60 * time.Second
 	switch {
@@ -781,4 +781,11 @@ func openconnectCmd(cl *call, ctx context.Context, v *store.Vpn, protocol, pidFi
 		args = append(args, "--non-inter", "--passwd-on-stdin")
 	}
 	return exec.CommandContext(ctx, ocBin, append(args, "--", v.Portal)...), nil
+}
+
+// newVpnSession is the record of a session that is about to start. It is stamped
+// with the version of the proxy guard its process runs, so a proxy that asks for
+// a session an older komando started can tell (netx.RestartUnguarded).
+func newVpnSession(name, logFile string) *store.VpnSession {
+	return &store.VpnSession{Vpn: name, LogFile: logFile, StartedAt: time.Now().UTC(), LastUsed: time.Now().UTC(), Guard: netx.GuardVersion}
 }

@@ -3,6 +3,7 @@ package netx
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/netip"
 	"strconv"
@@ -20,19 +21,39 @@ import (
 // services, with the route as the way in. This file is the one place that
 // judges a destination for that, for the proxy and for the ssh-gate's dial.
 //
-// What "this computer" is, is not decided here: the program says it once, in
-// HereIP and HereWritten (the ssh-gate's own check), so there is one fact in
-// one place.
+// What an address of "this computer" is, is not decided here: the program says
+// it once, in HereIP (the ssh-gate's own check), so there is one fact in one
+// place. How a name is judged before it is looked up differs by caller (the gate
+// refuses more of what it cannot tell than a proxy for ordinary users should),
+// so each passes its own.
 
 // HereIP says whether an address is this computer's: loopback, unspecified, one
-// of its interface addresses, an address that reaches it too. HereWritten says
-// whether a name or an address as it is written is: localhost, this computer's
-// name, a zone, a number in another form. The program sets both; with either
-// missing nothing is judged to be anywhere else (every destination is refused).
-var (
-	HereIP      func(ip net.IP) bool
-	HereWritten func(host string) bool
-)
+// of its interface addresses, an address that reaches it too (NAT64, link-local,
+// a cloud's metadata service). The program sets it; without it nothing is
+// judged to be anywhere else (every destination is refused).
+var HereIP func(ip net.IP) bool
+
+// WrittenHere says whether a host as it is written is this computer, with no
+// lookup: localhost and its subdomains, an address of this computer, or a name
+// that ends in a number (a number in another form, 127.1 or 0x7f000001, which a
+// resolver reads its own way and a browser never sends). A name made of digits
+// and letters that does not end in a number (3d.de) and a name like this
+// computer's short name are not: they are looked up, and judged by what they
+// resolve to.
+func WrittenHere(host string) bool {
+	h := strings.ToLower(strings.TrimSuffix(host, "."))
+	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
+		return true
+	}
+	if ip := net.ParseIP(h); ip != nil {
+		return HereIP != nil && HereIP(ip)
+	}
+	last := h[strings.LastIndex(h, ".")+1:]
+	if rest, ok := strings.CutPrefix(last, "0x"); ok {
+		return strings.Trim(rest, "0123456789abcdef") == ""
+	}
+	return last != "" && strings.Trim(last, "0123456789") == ""
+}
 
 // OwnAddressDenied is the code of the refusal (the error catalog is made from the
 // literals at the Errf calls in ownDenied).
@@ -67,6 +88,7 @@ const (
 type Refusal struct {
 	Why  Why
 	Host string
+	Err  error // WhyUnresolved: what the lookup said
 }
 
 func (r *Refusal) Error() string { return "the destination is not allowed: " + r.Host }
@@ -75,18 +97,19 @@ func (r *Refusal) Error() string { return "the destination is not allowed: " + r
 // the refusal. A name is looked up once, with lookup, and refused when any
 // answer is this computer; the caller dials only the addresses returned, so no
 // second lookup can answer differently between the check and the connection.
-func NotHere(ctx context.Context, network, addr string, lookup Lookup) ([]string, *Refusal) {
+// written judges a host as written (WrittenHere, or the gate's own stricter rule).
+func NotHere(ctx context.Context, network, addr string, lookup Lookup, written func(host string) bool) ([]string, *Refusal) {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil || !strings.HasPrefix(network, "tcp") && !strings.HasPrefix(network, "udp") {
 		return nil, &Refusal{Why: WhySocket, Host: addr}
 	}
-	if HereIP == nil || HereWritten == nil {
-		return nil, &Refusal{Why: WhyUnresolved, Host: host}
+	if HereIP == nil {
+		return nil, &Refusal{Why: WhyUnresolved, Host: host, Err: errors.New("no way to tell this computer's addresses")}
 	}
 	switch {
 	case strings.Contains(host, "%"):
 		return nil, &Refusal{Why: WhyZone, Host: host}
-	case HereWritten(host):
+	case written(host):
 		return nil, &Refusal{Why: WhyHere, Host: host}
 	case net.ParseIP(host) != nil:
 		return []string{addr}, nil
@@ -94,8 +117,11 @@ func NotHere(ctx context.Context, network, addr string, lookup Lookup) ([]string
 	lctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	ips, err := lookup(lctx, host)
-	if err != nil || len(ips) == 0 {
-		return nil, &Refusal{Why: WhyUnresolved, Host: host}
+	if err == nil && len(ips) == 0 {
+		err = &net.DNSError{Err: "no address", Name: host, IsNotFound: true}
+	}
+	if err != nil {
+		return nil, &Refusal{Why: WhyUnresolved, Host: host, Err: err}
 	}
 	for _, ip := range ips {
 		if HereIP(ip) {
@@ -137,6 +163,12 @@ func dialShare(ctx context.Context, dial Dialer, network, a string, left int) (n
 // words. The error catalog takes the message of the first literal code in the
 // source, so the case that the proxy mostly gives comes first.
 func ownDenied(r *Refusal) error {
+	if r.Why == WhyUnresolved && r.Err != nil {
+		var dns *net.DNSError
+		if errors.As(r.Err, &dns) {
+			return fmt.Errorf("cannot resolve %s: %w", r.Host, r.Err) // a name that is not there is not a refusal
+		}
+	}
 	// exit 5: S-8.2 gives _DENIED exit 5, and exit 6 is a stop a person's yes clears; no yes clears this one
 	const hint = "reach a service on this computer directly, not through a VPN's proxy; `komando vpn --help` lists the kinds of VPN"
 	switch r.Why {
@@ -201,16 +233,16 @@ func guard(v *store.Vpn, d Dialer, lookup Lookup, asWritten bool) Dialer {
 			switch {
 			case err != nil || !strings.HasPrefix(network, "tcp"):
 				return nil, ownDenied(&Refusal{Why: WhySocket, Host: addr})
-			case HereIP == nil || HereWritten == nil:
+			case HereIP == nil:
 				return nil, ownDenied(&Refusal{Why: WhyUnresolved, Host: host})
 			case strings.Contains(host, "%"):
 				return nil, ownDenied(&Refusal{Why: WhyZone, Host: host})
-			case HereWritten(host):
+			case WrittenHere(host):
 				return nil, ownDenied(&Refusal{Why: WhyHere, Host: host})
 			}
 			return d(ctx, network, addr)
 		}
-		addrs, ref := NotHere(ctx, network, addr, lookup)
+		addrs, ref := NotHere(ctx, network, addr, lookup, WrittenHere)
 		if ref != nil {
 			return nil, ownDenied(ref)
 		}
@@ -218,8 +250,10 @@ func guard(v *store.Vpn, d Dialer, lookup Lookup, asWritten bool) Dialer {
 	}
 }
 
-// proxyIsHere: the address of a socks or proxy VPN is on this computer, as
-// written (an address of this computer, localhost, this computer's name).
+// proxyIsHere: the address of a socks or proxy VPN is on this computer: as
+// written, or by what its name resolves to (one lookup of the person's own
+// setting, made when the proxy starts). With no way to judge, it is treated as
+// here.
 func proxyIsHere(v *store.Vpn) bool {
 	host := v.Address
 	if u, err := ProxyURL(v.Address); err == nil && u.Hostname() != "" {
@@ -227,10 +261,24 @@ func proxyIsHere(v *store.Vpn) bool {
 	} else if h, _, err := net.SplitHostPort(v.Address); err == nil {
 		host = h
 	}
-	if HereIP == nil || HereWritten == nil {
-		return true // no way to judge: treated as here
+	if HereIP == nil || WrittenHere(host) {
+		return true
 	}
-	return HereWritten(host) || (net.ParseIP(host) != nil && HereIP(net.ParseIP(host)))
+	if net.ParseIP(host) != nil {
+		return false // WrittenHere judged the address
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ips, err := SystemLookup(ctx, host)
+	if err != nil {
+		return false // a proxy that cannot be found is no proxy on this computer
+	}
+	for _, ip := range ips {
+		if HereIP(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 // sameAddress: dest and saved are both a literal address and port, and are
@@ -247,4 +295,30 @@ func sameAddress(dest, saved string) bool {
 	da, e1 := netip.ParseAddr(dh)
 	sa, e2 := netip.ParseAddr(sh)
 	return e1 == nil && e2 == nil && da.Unmap() == sa.Unmap()
+}
+
+// GuardVersion is the version of the proxy guard a session's process runs; a
+// session records it (store.VpnSession.Guard) when it starts.
+const GuardVersion = 1
+
+// RestartUnguarded stops the background session of v when its kind connects from
+// this computer (a tailnet) and the session was started by a komando with no
+// guard in its proxy, so that Open starts a new one that has it. A proxy that
+// asks for a session through such a one would otherwise keep it alive for as long
+// as it is used. It reports whether it stopped one.
+func RestartUnguarded(ctx context.Context, v *store.Vpn) bool {
+	if Kinds[v.Kind].Dials != DialsTailnet {
+		return false
+	}
+	st, err := store.Load()
+	if err != nil {
+		return false
+	}
+	s := st.Sessions[v.Name]
+	if s == nil || s.Guard >= GuardVersion || !SessionAlive(s) {
+		return false
+	}
+	stopIfStale(writeFor(ctx), v.Name, s, func(x *store.VpnSession) bool { return x.Guard < GuardVersion })
+	st, err = store.Load()
+	return err == nil && st.Sessions[v.Name] == nil
 }

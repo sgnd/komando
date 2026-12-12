@@ -491,6 +491,9 @@ func tunnelServeCmd() *cobra.Command {
 			ctx := cmd.Context()
 			cm := &connMgr{cl: cl, ctx: ctx, st: st, h: h}
 			if vpn != nil {
+				if netx.RestartUnguarded(ctx, vpn) {
+					logger.Printf("the session of VPN %s was started by an older komando, whose proxy does not check where a connection goes: it was stopped, and a new one starts now", vpn.Name)
+				}
 				d, closer, err := openRoute(ctx, vpn, sshOpts(cl, st).ConnectTimeout)
 				if err != nil {
 					return fail(err)
@@ -763,11 +766,7 @@ func socks5Auth(conn net.Conn, cm *connMgr, logger *log.Logger, user, pass strin
 	rc, err := cm.dial(addr)
 	if err != nil {
 		logger.Printf("socks dial %q: %v", addr, err)
-		reply := byte(5) // connection refused
-		if oe := (*out.Error)(nil); errors.As(err, &oe) && oe.Code == netx.OwnAddressDenied {
-			reply = 2 // not allowed by the rule set
-		}
-		conn.Write([]byte{5, reply, 0, 1, 0, 0, 0, 0, 0, 0})
+		conn.Write([]byte{5, socksFailure(err), 0, 1, 0, 0, 0, 0, 0, 0})
 		return
 	}
 	_ = conn.SetDeadline(time.Time{}) // the stream itself may stay idle

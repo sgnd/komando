@@ -4,31 +4,31 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os/exec"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
+	"tailscale.com/types/dnstype"
 
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
-// This computer, for these tests, is loopback, 192.168.1.50 and a name that
-// ends in .localhost, as the program's own check is told to answer; the real
+// This computer, for these tests, is loopback and 192.168.1.50, as the program's
+// own check is told to answer; the real
 // check is the ssh-gate's and has its tests there. Nothing here makes a lookup
 // off this computer or a connection: the lookups and the dialers are stand-ins.
 func fakeHere(t *testing.T) {
 	t.Helper()
-	savedIP, savedWritten := HereIP, HereWritten
+	saved := HereIP
 	HereIP = func(ip net.IP) bool {
 		return ip.IsLoopback() || ip.IsUnspecified() || ip.Equal(net.ParseIP("192.168.1.50"))
 	}
-	HereWritten = func(h string) bool {
-		return h == "localhost" || strings.HasSuffix(h, ".localhost") || strings.Contains(h, "%") || net.ParseIP(h) != nil && HereIP(net.ParseIP(h))
-	}
-	t.Cleanup(func() { HereIP, HereWritten = savedIP, savedWritten })
+	t.Cleanup(func() { HereIP = saved })
 }
 
 type rig struct {
@@ -96,6 +96,9 @@ func TestNotHere(t *testing.T) {
 	fakeHere(t)
 	r := newRig()
 	r.answers["app.example.com"] = [][]net.IP{ips("203.0.113.7", "2001:db8::7")}
+	r.answers["3d.de"] = [][]net.IP{ips("203.0.113.8")}
+	r.answers["dev"] = [][]net.IP{ips("203.0.113.10")}
+	r.answers["1e.example"] = [][]net.IP{ips("203.0.113.11")}
 	r.answers["loop.example.com"] = [][]net.IP{ips("127.5.5.5")}
 	r.answers["mixed.example.com"] = [][]net.IP{ips("203.0.113.7", "127.0.0.1")}
 	r.answers["mixed2.example.com"] = [][]net.IP{ips("::1", "203.0.113.7")}
@@ -110,6 +113,9 @@ func TestNotHere(t *testing.T) {
 		{"tcp", "203.0.113.9:80", []string{"203.0.113.9:80"}, 0},
 		{"tcp6", "[2001:db8::5]:22", []string{"[2001:db8::5]:22"}, 0},
 		{"tcp", "app.example.com:443", []string{"203.0.113.7:443", "[2001:db8::7]:443"}, 0},
+		{"tcp", "3d.de:443", []string{"203.0.113.8:443"}, 0}, // digits and hex letters, not a number: looked up
+		{"tcp", "dev:22", []string{"203.0.113.10:22"}, 0},    // like this computer's short name: looked up
+		{"tcp", "1e.example:22", []string{"203.0.113.11:22"}, 0},
 		{"tcp", "127.0.0.1:80", nil, WhyHere},
 		{"tcp", "localhost:80", nil, WhyHere},
 		{"tcp", "x.localhost:80", nil, WhyHere},
@@ -123,10 +129,13 @@ func TestNotHere(t *testing.T) {
 		{"unix", "203.0.113.5:22", nil, WhySocket},
 		{"tcp", "203.0.113.5", nil, WhySocket},
 		{"ip4", "203.0.113.5:22", nil, WhySocket},
+		{"tcp", "127.1:80", nil, WhyHere},
+		{"tcp", "0x7f000001:80", nil, WhyHere},
+		{"tcp", "2130706433:80", nil, WhyHere},
 		{"tcp", "nosuch.example.com:80", nil, WhyUnresolved},
 		{"tcp", "empty.example.com:80", nil, WhyUnresolved},
 	} {
-		got, ref := NotHere(ctx, c.network, c.addr, r.lookup)
+		got, ref := NotHere(ctx, c.network, c.addr, r.lookup, WrittenHere)
 		switch {
 		case c.want == nil && (ref == nil || ref.Why != c.why):
 			t.Errorf("%s %s: %v %v, want refused (%d)", c.network, c.addr, got, ref, c.why)
@@ -134,14 +143,14 @@ func TestNotHere(t *testing.T) {
 			t.Errorf("%s %s: %v %v, want %v", c.network, c.addr, got, ref, c.want)
 		}
 	}
-	for _, name := range []string{"203.0.113.9", "127.0.0.1", "localhost", "[2001:db8::5]"} {
+	for _, name := range []string{"203.0.113.9", "127.0.0.1", "localhost", "[2001:db8::5]", "127.1", "0x7f000001", "2130706433"} {
 		if r.lookups[name] != 0 {
 			t.Errorf("%s was looked up", name)
 		}
 	}
 	// with no way to judge, nothing is let through
 	HereIP = nil
-	if _, ref := NotHere(ctx, "tcp", "203.0.113.9:80", r.lookup); ref == nil {
+	if _, ref := NotHere(ctx, "tcp", "203.0.113.9:80", r.lookup, WrittenHere); ref == nil {
 		t.Error("no check, and a destination was let through")
 	}
 }
@@ -310,26 +319,169 @@ func TestOwnDeniedWords(t *testing.T) {
 	}
 }
 
-// The answers of a tailnet's DNS: the addresses of the A and AAAA records,
-// whatever else the response holds.
-func TestDNSAddresses(t *testing.T) {
-	name := dnsmessage.MustNewName("node.example.ts.net.")
+// dnsResponse is a raw DNS response for name with the answers a test gives.
+func dnsResponse(t *testing.T, name string, answers func(b *dnsmessage.Builder, n dnsmessage.Name)) []byte {
+	t.Helper()
+	n := dnsmessage.MustNewName(name)
 	b := dnsmessage.NewBuilder(nil, dnsmessage.Header{Response: true})
 	_ = b.StartQuestions()
-	_ = b.Question(dnsmessage.Question{Name: name, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
+	_ = b.Question(dnsmessage.Question{Name: n, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
 	_ = b.StartAnswers()
-	_ = b.CNAMEResource(dnsmessage.ResourceHeader{Name: name, Class: dnsmessage.ClassINET}, dnsmessage.CNAMEResource{CNAME: name})
-	_ = b.AResource(dnsmessage.ResourceHeader{Name: name, Class: dnsmessage.ClassINET}, dnsmessage.AResource{A: [4]byte{100, 64, 0, 5}})
-	_ = b.AAAAResource(dnsmessage.ResourceHeader{Name: name, Class: dnsmessage.ClassINET}, dnsmessage.AAAAResource{AAAA: [16]byte{15: 1}})
+	answers(&b, n)
 	raw, err := b.Finish()
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := dnsAddresses(raw)
-	if err != nil || len(got) != 2 || !got[0].Equal(net.ParseIP("100.64.0.5")) || !got[1].Equal(net.ParseIP("::1")) {
+	return raw
+}
+
+func a4(b *dnsmessage.Builder, owner dnsmessage.Name, ip [4]byte) {
+	_ = b.AResource(dnsmessage.ResourceHeader{Name: owner, Class: dnsmessage.ClassINET}, dnsmessage.AResource{A: ip})
+}
+
+// The answers of a tailnet's DNS: the addresses of the A and AAAA records that
+// belong to the name or to an alias of it, in any order; another name's records
+// in the same answer are not the name's.
+func TestDNSAddresses(t *testing.T) {
+	raw := dnsResponse(t, "node.example.ts.net.", func(b *dnsmessage.Builder, n dnsmessage.Name) {
+		other := dnsmessage.MustNewName("other.example.")
+		alias := dnsmessage.MustNewName("real.example.ts.net.")
+		a4(b, alias, [4]byte{100, 64, 0, 7}) // listed before the alias that points to it
+		_ = b.CNAMEResource(dnsmessage.ResourceHeader{Name: n, Class: dnsmessage.ClassINET}, dnsmessage.CNAMEResource{CNAME: alias})
+		a4(b, n, [4]byte{100, 64, 0, 5})
+		_ = b.AAAAResource(dnsmessage.ResourceHeader{Name: n, Class: dnsmessage.ClassINET}, dnsmessage.AAAAResource{AAAA: [16]byte{15: 1}})
+		a4(b, other, [4]byte{127, 0, 0, 1}) // not the name's
+	})
+	got, err := dnsAddresses(raw, "Node.Example.ts.net.")
+	if err != nil || len(got) != 3 || !got[0].Equal(net.ParseIP("100.64.0.7")) || !got[1].Equal(net.ParseIP("100.64.0.5")) || !got[2].Equal(net.ParseIP("::1")) {
 		t.Errorf("%v %v", got, err)
 	}
-	if _, err := dnsAddresses([]byte{1, 2, 3}); err == nil {
+	if _, err := dnsAddresses([]byte{1, 2, 3}, "x."); err == nil {
 		t.Error("a broken response")
+	}
+}
+
+// A name outside the tailnet resolves even when the tailnet has no name
+// servers to ask: the node's DNS is tried first, then the system's, and the
+// guard judges whichever answered.
+func TestTailnetLookupFallsBackToTheSystem(t *testing.T) {
+	fakeHere(t)
+	tailnetAnswer := dnsResponse(t, "node.example.ts.net.", func(b *dnsmessage.Builder, n dnsmessage.Name) { a4(b, n, [4]byte{100, 64, 0, 5}) })
+	empty := dnsResponse(t, "pub.example.com.", func(*dnsmessage.Builder, dnsmessage.Name) {})
+	var asked []string
+	system := newRig()
+	system.answers["pub.example.com"] = [][]net.IP{ips("203.0.113.7")}
+	system.answers["evil.example.com"] = [][]net.IP{ips("127.0.0.1")}
+	query := func(_ context.Context, name, typ string) ([]byte, []*dnstype.Resolver, error) {
+		asked = append(asked, typ+" "+name)
+		switch name {
+		case "node.example.ts.net.":
+			if typ != "A" {
+				return empty, nil, nil
+			}
+			return tailnetAnswer, nil, nil
+		case "pub.example.com.":
+			return empty, nil, nil // an answer with no address
+		}
+		return nil, nil, errors.New("no upstream name servers") // a tailnet with none
+	}
+	look := func(ctx context.Context, host string) ([]net.IP, error) {
+		return tailnetLookup(ctx, host, query, system.lookup)
+	}
+	for name, want := range map[string]string{"node.example.ts.net": "100.64.0.5", "pub.example.com": "203.0.113.7"} {
+		got, err := look(context.Background(), name)
+		if err != nil || len(got) != 1 || got[0].String() != want {
+			t.Errorf("%s: %v %v, want %s", name, got, err, want)
+		}
+	}
+	if system.lookups["node.example.ts.net"] != 0 {
+		t.Error("a tailnet name was looked up by the system")
+	}
+	// the answer of whichever resolver is judged, and the literal is dialed
+	r := newRig()
+	d := GuardOwnAddresses(&store.Vpn{Kind: "tailscale"}, r.dial, look)
+	if err := r.ask(d, "evil.example.com:80"); !denied(err) {
+		t.Errorf("a name outside the tailnet that is this computer: %v", err)
+	}
+	if err := r.ask(d, "pub.example.com:80"); err != nil || len(r.dialed) != 1 || r.dialed[0] != "203.0.113.7:80" {
+		t.Errorf("an outside name: %v %v", err, r.dialed)
+	}
+	if _, err := look(context.Background(), "nosuch.example.com"); err == nil {
+		t.Error("a name nobody answers")
+	}
+}
+
+// A name that is not there is an error of the lookup, not a refusal.
+func TestUnresolvedNameIsNotARefusal(t *testing.T) {
+	fakeHere(t)
+	r := newRig()
+	d := GuardOwnAddresses(&store.Vpn{Kind: "system"}, r.dial, r.lookup)
+	err := r.ask(d, "nosuch.example.com:80")
+	var dns *net.DNSError
+	if err == nil || denied(err) || !errors.As(err, &dns) {
+		t.Errorf("%v", err)
+	}
+	r.answers["empty.example.com"] = [][]net.IP{nil}
+	if err := r.ask(d, "empty.example.com:80"); err == nil || denied(err) || !errors.As(err, &dns) {
+		t.Errorf("a name with no address: %v", err)
+	}
+}
+
+// How a host is judged as written, with no lookup.
+func TestWrittenHere(t *testing.T) {
+	fakeHere(t)
+	for host, want := range map[string]bool{
+		"localhost": true, "LOCALHOST.": true, "app.localhost": true, "127.0.0.1": true, "[::1]": false, "::1": true,
+		"192.168.1.50": true, "203.0.113.9": false, "127.1": true, "0x7f000001": true, "0X7F.1": true, "2130706433": true,
+		"0177.0.0.1": true, "10.0.0.08": true,
+		"3d.de": false, "dev": false, "1e.example": false, "a1b2c3.example": false, "example.com": false, "0xg.example": false, "localhost.example.com": false,
+	} {
+		if got := WrittenHere(host); got != want {
+			t.Errorf("WrittenHere(%q) = %v, want %v", host, got, want)
+		}
+	}
+}
+
+// A session started by a komando with no guard in its proxy is stopped and
+// forgotten when a proxy asks for its kind, so a new one starts; a session that
+// has the guard, and a kind that connects inside its own network, are left alone.
+func TestRestartUnguarded(t *testing.T) {
+	tsHome(t)
+	start := func(name string, guard int) (*exec.Cmd, *store.VpnSession) {
+		c := exec.Command("sleep", "60")
+		if err := c.Start(); err != nil {
+			t.Skip("no sleep program:", err)
+		}
+		t.Cleanup(func() { _ = c.Process.Kill(); _, _ = c.Process.Wait() })
+		s := &store.VpnSession{Vpn: name, PID: c.Process.Pid, ProcStart: ProcessStart(c.Process.Pid), StartedAt: time.Now(), LastUsed: time.Now(), Guard: guard}
+		if err := store.UpdateRuntime(store.Save(), func(st *store.State) error { st.Sessions[name] = s; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		return c, s
+	}
+	alive := func(c *exec.Cmd) bool { return c.Process.Signal(syscall.Signal(0)) == nil }
+	gone := func(name string) bool { st, _ := store.Load(); return st.Sessions[name] == nil }
+
+	old, _ := start("tn-old", 0)
+	if !RestartUnguarded(context.Background(), &store.Vpn{Name: "tn-old", Kind: "tailscale"}) || !gone("tn-old") {
+		t.Fatal("an unstamped tailnet session was kept")
+	}
+	waitDone := make(chan struct{})
+	go func() { _, _ = old.Process.Wait(); close(waitDone) }()
+	select {
+	case <-waitDone:
+	case <-time.After(5 * time.Second):
+		t.Error("its process was not stopped")
+	}
+	cur, _ := start("tn-new", GuardVersion)
+	if RestartUnguarded(context.Background(), &store.Vpn{Name: "tn-new", Kind: "tailscale"}) || gone("tn-new") || !alive(cur) {
+		t.Error("a session with the guard was stopped")
+	}
+	other, _ := start("wg-old", 0)
+	if RestartUnguarded(context.Background(), &store.Vpn{Name: "wg-old", Kind: "wireguard"}) || gone("wg-old") || !alive(other) {
+		t.Error("a kind that connects inside its own network was stopped")
+	}
+	if RestartUnguarded(context.Background(), &store.Vpn{Name: "nobody", Kind: "tailscale"}) {
+		t.Error("no session, and one was stopped")
 	}
 }

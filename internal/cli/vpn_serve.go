@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/sgnd/komando/internal/netx"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
 )
@@ -36,6 +37,19 @@ func guardedRoute(v *store.Vpn, d netx.Dialer, closer io.Closer) netx.Dialer {
 		lookup = r.LookupIPs
 	}
 	return netx.GuardOwnAddresses(v, d, lookup)
+}
+
+// socksFailure is the reply code (RFC 1928) for a destination the proxy did not
+// connect to: not allowed (2) for this computer's own address, host unreachable
+// (4) for a name that is not there, connection refused (5) for the rest.
+func socksFailure(err error) byte {
+	if oe := (*out.Error)(nil); errors.As(err, &oe) && oe.Code == netx.OwnAddressDenied {
+		return 2
+	}
+	if dns := (*net.DNSError)(nil); errors.As(err, &dns) {
+		return 4
+	}
+	return 5
 }
 
 // vpnServeCmd is the background process of a WireGuard session: it holds

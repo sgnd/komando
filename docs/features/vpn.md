@@ -467,12 +467,12 @@ that resolves to one. It refuses with `OWN_ADDRESS_DENIED`, and the client gets
 | Route | Checked |
 |---|---|
 | `system` VPN | every destination, by the addresses a name resolves to |
-| `tailscale` VPN | every destination, by the addresses the tailnet's own resolver gives (its own names and the others) |
+| `tailscale` VPN | every destination, by the addresses a name resolves to: the tailnet's own DNS first, then this computer's resolver for a name the tailnet cannot answer. A session that an older komando started has no check: a tunnel that asks for it stops that session and starts a new one |
 | `socks` or `proxy` VPN whose address is on this computer | the destination as written (no lookup): an address of this computer, `localhost`, a zone. What the local proxy does with any other name is its own |
 | `socks` or `proxy` VPN elsewhere, WireGuard, OpenVPN, IPsec, L2TP, IKEv2, AnyConnect, GlobalProtect, Fortinet, Pulse, F5 | not checked: they connect inside their own network or from the proxy's, where an address of this computer is the far side's |
 | a tunnel over an SSH server | not checked: the server connects, not this computer |
 
-A forward (`-L`) over a `system` or `tailscale` VPN is checked the same way. The one
+A name that does not resolve is not refused: the client gets "host unreachable". A forward (`-L`) over a `system` or `tailscale` VPN is checked the same way. The one
 destination let through is the VPN's `--check` address, written as an address and a
 port.
 
