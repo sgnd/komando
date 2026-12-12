@@ -264,5 +264,6 @@ func viewOf(h *store.Host) hostView { return hostView{Host: h, Login: h.LoginMod
 // in (login: ask, password or none).
 type connView struct {
 	*store.Conn
-	Login string `json:"login"`
+	Login  string `json:"login"`
+	Origin string `json:"origin,omitempty"` // a site's: scheme, host and port
 }

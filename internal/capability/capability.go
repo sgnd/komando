@@ -24,7 +24,7 @@ type Key struct{ Type, Provider, Area, Verb string }
 // targetTypes are the types of things komando connects to. Their words
 // are TYPE PROVIDER AREA VERB; komando's own nouns put the area first
 // (credential store vault add).
-var targetTypes = []string{"host", "database", "cache", "queue", "storage", "cluster", "registry", "vpn", "cloud"}
+var targetTypes = []string{"host", "database", "cache", "queue", "storage", "cluster", "registry", "site", "vpn", "cloud"}
 
 // Path is the words a person types, without NAME and flags.
 func (k Key) Path() []string {
@@ -203,6 +203,7 @@ var leaves = concat(
 	storageLeaves,
 	clusterLeaves,
 	registryLeaves,
+	siteLeaves,
 	vpnLeaves,
 	cloudLeaves,
 	ownLeaves,

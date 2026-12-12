@@ -215,6 +215,10 @@ func (st *stored3) loginUsers(name string) []string {
 	return us
 }
 
+// typeSite is the type of a saved web page. Its conn has no user in its
+// address and never changes the user of the login it names.
+const typeSite = "site"
+
 func typeWord(c *ServiceV3) string {
 	if c.Type == "" {
 		return "service"
@@ -276,7 +280,7 @@ func (st *stored3) fillState(s *State, recipes []sealdb.Record) error {
 			PluginSearchPath: v.PluginSearchPath, Manager: v.Manager, ManagerID: v.ManagerID,
 			CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt, Rec: Rec{ID: id, Version: st.ver[id]}}
 		if cr := st.cred(v.Credential); cr != nil {
-			if cr.User != "" {
+			if cr.User != "" && v.Type != typeSite { // a page's address never holds a user: the login keeps its own
 				c.URL = withURLUser(v.URL, cr.User)
 			}
 			if !cr.Ask {
@@ -510,7 +514,10 @@ func (w *writer3) conn(c *Conn) error {
 	if v == nil {
 		v = &ServiceV3{}
 	}
-	user, url := urlUser(c.URL)
+	user, url := "", c.URL
+	if tp[0] != typeSite {
+		user, url = urlUser(c.URL)
+	}
 	v.Name, v.Type, v.Provider, v.URL, v.Login, v.Via, v.ViaIDs = c.Name, tp[0], tp[1], url, c.Login, c.Via, c.ViaIDs
 	v.Tags, v.Labels, v.Options, v.Protected, v.Notes = c.Tags, c.Labels, c.Options, c.Protected, c.Notes
 	v.TrustedPlugin, v.PluginProgram, v.PluginSearchPath = c.TrustedPlugin, c.PluginProgram, c.PluginSearchPath
@@ -525,6 +532,8 @@ func (w *writer3) conn(c *Conn) error {
 	}
 	switch {
 	case cred != "":
+	case tp[0] == typeSite:
+		// a page asks for no password of its own and has no user in its address
 	case v.Credential != "" && w.st.cred(v.Credential) != nil && w.st.cred(v.Credential).Ask:
 		cred = v.Credential
 	case c.AskLogin():
@@ -544,7 +553,7 @@ func (w *writer3) conn(c *Conn) error {
 		return err
 	}
 	w.st.conns[id] = v
-	if cred != "" {
+	if cred != "" && tp[0] != typeSite { // a site never changes the user of the login it names
 		return w.loginCred(e, cred, user, alone)
 	}
 	return nil

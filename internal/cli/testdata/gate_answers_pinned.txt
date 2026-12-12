@@ -3222,6 +3222,78 @@
 "schema"	netread	schema	runs
 "schema"	read	schema	runs
 "schema"	shell	schema	runs
+"site --help"	full	site	runs
+"site --help"	netread	site	runs
+"site --help"	read	site	runs
+"site --help"	shell	site	runs
+"site web --help"	full	site.web	runs
+"site web --help"	netread	site.web	runs
+"site web --help"	read	site.web	runs
+"site web --help"	shell	site.web	runs
+"site web add --help"	full	site.web.add	runs
+"site web add --help"	netread	site.web.add	runs
+"site web add --help"	read	site.web.add	runs
+"site web add --help"	shell	site.web.add	runs
+"site web add"	full	site.web.add	SSH_GATE_REFUSED|komando site web add is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web add"	netread	site.web.add	SSH_GATE_REFUSED|komando site web add is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web add"	read	site.web.add	SSH_GATE_REFUSED|komando site web add is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web add"	shell	site.web.add	SSH_GATE_REFUSED|komando site web add is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web edit --help"	full	site.web.edit	runs
+"site web edit --help"	netread	site.web.edit	runs
+"site web edit --help"	read	site.web.edit	runs
+"site web edit --help"	shell	site.web.edit	runs
+"site web edit"	full	site.web.edit	SSH_GATE_REFUSED|komando site web edit is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web edit"	netread	site.web.edit	SSH_GATE_REFUSED|komando site web edit is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web edit"	read	site.web.edit	SSH_GATE_REFUSED|komando site web edit is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web edit"	shell	site.web.edit	SSH_GATE_REFUSED|komando site web edit is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web list --help"	full	site.web.list	runs
+"site web list --help"	netread	site.web.list	runs
+"site web list --help"	read	site.web.list	runs
+"site web list --help"	shell	site.web.list	runs
+"site web list"	full	site.web.list	runs
+"site web list"	netread	site.web.list	runs
+"site web list"	read	site.web.list	runs
+"site web list"	shell	site.web.list	runs
+"site web remove --help"	full	site.web.remove	runs
+"site web remove --help"	netread	site.web.remove	runs
+"site web remove --help"	read	site.web.remove	runs
+"site web remove --help"	shell	site.web.remove	runs
+"site web remove"	full	site.web.remove	SSH_GATE_REFUSED|komando site web remove is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web remove"	netread	site.web.remove	SSH_GATE_REFUSED|komando site web remove is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web remove"	read	site.web.remove	SSH_GATE_REFUSED|komando site web remove is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web remove"	shell	site.web.remove	SSH_GATE_REFUSED|komando site web remove is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web rename --help"	full	site.web.rename	runs
+"site web rename --help"	netread	site.web.rename	runs
+"site web rename --help"	read	site.web.rename	runs
+"site web rename --help"	shell	site.web.rename	runs
+"site web rename"	full	site.web.rename	SSH_GATE_REFUSED|komando site web rename is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web rename"	netread	site.web.rename	SSH_GATE_REFUSED|komando site web rename is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web rename"	read	site.web.rename	SSH_GATE_REFUSED|komando site web rename is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web rename"	shell	site.web.rename	SSH_GATE_REFUSED|komando site web rename is refused for a key: it changes komando's own setup on this computer (servers, VPNs, settings, rules, secrets, keys, snippets or komando itself); the gate runs commands on servers, not on this computer
+"site web show --help"	full	site.web.show	runs
+"site web show --help"	netread	site.web.show	runs
+"site web show --help"	read	site.web.show	runs
+"site web show --help"	shell	site.web.show	runs
+"site web show"	full	site.web.show	runs
+"site web show"	netread	site.web.show	runs
+"site web show"	read	site.web.show	runs
+"site web show"	shell	site.web.show	runs
+"site web test --help"	full	site.web.test	runs
+"site web test --help"	netread	site.web.test	runs
+"site web test --help"	read	site.web.test	runs
+"site web test --help"	shell	site.web.test	runs
+"site web test"	full	site.web.test	runs
+"site web test"	netread	site.web.test	runs
+"site web test"	read	site.web.test	runs
+"site web test"	shell	site.web.test	runs
+"site web"	full	site.web	runs
+"site web"	netread	site.web	runs
+"site web"	read	site.web	runs
+"site web"	shell	site.web	runs
+"site"	full	site	runs
+"site"	netread	site	runs
+"site"	read	site	runs
+"site"	shell	site	runs
 "snippet --help"	full	snippet	runs
 "snippet --help"	netread	snippet	runs
 "snippet --help"	read	snippet	runs

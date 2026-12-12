@@ -6,9 +6,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
@@ -27,6 +29,7 @@ func formGroups(cl *call) []formGroup {
 		{"File storage", "a cloud bucket (S3, R2, Google, Azure) or a file server (SFTP, FTP, WebDAV, Windows share)", storageForms(), "A cloud bucket or a file server?"},
 		{"Clusters", "Kubernetes or Docker Swarm", clusterForms(), "Kubernetes or Docker Swarm?"},
 		{"Images (registries)", "Docker Hub, GitHub, GitLab, AWS, Azure, Google, your own", registryForms(cl), "Which container registry?"},
+		{"Web pages", "an internal dashboard or an admin page, reached through a server or VPN", siteForms(), "Which kind of page?"},
 		{"VPN", "your company's VPN app, WireGuard, OpenVPN, Tailscale", vpnForms(), "Which VPN app does your company use?"},
 	}
 }
@@ -644,4 +647,51 @@ func init() {
 		"host ssh add":   {form: func(cl *call) []formGroup { return formKindOnly(cl, "Server", "Server over SSH") }, next: []string{"test {}", "host ssh show {}", "host ssh edit {} --protected"}},
 		"host winrm add": {form: func(cl *call) []formGroup { return formKindOnly(cl, "Server", "Windows server over WinRM") }, next: []string{"test {}", "host winrm show {}", "host winrm edit {} --ask-password"}},
 	})
+}
+
+// Web pages.
+
+func siteForms() []formKind {
+	return []formKind{{"A web page", "an address you open in a browser, with the route that reaches it", siteForm}}
+}
+
+// siteForm asks for one web page: its address and how this computer reaches
+// it. No user name or password is asked: the address holds none.
+func siteForm(_ *call) formSpec {
+	return formSpec{title: "Add a web page", qs: []formQ{
+		formNameQ("conn", "web page", "grafana"),
+		{key: "url", label: "Address", ask: "What is the page's address?", example: "https://grafana.corp.example/d/overview",
+			help:  "The address you open in a browser, https:// or http://. A path is kept as the page it starts on. No user name or password in it.",
+			check: siteURLProblem},
+		formReachQ("web page"),
+		formProtectQ("web page"),
+		formGroupQ(), formNotesQ(),
+	}, build: siteBuild}
+}
+
+// siteURLProblem is what is wrong with a page's address, said without
+// repeating it (the address could hold a password that was typed by mistake).
+func siteURLProblem(_ *store.State, _ formAnswers, v string) string {
+	if _, err := driver.OriginOf(v); err != nil {
+		return "type the page's address like https://grafana.corp.example/d/overview, with no user name or password in it"
+	}
+	return ""
+}
+
+// siteBuild is site web add, then a test of its route.
+func siteBuild(_ *store.State, a formAnswers) [][]string {
+	return [][]string{formFlags([]string{"site", "web", "add", a["name"], a["url"]}, a), {"test", a["name"]}}
+}
+
+// The questions of the seven verbs of a web page: the shared ones, but for a
+// password the page does not take.
+func init() {
+	hints := inventoryHints("site", "web", "web page", "Web pages", "")
+	edit := hints["site web edit"]
+	edit.flags = slices.DeleteFunc(slices.Clone(edit.flags), func(f formFlag) bool { return f.name == "ask-password" })
+	hints["site web edit"] = edit
+	test := hints["site web test"]
+	test.flags = nil // a page has no login session to wait for (no --wait)
+	hints["site web test"] = test
+	addFormHints(hints)
 }

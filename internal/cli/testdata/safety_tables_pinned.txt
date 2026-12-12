@@ -268,6 +268,7 @@ probe import kubeconfig	safety||an AI agent imports a context whose login runs a
 probe policy edit rm-root --off	safety|switches a rule off||
 probe queue kafka edit prod-kafka --protected=false	safety|turns protection off||
 probe registry oci edit ghcr --protected=false	safety|turns protection off||
+probe site web edit grafana --protected=false	safety|turns protection off||
 probe snippet create r1 --overwrite --read-only	safety||it makes an existing snippet read-only|
 probe storage s3 edit prod-s3 --protected=false	safety|turns protection off||
 probe vpn socks edit kantor --mfa=false	safety|turns --mfa off (komando may then connect it without a person)||
@@ -387,6 +388,15 @@ registry.oci.rename	kind=change|	target=""
 registry.oci.show	kind=read|	target=""	
 registry.oci.test	kind=read|	target=""	
 schema	kind=read|	target=""	
+site	kind=read|	target=""	
+site.web	kind=read|	target=""	
+site.web.add	kind=change|	target=""	
+site.web.edit	kind=change|	target=""	safety|with --protected=false or --unset protected|turns protection off||||
+site.web.list	kind=read|	target=""	
+site.web.remove	kind=change|	target=""	
+site.web.rename	kind=change|	target=""	
+site.web.show	kind=read|	target=""	
+site.web.test	kind=read|	target=""	
 snippet	kind=read|	target="servers"	
 snippet.create	kind=change|	target="servers"	safety|with --overwrite --read-only||it makes an existing snippet read-only|||
 snippet.exec	kind=depends|decided by the snippet's command, like exec	target="servers"	dangerous|||a step matches a destructive rule|||

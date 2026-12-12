@@ -218,6 +218,7 @@ var errorCodes = []errorCode{
 	{"SHARED_FOLDER_CONFLICT", 8, "… can be changed by …, not only by root and the SSH user: as root, komando does not write … there (that user could swap it for a link while root writes)", "write it as … instead, for example `komando host ssh exec TARGET --sudo-user … --stdin-file FILE -c …`"},
 	{"SHELL_IDLE_TIMEOUT", 7, "the shell on … ended after … with no input and no output", "connect again (ssh -t HOST komando host ssh shell …); run long work in a session: `komando host ssh exec … -- COMMAND` goes on there when the connection drops"},
 	{"SHORTER_SCRIPT_REQUIRED", 6, "", "split it into shorter pieces (the hint names the command for a script, SQL or a file) or ask the user to run it in their own terminal; e.g. `komando host ssh exec TARGET --script FILE` for a script"},
+	{"SITE_URL_INVALID", 2, "", "give the page's address as https://HOST[:PORT][/PATH], with no user name or password in it, for example `komando site web add NAME https://app.example.com/`"},
 	{"SIZE_CONFLICT", 8, "--size said … bytes, and stdin sent …; nothing was put into place", "send the whole file again: `komando copy - DESTINATION --size N`"},
 	{"SKIPPED", 1, "skipped: another server failed first, and --fail-fast is on", "run without --fail-fast to reach every server"},
 	{"SNIPPET_BUILTIN", 8, "… is a built-in snippet", "pick another name; see `komando snippet list`"},

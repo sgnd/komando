@@ -5,6 +5,13 @@ package cli
 // (docs/design/principles.md, section 11). A command that sets its own Example
 // keeps it. TestConventions fails when a command has neither.
 var examples = map[string]string{
+	"komando site": "  komando site web add app https://app.corp.example/d/overview --via web1\n" +
+		"  komando site web list\n" +
+		"  komando site web test app",
+	"komando site web": "  komando site web add app https://app.corp.example/d/overview --via web1 --dry-run\n" +
+		"  komando site web add app https://app.corp.example/d/overview --via web1\n" +
+		"  komando site web list\n" +
+		"  komando site web test app",
 	"komando registry oci": "  komando registry oci add ghcr registry://myuser@ghcr.io --ask-password --dry-run\n" +
 		"  komando registry oci add ghcr registry://myuser@ghcr.io --ask-password\n" +
 		"  komando registry oci test ghcr\n" +
