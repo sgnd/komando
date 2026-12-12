@@ -334,6 +334,18 @@ func (d *DB) Update(ctx context.Context, fn func(*Tx) error) error {
 	return d.run(ctx, true, fn)
 }
 
+// steps and policyScans count this process's store steps and the policy scans
+// they made (a step with a policy reads, decrypts and checks every safety row).
+var steps, policyScans atomic.Int64
+
+// Steps is how many steps (View and Update) this process has run; PolicyScans
+// is how many of them scanned the policy rows. A benchmark and a test keep one
+// command's passes to the ones it needs.
+func Steps() int64 { return steps.Load() }
+
+// PolicyScans: see Steps.
+func PolicyScans() int64 { return policyScans.Load() }
+
 func (d *DB) run(ctx context.Context, write bool, fn func(*Tx) error) (err error) {
 	if err := d.stopped(write); err != nil {
 		return err
@@ -379,6 +391,7 @@ func (d *DB) run(ctx context.Context, write bool, fn func(*Tx) error) (err error
 			}
 		}
 	}()
+	steps.Add(1)
 	tx := &Tx{ctx: ctx, c: c, key: d.key, write: write, ix: &ixState{}, pol: d.policy.Load()}
 	if d.opened {
 		if err := tx.checkKey(); err != nil {
@@ -386,6 +399,7 @@ func (d *DB) run(ctx context.Context, write bool, fn func(*Tx) error) (err error
 		}
 	}
 	if tx.pol != nil {
+		policyScans.Add(1)
 		if tx.polRows, err = tx.pol.check(tx); err != nil {
 			return err
 		}
