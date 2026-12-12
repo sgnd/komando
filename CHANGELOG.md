@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Security
+
+- **Built with Go 1.27.5.** It fixes the standard library's security issues in `encoding/json`, `encoding/json/v2`, `mime`, `mime/multipart` and `net/http` (among them GO-2026-7037 and GO-2026-7038). Building from source now needs Go 1.27.5 or newer.
+
 ## [0.29.0] - 2026-12-09
 
 ### Highlights
