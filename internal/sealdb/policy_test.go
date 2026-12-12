@@ -514,3 +514,39 @@ func TestPolicyKeepFails(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// KeyCurrent is the empty step a handle's reuse is checked with: it answers
+// ErrKeyChanged as a step does, scans no policy rows, and leaves the policy
+// to the steps that read (the next View still refuses a changed safety row).
+func TestKeyCurrentChecksTheKeyAndNotThePolicy(t *testing.T) {
+	path, d, _ := policyStore(t)
+	scans := PolicyScans()
+	if err := d.KeyCurrent(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := PolicyScans() - scans; n != 0 {
+		t.Errorf("KeyCurrent scanned the policy %d times", n)
+	}
+	scans = PolicyScans()
+	if err := d.View(ctx, func(*Tx) error { return nil }); err != nil || PolicyScans()-scans != 1 {
+		t.Errorf("a View: %v, scans %d, want 1", err, PolicyScans()-scans)
+	}
+	// a changed safety row: KeyCurrent does not see it, the next step does
+	rowKeyPut(t, path, "server", "s1", "web-1")
+	if err := d.KeyCurrent(ctx); err != nil {
+		t.Errorf("KeyCurrent: %v", err)
+	}
+	var pe *PolicyError
+	if err := d.View(ctx, func(*Tx) error { return nil }); !errors.As(err, &pe) {
+		t.Errorf("a View after the change: %v", err)
+	}
+	// a key another handle changed
+	path2 := filepath.Join(t.TempDir(), "store.db")
+	a, b := open(t, path2), open(t, path2)
+	if err := a.Rekey(ctx, key(t, 2), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.KeyCurrent(ctx); !errors.Is(err, ErrKeyChanged) {
+		t.Errorf("KeyCurrent after a rekey: %v", err)
+	}
+}

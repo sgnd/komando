@@ -168,7 +168,7 @@ func open(create, oldOK bool) (openStore, error) {
 	// (secret passphrase, secret keychain) is opened again once: writes
 	// through the old handle would be sealed with the old key. Checked
 	// outside dbMu, as the check waits for this handle's running step.
-	if !errors.Is(o.db.View(context.Background(), func(*sealdb.Tx) error { return nil }), sealdb.ErrKeyChanged) {
+	if !errors.Is(o.db.KeyCurrent(context.Background()), sealdb.ErrKeyChanged) {
 		return o, nil
 	}
 	dbMu.Lock()
