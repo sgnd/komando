@@ -80,7 +80,12 @@ func BenchmarkInventoryProcess(b *testing.B) {
 // this tool for the store's key, for `default-keychain` and for the change
 // count, and the real calls cost more than this (they read the keychain), so
 // this is the least a call pays for each.
+//
+// It runs only with KOMANDO_BENCH_PROCESS=1, as the process benchmark does.
 func BenchmarkSecurityToolSpawn(b *testing.B) {
+	if os.Getenv("KOMANDO_BENCH_PROCESS") == "" {
+		b.Skip("set KOMANDO_BENCH_PROCESS=1: this benchmark starts macOS's security tool")
+	}
 	const tool = "/usr/bin/security"
 	if _, err := os.Stat(tool); err != nil {
 		b.Skip("no", tool)

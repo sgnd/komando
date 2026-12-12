@@ -15,6 +15,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 
@@ -99,6 +100,10 @@ func benchSSH(b *testing.B) (port int, keyPath string) {
 	return ln.Addr().(*net.TCPAddr).Port, t.key
 }
 
+// KOMANDO_BENCH_CACHE names a folder that keeps the template homes between runs. A
+// template holds a store and its key file (store.key) with made-up secrets, so use
+// a folder in the temporary folder and delete it when the runs are done.
+//
 // benchTemplate is the inventory of n entries, made once: half servers, a
 // quarter conns (postgres with a stored password, redis), the rest VPNs, in
 // ten groups, with one stored secret per four entries.
@@ -156,6 +161,15 @@ func benchTemplate(b *testing.B, n int) string {
 		if err := vault.Set(store.Save(), fmt.Sprintf("pw%05d", i), fmt.Sprintf("secret-value-%05d-xx", i)); err != nil {
 			b.Fatal(err)
 		}
+	}
+	// a real home has runtime.json (a store move writes it, and so does any VPN, login or
+	// tunnel): a record of no session makes the file, so the idle-session reaper takes the
+	// path it takes there
+	if err := store.UpdateRuntime(store.Save(), func(s *store.State) error {
+		s.LoginDeclined = map[string]time.Time{"bench": time.Now()}
+		return nil
+	}); err != nil {
+		b.Fatal(err)
 	}
 	store.Close()
 	t.dir[n] = home
