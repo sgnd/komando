@@ -74,3 +74,31 @@ func TestRedactJSONSkippingAbsentPatternsEqualsReplaceAll(t *testing.T) {
 		}
 	}
 }
+
+// The same, with the typed-address rule in place: an error text has its typed URLs
+// shown by scheme and hosts (scrubText, first), and then the hide list works on the
+// document that carries it. The two meet in that order only, and the loop still gives
+// the bytes ReplaceAll gave.
+func TestRedactJSONAfterTheTypedAddressRuleEqualsReplaceAll(t *testing.T) {
+	rng := rand.New(rand.NewPCG(3, 4))
+	for round := range 30 {
+		p := &Printer{Mask: round%2 == 0}
+		secret := fmt.Sprintf("s-pw%d-%d", rng.IntN(100), rng.IntN(100))
+		p.AddValue(secret)
+		typed := "https://deploy@git.example/repo?ref=main" // a login name, a path and a query: shown by scheme and host
+		p.ShowInErrors(typed)
+		text := fmt.Sprintf("cannot reach %s: %s is refused; %s", typed, secret, base64.StdEncoding.EncodeToString([]byte(secret)))
+		in := []byte(`{"error":{"message":"` + p.scrubText(text) + `"},"data":["` + secret + `"]}`)
+		got := p.redactJSON(bytes.Clone(in), true)
+		want := redactJSONByReplaceAll(p, bytes.Clone(in), true)
+		if !bytes.Equal(got, want) {
+			t.Fatalf("round %d:\n got %s\nwant %s", round, got, want)
+		}
+		if bytes.Contains(got, []byte(secret)) {
+			t.Fatalf("round %d: the secret is in the output: %s", round, got)
+		}
+		if !bytes.Contains(got, []byte("https://git.example")) {
+			t.Fatalf("round %d: the typed address is not shown by its host: %s", round, got)
+		}
+	}
+}
