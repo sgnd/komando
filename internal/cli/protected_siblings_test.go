@@ -301,10 +301,10 @@ func TestEditSeveralConnsAllOrNothing(t *testing.T) {
 	mustRun(t, "cache", "redis", "add", "r1", "redis://127.0.0.1:6379/0", "--group", "shared")
 	wantCode(t, "WRONG_KIND", "database", "postgres", "edit", "@shared", "--protected=false", "--yes")
 	unchanged("selector with a cache")
+	mustRun(t, "cache", "redis", "edit", "r1", "--rm-group", "shared")
 	if e := wantCode(t, "USAGE", "database", "postgres", "edit", "@shared", "--via", "web1"); !strings.Contains(e.Hint, "komando database postgres edit NAME") {
 		t.Errorf("usage hint %q does not name the command", e.Hint)
 	}
-	mustRun(t, "cache", "redis", "edit", "r1", "--rm-group", "shared")
 	d := mustRun(t, "database", "postgres", "edit", "@shared", "--protected=false", "--yes")
 	if fmt.Sprint(d["changed"]) != fmt.Sprint(names) {
 		t.Errorf("@shared changed %v, want %v", d["changed"], names)
