@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"golang.org/x/crypto/ssh"
@@ -234,8 +235,39 @@ func benchOps() []benchOp {
 		{"show-conn", []string{"database", "postgres", "show", "c00004", "-o", "json"}, false},
 		{"status", []string{"status", "-o", "json"}, false},
 		{"status-changed", []string{"status", "--changed", "-o", "json"}, false},
+		{"export-hosts", []string{"export", "kind:host", "-o", "json"}, false},
+		{"export-missing", []string{"export", "no-such-name", "-o", "json"}, false}, // exit 3: the fixed cost before an entry is looked at
+		// cold: a new process opens the store for every call, which asks the keychain
+		{"status-cold", []string{"status", "-o", "json"}, true},
+		{"export-hosts-cold", []string{"export", "kind:host", "-o", "json"}, true},
+		{"export-missing-cold", []string{"export", "no-such-name", "-o", "json"}, true},
 		{"test20", []string{"test", "@live", "-o", "json"}, false},
 	}
+}
+
+// benchKeychain counts what a call asks the keychain for, with stand-ins that
+// touch no keychain: the store's key (store.KeySource) and its change count
+// (read and raised: store.GenerationKeeper). In keychain mode each of them is
+// one `security` child process, and so is `default-keychain`, once per process;
+// the home of these benchmarks keeps its key in a file, so only the count is
+// asked there. The stand-in says "no count is kept", which is what a key-file
+// home on a Mac with no count left in the keychain answers.
+type benchKeychain struct{ key, get, set atomic.Int64 }
+
+func benchCountKeychain(b *testing.B) *benchKeychain {
+	c := &benchKeychain{}
+	key, keeper := store.KeySource, store.GenerationKeeper
+	store.KeySource = func(meta map[string]string, create bool) ([]byte, map[string]string, error) {
+		c.key.Add(1)
+		return key(meta, create)
+	}
+	store.GenerationKeeper = store.GenerationKeep{
+		Get: func() (uint64, bool, error) { c.get.Add(1); return 0, false, nil },
+		Set: func(uint64) error { c.set.Add(1); return nil },
+		Del: func() {},
+	}
+	b.Cleanup(func() { store.KeySource, store.GenerationKeeper = key, keeper })
+	return c
 }
 
 func BenchmarkInventory(b *testing.B) {
@@ -254,7 +286,7 @@ func BenchmarkInventory(b *testing.B) {
 						benchPointLive(b)
 					}
 					out, code := benchRun(home, op.args...)
-					if code > 1 && !strings.HasPrefix(op.name, "test") {
+					if code > 1 && code != 3 && !strings.HasPrefix(op.name, "test") {
 						b.Fatalf("%v: exit %d: %.300s", op.args, code, out)
 					}
 					if strings.HasPrefix(op.name, "test") { // the targets must be reached, not refused
@@ -264,6 +296,10 @@ func BenchmarkInventory(b *testing.B) {
 						}
 						b.Logf("%s: %.120s", op.name, out[i:])
 					}
+					kc := benchCountKeychain(b)
+					kc.key.Store(0)
+					kc.get.Store(0)
+					kc.set.Store(0)
 					steps, scans, loads := sealdb.Steps(), sealdb.PolicyScans(), store.Loads()
 					b.ResetTimer()
 					for b.Loop() {
@@ -279,6 +315,9 @@ func BenchmarkInventory(b *testing.B) {
 					b.ReportMetric(float64(sealdb.Steps()-steps)/f, "steps/op")
 					b.ReportMetric(float64(sealdb.PolicyScans()-scans)/f, "scans/op")
 					b.ReportMetric(float64(store.Loads()-loads)/f, "loads/op")
+					b.ReportMetric(float64(kc.key.Load())/f, "keysrc/op")
+					b.ReportMetric(float64(kc.get.Load())/f, "cntget/op")
+					b.ReportMetric(float64(kc.set.Load())/f, "cntset/op")
 				})
 			}
 		})
