@@ -237,8 +237,11 @@ func TestWrongPlaceAddressKeepsItsLoginOut(t *testing.T) {
 // The stop on where a conn's login goes (an AI agent's add or edit of a conn
 // that asks for a typed password, or of one that sends a stored password) and
 // its record name the place by its hosts and by the settings that say where and
-// how: not the URL's login name, and no value of another setting. The hint that
-// hands the line to a person repeats it on purpose and is not recorded.
+// how: not the URL's login name, and no value of another setting. The one stop
+// that is about the login name, a change of the user in a login-ask conn's URL,
+// names the user, now and before: it is the account the person types the
+// password of. The hint that hands the line to a person repeats the line on
+// purpose and is not recorded.
 func TestLoginPlaceStopKeepsTheURLsLoginOut(t *testing.T) {
 	invHome(t)
 	mustRun(t, "database", "postgres", "add", "pa", "postgres://app@db.internal:5432/app", "--login", "ask")
@@ -251,7 +254,7 @@ func TestLoginPlaceStopKeepsTheURLsLoginOut(t *testing.T) {
 	}{
 		{[]string{"database", "postgres", "add", "pb", moved, "--login", "ask"}, "NEEDS_PERSON"},
 		{[]string{"database", "postgres", "edit", "pa", "--url", moved}, "NEEDS_PERSON"},
-		{[]string{"database", "postgres", "edit", "pa", "--url", "postgres://" + usrTok + "@db.internal:5432/app"}, "NEEDS_PERSON"},
+		{[]string{"database", "postgres", "edit", "pa", "--url", "postgres://acct9@db.internal:5432/app"}, "NEEDS_PERSON"},
 		{[]string{"database", "postgres", "edit", "pg1", "--url", moved}, "SECRET_DESTINATION"},
 	} {
 		_, e := invRun(t, c.args...)
@@ -261,6 +264,9 @@ func TestLoginPlaceStopKeepsTheURLsLoginOut(t *testing.T) {
 		}
 		if strings.Contains(e.Message, pwTok) || strings.Contains(e.Message, usrTok) {
 			t.Errorf("%v: the stop repeats the URL's login or a setting's value: %s", c.args, e.Message)
+		}
+		if userChange := strings.Contains(c.args[len(c.args)-1], "acct9@"); userChange != strings.Contains(e.Message, `user "acct9" instead of "app"`) {
+			t.Errorf("%v: the stop about a change of the user must name the user now and before, and no other stop names a user: %s", c.args, e.Message)
 		}
 		if c.code == "SECRET_DESTINATION" && !strings.Contains(e.Message, "db3.internal:5432 (sig&sslmode=require)") {
 			t.Errorf("%v: the stop does not name the place and its settings: %s", c.args, e.Message)
