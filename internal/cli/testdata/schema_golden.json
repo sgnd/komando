@@ -20649,7 +20649,7 @@
         "code": "OWN_ADDRESS_DENIED",
         "exit": 5,
         "example": "the proxy does not connect to this computer's own addresses, and … is one",
-        "hint": "reach a service on this computer directly, not through the VPN; its own address is allowed only when it is the VPN's saved target (`komando vpn system edit TARGET --check HOST:PORT`)"
+        "hint": "reach a service on this computer directly, not through a VPN's proxy; `komando vpn --help` lists the kinds of VPN"
       },
       {
         "code": "PARTIAL_FAILURE",

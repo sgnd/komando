@@ -491,12 +491,12 @@ func tunnelServeCmd() *cobra.Command {
 			ctx := cmd.Context()
 			cm := &connMgr{cl: cl, ctx: ctx, st: st, h: h}
 			if vpn != nil {
-				d, closer, err := netx.Open(ctx, vpn, sshOpts(cl, st).ConnectTimeout)
+				d, closer, err := openRoute(ctx, vpn, sshOpts(cl, st).ConnectTimeout)
 				if err != nil {
 					return fail(err)
 				}
 				defer closer.Close()
-				cm.vpnDial = netx.GuardOwnAddresses(vpn, d)
+				cm.vpnDial = guardedRoute(vpn, d, closer)
 			} else if _, err := cm.get(); err != nil {
 				return fail(err)
 			}

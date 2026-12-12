@@ -4,268 +4,332 @@ import (
 	"context"
 	"errors"
 	"net"
-	"net/netip"
 	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	"golang.org/x/net/dns/dnsmessage"
 
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
-// the interface addresses of the computer these tests pretend to run on
-var fakeOwn = []netip.Addr{netip.MustParseAddr("192.168.1.50"), netip.MustParseAddr("fd00::50"), netip.MustParseAddr("10.9.8.7")}
+// This computer, for these tests, is loopback, 192.168.1.50 and a name that
+// ends in .localhost, as the program's own check is told to answer; the real
+// check is the ssh-gate's and has its tests there. Nothing here makes a lookup
+// off this computer or a connection: the lookups and the dialers are stand-ins.
+func fakeHere(t *testing.T) {
+	t.Helper()
+	savedIP, savedWritten := HereIP, HereWritten
+	HereIP = func(ip net.IP) bool {
+		return ip.IsLoopback() || ip.IsUnspecified() || ip.Equal(net.ParseIP("192.168.1.50"))
+	}
+	HereWritten = func(h string) bool {
+		return h == "localhost" || strings.HasSuffix(h, ".localhost") || strings.Contains(h, "%") || net.ParseIP(h) != nil && HereIP(net.ParseIP(h))
+	}
+	t.Cleanup(func() { HereIP, HereWritten = savedIP, savedWritten })
+}
 
-// ownRig is a guard with a table for a resolver, a fixed list of own
-// addresses and a dialer that records the address it is given and connects
-// to nothing: no test makes a call off this computer.
-type ownRig struct {
-	g       *ownGuard
-	answers map[string][][]netip.Addr // per name, one list per lookup (the last one repeats)
+type rig struct {
+	mu      sync.Mutex
+	answers map[string][][]net.IP // per name, one list per lookup (the last repeats)
 	lookups map[string]int
 	dialed  []string
-	failing map[string]bool // dial addresses that fail
+	dead    map[string]bool // addresses that never answer
 }
 
-func newRig(saved string) *ownRig {
-	r := &ownRig{answers: map[string][][]netip.Addr{}, lookups: map[string]int{}, failing: map[string]bool{}}
-	r.g = &ownGuard{saved: saved,
-		lookup: func(_ context.Context, host string) ([]netip.Addr, error) {
-			lists, ok := r.answers[host]
-			if !ok {
-				return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
-			}
-			n := r.lookups[host]
-			r.lookups[host]++
-			return lists[min(n, len(lists)-1)], nil
-		},
-		own: func() ([]netip.Addr, error) { return fakeOwn, nil },
-		dial: func(_ context.Context, _, addr string) (net.Conn, error) {
-			r.dialed = append(r.dialed, addr)
-			if r.failing[addr] {
-				return nil, errors.New("refused")
-			}
-			c, _ := net.Pipe()
-			return c, nil
-		}}
-	return r
+func newRig() *rig {
+	return &rig{answers: map[string][][]net.IP{}, lookups: map[string]int{}, dead: map[string]bool{}}
 }
 
-func ips(s ...string) []netip.Addr {
-	var out []netip.Addr
+func ips(s ...string) []net.IP {
+	var out []net.IP
 	for _, x := range s {
-		out = append(out, netip.MustParseAddr(x))
+		out = append(out, net.ParseIP(x))
 	}
 	return out
 }
 
-func (r *ownRig) dial(addr string) error {
-	c, err := r.g.Dial(context.Background(), "tcp", addr)
+func (r *rig) lookup(_ context.Context, host string) ([]net.IP, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	lists, ok := r.answers[host]
+	if !ok {
+		return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+	}
+	n := r.lookups[host]
+	r.lookups[host]++
+	return lists[min(n, len(lists)-1)], nil
+}
+
+func (r *rig) dial(ctx context.Context, _, addr string) (net.Conn, error) {
+	r.mu.Lock()
+	r.dialed = append(r.dialed, addr)
+	dead := r.dead[addr]
+	r.mu.Unlock()
+	if dead {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	c, _ := net.Pipe()
+	return c, nil
+}
+
+func (r *rig) ask(d Dialer, addr string) error {
+	c, err := d(context.Background(), "tcp", addr)
 	if c != nil {
 		c.Close()
 	}
 	return err
 }
 
-func isDenied(err error) bool {
+func denied(err error) bool {
 	var oe *out.Error
 	return errors.As(err, &oe) && oe.Code == OwnAddressDenied
 }
 
-// Every spelling of this computer is refused, as an address and as a name, and
-// nothing is dialed.
-func TestOwnGuardRefusesEverySpellingOfThisComputer(t *testing.T) {
-	r := newRig("")
-	for name, answer := range map[string][]string{
-		"x.localhost": {"127.0.0.1"}, "localhost": {"::1", "127.0.0.1"}, "LOCALHOST.": {"127.0.0.1"},
-		"127.1": {"127.0.0.1"}, "0x7f.1": {"127.0.0.1"}, "2130706433": {"127.0.0.1"}, "0177.0.0.1": {"127.0.0.1"},
-		"loop.example.com": {"127.5.5.5"}, "zero.example.com": {"0.0.0.0"}, "this.example.com": {"0.1.2.3"},
-		"v6.example.com": {"::"}, "mapped.example.com": {"::ffff:127.0.0.1"}, "mappedzero.example.com": {"::ffff:0.0.0.0"},
-		"me.example.com": {"192.168.1.50"}, "me6.example.com": {"fd00::50"}, "mapped-me.example.com": {"::ffff:192.168.1.50"},
-		"zone.example.com": {"fd00::50%en0"},
+// A destination that is this computer, as written or as a name resolves, is
+// refused with the reason it is; one that is not is let through, and an address
+// is never looked up.
+func TestNotHere(t *testing.T) {
+	fakeHere(t)
+	r := newRig()
+	r.answers["app.example.com"] = [][]net.IP{ips("203.0.113.7", "2001:db8::7")}
+	r.answers["loop.example.com"] = [][]net.IP{ips("127.5.5.5")}
+	r.answers["mixed.example.com"] = [][]net.IP{ips("203.0.113.7", "127.0.0.1")}
+	r.answers["mixed2.example.com"] = [][]net.IP{ips("::1", "203.0.113.7")}
+	r.answers["me.example.com"] = [][]net.IP{ips("192.168.1.50")}
+	r.answers["empty.example.com"] = [][]net.IP{nil}
+	ctx := context.Background()
+	for _, c := range []struct {
+		network, addr string
+		want          []string
+		why           Why
+	}{
+		{"tcp", "203.0.113.9:80", []string{"203.0.113.9:80"}, 0},
+		{"tcp6", "[2001:db8::5]:22", []string{"[2001:db8::5]:22"}, 0},
+		{"tcp", "app.example.com:443", []string{"203.0.113.7:443", "[2001:db8::7]:443"}, 0},
+		{"tcp", "127.0.0.1:80", nil, WhyHere},
+		{"tcp", "localhost:80", nil, WhyHere},
+		{"tcp", "x.localhost:80", nil, WhyHere},
+		{"tcp", "192.168.1.50:80", nil, WhyHere},
+		{"tcp", "loop.example.com:80", nil, WhyHere},
+		{"tcp", "mixed.example.com:80", nil, WhyHere},
+		{"tcp", "mixed2.example.com:80", nil, WhyHere},
+		{"tcp", "me.example.com:80", nil, WhyHere},
+		{"tcp", "[fe80::1%en0]:80", nil, WhyZone},
+		{"unix", "/run/agent.sock", nil, WhySocket},
+		{"unix", "203.0.113.5:22", nil, WhySocket},
+		{"tcp", "203.0.113.5", nil, WhySocket},
+		{"ip4", "203.0.113.5:22", nil, WhySocket},
+		{"tcp", "nosuch.example.com:80", nil, WhyUnresolved},
+		{"tcp", "empty.example.com:80", nil, WhyUnresolved},
 	} {
-		r.answers[name] = [][]netip.Addr{ips(answer...)}
-	}
-	r.answers["127.0.0.1"] = nil // an address is never looked up
-	for _, dest := range []string{
-		"127.0.0.1:80", "127.255.255.254:80", "0.0.0.0:80", "0.9.9.9:80", "[::1]:80", "[0:0:0:0:0:0:0:1]:80", "[::]:80",
-		"[::ffff:127.0.0.1]:80", "[::ffff:7f00:1]:80", "[::ffff:0.0.0.0]:80",
-		"192.168.1.50:80", "10.9.8.7:80", "[fd00::50]:80", "[::ffff:192.168.1.50]:80", "[fd00::50%en0]:80",
-	} {
-		if err := r.dial(dest); !isDenied(err) {
-			t.Errorf("%s: %v", dest, err)
+		got, ref := NotHere(ctx, c.network, c.addr, r.lookup)
+		switch {
+		case c.want == nil && (ref == nil || ref.Why != c.why):
+			t.Errorf("%s %s: %v %v, want refused (%d)", c.network, c.addr, got, ref, c.why)
+		case c.want != nil && (ref != nil || strings.Join(got, " ") != strings.Join(c.want, " ")):
+			t.Errorf("%s %s: %v %v, want %v", c.network, c.addr, got, ref, c.want)
 		}
 	}
-	for name := range r.answers {
-		if name == "127.0.0.1" {
-			continue
-		}
-		if err := r.dial(name + ":8080"); !isDenied(err) {
-			t.Errorf("%s: %v", name, err)
+	for _, name := range []string{"203.0.113.9", "127.0.0.1", "localhost", "[2001:db8::5]"} {
+		if r.lookups[name] != 0 {
+			t.Errorf("%s was looked up", name)
 		}
 	}
-	if len(r.dialed) != 0 {
-		t.Errorf("a refused destination was dialed: %v", r.dialed)
+	// with no way to judge, nothing is let through
+	HereIP = nil
+	if _, ref := NotHere(ctx, "tcp", "203.0.113.9:80", r.lookup); ref == nil {
+		t.Error("no check, and a destination was let through")
 	}
 }
 
-// One local answer among several refuses the name: the checked list is the
-// whole list.
-func TestOwnGuardRefusesANameWithOneLocalAnswer(t *testing.T) {
-	r := newRig("")
-	for _, order := range [][]string{{"93.184.216.34", "127.0.0.1"}, {"127.0.0.1", "93.184.216.34"}, {"93.184.216.34", "::1", "2606:2800::1"}} {
-		r.answers["mixed.example.com"] = [][]netip.Addr{ips(order...)}
-		if err := r.dial("mixed.example.com:443"); !isDenied(err) {
-			t.Errorf("%v: %v", order, err)
-		}
-	}
-	if len(r.dialed) != 0 {
-		t.Errorf("dialed %v", r.dialed)
-	}
-}
-
-// A name that answers differently the second time is looked up once and its
-// first answer is the one dialed: no second lookup can move the connection
-// to this computer after the check.
-func TestOwnGuardDialsTheCheckedAddress(t *testing.T) {
-	r := newRig("")
-	r.answers["rebind.example.com"] = [][]netip.Addr{ips("93.184.216.34"), ips("127.0.0.1")}
-	if err := r.dial("rebind.example.com:8443"); err != nil {
+// A name is looked up once: what is checked is what is dialed, whatever a
+// second lookup would answer.
+func TestGuardDialsTheCheckedAddress(t *testing.T) {
+	fakeHere(t)
+	r := newRig()
+	r.answers["rebind.example.com"] = [][]net.IP{ips("203.0.113.7"), ips("127.0.0.1")}
+	d := GuardOwnAddresses(&store.Vpn{Kind: "system"}, r.dial, r.lookup)
+	if err := r.ask(d, "rebind.example.com:8443"); err != nil {
 		t.Fatal(err)
 	}
-	if r.lookups["rebind.example.com"] != 1 || len(r.dialed) != 1 || r.dialed[0] != "93.184.216.34:8443" {
+	if r.lookups["rebind.example.com"] != 1 || len(r.dialed) != 1 || r.dialed[0] != "203.0.113.7:8443" {
 		t.Errorf("lookups %d, dialed %v", r.lookups["rebind.example.com"], r.dialed)
 	}
-	// the second connection looks up again, and is checked again
-	if err := r.dial("rebind.example.com:8443"); !isDenied(err) {
+	if err := r.ask(d, "rebind.example.com:8443"); !denied(err) { // the next connection is checked again
 		t.Errorf("second connection: %v", err)
 	}
 }
 
-// An ordinary destination works: by name, by address, and with several answers
-// it tries each checked one in order.
-func TestOwnGuardLetsAnOrdinaryDestinationThrough(t *testing.T) {
-	r := newRig("")
-	r.answers["app.example.com"] = [][]netip.Addr{ips("93.184.216.34", "2606:2800:220:1::1")}
-	r.answers["lan.example.com"] = [][]netip.Addr{ips("192.168.1.51")} // the same network, not this computer
-	for _, dest := range []string{"app.example.com:443", "8.8.8.8:53", "[2606:4700::1111]:443", "lan.example.com:22", "10.0.0.5:5432"} {
-		if err := r.dial(dest); err != nil {
+// Every checked address gets its share of the time left: a first answer that
+// never answers does not take the whole connect timeout.
+func TestDialSharedGivesEachAddressItsShare(t *testing.T) {
+	r := newRig()
+	r.dead["[2001:db8::1]:443"] = true
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	t0 := time.Now()
+	c, err := DialShared(ctx, r.dial, "tcp", []string{"[2001:db8::1]:443", "203.0.113.1:443"})
+	if err != nil {
+		t.Fatalf("the second address never got its turn: %v", err)
+	}
+	c.Close()
+	if d := time.Since(t0); d > 1500*time.Millisecond {
+		t.Errorf("a dead first address took %s of 2s", d)
+	}
+	if strings.Join(r.dialed, " ") != "[2001:db8::1]:443 203.0.113.1:443" {
+		t.Errorf("dialed %v", r.dialed)
+	}
+	// all dead: an error, with every address tried
+	r = newRig()
+	r.dead["[2001:db8::1]:443"], r.dead["203.0.113.1:443"] = true, true
+	ctx2, cancel2 := context.WithTimeout(context.Background(), 400*time.Millisecond)
+	defer cancel2()
+	if c, err := DialShared(ctx2, r.dial, "tcp", []string{"[2001:db8::1]:443", "203.0.113.1:443"}); err == nil || len(r.dialed) != 2 {
+		if c != nil {
+			c.Close()
+		}
+		t.Errorf("all dead: %v %v", err, r.dialed)
+	}
+}
+
+// Each kind is guarded by what it is: a table of the decisions, a route that
+// dials from this computer in full, a proxy on this computer as written, and a
+// kind nobody decided is guarded.
+func TestGuardByKind(t *testing.T) {
+	fakeHere(t)
+	want := map[string]Dials{
+		"system": DialsHere, "tailscale": DialsTailnet, "socks": DialsProxy, "proxy": DialsProxy,
+		"wireguard": DialsFar, "l2tp": DialsFar, "ipsec": DialsFar, "ikev2": DialsFar, "anyconnect": DialsFar,
+		"openvpn": DialsFar, "globalprotect": DialsFar, "fortinet": DialsFar, "pulse": DialsFar, "f5": DialsFar,
+	}
+	for kind, k := range Kinds {
+		if w, ok := want[kind]; !ok || k.Dials != w {
+			t.Errorf("%s: Dials %d, table says %v (%v): decide it here when a kind is added", kind, k.Dials, w, ok)
+		}
+	}
+	r := newRig()
+	r.answers["app.example.com"] = [][]net.IP{ips("203.0.113.7")}
+	r.answers["loop.example.com"] = [][]net.IP{ips("127.0.0.1")}
+	look := func(ctx context.Context, h string) ([]net.IP, error) { return r.lookup(ctx, h) }
+	saved := SystemLookup
+	SystemLookup = look
+	t.Cleanup(func() { SystemLookup = saved })
+
+	for _, c := range []struct {
+		name  string
+		v     *store.Vpn
+		d     func(Dialer) Dialer
+		here  bool // 127.0.0.1 refused
+		named bool // a name that resolves to 127.0.0.1 refused
+	}{
+		{"system", &store.Vpn{Kind: "system"}, nil, true, true},
+		{"a kind nobody decided", &store.Vpn{Kind: "future"}, nil, true, true},
+		{"wireguard", &store.Vpn{Kind: "wireguard"}, nil, false, false},
+		{"socks on this computer", &store.Vpn{Kind: "socks", Address: "127.0.0.1:1080"}, nil, true, false},
+		{"socks by name on this computer", &store.Vpn{Kind: "socks", Address: "localhost:1080"}, nil, true, false},
+		{"socks elsewhere", &store.Vpn{Kind: "socks", Address: "203.0.113.50:1080"}, nil, false, false},
+		{"proxy on this computer", &store.Vpn{Kind: "proxy", Address: "http://127.0.0.1:3128"}, nil, true, false},
+		{"proxy elsewhere", &store.Vpn{Kind: "proxy", Address: "http://proxy.example.com:3128"}, nil, false, false},
+		{"tailscale with its own lookup", &store.Vpn{Kind: "tailscale"}, func(d Dialer) Dialer { return GuardOwnAddresses(&store.Vpn{Kind: "tailscale"}, d, look) }, true, true},
+		{"tailscale without one (a session's dialer)", &store.Vpn{Kind: "tailscale"}, nil, false, false},
+	} {
+		r.dialed, r.lookups = nil, map[string]int{}
+		d := GuardOwnAddresses(c.v, r.dial, nil)
+		if c.d != nil {
+			d = c.d(r.dial)
+		}
+		if got := denied(r.ask(d, "127.0.0.1:80")); got != c.here {
+			t.Errorf("%s: 127.0.0.1 denied %v, want %v", c.name, got, c.here)
+		}
+		if got := denied(r.ask(d, "loop.example.com:80")); got != c.named {
+			t.Errorf("%s: a name that resolves to 127.0.0.1 denied %v, want %v", c.name, got, c.named)
+		}
+		if err := r.ask(d, "app.example.com:80"); err != nil {
+			t.Errorf("%s: an ordinary destination: %v", c.name, err)
+		}
+		if c.v.Kind == "socks" || c.v.Kind == "proxy" {
+			if len(r.lookups) != 0 {
+				t.Errorf("%s: a proxy's destination was looked up here: %v", c.name, r.lookups)
+			}
+		}
+	}
+}
+
+// The one destination let through is the VPN's check address, as an address
+// and a port, written as an address.
+func TestSameAddress(t *testing.T) {
+	for _, c := range []struct {
+		dest, saved string
+		same        bool
+	}{
+		{"10.0.0.1:443", "10.0.0.1:443", true},
+		{"10.0.0.1:0443", "10.0.0.1:443", true},
+		{"[::1]:8443", "[0:0:0:0:0:0:0:1]:8443", true},
+		{"[::ffff:10.0.0.1]:443", "10.0.0.1:443", true},
+		{"10.0.0.1:444", "10.0.0.1:443", false},
+		{"10.0.0.2:443", "10.0.0.1:443", false},
+		{"intranet.example:443", "intranet.example:443", false}, // a name is never the same
+		{"10.0.0.1:443", "intranet.example:443", false},
+		{"10.0.0.1:443", "", false},
+		{"10.0.0.1:443", "10.0.0.1", false},
+		{"10.0.0.1", "10.0.0.1:443", false},
+	} {
+		if got := sameAddress(c.dest, c.saved); got != c.same {
+			t.Errorf("sameAddress(%q, %q) = %v", c.dest, c.saved, got)
+		}
+	}
+	fakeHere(t)
+	r := newRig()
+	d := GuardOwnAddresses(&store.Vpn{Kind: "system", Check: "127.0.0.1:8443"}, r.dial, r.lookup)
+	if err := r.ask(d, "127.0.0.1:8443"); err != nil {
+		t.Errorf("the check address: %v", err)
+	}
+	for _, dest := range []string{"127.0.0.1:8444", "127.0.0.2:8443", "localhost:8443"} {
+		if err := r.ask(d, dest); !denied(err) {
 			t.Errorf("%s: %v", dest, err)
 		}
 	}
-	want := []string{"93.184.216.34:443", "8.8.8.8:53", "[2606:4700::1111]:443", "192.168.1.51:22", "10.0.0.5:5432"}
-	if strings.Join(r.dialed, " ") != strings.Join(want, " ") {
-		t.Errorf("dialed %v, want %v", r.dialed, want)
-	}
-	r.dialed = nil
-	r.failing["93.184.216.34:443"] = true
-	if err := r.dial("app.example.com:443"); err != nil || strings.Join(r.dialed, " ") != "93.184.216.34:443 [2606:2800:220:1::1]:443" {
-		t.Errorf("fallback to the next answer: %v %v", err, r.dialed)
-	}
-	r.failing["[2606:2800:220:1::1]:443"] = true
-	if err := r.dial("app.example.com:443"); err == nil || isDenied(err) {
-		t.Errorf("every answer failed: %v", err)
-	}
 }
 
-// The route's saved target is the one destination that may be this computer:
-// written as saved, on the saved port, and nothing else.
-func TestOwnGuardAllowsTheSavedTargetOnly(t *testing.T) {
-	r := newRig("127.0.0.1:8443")
-	r.answers["x.localhost"] = [][]netip.Addr{ips("127.0.0.1")}
-	if err := r.dial("127.0.0.1:8443"); err != nil {
-		t.Errorf("the saved target: %v", err)
-	}
-	for _, dest := range []string{"127.0.0.1:8444", "127.0.0.2:8443", "[::1]:8443", "x.localhost:8443", "192.168.1.50:8443", "0.0.0.0:8443"} {
-		if err := r.dial(dest); !isDenied(err) {
-			t.Errorf("%s with 127.0.0.1:8443 saved: %v", dest, err)
-		}
-	}
-	if len(r.dialed) != 1 || r.dialed[0] != "127.0.0.1:8443" {
-		t.Errorf("dialed %v", r.dialed)
-	}
-	// a saved name is the name, not what it resolves to
-	r = newRig("Dev.Localhost.:3000")
-	r.answers["dev.localhost"] = [][]netip.Addr{ips("127.0.0.1")}
-	r.answers["x.localhost"] = [][]netip.Addr{ips("127.0.0.1")}
-	if err := r.dial("dev.localhost:3000"); err != nil {
-		t.Errorf("a saved name: %v", err)
-	}
-	if err := r.dial("x.localhost:3000"); !isDenied(err) {
-		t.Errorf("another name for the same address: %v", err)
-	}
-	if err := r.dial("127.0.0.1:3000"); !isDenied(err) {
-		t.Errorf("the address of a saved name: %v", err)
-	}
-	// an unreadable saved target allows nothing
-	for _, saved := range []string{"nonsense", "127.0.0.1", ":80", "127.0.0.1:http"} {
-		r = newRig(saved)
-		if err := r.dial("127.0.0.1:80"); !isDenied(err) {
-			t.Errorf("saved %q: %v", saved, err)
+// The refusal says what it is, in words, and has one code.
+func TestOwnDeniedWords(t *testing.T) {
+	for why, want := range map[Why]string{
+		WhyHere:       `the proxy does not connect to this computer's own addresses, and "x" is one`,
+		WhyZone:       `the proxy does not connect to a network interface of this computer, and "x" names one`,
+		WhySocket:     `the proxy connects only to a host and a port, not to "x"`,
+		WhyUnresolved: `the proxy cannot tell whether "x" is this computer, so it does not connect`,
+	} {
+		var oe *out.Error
+		if err := ownDenied(&Refusal{Why: why, Host: "x"}); !errors.As(err, &oe) || oe.Code != "OWN_ADDRESS_DENIED" || oe.Message != want || oe.Exit != out.ExitRemote {
+			t.Errorf("%d: %+v", why, oe)
 		}
 	}
 }
 
-// When this computer's addresses cannot be listed nothing is dialed, and a
-// lookup that fails says so as it is.
-func TestOwnGuardFailsClosed(t *testing.T) {
-	r := newRig("")
-	r.answers["app.example.com"] = [][]netip.Addr{ips("93.184.216.34")}
-	r.g.own = func() ([]netip.Addr, error) { return nil, errors.New("no interfaces") }
-	if err := r.dial("app.example.com:443"); !isDenied(err) || len(r.dialed) != 0 {
-		t.Errorf("no list of own addresses: %v %v", err, r.dialed)
-	}
-	r = newRig("")
-	err := r.dial("nosuch.example.com:443")
-	var dns *net.DNSError
-	if !errors.As(err, &dns) || isDenied(err) {
-		t.Errorf("no answer: %v", err)
-	}
-	r.answers["empty.example.com"] = [][]netip.Addr{nil}
-	if err := r.dial("empty.example.com:443"); err == nil || isDenied(err) || len(r.dialed) != 0 {
-		t.Errorf("an empty answer: %v %v", err, r.dialed)
-	}
-	if err := r.dial("no-port"); err == nil {
-		t.Error("a destination with no port")
-	}
-}
-
-// The refusal says what it is in plain words and does not hand the
-// destination out as a command.
-func TestOwnAddressDeniedMessage(t *testing.T) {
-	r := newRig("")
-	r.answers["x.localhost"] = [][]netip.Addr{ips("127.0.0.1")}
-	err := r.dial("x.localhost:80")
-	var oe *out.Error
-	if !errors.As(err, &oe) || oe.Exit != out.ExitRemote || oe.Code != "OWN_ADDRESS_DENIED" ||
-		oe.Message != `the proxy does not connect to this computer's own addresses, and "x.localhost" is one` {
-		t.Fatalf("%+v", oe)
-	}
-}
-
-// Only the kind whose dialer is this computer's own network is guarded; the
-// others come back as they are, and the real lists work on this computer.
-func TestGuardOwnAddressesByKind(t *testing.T) {
-	base := func(context.Context, string, string) (net.Conn, error) { return nil, errors.New("base") }
-	for kind, k := range Kinds {
-		d := GuardOwnAddresses(&store.Vpn{Name: "v", Kind: kind}, base)
-		_, err := d(context.Background(), "tcp", "127.0.0.1:1")
-		if got := isDenied(err); got != k.Local {
-			t.Errorf("%s: denied %v, want %v (%v)", kind, got, k.Local, err)
-		}
-	}
-	if !Kinds["system"].Local || Kinds["wireguard"].Local {
-		t.Error("system dials from this computer, wireguard does not")
-	}
-	own, err := ownAddrs()
+// The answers of a tailnet's DNS: the addresses of the A and AAAA records,
+// whatever else the response holds.
+func TestDNSAddresses(t *testing.T) {
+	name := dnsmessage.MustNewName("node.example.ts.net.")
+	b := dnsmessage.NewBuilder(nil, dnsmessage.Header{Response: true})
+	_ = b.StartQuestions()
+	_ = b.Question(dnsmessage.Question{Name: name, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
+	_ = b.StartAnswers()
+	_ = b.CNAMEResource(dnsmessage.ResourceHeader{Name: name, Class: dnsmessage.ClassINET}, dnsmessage.CNAMEResource{CNAME: name})
+	_ = b.AResource(dnsmessage.ResourceHeader{Name: name, Class: dnsmessage.ClassINET}, dnsmessage.AResource{A: [4]byte{100, 64, 0, 5}})
+	_ = b.AAAAResource(dnsmessage.ResourceHeader{Name: name, Class: dnsmessage.ClassINET}, dnsmessage.AAAAResource{AAAA: [16]byte{15: 1}})
+	raw, err := b.Finish()
 	if err != nil {
-		t.Skip("no interface list here:", err)
+		t.Fatal(err)
 	}
-	for _, a := range own {
-		if a != plain(a) {
-			t.Errorf("%v is not in its plain form", a)
-		}
+	got, err := dnsAddresses(raw)
+	if err != nil || len(got) != 2 || !got[0].Equal(net.ParseIP("100.64.0.5")) || !got[1].Equal(net.ParseIP("::1")) {
+		t.Errorf("%v %v", got, err)
 	}
-	if !isOwn(netip.MustParseAddr("::ffff:127.0.0.1"), own) || isOwn(netip.MustParseAddr("93.184.216.34"), nil) {
-		t.Error("isOwn")
+	if _, err := dnsAddresses([]byte{1, 2, 3}); err == nil {
+		t.Error("a broken response")
 	}
 }

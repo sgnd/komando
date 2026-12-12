@@ -19,6 +19,25 @@ import (
 	"github.com/sgnd/komando/internal/vault"
 )
 
+// openRoute and openRouteDirect open a VPN for the proxy a tunnel or a session
+// serves; tests put a stand-in dialer here.
+var (
+	openRoute       = netx.Open
+	openRouteDirect = netx.OpenDirect
+)
+
+// guardedRoute is d, the dialer of VPN v, as the proxy of a route may use it:
+// it connects only to a destination that is not this computer (netx.GuardOwnAddresses).
+// A route whose network knows names of its own (a tailnet) resolves them with
+// its own lookup, which its closer offers.
+func guardedRoute(v *store.Vpn, d netx.Dialer, closer io.Closer) netx.Dialer {
+	var lookup netx.Lookup
+	if r, ok := closer.(netx.Resolver); ok {
+		lookup = r.LookupIPs
+	}
+	return netx.GuardOwnAddresses(v, d, lookup)
+}
+
 // vpnServeCmd is the background process of a WireGuard session: it holds
 // the VPN and offers a local SOCKS5 port into it.
 func vpnServeCmd() *cobra.Command {
@@ -53,7 +72,7 @@ func vpnServeCmd() *cobra.Command {
 			defer hold.release()
 			ctx := cmd.Context()
 			started := time.Now()
-			d, closer, err := netx.OpenDirect(ctx, v, sshOpts(cl, st).ConnectTimeout)
+			d, closer, err := openRouteDirect(ctx, v, sshOpts(cl, st).ConnectTimeout)
 			if err != nil {
 				return fail(err)
 			}
@@ -90,7 +109,7 @@ func vpnServeCmd() *cobra.Command {
 					ln.Close()
 				}()
 			}
-			cm := &connMgr{cl: cl, ctx: ctx, st: st, vpnDial: netx.GuardOwnAddresses(v, d)}
+			cm := &connMgr{cl: cl, ctx: ctx, st: st, vpnDial: guardedRoute(v, d, closer)}
 			logger := log.New(cl.out.W, "", log.LstdFlags)
 			// only a client that logged in keeps the session from going
 			// idle, for as long as its connection stays open

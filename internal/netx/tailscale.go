@@ -8,8 +8,10 @@ import (
 	"io"
 	"net"
 	"os"
+	"strings"
 	"time"
 
+	"golang.org/x/net/dns/dnsmessage"
 	"tailscale.com/ipn"
 	"tailscale.com/tsnet"
 
@@ -83,7 +85,81 @@ func openTailscale(ctx context.Context, v *store.Vpn, timeout time.Duration) (Di
 	}
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		return srv.Dial(ctx, network, addr)
-	}, srv, nil
+	}, tailnet{srv}, nil
+}
+
+// tailnet is a joined tailnet: its closer, and the lookup its own dial makes.
+type tailnet struct{ *tsnet.Server }
+
+// LookupIPs resolves a name the way the tailnet does: a name of the tailnet to
+// its tailnet address, any other through the node's own resolvers. Whatever it
+// answers is what the guard judges and what is dialed, as an address, so the
+// node does not resolve the name a second time. A name with no answer is an
+// error.
+func (t tailnet) LookupIPs(ctx context.Context, host string) ([]net.IP, error) {
+	lc, err := t.LocalClient()
+	if err != nil {
+		return nil, err
+	}
+	name := strings.TrimSuffix(host, ".") + "."
+	var ips []net.IP
+	var last error
+	for _, typ := range []string{"A", "AAAA"} {
+		raw, _, err := lc.QueryDNS(ctx, name, typ)
+		if err != nil {
+			last = err
+			continue
+		}
+		got, err := dnsAddresses(raw)
+		if err != nil {
+			last = err
+			continue
+		}
+		ips = append(ips, got...)
+	}
+	if len(ips) == 0 {
+		return nil, cmp.Or(last, errors.New("the tailnet has no address for "+host))
+	}
+	return ips, nil
+}
+
+// dnsAddresses are the A and AAAA answers of a raw DNS response.
+func dnsAddresses(raw []byte) ([]net.IP, error) {
+	var p dnsmessage.Parser
+	if _, err := p.Start(raw); err != nil {
+		return nil, err
+	}
+	if err := p.SkipAllQuestions(); err != nil {
+		return nil, err
+	}
+	var ips []net.IP
+	for {
+		h, err := p.AnswerHeader()
+		if errors.Is(err, dnsmessage.ErrSectionDone) {
+			return ips, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		switch h.Type {
+		case dnsmessage.TypeA:
+			r, err := p.AResource()
+			if err != nil {
+				return nil, err
+			}
+			ips = append(ips, net.IP(r.A[:]))
+		case dnsmessage.TypeAAAA:
+			r, err := p.AAAAResource()
+			if err != nil {
+				return nil, err
+			}
+			ips = append(ips, net.IP(r.AAAA[:]))
+		default:
+			if err := p.SkipAnswer(); err != nil {
+				return nil, err
+			}
+		}
+	}
 }
 
 // TailscaleLogin logs the node in through the browser: show gets the

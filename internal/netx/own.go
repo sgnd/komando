@@ -2,166 +2,249 @@ package netx
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/netip"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
-// A proxy that komando serves for a route (a tunnel with -D, `vpn serve`)
-// connects to the destination a client names. When the route's dialer is this
-// computer's own network stack (a VPN of kind system), a name or an address
-// that means this computer would open a connection from this computer to its
-// own services, with the route as the way in. GuardOwnAddresses closes that.
+// A proxy that komando serves for a route (a tunnel with -D, a VPN's own
+// session) connects to the destination a client names. When the route reaches
+// that destination from this computer's own network, a name or an address that
+// means this computer would open a connection from this computer to its own
+// services, with the route as the way in. This file is the one place that
+// judges a destination for that, for the proxy and for the ssh-gate's dial.
+//
+// What "this computer" is, is not decided here: the program says it once, in
+// HereIP and HereWritten (the ssh-gate's own check), so there is one fact in
+// one place.
 
-// OwnAddressDenied is the error code of a destination that is, or resolves to,
-// an address of the computer komando runs on.
-const OwnAddressDenied = "OWN_ADDRESS_DENIED" // the catalog is made from the literals at the Errf calls below
+// HereIP says whether an address is this computer's: loopback, unspecified, one
+// of its interface addresses, an address that reaches it too. HereWritten says
+// whether a name or an address as it is written is: localhost, this computer's
+// name, a zone, a number in another form. The program sets both; with either
+// missing nothing is judged to be anywhere else (every destination is refused).
+var (
+	HereIP      func(ip net.IP) bool
+	HereWritten func(host string) bool
+)
 
-// ownGuard checks a destination before its dialer is used.
-type ownGuard struct {
-	lookup func(ctx context.Context, host string) ([]netip.Addr, error) // every address of a name
-	own    func() ([]netip.Addr, error)                                 // every address of this computer's interfaces
-	saved  string                                                       // host:port of the route's saved target, the one destination that may be this computer
-	dial   Dialer
+// OwnAddressDenied is the code of the refusal (the error catalog is made from the
+// literals at the Errf calls in ownDenied).
+const OwnAddressDenied = "OWN_ADDRESS_DENIED"
+
+// Lookup resolves a name to its addresses, once.
+type Lookup func(ctx context.Context, host string) ([]net.IP, error)
+
+// SystemLookup is how this computer resolves a name; the program may swap it
+// (tests, and the ssh-gate's own lookup).
+var SystemLookup Lookup = func(ctx context.Context, host string) ([]net.IP, error) {
+	return net.DefaultResolver.LookupIP(ctx, "ip", host)
 }
 
-// ownDenied is the refusal of a destination that is this computer's. The error
-// catalog takes the message of the first literal code in the source, so this is
-// the one that comes first.
-func ownDenied(host string) error {
-	return out.Errf(out.ExitRemote, "OWN_ADDRESS_DENIED",
-		"reach a service on this computer directly, not through the VPN; its own address is allowed only when it is the VPN's saved target (`komando vpn system edit TARGET --check HOST:PORT`)",
-		"the proxy does not connect to this computer's own addresses, and %q is one", host)
+// Resolver is what a route's closer offers when the route's own network knows
+// names (a tailnet): the lookup the route's dial would make.
+type Resolver interface {
+	LookupIPs(ctx context.Context, host string) ([]net.IP, error)
 }
 
-// GuardOwnAddresses returns d, the dialer Open gave for v, so that it refuses
-// a destination that is or resolves to an address of this computer, but for
-// the route's own saved target. A kind whose dialer leaves from a network of
-// its own (WireGuard, the SSL and IPsec kinds, a proxy that is elsewhere) is
-// returned as it is: there such an address is the far side's.
-func GuardOwnAddresses(v *store.Vpn, d Dialer) Dialer {
-	if !Kinds[v.Kind].Local {
-		return d
-	}
-	g := &ownGuard{lookup: lookupAddrs, own: ownAddrs, saved: v.Check, dial: d}
-	return g.Dial
+// Why a destination is refused.
+type Why uint8
+
+const (
+	WhyHere       Why = iota // the destination is this computer
+	WhySocket                // not a host and port (a socket path, no port, another network)
+	WhyZone                  // an address with a zone: a link of this computer
+	WhyUnresolved            // a name that does not resolve, or no way to judge
+)
+
+// Refusal is a destination NotHere does not let through.
+type Refusal struct {
+	Why  Why
+	Host string
 }
 
-func lookupAddrs(ctx context.Context, host string) ([]netip.Addr, error) {
-	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
-}
+func (r *Refusal) Error() string { return "the destination is not allowed: " + r.Host }
 
-// ownAddrs are the addresses of every interface of this computer, in their
-// plain form (a v4-mapped v6 address as its v4 address, no zone).
-func ownAddrs() ([]netip.Addr, error) {
-	as, err := net.InterfaceAddrs()
-	if err != nil {
-		return nil, err
-	}
-	var out []netip.Addr
-	for _, a := range as {
-		var ip net.IP
-		switch x := a.(type) {
-		case *net.IPNet:
-			ip = x.IP
-		case *net.IPAddr:
-			ip = x.IP
-		}
-		if addr, ok := netip.AddrFromSlice(ip); ok {
-			out = append(out, plain(addr))
-		}
-	}
-	return out, nil
-}
-
-// plain is a in the one form that two spellings of an address share.
-func plain(a netip.Addr) netip.Addr { return a.Unmap().WithZone("") }
-
-// isOwn says whether a is this computer's: loopback (127.0.0.0/8, ::1), the
-// unspecified address and the whole 0.0.0.0/8 block (which a connect reads as
-// this host), or one of own.
-func isOwn(a netip.Addr, own []netip.Addr) bool {
-	a = plain(a)
-	if a.IsLoopback() || a.IsUnspecified() || (a.Is4() && a.As4()[0] == 0) {
-		return true
-	}
-	for _, o := range own {
-		if a == o {
-			return true
-		}
-	}
-	return false
-}
-
-// Dial resolves the destination once, refuses it when any answer is this
-// computer's, and dials one of the checked answers by its address, so no second
-// lookup can give another answer between the check and the dial.
-func (g *ownGuard) Dial(ctx context.Context, network, addr string) (net.Conn, error) {
+// NotHere returns the addresses (host:port, as literals) to dial for addr, or
+// the refusal. A name is looked up once, with lookup, and refused when any
+// answer is this computer; the caller dials only the addresses returned, so no
+// second lookup can answer differently between the check and the connection.
+func NotHere(ctx context.Context, network, addr string, lookup Lookup) ([]string, *Refusal) {
 	host, port, err := net.SplitHostPort(addr)
-	if err != nil {
-		return nil, err
+	if err != nil || !strings.HasPrefix(network, "tcp") && !strings.HasPrefix(network, "udp") {
+		return nil, &Refusal{Why: WhySocket, Host: addr}
 	}
-	answers, err := g.resolve(ctx, host)
-	if err != nil {
-		return nil, err
+	if HereIP == nil || HereWritten == nil {
+		return nil, &Refusal{Why: WhyUnresolved, Host: host}
 	}
-	if !g.isSaved(host, port) {
-		own, err := g.own()
-		if err != nil {
-			// without this computer's addresses nothing can be checked
-			return nil, out.Errf(out.ExitRemote, "OWN_ADDRESS_DENIED", "run `komando doctor`: it checks this computer's network setup",
-				"the proxy cannot tell this computer's own addresses (%v), so it connects to nothing", err)
+	switch {
+	case strings.Contains(host, "%"):
+		return nil, &Refusal{Why: WhyZone, Host: host}
+	case HereWritten(host):
+		return nil, &Refusal{Why: WhyHere, Host: host}
+	case net.ParseIP(host) != nil:
+		return []string{addr}, nil
+	}
+	lctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	ips, err := lookup(lctx, host)
+	if err != nil || len(ips) == 0 {
+		return nil, &Refusal{Why: WhyUnresolved, Host: host}
+	}
+	for _, ip := range ips {
+		if HereIP(ip) {
+			return nil, &Refusal{Why: WhyHere, Host: host}
 		}
-		for _, a := range answers {
-			if isOwn(a, own) {
-				return nil, ownDenied(host)
-			}
-		}
 	}
-	var last error
-	for _, a := range answers {
-		c, err := g.dial(ctx, network, net.JoinHostPort(a.String(), port))
+	res := make([]string, len(ips))
+	for i, ip := range ips {
+		res[i] = net.JoinHostPort(ip.String(), port)
+	}
+	return res, nil
+}
+
+// DialShared dials the addresses in order, each with its share of the time
+// left among the addresses that are left: a dead one (an IPv6 black hole)
+// leaves the next time to answer.
+func DialShared(ctx context.Context, dial Dialer, network string, addrs []string) (net.Conn, error) {
+	var errs []error
+	for i, a := range addrs {
+		c, err := dialShare(ctx, dial, network, a, len(addrs)-i)
 		if err == nil {
 			return c, nil
 		}
-		last = err
+		errs = append(errs, err)
 	}
-	return nil, last
+	return nil, errors.Join(errs...)
 }
 
-// resolve is the addresses a destination host means: an address as it is, a
-// name by one lookup. A name with no answer is an error, not an empty list.
-func (g *ownGuard) resolve(ctx context.Context, host string) ([]netip.Addr, error) {
-	if a, err := netip.ParseAddr(host); err == nil {
-		return []netip.Addr{a}, nil
+func dialShare(ctx context.Context, dial Dialer, network, a string, left int) (net.Conn, error) {
+	if end, ok := ctx.Deadline(); ok && left > 1 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Until(end)/time.Duration(left))
+		defer cancel() // a connection made is not tied to its dial's context
 	}
-	answers, err := g.lookup(ctx, host)
-	if err != nil {
-		return nil, err
-	}
-	if len(answers) == 0 {
-		return nil, &net.DNSError{Err: "no answer", Name: host, IsNotFound: true}
-	}
-	return answers, nil
+	return dial(ctx, network, a)
 }
 
-// isSaved: the destination is written the way the route's saved target is
-// (the same host text, the same port). A name that resolves to the saved
-// address, or another port of it, is not the saved target.
-func (g *ownGuard) isSaved(host, port string) bool {
-	if g.saved == "" {
+// ownDenied is the error for a destination that is this computer's, said in
+// words. The error catalog takes the message of the first literal code in the
+// source, so the case that the proxy mostly gives comes first.
+func ownDenied(r *Refusal) error {
+	// exit 5: S-8.2 gives _DENIED exit 5, and exit 6 is a stop a person's yes clears; no yes clears this one
+	const hint = "reach a service on this computer directly, not through a VPN's proxy; `komando vpn --help` lists the kinds of VPN"
+	switch r.Why {
+	case WhyHere:
+		return out.Errf(out.ExitRemote, "OWN_ADDRESS_DENIED", hint,
+			"the proxy does not connect to this computer's own addresses, and %q is one", r.Host)
+	case WhyZone:
+		return out.Errf(out.ExitRemote, "OWN_ADDRESS_DENIED", hint,
+			"the proxy does not connect to a network interface of this computer, and %q names one", r.Host)
+	case WhySocket:
+		return out.Errf(out.ExitRemote, "OWN_ADDRESS_DENIED", hint,
+			"the proxy connects only to a host and a port, not to %q", r.Host)
+	}
+	return out.Errf(out.ExitRemote, "OWN_ADDRESS_DENIED", hint,
+		"the proxy cannot tell whether %q is this computer, so it does not connect", r.Host)
+}
+
+// GuardOwnAddresses returns d, the dialer Open gave for v, so that it connects
+// only to a destination that is not this computer, as far as the route can
+// tell:
+//   - a route that reaches destinations from this computer's own network (a
+//     system VPN, a tailnet for a name outside it) is checked in full, by the
+//     addresses a name resolves to;
+//   - a route that an outer proxy dials for (a socks or proxy VPN) is checked
+//     as written when that proxy is on this computer, since what it does with a
+//     destination is its own: no lookup is made here;
+//   - a route that runs its own network (WireGuard, the SSL and IPsec kinds)
+//     is returned as it is: there an address of this computer is the far side's.
+//
+// lookup is the route's own way to resolve a name (a tailnet's); nil is the
+// system's. A tailnet without one (the dialer of a session, whose own process
+// checks) is returned as it is. The one destination let through is the VPN's
+// check address as an address and port, written as an address.
+func GuardOwnAddresses(v *store.Vpn, d Dialer, lookup Lookup) Dialer {
+	switch Kinds[v.Kind].Dials {
+	case DialsFar:
+		return d
+	case DialsProxy:
+		if !proxyIsHere(v) {
+			return d
+		}
+		return guard(v, d, nil, true)
+	case DialsTailnet:
+		if lookup == nil {
+			return d
+		}
+	}
+	if lookup == nil {
+		lookup = SystemLookup
+	}
+	return guard(v, d, lookup, false)
+}
+
+// guard is the dialer: asWritten judges the destination without a lookup.
+func guard(v *store.Vpn, d Dialer, lookup Lookup, asWritten bool) Dialer {
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if sameAddress(addr, v.Check) {
+			return d(ctx, network, addr)
+		}
+		if asWritten {
+			host, _, err := net.SplitHostPort(addr)
+			switch {
+			case err != nil || !strings.HasPrefix(network, "tcp"):
+				return nil, ownDenied(&Refusal{Why: WhySocket, Host: addr})
+			case HereIP == nil || HereWritten == nil:
+				return nil, ownDenied(&Refusal{Why: WhyUnresolved, Host: host})
+			case strings.Contains(host, "%"):
+				return nil, ownDenied(&Refusal{Why: WhyZone, Host: host})
+			case HereWritten(host):
+				return nil, ownDenied(&Refusal{Why: WhyHere, Host: host})
+			}
+			return d(ctx, network, addr)
+		}
+		addrs, ref := NotHere(ctx, network, addr, lookup)
+		if ref != nil {
+			return nil, ownDenied(ref)
+		}
+		return DialShared(ctx, d, network, addrs)
+	}
+}
+
+// proxyIsHere: the address of a socks or proxy VPN is on this computer, as
+// written (an address of this computer, localhost, this computer's name).
+func proxyIsHere(v *store.Vpn) bool {
+	host := v.Address
+	if u, err := ProxyURL(v.Address); err == nil && u.Hostname() != "" {
+		host = u.Hostname()
+	} else if h, _, err := net.SplitHostPort(v.Address); err == nil {
+		host = h
+	}
+	if HereIP == nil || HereWritten == nil {
+		return true // no way to judge: treated as here
+	}
+	return HereWritten(host) || (net.ParseIP(host) != nil && HereIP(net.ParseIP(host)))
+}
+
+// sameAddress: dest and saved are both a literal address and port, and are
+// the same address and the same port. A name is never the same: nothing but an
+// address written as an address is let through.
+func sameAddress(dest, saved string) bool {
+	dh, dp, err1 := net.SplitHostPort(dest)
+	sh, sp, err2 := net.SplitHostPort(saved)
+	pa, e3 := strconv.Atoi(dp)
+	pb, e4 := strconv.Atoi(sp)
+	if err1 != nil || err2 != nil || e3 != nil || e4 != nil || pa != pb {
 		return false
 	}
-	sh, sp, err := net.SplitHostPort(g.saved)
-	if err != nil {
-		return false
-	}
-	norm := func(h string) string { return strings.ToLower(strings.TrimSuffix(h, ".")) }
-	a, e1 := strconv.Atoi(sp)
-	b, e2 := strconv.Atoi(port)
-	return norm(sh) == norm(host) && e1 == nil && e2 == nil && a == b
+	da, e1 := netip.ParseAddr(dh)
+	sa, e2 := netip.ParseAddr(sh)
+	return e1 == nil && e2 == nil && da.Unmap() == sa.Unmap()
 }
