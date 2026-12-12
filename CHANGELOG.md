@@ -36,6 +36,10 @@ its highlights; the sections below them give the details. Versions follow
 - **Built with Go 1.27.5.** It fixes the standard library's security issues in `encoding/json`, `encoding/json/v2`, `mime`, `mime/multipart` and `net/http` (among them GO-2026-7037 and GO-2026-7038). Building from source now needs Go 1.27.5 or newer.
 - **`golang.org/x/net` v0.64.0 and `github.com/pkg/sftp` v1.13.13.** They fix GO-2026-7051 (long work on a crafted host name in the proxy settings), GO-2026-7052 and GO-2026-7077. `golang.org/x/crypto` moves to v0.60.0 with them.
 
+### Known issues
+
+- **On Windows on an Intel processor with AMX, an unexpected fault inside komando can end the program with a Go runtime message** (`fatal error: exception dispatched below goroutine stack bottom`). It is a fault in Go's Windows runtime ([Go issue 81238](https://github.com/golang/go/issues/81238)), not in komando; normal use does not take such a fault. It will be fixed when Go ships the fix.
+
 ## [0.29.0] - 2026-12-09
 
 ### Highlights

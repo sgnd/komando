@@ -69,6 +69,12 @@ What is different on Windows:
   `sqlite://C:\data\app.db`.
 - Browser sign-ins (VPN and cloud logins) open your default browser, as on
   macOS and Linux.
+- Known issue: on a Windows computer with an Intel processor that has AMX, an
+  unexpected fault inside komando can end it with a Go runtime message
+  (`exception dispatched below goroutine stack bottom`). It is a fault in Go's
+  Windows runtime ([Go issue 81238](https://github.com/golang/go/issues/81238));
+  normal use does not take such a fault, and it will be fixed when Go ships the
+  fix.
 
 You can also run the Linux version inside
 [WSL](https://learn.microsoft.com/windows/wsl/install), with the macOS and

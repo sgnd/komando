@@ -11,13 +11,15 @@ import (
 )
 
 // A refused certificate says so (not "unreachable") and points at ca= first.
+// A real certificate error carries its certificate; a value with none would make
+// the error text read a nil pointer, a fault that fmt recovers.
 func TestRegistryCertErrors(t *testing.T) {
 	e := toErr(registryErr(fmt.Errorf("Get https://r/v2/: %w", x509.UnknownAuthorityError{})))
 	if e.Code != "REGISTRY_TLS" || !strings.Contains(e.Hint, "?ca=credential:NAME") ||
 		strings.Index(e.Hint, "ca=") > strings.Index(e.Hint, "skip-verify") {
 		t.Errorf("unknown CA: %+v", e)
 	}
-	e = toErr(registryErr(fmt.Errorf("x: %w", x509.HostnameError{Host: "r"})))
+	e = toErr(registryErr(fmt.Errorf("x: %w", x509.HostnameError{Certificate: &x509.Certificate{DNSNames: []string{"other.test"}}, Host: "r"})))
 	if e.Code != "REGISTRY_TLS" || strings.Contains(e.Hint, "skip-verify") {
 		t.Errorf("wrong name: %+v", e)
 	}
