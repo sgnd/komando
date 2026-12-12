@@ -41,7 +41,7 @@ title: Save a memcached cache under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando cache memcached edit
-title: Change a saved memcached cache, or several at once (only the flags you pass change)
+title: Change saved memcached caches (only the flags you pass change)
 - arg0 | Target | Which caches? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | memcached://cache.internal:11211 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -99,7 +99,7 @@ title: Save a redis cache under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando cache redis edit
-title: Change a saved redis cache, or several at once (only the flags you pass change)
+title: Change saved redis caches (only the flags you pass change)
 - arg0 | Target | Which caches? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | redis://default@10.0.0.7:6379/0 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -174,7 +174,7 @@ title: Save a kubernetes cluster under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando cluster kubernetes edit
-title: Change a saved kubernetes cluster, or several at once (only the flags you pass change)
+title: Change saved kubernetes clusters (only the flags you pass change)
 - arg0 | Target (clusters) | Which clusters? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | k8s://api.cluster.example:6443 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -420,7 +420,7 @@ title: Save a bigquery database under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando database bigquery edit
-title: Change a saved bigquery database, or several at once (only the flags you pass change)
+title: Change saved bigquery databases (only the flags you pass change)
 - arg0 | Target | Which databases? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | bigquery://my-project/shop | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -486,7 +486,7 @@ title: Save a clickhouse database under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando database clickhouse edit
-title: Change a saved clickhouse database, or several at once (only the flags you pass change)
+title: Change saved clickhouse databases (only the flags you pass change)
 - arg0 | Target | Which databases? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | clickhouse://app@10.0.0.10:8123/events | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -563,7 +563,7 @@ title: Save a mongodb database under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando database mongodb edit
-title: Change a saved mongodb database, or several at once (only the flags you pass change)
+title: Change saved mongodb databases (only the flags you pass change)
 - arg0 | Target | Which databases? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | mongodb://app@db1.internal:27017/shop | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -630,7 +630,7 @@ title: Copy a MySQL database to a file on this computer (not for agents)
 - flag:table | --table | Only one table? | Leave empty for the whole database. | public.orders | optional,check
 - flag:run-on | --run-on | Which server should run the backup tool? | A server that has mysqldump and can reach the database. Leave empty to use the server the database is reached through. |  | optional,free,choices
 ### komando database mysql edit
-title: Change a saved mysql database, or several at once (only the flags you pass change)
+title: Change saved mysql databases (only the flags you pass change)
 - arg0 | Target | Which databases? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | mysql://shop@db.internal:3306/shop | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -713,7 +713,7 @@ title: Save a oracle database under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando database oracle edit
-title: Change a saved oracle database, or several at once (only the flags you pass change)
+title: Change saved oracle databases (only the flags you pass change)
 - arg0 | Target | Which databases? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | oracle://app@10.0.0.8:1521/ERP | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -798,7 +798,7 @@ title: Copy a PostgreSQL database to a file on this computer (not for agents)
 - flag:table | --table | Only one table? | Leave empty for the whole database. Write schema.table. | public.orders | optional,check
 - flag:run-on | --run-on | Which server should run the backup tool? | A server that has pg_dump and can reach the database. Leave empty to use the server the database is reached through. |  | optional,free,choices
 ### komando database postgres edit
-title: Change a saved postgres database, or several at once (only the flags you pass change)
+title: Change saved postgres databases (only the flags you pass change)
 - arg0 | Target | Which databases? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | postgres://app@10.0.0.5:5432/shop | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -880,7 +880,7 @@ title: Save a snowflake database under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando database snowflake edit
-title: Change a saved snowflake database, or several at once (only the flags you pass change)
+title: Change saved snowflake databases (only the flags you pass change)
 - arg0 | Target | Which databases? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | snowflake://app_ro@myorg-acct/ANALYTICS/PUBLIC?warehouse=REPORTING | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -948,7 +948,7 @@ title: Copy a SQLite database to a file on this computer (not for agents)
 - arg0 | Name | Which database should it back up? | A database you added to komando. |  | choices,check
 - flag:to | --to | Save the backup to which file on this computer? | A new file; it never overwrites one. Ending in .gz makes it smaller. Only you can read it. Left out: NAME-<date>.sql.gz in this folder. | ./prod-2026-11-10.sql.gz | optional,check
 ### komando database sqlite edit
-title: Change a saved sqlite database, or several at once (only the flags you pass change)
+title: Change saved sqlite databases (only the flags you pass change)
 - arg0 | Target | Which databases? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | sqlite:///var/lib/app.db | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -1012,7 +1012,7 @@ title: Save a sqlserver database under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando database sqlserver edit
-title: Change a saved sqlserver database, or several at once (only the flags you pass change)
+title: Change saved sqlserver databases (only the flags you pass change)
 - arg0 | Target | Which databases? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | sqlserver://app@db.internal:1433/sales | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -1385,7 +1385,7 @@ title: Show how far one consumer is behind of a Kafka cluster
 - arg0 | Name | Which message queue? | A Kafka queue from your list. Add one with komando queue kafka add. |  | choices,check
 - arg1 | Consumer | Which consumer group? | A consumer group, as consumer list shows. | billing | check
 ### komando queue kafka edit
-title: Change a saved kafka queue, or several at once (only the flags you pass change)
+title: Change saved kafka queues (only the flags you pass change)
 - arg0 | Target | Which queues? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | kafka://10.0.0.8:9092 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -1498,7 +1498,7 @@ title: Show how far one consumer is behind of a NATS server
 - arg0 | Name | Which message queue? | A NATS queue from your list. Add one with komando queue nats add. |  | choices,check
 - arg1 | Consumer | Which consumer? | STREAM/CONSUMER, or the consumer's name alone. As consumer list shows. | billing | check
 ### komando queue nats edit
-title: Change a saved nats queue, or several at once (only the flags you pass change)
+title: Change saved nats queues (only the flags you pass change)
 - arg0 | Target | Which queues? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | nats://app@10.0.0.10:4222 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -1601,7 +1601,7 @@ title: List the subscriptions of a Pub/Sub project
 - arg0 | Name | Which message queue? | A Pub/Sub queue from your list. Add one with komando queue pubsub add. |  | choices,check
 - flag:limit | --limit | Show at most this many groups, consumers or subscriptions (0 = all) |  |  | optional,advanced,check
 ### komando queue pubsub edit
-title: Change a saved pubsub queue, or several at once (only the flags you pass change)
+title: Change saved pubsub queues (only the flags you pass change)
 - arg0 | Target | Which queues? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | pubsub://my-project | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -1698,7 +1698,7 @@ title: Save a rabbitmq queue under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando queue rabbitmq edit
-title: Change a saved rabbitmq queue, or several at once (only the flags you pass change)
+title: Change saved rabbitmq queues (only the flags you pass change)
 - arg0 | Target | Which queues? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | amqps://app@10.0.0.9/ | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -1795,7 +1795,7 @@ title: Save a sqs queue under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando queue sqs edit
-title: Change a saved sqs queue, or several at once (only the flags you pass change)
+title: Change saved sqs queues (only the flags you pass change)
 - arg0 | Target | Which queues? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | sqs://eu-west-1 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -1894,7 +1894,7 @@ title: Save a oci registry under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando registry oci edit
-title: Change a saved oci registry, or several at once (only the flags you pass change)
+title: Change saved oci registries (only the flags you pass change)
 - arg0 | Target | Which registries? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | registry://myuser@ghcr.io | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -1937,7 +1937,7 @@ title: Show an image: its digest, size, platforms and tags
 - arg0 | Name | Which registry? | A registry from your list. Add one first with komando registry oci add. |  | choices,check
 - arg1 | Image | Which image? | The repository and its tag, without the registry's address. komando registry oci image list shows them. | acme/api:1.4.3 | check
 ### komando registry oci list
-title: List the saved oci registrys
+title: List the saved oci registries
 - arg0 | Target | Which registries? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando registry oci remove
@@ -2020,7 +2020,7 @@ title: Save a azblob storage under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando storage azblob edit
-title: Change a saved azblob storage, or several at once (only the flags you pass change)
+title: Change saved azblob storages (only the flags you pass change)
 - arg0 | Target | Which storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | azblob://ACCOUNT@my-container/backups | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -2111,7 +2111,7 @@ title: Save a ftp storage under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando storage ftp edit
-title: Change a saved ftp storage, or several at once (only the flags you pass change)
+title: Change saved ftp storages (only the flags you pass change)
 - arg0 | Target | Which storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | ftps://deploy@files.example.com/public_html | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -2196,7 +2196,7 @@ title: Save a gcs storage under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando storage gcs edit
-title: Change a saved gcs storage, or several at once (only the flags you pass change)
+title: Change saved gcs storages (only the flags you pass change)
 - arg0 | Target | Which storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | gs://my-bucket/backups | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -2287,7 +2287,7 @@ title: Save a s3 storage under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando storage s3 edit
-title: Change a saved s3 storage, or several at once (only the flags you pass change)
+title: Change saved s3 storages (only the flags you pass change)
 - arg0 | Target | Which storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | s3://ACCESS_KEY_ID@my-bucket/backups?region=us-east-1 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -2380,7 +2380,7 @@ title: Save a sftp storage under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando storage sftp edit
-title: Change a saved sftp storage, or several at once (only the flags you pass change)
+title: Change saved sftp storages (only the flags you pass change)
 - arg0 | Target | Which storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | sftp://deploy@files.example.com/uploads | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -2466,7 +2466,7 @@ title: Save a smb storage under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando storage smb edit
-title: Change a saved smb storage, or several at once (only the flags you pass change)
+title: Change saved smb storages (only the flags you pass change)
 - arg0 | Target | Which storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | smb://alice@fileserver.corp.lan/team/reports | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
@@ -2551,7 +2551,7 @@ title: Save a webdav storage under a short name
 - flag:tag | --tag | Tags, like prod |  |  | optional,advanced,check
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando storage webdav edit
-title: Change a saved webdav storage, or several at once (only the flags you pass change)
+title: Change saved webdav storages (only the flags you pass change)
 - arg0 | Target | Which storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | webdavs://alice@cloud.example.com/remote.php/dav/files/alice | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices

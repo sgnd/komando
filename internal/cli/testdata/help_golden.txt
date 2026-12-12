@@ -398,7 +398,7 @@ Examples:
 
 Available Commands:
   add         Save a memcached cache under a short name
-  edit        Change a saved memcached cache, or several at once (only the flags you pass change)
+  edit        Change saved memcached caches (only the flags you pass change)
   list        List the saved memcached caches
   raw         Send one memcached command and show the reply
   remove      Forget a saved memcached cache (the cache is not touched)
@@ -458,12 +458,20 @@ Global Flags (all of them: komando --help):
 ### komando cache memcached edit --help
 exit 0
 --- stdout
-Change a saved memcached cache, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many caches at once; several
+at once take only their marks: --protected, --notes, --label, --add-group,
+--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try
+--dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production cache: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando cache memcached edit TARGET... [flags]
@@ -672,7 +680,7 @@ Examples:
 
 Available Commands:
   add         Save a redis cache under a short name
-  edit        Change a saved redis cache, or several at once (only the flags you pass change)
+  edit        Change saved redis caches (only the flags you pass change)
   key         A Redis cache's keys: list them with type, expiry and size, and read one
   list        List the saved redis caches
   raw         Send one redis command and show the reply
@@ -733,12 +741,20 @@ Global Flags (all of them: komando --help):
 ### komando cache redis edit --help
 exit 0
 --- stdout
-Change a saved redis cache, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many caches at once; several
+at once take only their marks: --protected, --notes, --label, --add-group,
+--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try
+--dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production cache: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando cache redis edit TARGET... [flags]
@@ -1096,7 +1112,7 @@ Examples:
 
 Available Commands:
   add         Save a kubernetes cluster under a short name
-  edit        Change a saved kubernetes cluster, or several at once (only the flags you pass change)
+  edit        Change saved kubernetes clusters (only the flags you pass change)
   exec        Run a command in a pod, checked by the policy
   list        List the saved kubernetes clusters
   raw         Run one kubectl command and show the result
@@ -1159,12 +1175,20 @@ Global Flags (all of them: komando --help):
 ### komando cluster kubernetes edit --help
 exit 0
 --- stdout
-Change a saved kubernetes cluster, or several at once (only the flags you
-pass change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many clusters at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production cluster: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando cluster kubernetes edit TARGET... [flags]
@@ -2944,7 +2968,7 @@ Examples:
 
 Available Commands:
   add         Save a bigquery database under a short name
-  edit        Change a saved bigquery database, or several at once (only the flags you pass change)
+  edit        Change saved bigquery databases (only the flags you pass change)
   list        List the saved bigquery databases
   query       Run a query on a BigQuery database (read only by default)
   remove      Forget a saved bigquery database (the database is not touched)
@@ -3005,12 +3029,20 @@ Global Flags (all of them: komando --help):
 ### komando database bigquery edit --help
 exit 0
 --- stdout
-Change a saved bigquery database, or several at once (only the flags you
-pass change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many databases at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production database: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando database bigquery edit TARGET... [flags]
@@ -3304,7 +3336,7 @@ Examples:
 
 Available Commands:
   add         Save a clickhouse database under a short name
-  edit        Change a saved clickhouse database, or several at once (only the flags you pass change)
+  edit        Change saved clickhouse databases (only the flags you pass change)
   list        List the saved clickhouse databases
   query       Run a query on a ClickHouse database (read only by default)
   remove      Forget a saved clickhouse database (the database is not touched)
@@ -3366,12 +3398,20 @@ Global Flags (all of them: komando --help):
 ### komando database clickhouse edit --help
 exit 0
 --- stdout
-Change a saved clickhouse database, or several at once (only the flags you
-pass change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many databases at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production database: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando database clickhouse edit TARGET... [flags]
@@ -3749,7 +3789,7 @@ Examples:
 
 Available Commands:
   add         Save a mongodb database under a short name
-  edit        Change a saved mongodb database, or several at once (only the flags you pass change)
+  edit        Change saved mongodb databases (only the flags you pass change)
   list        List the saved mongodb databases
   query       Run a query on a MongoDB database (read only by default)
   remove      Forget a saved mongodb database (the database is not touched)
@@ -3809,12 +3849,20 @@ Global Flags (all of them: komando --help):
 ### komando database mongodb edit --help
 exit 0
 --- stdout
-Change a saved mongodb database, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many databases at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production database: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando database mongodb edit TARGET... [flags]
@@ -4066,7 +4114,7 @@ Examples:
 Available Commands:
   add         Save a mysql database under a short name
   backup      Copy a MySQL database to a file on this computer (not for agents)
-  edit        Change a saved mysql database, or several at once (only the flags you pass change)
+  edit        Change saved mysql databases (only the flags you pass change)
   list        List the saved mysql databases
   query       Run a query on a MySQL database (read only by default)
   remove      Forget a saved mysql database (the database is not touched)
@@ -4179,12 +4227,20 @@ runs it in their own terminal.
 ### komando database mysql edit --help
 exit 0
 --- stdout
-Change a saved mysql database, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many databases at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production database: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando database mysql edit TARGET... [flags]
@@ -4613,7 +4669,7 @@ Examples:
 
 Available Commands:
   add         Save a oracle database under a short name
-  edit        Change a saved oracle database, or several at once (only the flags you pass change)
+  edit        Change saved oracle databases (only the flags you pass change)
   list        List the saved oracle databases
   query       Run a query on an Oracle database (read only by default)
   remove      Forget a saved oracle database (the database is not touched)
@@ -4675,12 +4731,20 @@ Global Flags (all of them: komando --help):
 ### komando database oracle edit --help
 exit 0
 --- stdout
-Change a saved oracle database, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many databases at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production database: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando database oracle edit TARGET... [flags]
@@ -5060,7 +5124,7 @@ Examples:
 Available Commands:
   add         Save a postgres database under a short name
   backup      Copy a PostgreSQL database to a file on this computer (not for agents)
-  edit        Change a saved postgres database, or several at once (only the flags you pass change)
+  edit        Change saved postgres databases (only the flags you pass change)
   list        List the saved postgres databases
   query       Run a query on a PostgreSQL database (read only by default)
   remove      Forget a saved postgres database (the database is not touched)
@@ -5175,12 +5239,20 @@ runs it in their own terminal.
 ### komando database postgres edit --help
 exit 0
 --- stdout
-Change a saved postgres database, or several at once (only the flags you
-pass change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many databases at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production database: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando database postgres edit TARGET... [flags]
@@ -5608,7 +5680,7 @@ Examples:
 
 Available Commands:
   add         Save a snowflake database under a short name
-  edit        Change a saved snowflake database, or several at once (only the flags you pass change)
+  edit        Change saved snowflake databases (only the flags you pass change)
   list        List the saved snowflake databases
   query       Run a query on a Snowflake database (read only by default)
   remove      Forget a saved snowflake database (the database is not touched)
@@ -5669,12 +5741,20 @@ Global Flags (all of them: komando --help):
 ### komando database snowflake edit --help
 exit 0
 --- stdout
-Change a saved snowflake database, or several at once (only the flags you
-pass change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many databases at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production database: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando database snowflake edit TARGET... [flags]
@@ -5968,7 +6048,7 @@ Examples:
 Available Commands:
   add         Save a sqlite database under a short name
   backup      Copy a SQLite database to a file on this computer (not for agents)
-  edit        Change a saved sqlite database, or several at once (only the flags you pass change)
+  edit        Change saved sqlite databases (only the flags you pass change)
   list        List the saved sqlite databases
   query       Run a query on a SQLite database (read only by default)
   remove      Forget a saved sqlite database (the database is not touched)
@@ -6075,12 +6155,20 @@ runs it in their own terminal.
 ### komando database sqlite edit --help
 exit 0
 --- stdout
-Change a saved sqlite database, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many databases at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production database: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando database sqlite edit TARGET... [flags]
@@ -6371,7 +6459,7 @@ Examples:
 
 Available Commands:
   add         Save a sqlserver database under a short name
-  edit        Change a saved sqlserver database, or several at once (only the flags you pass change)
+  edit        Change saved sqlserver databases (only the flags you pass change)
   list        List the saved sqlserver databases
   query       Run a query on a SQL Server database (read only by default)
   remove      Forget a saved sqlserver database (the database is not touched)
@@ -6433,12 +6521,20 @@ Global Flags (all of them: komando --help):
 ### komando database sqlserver edit --help
 exit 0
 --- stdout
-Change a saved sqlserver database, or several at once (only the flags you
-pass change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many databases at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production database: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando database sqlserver edit TARGET... [flags]
@@ -8467,7 +8563,7 @@ Examples:
 Available Commands:
   add         Save a kafka queue under a short name
   consumer    Consumer groups, consumers or subscriptions: list, show
-  edit        Change a saved kafka queue, or several at once (only the flags you pass change)
+  edit        Change saved kafka queues (only the flags you pass change)
   info        Show the version and size of a Kafka cluster
   list        List the saved kafka queues
   message     The messages of a topic: list, create, delete
@@ -8610,12 +8706,20 @@ Global Flags (all of them: komando --help):
 ### komando queue kafka edit --help
 exit 0
 --- stdout
-Change a saved kafka queue, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many queues at once; several
+at once take only their marks: --protected, --notes, --label, --add-group,
+--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try
+--dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production queue: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando queue kafka edit TARGET... [flags]
@@ -9087,7 +9191,7 @@ Examples:
 Available Commands:
   add         Save a nats queue under a short name
   consumer    Consumer groups, consumers or subscriptions: list, show
-  edit        Change a saved nats queue, or several at once (only the flags you pass change)
+  edit        Change saved nats queues (only the flags you pass change)
   info        Show the version and size of a NATS server
   list        List the saved nats queues
   message     The messages of a topic: list, create, delete
@@ -9230,12 +9334,20 @@ Global Flags (all of them: komando --help):
 ### komando queue nats edit --help
 exit 0
 --- stdout
-Change a saved nats queue, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many queues at once; several
+at once take only their marks: --protected, --notes, --label, --add-group,
+--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try
+--dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production queue: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando queue nats edit TARGET... [flags]
@@ -9707,7 +9819,7 @@ Examples:
 Available Commands:
   add         Save a pubsub queue under a short name
   consumer    Consumer groups, consumers or subscriptions: list, show
-  edit        Change a saved pubsub queue, or several at once (only the flags you pass change)
+  edit        Change saved pubsub queues (only the flags you pass change)
   info        Show the version and size of a Pub/Sub project
   list        List the saved pubsub queues
   message     The messages of a topic: list, create, delete
@@ -9826,12 +9938,20 @@ Global Flags (all of them: komando --help):
 ### komando queue pubsub edit --help
 exit 0
 --- stdout
-Change a saved pubsub queue, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many queues at once; several
+at once take only their marks: --protected, --notes, --label, --add-group,
+--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try
+--dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production queue: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando queue pubsub edit TARGET... [flags]
@@ -10302,7 +10422,7 @@ Examples:
 
 Available Commands:
   add         Save a rabbitmq queue under a short name
-  edit        Change a saved rabbitmq queue, or several at once (only the flags you pass change)
+  edit        Change saved rabbitmq queues (only the flags you pass change)
   info        Show the version and size of a RabbitMQ broker
   list        List the saved rabbitmq queues
   message     The messages of a topic: list, create, delete
@@ -10364,12 +10484,20 @@ Global Flags (all of them: komando --help):
 ### komando queue rabbitmq edit --help
 exit 0
 --- stdout
-Change a saved rabbitmq queue, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many queues at once; several
+at once take only their marks: --protected, --notes, --label, --add-group,
+--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try
+--dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production queue: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando queue rabbitmq edit TARGET... [flags]
@@ -10840,7 +10968,7 @@ Examples:
 
 Available Commands:
   add         Save a sqs queue under a short name
-  edit        Change a saved sqs queue, or several at once (only the flags you pass change)
+  edit        Change saved sqs queues (only the flags you pass change)
   info        Show the version and size of a SQS account
   list        List the saved sqs queues
   message     The messages of a topic: list, create, delete
@@ -10902,12 +11030,20 @@ Global Flags (all of them: komando --help):
 ### komando queue sqs edit --help
 exit 0
 --- stdout
-Change a saved sqs queue, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many queues at once; several
+at once take only their marks: --protected, --notes, --label, --add-group,
+--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try
+--dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production queue: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando queue sqs edit TARGET... [flags]
@@ -11423,9 +11559,9 @@ Examples:
 
 Available Commands:
   add         Save a oci registry under a short name
-  edit        Change a saved oci registry, or several at once (only the flags you pass change)
+  edit        Change saved oci registries (only the flags you pass change)
   image       The images of a registry: list, show, copy, delete, prune
-  list        List the saved oci registrys
+  list        List the saved oci registries
   remove      Forget a saved oci registry (the registry is not touched)
   rename      Rename a saved oci registry and every reference to it
   show        Show a saved oci registry's settings (credentials as names)
@@ -11484,12 +11620,20 @@ Global Flags (all of them: komando --help):
 ### komando registry oci edit --help
 exit 0
 --- stdout
-Change a saved oci registry, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many registries at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production registry: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando registry oci edit TARGET... [flags]
@@ -11695,7 +11839,7 @@ Global Flags (all of them: komando --help):
 ### komando registry oci list --help
 exit 0
 --- stdout
-List the saved oci registrys
+List the saved oci registries
 
 Usage:
   komando registry oci list [TARGET] [flags]
@@ -12278,7 +12422,7 @@ Examples:
 
 Available Commands:
   add         Save a azblob storage under a short name
-  edit        Change a saved azblob storage, or several at once (only the flags you pass change)
+  edit        Change saved azblob storages (only the flags you pass change)
   list        List the saved azblob storages
   object      Files and folders of azblob storage
   remove      Forget a saved azblob storage (the storage is not touched)
@@ -12338,12 +12482,20 @@ Global Flags (all of them: komando --help):
 ### komando storage azblob edit --help
 exit 0
 --- stdout
-Change a saved azblob storage, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many storages at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production storage: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando storage azblob edit TARGET... [flags]
@@ -12728,7 +12880,7 @@ Examples:
 
 Available Commands:
   add         Save a ftp storage under a short name
-  edit        Change a saved ftp storage, or several at once (only the flags you pass change)
+  edit        Change saved ftp storages (only the flags you pass change)
   list        List the saved ftp storages
   object      Files and folders of ftp storage
   remove      Forget a saved ftp storage (the storage is not touched)
@@ -12788,12 +12940,20 @@ Global Flags (all of them: komando --help):
 ### komando storage ftp edit --help
 exit 0
 --- stdout
-Change a saved ftp storage, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many storages at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production storage: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando storage ftp edit TARGET... [flags]
@@ -13148,7 +13308,7 @@ Examples:
 
 Available Commands:
   add         Save a gcs storage under a short name
-  edit        Change a saved gcs storage, or several at once (only the flags you pass change)
+  edit        Change saved gcs storages (only the flags you pass change)
   list        List the saved gcs storages
   object      Files and folders of gcs storage
   remove      Forget a saved gcs storage (the storage is not touched)
@@ -13208,12 +13368,20 @@ Global Flags (all of them: komando --help):
 ### komando storage gcs edit --help
 exit 0
 --- stdout
-Change a saved gcs storage, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many storages at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production storage: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando storage gcs edit TARGET... [flags]
@@ -13598,7 +13766,7 @@ Examples:
 
 Available Commands:
   add         Save a s3 storage under a short name
-  edit        Change a saved s3 storage, or several at once (only the flags you pass change)
+  edit        Change saved s3 storages (only the flags you pass change)
   list        List the saved s3 storages
   object      Files and folders of s3 storage
   remove      Forget a saved s3 storage (the storage is not touched)
@@ -13658,12 +13826,20 @@ Global Flags (all of them: komando --help):
 ### komando storage s3 edit --help
 exit 0
 --- stdout
-Change a saved s3 storage, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many storages at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production storage: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando storage s3 edit TARGET... [flags]
@@ -14048,7 +14224,7 @@ Examples:
 
 Available Commands:
   add         Save a sftp storage under a short name
-  edit        Change a saved sftp storage, or several at once (only the flags you pass change)
+  edit        Change saved sftp storages (only the flags you pass change)
   list        List the saved sftp storages
   object      Files and folders of sftp storage
   remove      Forget a saved sftp storage (the storage is not touched)
@@ -14108,12 +14284,20 @@ Global Flags (all of them: komando --help):
 ### komando storage sftp edit --help
 exit 0
 --- stdout
-Change a saved sftp storage, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many storages at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production storage: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando storage sftp edit TARGET... [flags]
@@ -14469,7 +14653,7 @@ Examples:
 
 Available Commands:
   add         Save a smb storage under a short name
-  edit        Change a saved smb storage, or several at once (only the flags you pass change)
+  edit        Change saved smb storages (only the flags you pass change)
   list        List the saved smb storages
   object      Files and folders of smb storage
   remove      Forget a saved smb storage (the storage is not touched)
@@ -14529,12 +14713,20 @@ Global Flags (all of them: komando --help):
 ### komando storage smb edit --help
 exit 0
 --- stdout
-Change a saved smb storage, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many storages at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production storage: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando storage smb edit TARGET... [flags]
@@ -14889,7 +15081,7 @@ Examples:
 
 Available Commands:
   add         Save a webdav storage under a short name
-  edit        Change a saved webdav storage, or several at once (only the flags you pass change)
+  edit        Change saved webdav storages (only the flags you pass change)
   list        List the saved webdav storages
   object      Files and folders of webdav storage
   remove      Forget a saved webdav storage (the storage is not touched)
@@ -14949,12 +15141,20 @@ Global Flags (all of them: komando --help):
 ### komando storage webdav edit --help
 exit 0
 --- stdout
-Change a saved webdav storage, or several at once (only the flags you pass
-change).
+Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many storages at once;
+several at once take only their marks: --protected, --notes, --label,
+--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
+Try --dry-run first.
 
 Safety: a change; try it with --dry-run first; with --protected=false or
 --unset protected: it weakens a safety check: a person's yes (--yes); on a
 protected server or conn, a person's yes (--yes) as well.
+
+--protected marks a production storage: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.
 
 Usage:
   komando storage webdav edit TARGET... [flags]
