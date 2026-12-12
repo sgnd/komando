@@ -1,0 +1,143 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+
+	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/store"
+)
+
+// connManyFlags are the flags an edit of several conns takes: the marks
+// that mean the same for every entry. Where and how komando reaches an
+// entry (URL, via, credential, login, options) is edited one at a time.
+var connManyFlags = []string{"protected", "unset", "add-group", "rm-group", "add-tag", "rm-tag", "group", "tag", "label", "notes"}
+
+// runConnEditMany is conn edit for several entries (names or selectors):
+// one change, and one question for every protected entry whose mark it
+// takes off, as host edit asks for several servers. It is how the entries
+// of one shared resource lose their marks together: each is checked for
+// twins after all of them changed.
+func runConnEditMany(cmd *cobra.Command, args []string, f *connFlags) error {
+	cl := callOf(cmd)
+	fl := cmd.Flags()
+	manyOnly := out.Errf(out.ExitUsage, "USAGE",
+		"edit the entries one at a time for this, for example "+connEntryCmd(args[0], "edit")+"; several at once take --protected, --notes, --label, --add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected",
+		"where and how komando reaches an entry is edited one entry at a time")
+	for _, n := range changedFlags(cmd) {
+		if !slices.Contains(connManyFlags, n) {
+			return manyOnly
+		}
+	}
+	for _, u := range f.unset {
+		if u != "notes" && u != "protected" {
+			return manyOnly
+		}
+	}
+	if err := editConflicts(fl, f.unset, map[string]string{"notes": "notes", "protected": "protected"},
+		[][2][]string{{f.addGroups, f.rmGroups}, {f.addTags, f.rmTags}}); err != nil {
+		return err
+	}
+	clears := clearsProtection(fl, f.protected, f.unset)
+	var res connEditResult
+	err := updateAskFirst(cl, func(s *store.State) error {
+		res = connEditResult{} // set afresh on each run (updateAskFirst)
+		conns, err := pickConns(cl, s, args)
+		if err != nil {
+			return err
+		}
+		befores := map[string][]byte{}
+		var off []string
+		for _, cn := range conns {
+			befores[cn.Name], _ = json.Marshal(cn)
+			was := cn.Protected
+			if err := applyConnMarks(cn, f, fl); err != nil {
+				return editErr(err, cn.Name, false)
+			}
+			if err := checkConn(s, cn); err != nil {
+				return editErr(err, cn.Name, false)
+			}
+			if was && !cn.Protected {
+				off = append(off, cn.Name)
+			}
+		}
+		if len(off) > 0 {
+			names := make([]string, len(conns))
+			for i, cn := range conns {
+				names[i] = cn.Name
+			}
+			why := fmt.Sprintf("this edit changes %d conns: %s (protected: %s)", len(names), strings.Join(names, ", "), strings.Join(off, ", "))
+			if err := guardProtectionWhy(cl, "conn", "turning off protection of", off, why); err != nil {
+				return err
+			}
+		}
+		for _, cn := range conns { // after every entry changed: a twin in this edit no longer counts
+			if !cn.Protected && clears {
+				if twins := protectedTwinConns(s, cn); len(twins) > 0 {
+					edit := strings.TrimSuffix(entryVerbCmd(s, "conn", cn.Name, "edit"), " "+cn.Name)
+					res.Warnings = append(res.Warnings, stillProtectedWarning(cn.Kind+" resource", cn.Name, twins, edit))
+				}
+			}
+			if after, _ := json.Marshal(cn); string(after) != string(befores[cn.Name]) {
+				cn.UpdatedAt = time.Now().UTC()
+				res.Changed = append(res.Changed, cn.Name)
+			} else {
+				res.Unchanged = append(res.Unchanged, cn.Name)
+			}
+			if cn.Protected {
+				res.Protected = append(res.Protected, cn.Name)
+			}
+			res.Conns = append(res.Conns, cn)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if len(res.Changed) > 0 {
+		audit(cl, nil, runningLeaf(cl), nil, "", true, map[string]any{"conns": res.Changed, "flags": changedFlags(cmd), "targets": args})
+	}
+	res.Changed, res.Unchanged = orEmpty(res.Changed), orEmpty(res.Unchanged)
+	cl.out.Print(runningLeaf(cl), res, nil)
+	return nil
+}
+
+// applyConnMarks applies the flags of connManyFlags to cn.
+func applyConnMarks(cn *store.Conn, f *connFlags, fl *pflag.FlagSet) error {
+	if fl.Changed("notes") {
+		cn.Notes = f.notes
+	}
+	if fl.Changed("protected") {
+		cn.Protected = f.protected
+	}
+	for _, u := range f.unset {
+		switch u {
+		case "notes":
+			cn.Notes = ""
+		case "protected":
+			cn.Protected = false
+		}
+	}
+	cn.Groups = dedupe(append(removeFold(cn.Groups, f.rmGroups), f.addGroups...))
+	cn.Tags = dedupe(append(removeFold(cn.Tags, f.rmTags), f.addTags...))
+	return applyKV(&cn.Labels, f.labels)
+}
+
+// connEditResult is what conn edit prints for several conns.
+type connEditResult struct {
+	Changed   []string      `json:"changed"`             // names of the conns the edit changed
+	Unchanged []string      `json:"unchanged"`           // already as asked
+	Protected []string      `json:"protected,omitempty"` // which of them keep their own protected mark
+	Conns     []*store.Conn `json:"conns"`               // every conn, after the edit
+	Warnings  []string      `json:"warnings,omitempty"`
+}
+
+func (r connEditResult) TextFor(pr *out.Printer) string {
+	return editManyText(pr, r.Changed, r.Unchanged, r.Protected, r.Warnings)
+}

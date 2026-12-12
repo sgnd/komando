@@ -308,10 +308,10 @@
       },
       {
         "path": "komando cache memcached edit",
-        "usage": "komando cache memcached edit NAME [flags]",
-        "short": "Change a saved memcached cache (only the flags you pass change)",
-        "long": "Change a saved memcached cache (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando cache memcached edit app --add-tag critical\n  komando cache memcached edit app --notes 'main one' --dry-run",
+        "usage": "komando cache memcached edit TARGET... [flags]",
+        "short": "Change a saved memcached cache, or several at once (only the flags you pass change)",
+        "long": "Change a saved memcached cache, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando cache memcached edit app --add-tag critical\n  komando cache memcached edit app --notes 'main one' --dry-run\n  komando cache memcached edit app app-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -650,10 +650,10 @@
       },
       {
         "path": "komando cache redis edit",
-        "usage": "komando cache redis edit NAME [flags]",
-        "short": "Change a saved redis cache (only the flags you pass change)",
-        "long": "Change a saved redis cache (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando cache redis edit prod-redis --add-tag critical\n  komando cache redis edit prod-redis --notes 'main one' --dry-run",
+        "usage": "komando cache redis edit TARGET... [flags]",
+        "short": "Change a saved redis cache, or several at once (only the flags you pass change)",
+        "long": "Change a saved redis cache, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando cache redis edit prod-redis --add-tag critical\n  komando cache redis edit prod-redis --notes 'main one' --dry-run\n  komando cache redis edit prod-redis prod-redis-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -1093,10 +1093,10 @@
       },
       {
         "path": "komando cluster kubernetes edit",
-        "usage": "komando cluster kubernetes edit NAME [flags]",
-        "short": "Change a saved kubernetes cluster (only the flags you pass change)",
-        "long": "Change a saved kubernetes cluster (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando cluster kubernetes edit prod-k8s --add-tag critical\n  komando cluster kubernetes edit prod-k8s --notes 'main one' --dry-run",
+        "usage": "komando cluster kubernetes edit TARGET... [flags]",
+        "short": "Change a saved kubernetes cluster, or several at once (only the flags you pass change)",
+        "long": "Change a saved kubernetes cluster, or several at once (only the flags you\npass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando cluster kubernetes edit prod-k8s --add-tag critical\n  komando cluster kubernetes edit prod-k8s --notes 'main one' --dry-run\n  komando cluster kubernetes edit prod-k8s prod-k8s-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -2428,10 +2428,10 @@
       },
       {
         "path": "komando database bigquery edit",
-        "usage": "komando database bigquery edit NAME [flags]",
-        "short": "Change a saved bigquery database (only the flags you pass change)",
-        "long": "Change a saved bigquery database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database bigquery edit bq --add-tag critical\n  komando database bigquery edit bq --notes 'main one' --dry-run",
+        "usage": "komando database bigquery edit TARGET... [flags]",
+        "short": "Change a saved bigquery database, or several at once (only the flags you pass change)",
+        "long": "Change a saved bigquery database, or several at once (only the flags you\npass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando database bigquery edit bq --add-tag critical\n  komando database bigquery edit bq --notes 'main one' --dry-run\n  komando database bigquery edit bq bq-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -2817,10 +2817,10 @@
       },
       {
         "path": "komando database clickhouse edit",
-        "usage": "komando database clickhouse edit NAME [flags]",
-        "short": "Change a saved clickhouse database (only the flags you pass change)",
-        "long": "Change a saved clickhouse database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database clickhouse edit events-ch --add-tag critical\n  komando database clickhouse edit events-ch --notes 'main one' --dry-run",
+        "usage": "komando database clickhouse edit TARGET... [flags]",
+        "short": "Change a saved clickhouse database, or several at once (only the flags you pass change)",
+        "long": "Change a saved clickhouse database, or several at once (only the flags you\npass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando database clickhouse edit events-ch --add-tag critical\n  komando database clickhouse edit events-ch --notes 'main one' --dry-run\n  komando database clickhouse edit events-ch events-ch-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -3258,10 +3258,10 @@
       },
       {
         "path": "komando database mongodb edit",
-        "usage": "komando database mongodb edit NAME [flags]",
-        "short": "Change a saved mongodb database (only the flags you pass change)",
-        "long": "Change a saved mongodb database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database mongodb edit prod-mongo --add-tag critical\n  komando database mongodb edit prod-mongo --notes 'main one' --dry-run",
+        "usage": "komando database mongodb edit TARGET... [flags]",
+        "short": "Change a saved mongodb database, or several at once (only the flags you pass change)",
+        "long": "Change a saved mongodb database, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando database mongodb edit prod-mongo --add-tag critical\n  komando database mongodb edit prod-mongo --notes 'main one' --dry-run\n  komando database mongodb edit prod-mongo prod-mongo-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -3660,10 +3660,10 @@
       },
       {
         "path": "komando database mysql edit",
-        "usage": "komando database mysql edit NAME [flags]",
-        "short": "Change a saved mysql database (only the flags you pass change)",
-        "long": "Change a saved mysql database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database mysql edit shop-mysql --add-tag critical\n  komando database mysql edit shop-mysql --notes 'main one' --dry-run",
+        "usage": "komando database mysql edit TARGET... [flags]",
+        "short": "Change a saved mysql database, or several at once (only the flags you pass change)",
+        "long": "Change a saved mysql database, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando database mysql edit shop-mysql --add-tag critical\n  komando database mysql edit shop-mysql --notes 'main one' --dry-run\n  komando database mysql edit shop-mysql shop-mysql-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -4132,10 +4132,10 @@
       },
       {
         "path": "komando database oracle edit",
-        "usage": "komando database oracle edit NAME [flags]",
-        "short": "Change a saved oracle database (only the flags you pass change)",
-        "long": "Change a saved oracle database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database oracle edit erp-oracle --add-tag critical\n  komando database oracle edit erp-oracle --notes 'main one' --dry-run",
+        "usage": "komando database oracle edit TARGET... [flags]",
+        "short": "Change a saved oracle database, or several at once (only the flags you pass change)",
+        "long": "Change a saved oracle database, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando database oracle edit erp-oracle --add-tag critical\n  komando database oracle edit erp-oracle --notes 'main one' --dry-run\n  komando database oracle edit erp-oracle erp-oracle-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -4620,10 +4620,10 @@
       },
       {
         "path": "komando database postgres edit",
-        "usage": "komando database postgres edit NAME [flags]",
-        "short": "Change a saved postgres database (only the flags you pass change)",
-        "long": "Change a saved postgres database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database postgres edit prod-db --add-tag critical\n  komando database postgres edit prod-db --notes 'main one' --dry-run",
+        "usage": "komando database postgres edit TARGET... [flags]",
+        "short": "Change a saved postgres database, or several at once (only the flags you pass change)",
+        "long": "Change a saved postgres database, or several at once (only the flags you\npass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando database postgres edit prod-db --add-tag critical\n  komando database postgres edit prod-db --notes 'main one' --dry-run\n  komando database postgres edit prod-db prod-db-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -5087,10 +5087,10 @@
       },
       {
         "path": "komando database snowflake edit",
-        "usage": "komando database snowflake edit NAME [flags]",
-        "short": "Change a saved snowflake database (only the flags you pass change)",
-        "long": "Change a saved snowflake database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database snowflake edit analytics --add-tag critical\n  komando database snowflake edit analytics --notes 'main one' --dry-run",
+        "usage": "komando database snowflake edit TARGET... [flags]",
+        "short": "Change a saved snowflake database, or several at once (only the flags you pass change)",
+        "long": "Change a saved snowflake database, or several at once (only the flags you\npass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando database snowflake edit analytics --add-tag critical\n  komando database snowflake edit analytics --notes 'main one' --dry-run\n  komando database snowflake edit analytics analytics-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -5487,10 +5487,10 @@
       },
       {
         "path": "komando database sqlite edit",
-        "usage": "komando database sqlite edit NAME [flags]",
-        "short": "Change a saved sqlite database (only the flags you pass change)",
-        "long": "Change a saved sqlite database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database sqlite edit local --add-tag critical\n  komando database sqlite edit local --notes 'main one' --dry-run",
+        "usage": "komando database sqlite edit TARGET... [flags]",
+        "short": "Change a saved sqlite database, or several at once (only the flags you pass change)",
+        "long": "Change a saved sqlite database, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando database sqlite edit local --add-tag critical\n  komando database sqlite edit local --notes 'main one' --dry-run\n  komando database sqlite edit local local-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -5866,10 +5866,10 @@
       },
       {
         "path": "komando database sqlserver edit",
-        "usage": "komando database sqlserver edit NAME [flags]",
-        "short": "Change a saved sqlserver database (only the flags you pass change)",
-        "long": "Change a saved sqlserver database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database sqlserver edit sales-mssql --add-tag critical\n  komando database sqlserver edit sales-mssql --notes 'main one' --dry-run",
+        "usage": "komando database sqlserver edit TARGET... [flags]",
+        "short": "Change a saved sqlserver database, or several at once (only the flags you pass change)",
+        "long": "Change a saved sqlserver database, or several at once (only the flags you\npass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando database sqlserver edit sales-mssql --add-tag critical\n  komando database sqlserver edit sales-mssql --notes 'main one' --dry-run\n  komando database sqlserver edit sales-mssql sales-mssql-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -8060,10 +8060,10 @@
       },
       {
         "path": "komando queue kafka edit",
-        "usage": "komando queue kafka edit NAME [flags]",
-        "short": "Change a saved kafka queue (only the flags you pass change)",
-        "long": "Change a saved kafka queue (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando queue kafka edit prod-kafka --add-tag critical\n  komando queue kafka edit prod-kafka --notes 'main one' --dry-run",
+        "usage": "komando queue kafka edit TARGET... [flags]",
+        "short": "Change a saved kafka queue, or several at once (only the flags you pass change)",
+        "long": "Change a saved kafka queue, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando queue kafka edit prod-kafka --add-tag critical\n  komando queue kafka edit prod-kafka --notes 'main one' --dry-run\n  komando queue kafka edit prod-kafka prod-kafka-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -8675,10 +8675,10 @@
       },
       {
         "path": "komando queue nats edit",
-        "usage": "komando queue nats edit NAME [flags]",
-        "short": "Change a saved nats queue (only the flags you pass change)",
-        "long": "Change a saved nats queue (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando queue nats edit prod-nats --add-tag critical\n  komando queue nats edit prod-nats --notes 'main one' --dry-run",
+        "usage": "komando queue nats edit TARGET... [flags]",
+        "short": "Change a saved nats queue, or several at once (only the flags you pass change)",
+        "long": "Change a saved nats queue, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando queue nats edit prod-nats --add-tag critical\n  komando queue nats edit prod-nats --notes 'main one' --dry-run\n  komando queue nats edit prod-nats prod-nats-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -9276,10 +9276,10 @@
       },
       {
         "path": "komando queue pubsub edit",
-        "usage": "komando queue pubsub edit NAME [flags]",
-        "short": "Change a saved pubsub queue (only the flags you pass change)",
-        "long": "Change a saved pubsub queue (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando queue pubsub edit prod-pubsub --add-tag critical\n  komando queue pubsub edit prod-pubsub --notes 'main one' --dry-run",
+        "usage": "komando queue pubsub edit TARGET... [flags]",
+        "short": "Change a saved pubsub queue, or several at once (only the flags you pass change)",
+        "long": "Change a saved pubsub queue, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando queue pubsub edit prod-pubsub --add-tag critical\n  komando queue pubsub edit prod-pubsub --notes 'main one' --dry-run\n  komando queue pubsub edit prod-pubsub prod-pubsub-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -9840,10 +9840,10 @@
       },
       {
         "path": "komando queue rabbitmq edit",
-        "usage": "komando queue rabbitmq edit NAME [flags]",
-        "short": "Change a saved rabbitmq queue (only the flags you pass change)",
-        "long": "Change a saved rabbitmq queue (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando queue rabbitmq edit prod-rabbit --add-tag critical\n  komando queue rabbitmq edit prod-rabbit --notes 'main one' --dry-run",
+        "usage": "komando queue rabbitmq edit TARGET... [flags]",
+        "short": "Change a saved rabbitmq queue, or several at once (only the flags you pass change)",
+        "long": "Change a saved rabbitmq queue, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando queue rabbitmq edit prod-rabbit --add-tag critical\n  komando queue rabbitmq edit prod-rabbit --notes 'main one' --dry-run\n  komando queue rabbitmq edit prod-rabbit prod-rabbit-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -10403,10 +10403,10 @@
       },
       {
         "path": "komando queue sqs edit",
-        "usage": "komando queue sqs edit NAME [flags]",
-        "short": "Change a saved sqs queue (only the flags you pass change)",
-        "long": "Change a saved sqs queue (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando queue sqs edit prod-sqs --add-tag critical\n  komando queue sqs edit prod-sqs --notes 'main one' --dry-run",
+        "usage": "komando queue sqs edit TARGET... [flags]",
+        "short": "Change a saved sqs queue, or several at once (only the flags you pass change)",
+        "long": "Change a saved sqs queue, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando queue sqs edit prod-sqs --add-tag critical\n  komando queue sqs edit prod-sqs --notes 'main one' --dry-run\n  komando queue sqs edit prod-sqs prod-sqs-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -10990,10 +10990,10 @@
       },
       {
         "path": "komando registry oci edit",
-        "usage": "komando registry oci edit NAME [flags]",
-        "short": "Change a saved oci registry (only the flags you pass change)",
-        "long": "Change a saved oci registry (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando registry oci edit ghcr --add-tag critical\n  komando registry oci edit ghcr --notes 'main one' --dry-run",
+        "usage": "komando registry oci edit TARGET... [flags]",
+        "short": "Change a saved oci registry, or several at once (only the flags you pass change)",
+        "long": "Change a saved oci registry, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando registry oci edit ghcr --add-tag critical\n  komando registry oci edit ghcr --notes 'main one' --dry-run\n  komando registry oci edit ghcr ghcr-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -11704,10 +11704,10 @@
       },
       {
         "path": "komando storage azblob edit",
-        "usage": "komando storage azblob edit NAME [flags]",
-        "short": "Change a saved azblob storage (only the flags you pass change)",
-        "long": "Change a saved azblob storage (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando storage azblob edit backups --add-tag critical\n  komando storage azblob edit backups --notes 'main one' --dry-run",
+        "usage": "komando storage azblob edit TARGET... [flags]",
+        "short": "Change a saved azblob storage, or several at once (only the flags you pass change)",
+        "long": "Change a saved azblob storage, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando storage azblob edit backups --add-tag critical\n  komando storage azblob edit backups --notes 'main one' --dry-run\n  komando storage azblob edit backups backups-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -12244,10 +12244,10 @@
       },
       {
         "path": "komando storage ftp edit",
-        "usage": "komando storage ftp edit NAME [flags]",
-        "short": "Change a saved ftp storage (only the flags you pass change)",
-        "long": "Change a saved ftp storage (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando storage ftp edit backups --add-tag critical\n  komando storage ftp edit backups --notes 'main one' --dry-run",
+        "usage": "komando storage ftp edit TARGET... [flags]",
+        "short": "Change a saved ftp storage, or several at once (only the flags you pass change)",
+        "long": "Change a saved ftp storage, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando storage ftp edit backups --add-tag critical\n  komando storage ftp edit backups --notes 'main one' --dry-run\n  komando storage ftp edit backups backups-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -12726,10 +12726,10 @@
       },
       {
         "path": "komando storage gcs edit",
-        "usage": "komando storage gcs edit NAME [flags]",
-        "short": "Change a saved gcs storage (only the flags you pass change)",
-        "long": "Change a saved gcs storage (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando storage gcs edit backups --add-tag critical\n  komando storage gcs edit backups --notes 'main one' --dry-run",
+        "usage": "komando storage gcs edit TARGET... [flags]",
+        "short": "Change a saved gcs storage, or several at once (only the flags you pass change)",
+        "long": "Change a saved gcs storage, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando storage gcs edit backups --add-tag critical\n  komando storage gcs edit backups --notes 'main one' --dry-run\n  komando storage gcs edit backups backups-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -13238,10 +13238,10 @@
       },
       {
         "path": "komando storage s3 edit",
-        "usage": "komando storage s3 edit NAME [flags]",
-        "short": "Change a saved s3 storage (only the flags you pass change)",
-        "long": "Change a saved s3 storage (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando storage s3 edit backups --add-tag critical\n  komando storage s3 edit backups --notes 'main one' --dry-run",
+        "usage": "komando storage s3 edit TARGET... [flags]",
+        "short": "Change a saved s3 storage, or several at once (only the flags you pass change)",
+        "long": "Change a saved s3 storage, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando storage s3 edit backups --add-tag critical\n  komando storage s3 edit backups --notes 'main one' --dry-run\n  komando storage s3 edit backups backups-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -13751,10 +13751,10 @@
       },
       {
         "path": "komando storage sftp edit",
-        "usage": "komando storage sftp edit NAME [flags]",
-        "short": "Change a saved sftp storage (only the flags you pass change)",
-        "long": "Change a saved sftp storage (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando storage sftp edit backups --add-tag critical\n  komando storage sftp edit backups --notes 'main one' --dry-run",
+        "usage": "komando storage sftp edit TARGET... [flags]",
+        "short": "Change a saved sftp storage, or several at once (only the flags you pass change)",
+        "long": "Change a saved sftp storage, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando storage sftp edit backups --add-tag critical\n  komando storage sftp edit backups --notes 'main one' --dry-run\n  komando storage sftp edit backups backups-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -14233,10 +14233,10 @@
       },
       {
         "path": "komando storage smb edit",
-        "usage": "komando storage smb edit NAME [flags]",
-        "short": "Change a saved smb storage (only the flags you pass change)",
-        "long": "Change a saved smb storage (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando storage smb edit backups --add-tag critical\n  komando storage smb edit backups --notes 'main one' --dry-run",
+        "usage": "komando storage smb edit TARGET... [flags]",
+        "short": "Change a saved smb storage, or several at once (only the flags you pass change)",
+        "long": "Change a saved smb storage, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando storage smb edit backups --add-tag critical\n  komando storage smb edit backups --notes 'main one' --dry-run\n  komando storage smb edit backups backups-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -14715,10 +14715,10 @@
       },
       {
         "path": "komando storage webdav edit",
-        "usage": "komando storage webdav edit NAME [flags]",
-        "short": "Change a saved webdav storage (only the flags you pass change)",
-        "long": "Change a saved webdav storage (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando storage webdav edit backups --add-tag critical\n  komando storage webdav edit backups --notes 'main one' --dry-run",
+        "usage": "komando storage webdav edit TARGET... [flags]",
+        "short": "Change a saved webdav storage, or several at once (only the flags you pass change)",
+        "long": "Change a saved webdav storage, or several at once (only the flags you pass\nchange).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.",
+        "example": "  komando storage webdav edit backups --add-tag critical\n  komando storage webdav edit backups --notes 'main one' --dry-run\n  komando storage webdav edit backups backups-2 --protected=false",
         "flags": [
           {
             "name": "add-group",

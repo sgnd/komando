@@ -197,9 +197,9 @@ func connEditCmd() *cobra.Command {
 	var url string
 	var askPw bool
 	c := &cobra.Command{
-		Use:   "edit NAME",
-		Short: "Change a conn (only the flags you pass change)",
-		Args:  cobra.ExactArgs(1),
+		Use:   "edit TARGET...",
+		Short: "Change one or more conns (only the flags you pass change)",
+		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runConnEdit(cmd, args, &f, url, askPw)
 		},
@@ -215,6 +215,9 @@ func runConnEdit(cmd *cobra.Command, args []string, f *connFlags, url string, as
 	fl := cmd.Flags()
 	if len(changedFlags(cmd)) == 0 {
 		return out.Errf(out.ExitUsage, "USAGE", "pass what to change, for example "+connEntryCmd(args[0], "edit")+" --via bastion (see --help)", "nothing to change")
+	}
+	if len(args) > 1 || isSelector(args[0]) {
+		return runConnEditMany(cmd, args, f)
 	}
 	if err := connEditConflicts(fl, args[0], f, askPw); err != nil {
 		return err
@@ -284,12 +287,7 @@ func runConnEdit(cmd *cobra.Command, args []string, f *connFlags, url string, as
 		if err := guardConnEdit(cl, &old, cn, &res); err != nil {
 			return err
 		}
-		if !cn.Protected {
-			if twin := protectedTwinConn(s, cn); twin != "" {
-				cn.Protected = true
-				res.Warnings = append(res.Warnings, sameTwinWarning(cn.Kind+" resource", cn.Name, twin))
-			}
-		}
+		res.Warnings = append(res.Warnings, connTwinMark(s, &old, cn, clearsProtection(fl, f.protected, f.unset))...)
 		after, _ := json.Marshal(cn)
 		ch := string(before) != string(after)
 		if ch {
@@ -384,7 +382,7 @@ func connRmCmd() *cobra.Command {
 			err := updateAskFirst(cl, func(s *store.State) error {
 				var prot []string
 				names, unused = nil, nil // set afresh on each run (updateAskFirst)
-				conns, err := rmConns(cl, s, args)
+				conns, err := pickConns(cl, s, args)
 				if err != nil {
 					return err
 				}

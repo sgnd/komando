@@ -398,7 +398,7 @@ Examples:
 
 Available Commands:
   add         Save a memcached cache under a short name
-  edit        Change a saved memcached cache (only the flags you pass change)
+  edit        Change a saved memcached cache, or several at once (only the flags you pass change)
   list        List the saved memcached caches
   raw         Send one memcached command and show the reply
   remove      Forget a saved memcached cache (the cache is not touched)
@@ -458,17 +458,20 @@ Global Flags (all of them: komando --help):
 ### komando cache memcached edit --help
 exit 0
 --- stdout
-Change a saved memcached cache (only the flags you pass change).
+Change a saved memcached cache, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando cache memcached edit NAME [flags]
+  komando cache memcached edit TARGET... [flags]
 
 Examples:
   komando cache memcached edit app --add-tag critical
   komando cache memcached edit app --notes 'main one' --dry-run
+  komando cache memcached edit app app-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -669,7 +672,7 @@ Examples:
 
 Available Commands:
   add         Save a redis cache under a short name
-  edit        Change a saved redis cache (only the flags you pass change)
+  edit        Change a saved redis cache, or several at once (only the flags you pass change)
   key         A Redis cache's keys: list them with type, expiry and size, and read one
   list        List the saved redis caches
   raw         Send one redis command and show the reply
@@ -730,17 +733,20 @@ Global Flags (all of them: komando --help):
 ### komando cache redis edit --help
 exit 0
 --- stdout
-Change a saved redis cache (only the flags you pass change).
+Change a saved redis cache, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando cache redis edit NAME [flags]
+  komando cache redis edit TARGET... [flags]
 
 Examples:
   komando cache redis edit prod-redis --add-tag critical
   komando cache redis edit prod-redis --notes 'main one' --dry-run
+  komando cache redis edit prod-redis prod-redis-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -1090,7 +1096,7 @@ Examples:
 
 Available Commands:
   add         Save a kubernetes cluster under a short name
-  edit        Change a saved kubernetes cluster (only the flags you pass change)
+  edit        Change a saved kubernetes cluster, or several at once (only the flags you pass change)
   exec        Run a command in a pod, checked by the policy
   list        List the saved kubernetes clusters
   raw         Run one kubectl command and show the result
@@ -1153,17 +1159,20 @@ Global Flags (all of them: komando --help):
 ### komando cluster kubernetes edit --help
 exit 0
 --- stdout
-Change a saved kubernetes cluster (only the flags you pass change).
+Change a saved kubernetes cluster, or several at once (only the flags you
+pass change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando cluster kubernetes edit NAME [flags]
+  komando cluster kubernetes edit TARGET... [flags]
 
 Examples:
   komando cluster kubernetes edit prod-k8s --add-tag critical
   komando cluster kubernetes edit prod-k8s --notes 'main one' --dry-run
+  komando cluster kubernetes edit prod-k8s prod-k8s-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -2935,7 +2944,7 @@ Examples:
 
 Available Commands:
   add         Save a bigquery database under a short name
-  edit        Change a saved bigquery database (only the flags you pass change)
+  edit        Change a saved bigquery database, or several at once (only the flags you pass change)
   list        List the saved bigquery databases
   query       Run a query on a BigQuery database (read only by default)
   remove      Forget a saved bigquery database (the database is not touched)
@@ -2996,17 +3005,20 @@ Global Flags (all of them: komando --help):
 ### komando database bigquery edit --help
 exit 0
 --- stdout
-Change a saved bigquery database (only the flags you pass change).
+Change a saved bigquery database, or several at once (only the flags you
+pass change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando database bigquery edit NAME [flags]
+  komando database bigquery edit TARGET... [flags]
 
 Examples:
   komando database bigquery edit bq --add-tag critical
   komando database bigquery edit bq --notes 'main one' --dry-run
+  komando database bigquery edit bq bq-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -3292,7 +3304,7 @@ Examples:
 
 Available Commands:
   add         Save a clickhouse database under a short name
-  edit        Change a saved clickhouse database (only the flags you pass change)
+  edit        Change a saved clickhouse database, or several at once (only the flags you pass change)
   list        List the saved clickhouse databases
   query       Run a query on a ClickHouse database (read only by default)
   remove      Forget a saved clickhouse database (the database is not touched)
@@ -3354,17 +3366,20 @@ Global Flags (all of them: komando --help):
 ### komando database clickhouse edit --help
 exit 0
 --- stdout
-Change a saved clickhouse database (only the flags you pass change).
+Change a saved clickhouse database, or several at once (only the flags you
+pass change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando database clickhouse edit NAME [flags]
+  komando database clickhouse edit TARGET... [flags]
 
 Examples:
   komando database clickhouse edit events-ch --add-tag critical
   komando database clickhouse edit events-ch --notes 'main one' --dry-run
+  komando database clickhouse edit events-ch events-ch-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -3734,7 +3749,7 @@ Examples:
 
 Available Commands:
   add         Save a mongodb database under a short name
-  edit        Change a saved mongodb database (only the flags you pass change)
+  edit        Change a saved mongodb database, or several at once (only the flags you pass change)
   list        List the saved mongodb databases
   query       Run a query on a MongoDB database (read only by default)
   remove      Forget a saved mongodb database (the database is not touched)
@@ -3794,17 +3809,20 @@ Global Flags (all of them: komando --help):
 ### komando database mongodb edit --help
 exit 0
 --- stdout
-Change a saved mongodb database (only the flags you pass change).
+Change a saved mongodb database, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando database mongodb edit NAME [flags]
+  komando database mongodb edit TARGET... [flags]
 
 Examples:
   komando database mongodb edit prod-mongo --add-tag critical
   komando database mongodb edit prod-mongo --notes 'main one' --dry-run
+  komando database mongodb edit prod-mongo prod-mongo-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -4048,7 +4066,7 @@ Examples:
 Available Commands:
   add         Save a mysql database under a short name
   backup      Copy a MySQL database to a file on this computer (not for agents)
-  edit        Change a saved mysql database (only the flags you pass change)
+  edit        Change a saved mysql database, or several at once (only the flags you pass change)
   list        List the saved mysql databases
   query       Run a query on a MySQL database (read only by default)
   remove      Forget a saved mysql database (the database is not touched)
@@ -4161,17 +4179,20 @@ runs it in their own terminal.
 ### komando database mysql edit --help
 exit 0
 --- stdout
-Change a saved mysql database (only the flags you pass change).
+Change a saved mysql database, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando database mysql edit NAME [flags]
+  komando database mysql edit TARGET... [flags]
 
 Examples:
   komando database mysql edit shop-mysql --add-tag critical
   komando database mysql edit shop-mysql --notes 'main one' --dry-run
+  komando database mysql edit shop-mysql shop-mysql-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -4592,7 +4613,7 @@ Examples:
 
 Available Commands:
   add         Save a oracle database under a short name
-  edit        Change a saved oracle database (only the flags you pass change)
+  edit        Change a saved oracle database, or several at once (only the flags you pass change)
   list        List the saved oracle databases
   query       Run a query on an Oracle database (read only by default)
   remove      Forget a saved oracle database (the database is not touched)
@@ -4654,17 +4675,20 @@ Global Flags (all of them: komando --help):
 ### komando database oracle edit --help
 exit 0
 --- stdout
-Change a saved oracle database (only the flags you pass change).
+Change a saved oracle database, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando database oracle edit NAME [flags]
+  komando database oracle edit TARGET... [flags]
 
 Examples:
   komando database oracle edit erp-oracle --add-tag critical
   komando database oracle edit erp-oracle --notes 'main one' --dry-run
+  komando database oracle edit erp-oracle erp-oracle-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -5036,7 +5060,7 @@ Examples:
 Available Commands:
   add         Save a postgres database under a short name
   backup      Copy a PostgreSQL database to a file on this computer (not for agents)
-  edit        Change a saved postgres database (only the flags you pass change)
+  edit        Change a saved postgres database, or several at once (only the flags you pass change)
   list        List the saved postgres databases
   query       Run a query on a PostgreSQL database (read only by default)
   remove      Forget a saved postgres database (the database is not touched)
@@ -5151,17 +5175,20 @@ runs it in their own terminal.
 ### komando database postgres edit --help
 exit 0
 --- stdout
-Change a saved postgres database (only the flags you pass change).
+Change a saved postgres database, or several at once (only the flags you
+pass change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando database postgres edit NAME [flags]
+  komando database postgres edit TARGET... [flags]
 
 Examples:
   komando database postgres edit prod-db --add-tag critical
   komando database postgres edit prod-db --notes 'main one' --dry-run
+  komando database postgres edit prod-db prod-db-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -5581,7 +5608,7 @@ Examples:
 
 Available Commands:
   add         Save a snowflake database under a short name
-  edit        Change a saved snowflake database (only the flags you pass change)
+  edit        Change a saved snowflake database, or several at once (only the flags you pass change)
   list        List the saved snowflake databases
   query       Run a query on a Snowflake database (read only by default)
   remove      Forget a saved snowflake database (the database is not touched)
@@ -5642,17 +5669,20 @@ Global Flags (all of them: komando --help):
 ### komando database snowflake edit --help
 exit 0
 --- stdout
-Change a saved snowflake database (only the flags you pass change).
+Change a saved snowflake database, or several at once (only the flags you
+pass change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando database snowflake edit NAME [flags]
+  komando database snowflake edit TARGET... [flags]
 
 Examples:
   komando database snowflake edit analytics --add-tag critical
   komando database snowflake edit analytics --notes 'main one' --dry-run
+  komando database snowflake edit analytics analytics-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -5938,7 +5968,7 @@ Examples:
 Available Commands:
   add         Save a sqlite database under a short name
   backup      Copy a SQLite database to a file on this computer (not for agents)
-  edit        Change a saved sqlite database (only the flags you pass change)
+  edit        Change a saved sqlite database, or several at once (only the flags you pass change)
   list        List the saved sqlite databases
   query       Run a query on a SQLite database (read only by default)
   remove      Forget a saved sqlite database (the database is not touched)
@@ -6045,17 +6075,20 @@ runs it in their own terminal.
 ### komando database sqlite edit --help
 exit 0
 --- stdout
-Change a saved sqlite database (only the flags you pass change).
+Change a saved sqlite database, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando database sqlite edit NAME [flags]
+  komando database sqlite edit TARGET... [flags]
 
 Examples:
   komando database sqlite edit local --add-tag critical
   komando database sqlite edit local --notes 'main one' --dry-run
+  komando database sqlite edit local local-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -6338,7 +6371,7 @@ Examples:
 
 Available Commands:
   add         Save a sqlserver database under a short name
-  edit        Change a saved sqlserver database (only the flags you pass change)
+  edit        Change a saved sqlserver database, or several at once (only the flags you pass change)
   list        List the saved sqlserver databases
   query       Run a query on a SQL Server database (read only by default)
   remove      Forget a saved sqlserver database (the database is not touched)
@@ -6400,17 +6433,20 @@ Global Flags (all of them: komando --help):
 ### komando database sqlserver edit --help
 exit 0
 --- stdout
-Change a saved sqlserver database (only the flags you pass change).
+Change a saved sqlserver database, or several at once (only the flags you
+pass change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando database sqlserver edit NAME [flags]
+  komando database sqlserver edit TARGET... [flags]
 
 Examples:
   komando database sqlserver edit sales-mssql --add-tag critical
   komando database sqlserver edit sales-mssql --notes 'main one' --dry-run
+  komando database sqlserver edit sales-mssql sales-mssql-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -8431,7 +8467,7 @@ Examples:
 Available Commands:
   add         Save a kafka queue under a short name
   consumer    Consumer groups, consumers or subscriptions: list, show
-  edit        Change a saved kafka queue (only the flags you pass change)
+  edit        Change a saved kafka queue, or several at once (only the flags you pass change)
   info        Show the version and size of a Kafka cluster
   list        List the saved kafka queues
   message     The messages of a topic: list, create, delete
@@ -8574,17 +8610,20 @@ Global Flags (all of them: komando --help):
 ### komando queue kafka edit --help
 exit 0
 --- stdout
-Change a saved kafka queue (only the flags you pass change).
+Change a saved kafka queue, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando queue kafka edit NAME [flags]
+  komando queue kafka edit TARGET... [flags]
 
 Examples:
   komando queue kafka edit prod-kafka --add-tag critical
   komando queue kafka edit prod-kafka --notes 'main one' --dry-run
+  komando queue kafka edit prod-kafka prod-kafka-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -9048,7 +9087,7 @@ Examples:
 Available Commands:
   add         Save a nats queue under a short name
   consumer    Consumer groups, consumers or subscriptions: list, show
-  edit        Change a saved nats queue (only the flags you pass change)
+  edit        Change a saved nats queue, or several at once (only the flags you pass change)
   info        Show the version and size of a NATS server
   list        List the saved nats queues
   message     The messages of a topic: list, create, delete
@@ -9191,17 +9230,20 @@ Global Flags (all of them: komando --help):
 ### komando queue nats edit --help
 exit 0
 --- stdout
-Change a saved nats queue (only the flags you pass change).
+Change a saved nats queue, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando queue nats edit NAME [flags]
+  komando queue nats edit TARGET... [flags]
 
 Examples:
   komando queue nats edit prod-nats --add-tag critical
   komando queue nats edit prod-nats --notes 'main one' --dry-run
+  komando queue nats edit prod-nats prod-nats-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -9665,7 +9707,7 @@ Examples:
 Available Commands:
   add         Save a pubsub queue under a short name
   consumer    Consumer groups, consumers or subscriptions: list, show
-  edit        Change a saved pubsub queue (only the flags you pass change)
+  edit        Change a saved pubsub queue, or several at once (only the flags you pass change)
   info        Show the version and size of a Pub/Sub project
   list        List the saved pubsub queues
   message     The messages of a topic: list, create, delete
@@ -9784,17 +9826,20 @@ Global Flags (all of them: komando --help):
 ### komando queue pubsub edit --help
 exit 0
 --- stdout
-Change a saved pubsub queue (only the flags you pass change).
+Change a saved pubsub queue, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando queue pubsub edit NAME [flags]
+  komando queue pubsub edit TARGET... [flags]
 
 Examples:
   komando queue pubsub edit prod-pubsub --add-tag critical
   komando queue pubsub edit prod-pubsub --notes 'main one' --dry-run
+  komando queue pubsub edit prod-pubsub prod-pubsub-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -10257,7 +10302,7 @@ Examples:
 
 Available Commands:
   add         Save a rabbitmq queue under a short name
-  edit        Change a saved rabbitmq queue (only the flags you pass change)
+  edit        Change a saved rabbitmq queue, or several at once (only the flags you pass change)
   info        Show the version and size of a RabbitMQ broker
   list        List the saved rabbitmq queues
   message     The messages of a topic: list, create, delete
@@ -10319,17 +10364,20 @@ Global Flags (all of them: komando --help):
 ### komando queue rabbitmq edit --help
 exit 0
 --- stdout
-Change a saved rabbitmq queue (only the flags you pass change).
+Change a saved rabbitmq queue, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando queue rabbitmq edit NAME [flags]
+  komando queue rabbitmq edit TARGET... [flags]
 
 Examples:
   komando queue rabbitmq edit prod-rabbit --add-tag critical
   komando queue rabbitmq edit prod-rabbit --notes 'main one' --dry-run
+  komando queue rabbitmq edit prod-rabbit prod-rabbit-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -10792,7 +10840,7 @@ Examples:
 
 Available Commands:
   add         Save a sqs queue under a short name
-  edit        Change a saved sqs queue (only the flags you pass change)
+  edit        Change a saved sqs queue, or several at once (only the flags you pass change)
   info        Show the version and size of a SQS account
   list        List the saved sqs queues
   message     The messages of a topic: list, create, delete
@@ -10854,17 +10902,20 @@ Global Flags (all of them: komando --help):
 ### komando queue sqs edit --help
 exit 0
 --- stdout
-Change a saved sqs queue (only the flags you pass change).
+Change a saved sqs queue, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando queue sqs edit NAME [flags]
+  komando queue sqs edit TARGET... [flags]
 
 Examples:
   komando queue sqs edit prod-sqs --add-tag critical
   komando queue sqs edit prod-sqs --notes 'main one' --dry-run
+  komando queue sqs edit prod-sqs prod-sqs-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -11372,7 +11423,7 @@ Examples:
 
 Available Commands:
   add         Save a oci registry under a short name
-  edit        Change a saved oci registry (only the flags you pass change)
+  edit        Change a saved oci registry, or several at once (only the flags you pass change)
   image       The images of a registry: list, show, copy, delete, prune
   list        List the saved oci registrys
   remove      Forget a saved oci registry (the registry is not touched)
@@ -11433,17 +11484,20 @@ Global Flags (all of them: komando --help):
 ### komando registry oci edit --help
 exit 0
 --- stdout
-Change a saved oci registry (only the flags you pass change).
+Change a saved oci registry, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando registry oci edit NAME [flags]
+  komando registry oci edit TARGET... [flags]
 
 Examples:
   komando registry oci edit ghcr --add-tag critical
   komando registry oci edit ghcr --notes 'main one' --dry-run
+  komando registry oci edit ghcr ghcr-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -12224,7 +12278,7 @@ Examples:
 
 Available Commands:
   add         Save a azblob storage under a short name
-  edit        Change a saved azblob storage (only the flags you pass change)
+  edit        Change a saved azblob storage, or several at once (only the flags you pass change)
   list        List the saved azblob storages
   object      Files and folders of azblob storage
   remove      Forget a saved azblob storage (the storage is not touched)
@@ -12284,17 +12338,20 @@ Global Flags (all of them: komando --help):
 ### komando storage azblob edit --help
 exit 0
 --- stdout
-Change a saved azblob storage (only the flags you pass change).
+Change a saved azblob storage, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando storage azblob edit NAME [flags]
+  komando storage azblob edit TARGET... [flags]
 
 Examples:
   komando storage azblob edit backups --add-tag critical
   komando storage azblob edit backups --notes 'main one' --dry-run
+  komando storage azblob edit backups backups-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -12671,7 +12728,7 @@ Examples:
 
 Available Commands:
   add         Save a ftp storage under a short name
-  edit        Change a saved ftp storage (only the flags you pass change)
+  edit        Change a saved ftp storage, or several at once (only the flags you pass change)
   list        List the saved ftp storages
   object      Files and folders of ftp storage
   remove      Forget a saved ftp storage (the storage is not touched)
@@ -12731,17 +12788,20 @@ Global Flags (all of them: komando --help):
 ### komando storage ftp edit --help
 exit 0
 --- stdout
-Change a saved ftp storage (only the flags you pass change).
+Change a saved ftp storage, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando storage ftp edit NAME [flags]
+  komando storage ftp edit TARGET... [flags]
 
 Examples:
   komando storage ftp edit backups --add-tag critical
   komando storage ftp edit backups --notes 'main one' --dry-run
+  komando storage ftp edit backups backups-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -13088,7 +13148,7 @@ Examples:
 
 Available Commands:
   add         Save a gcs storage under a short name
-  edit        Change a saved gcs storage (only the flags you pass change)
+  edit        Change a saved gcs storage, or several at once (only the flags you pass change)
   list        List the saved gcs storages
   object      Files and folders of gcs storage
   remove      Forget a saved gcs storage (the storage is not touched)
@@ -13148,17 +13208,20 @@ Global Flags (all of them: komando --help):
 ### komando storage gcs edit --help
 exit 0
 --- stdout
-Change a saved gcs storage (only the flags you pass change).
+Change a saved gcs storage, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando storage gcs edit NAME [flags]
+  komando storage gcs edit TARGET... [flags]
 
 Examples:
   komando storage gcs edit backups --add-tag critical
   komando storage gcs edit backups --notes 'main one' --dry-run
+  komando storage gcs edit backups backups-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -13535,7 +13598,7 @@ Examples:
 
 Available Commands:
   add         Save a s3 storage under a short name
-  edit        Change a saved s3 storage (only the flags you pass change)
+  edit        Change a saved s3 storage, or several at once (only the flags you pass change)
   list        List the saved s3 storages
   object      Files and folders of s3 storage
   remove      Forget a saved s3 storage (the storage is not touched)
@@ -13595,17 +13658,20 @@ Global Flags (all of them: komando --help):
 ### komando storage s3 edit --help
 exit 0
 --- stdout
-Change a saved s3 storage (only the flags you pass change).
+Change a saved s3 storage, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando storage s3 edit NAME [flags]
+  komando storage s3 edit TARGET... [flags]
 
 Examples:
   komando storage s3 edit backups --add-tag critical
   komando storage s3 edit backups --notes 'main one' --dry-run
+  komando storage s3 edit backups backups-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -13982,7 +14048,7 @@ Examples:
 
 Available Commands:
   add         Save a sftp storage under a short name
-  edit        Change a saved sftp storage (only the flags you pass change)
+  edit        Change a saved sftp storage, or several at once (only the flags you pass change)
   list        List the saved sftp storages
   object      Files and folders of sftp storage
   remove      Forget a saved sftp storage (the storage is not touched)
@@ -14042,17 +14108,20 @@ Global Flags (all of them: komando --help):
 ### komando storage sftp edit --help
 exit 0
 --- stdout
-Change a saved sftp storage (only the flags you pass change).
+Change a saved sftp storage, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando storage sftp edit NAME [flags]
+  komando storage sftp edit TARGET... [flags]
 
 Examples:
   komando storage sftp edit backups --add-tag critical
   komando storage sftp edit backups --notes 'main one' --dry-run
+  komando storage sftp edit backups backups-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -14400,7 +14469,7 @@ Examples:
 
 Available Commands:
   add         Save a smb storage under a short name
-  edit        Change a saved smb storage (only the flags you pass change)
+  edit        Change a saved smb storage, or several at once (only the flags you pass change)
   list        List the saved smb storages
   object      Files and folders of smb storage
   remove      Forget a saved smb storage (the storage is not touched)
@@ -14460,17 +14529,20 @@ Global Flags (all of them: komando --help):
 ### komando storage smb edit --help
 exit 0
 --- stdout
-Change a saved smb storage (only the flags you pass change).
+Change a saved smb storage, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando storage smb edit NAME [flags]
+  komando storage smb edit TARGET... [flags]
 
 Examples:
   komando storage smb edit backups --add-tag critical
   komando storage smb edit backups --notes 'main one' --dry-run
+  komando storage smb edit backups backups-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups
@@ -14817,7 +14889,7 @@ Examples:
 
 Available Commands:
   add         Save a webdav storage under a short name
-  edit        Change a saved webdav storage (only the flags you pass change)
+  edit        Change a saved webdav storage, or several at once (only the flags you pass change)
   list        List the saved webdav storages
   object      Files and folders of webdav storage
   remove      Forget a saved webdav storage (the storage is not touched)
@@ -14877,17 +14949,20 @@ Global Flags (all of them: komando --help):
 ### komando storage webdav edit --help
 exit 0
 --- stdout
-Change a saved webdav storage (only the flags you pass change).
+Change a saved webdav storage, or several at once (only the flags you pass
+change).
 
 Safety: a change; try it with --dry-run first; with --protected=false or
---unset protected: it weakens a safety check: a person's yes (--yes).
+--unset protected: it weakens a safety check: a person's yes (--yes); on a
+protected server or conn, a person's yes (--yes) as well.
 
 Usage:
-  komando storage webdav edit NAME [flags]
+  komando storage webdav edit TARGET... [flags]
 
 Examples:
   komando storage webdav edit backups --add-tag critical
   komando storage webdav edit backups --notes 'main one' --dry-run
+  komando storage webdav edit backups backups-2 --protected=false
 
 Flags:
       --add-group strings           put it in these groups

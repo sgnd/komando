@@ -7,6 +7,14 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **The edit of a database, cache, queue, storage, cluster or registry entry takes several names or a selector, as `host ssh edit` does.** `komando database postgres edit pg1 pg2 --protected=false` changes both in one change, behind one yes. Several at once take the marks only (`--protected`, `--notes`, `--label`, `--add-group`, `--rm-group`, `--add-tag`, `--rm-tag`, `--unset notes` or `protected`); where and how komando reaches an entry is still edited one entry at a time, and stops with `USAGE` otherwise.
+
+### Fixed
+
+- **Protection can be turned off on entries that share one server.** `edit NAME --protected=false` and `--unset protected` answered "nothing to change" when another entry of the same server or resource was protected: the edit copied that entry's mark back, every entry did the same, and none could be unprotected. The edit now takes the entry's own mark off, with the same yes as before. The entry stays protected while another entry there keeps its mark, and the edit says which ones and names the one edit that clears them all. An edit that leaves protection alone no longer copies a twin's mark onto the entry either; an edit that moves an entry to a protected server or resource still does, as `add` does. Servers (`host ssh edit`) follow the same rule.
+
 ## [0.29.0] - 2026-12-09
 
 ### Highlights

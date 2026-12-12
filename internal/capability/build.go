@@ -63,6 +63,7 @@ func (inv inventory) leaves(p provider) []Leaf {
 			l.Options = append(append(clone(p.connect), protectedOpt), inv.edit...)
 			l.Stops = nonEmpty(inv.guard, inv.twin)
 			if inv.extra {
+				l.Args = []Arg{{Name: "TARGET", Selector: true, Many: true}}
 				l.Options = append(l.Options, connEditOptions...)
 			}
 		case "list":
@@ -109,7 +110,8 @@ func (inv inventory) text(p provider, verb string) (short, example string) {
 	case "add":
 		return "Save a " + what + " under a short name", lines(cmd+"add "+p.entry+" "+p.url+" --via web1", cmd+"add "+p.entry+" "+p.url+" --dry-run")
 	case "edit":
-		return "Change a saved " + what + " (only the flags you pass change)", lines(cmd+"edit "+p.entry+" --add-tag critical", cmd+"edit "+p.entry+" --notes 'main one' --dry-run")
+		return "Change a saved " + what + ", or several at once (only the flags you pass change)", lines(cmd+"edit "+p.entry+" --add-tag critical", cmd+"edit "+p.entry+" --notes 'main one' --dry-run",
+			cmd+"edit "+p.entry+" "+p.entry+"-2 --protected=false")
 	case "list":
 		return "List the saved " + what + "s", lines(cmd+"list", cmd+"list @web")
 	case "remove":

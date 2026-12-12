@@ -664,7 +664,11 @@ func inventoryHandlers(typ string, providers ...string) {
 		}
 		leafBodies[key("edit")] = connEditCmd
 		handlers[key("edit")] = func(cl *call, ctx context.Context, in leafInput) error {
-			if err := withEntry(cl, in.Args[0], typ, p, "edit"); err != nil {
+			check := func() error { return withTargets(cl, in.Args, typ, p, "edit") }
+			if len(in.Args) == 1 && !isSelector(in.Args[0]) {
+				check = func() error { return withEntry(cl, in.Args[0], typ, p, "edit") }
+			}
+			if err := check(); err != nil {
 				return err
 			}
 			return runBody(cl, ctx, connEditCmd(), in, nil)

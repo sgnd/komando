@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/spf13/pflag"
+
 	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sshx"
@@ -173,31 +175,46 @@ func normConnURL(raw string) string {
 // the same address (any case, with or without the root dot) or an address
 // that resolves to the same IP, on the same port.
 func protectedTwinHost(s *store.State, h *store.Host) string {
+	if twins := protectedTwinHosts(s, h, 1); len(twins) > 0 {
+		return twins[0]
+	}
+	return ""
+}
+
+// protectedTwinHosts names up to max (0: every) protected hosts that are
+// the same server as h, as protectedTwinHost compares them: the ones with
+// the same address first, then the ones whose address resolves to an IP
+// of h's, each group in name order.
+func protectedTwinHosts(s *store.State, h *store.Host, max int) []string {
+	var twins []string
 	var prot []*store.Host
 	for _, o := range s.SortedHosts() {
 		if o.Protected && o.Name != h.Name && o.EffectivePort() == h.EffectivePort() {
 			if sameAddress(o.Address, h.Address) {
-				return o.Name
+				if twins = append(twins, o.Name); len(twins) == max {
+					return twins
+				}
+				continue
 			}
 			prot = append(prot, o)
 		}
 	}
 	if len(prot) == 0 {
-		return ""
+		return twins
 	}
 	// cached: an import checks every host against the same protected ones
 	mine := cachedIPs(h.Address)
 	if len(mine) == 0 {
-		return ""
+		return twins
 	}
 	for _, o := range prot {
-		for _, ip := range cachedIPs(o.Address) {
-			if slices.Contains(mine, ip) {
-				return o.Name
+		if slices.ContainsFunc(cachedIPs(o.Address), func(ip string) bool { return slices.Contains(mine, ip) }) {
+			if twins = append(twins, o.Name); len(twins) == max {
+				return twins
 			}
 		}
 	}
-	return ""
+	return twins
 }
 
 // prefetchTwinIPs resolves, a few at a time, the addresses that
@@ -235,16 +252,26 @@ func prefetchTwinIPs(s *store.State, hosts []*store.Host) {
 
 // protectedTwinConn names a protected conn for the same resource as c.
 func protectedTwinConn(s *store.State, c *store.Conn) string {
-	k := inventory.ConnAddrKey(c)
-	if k == "" {
-		return ""
-	}
-	for _, o := range s.SortedConns() {
-		if o.Protected && o.Name != c.Name && inventory.ConnAddrKey(o) == k {
-			return o.Name
-		}
+	if twins := protectedTwinConns(s, c); len(twins) > 0 {
+		return twins[0]
 	}
 	return ""
+}
+
+// protectedTwinConns names every protected conn for the same resource as
+// c, in name order.
+func protectedTwinConns(s *store.State, c *store.Conn) []string {
+	k := inventory.ConnAddrKey(c)
+	if k == "" {
+		return nil
+	}
+	var twins []string
+	for _, o := range s.SortedConns() {
+		if o.Protected && o.Name != c.Name && inventory.ConnAddrKey(o) == k {
+			twins = append(twins, o.Name)
+		}
+	}
+	return twins
 }
 
 // hostResult is what host add and edit print: the host, plus warnings.
@@ -300,6 +327,73 @@ func (r connResult) MarshalJSON() ([]byte, error) {
 // one under another name. The entry is protected too.
 func sameTwinWarning(kind, name, twin string) string {
 	return fmt.Sprintf("%s is the same %s as protected %s, so it is protected too (changes need --yes)", name, kind, twin)
+}
+
+// stillProtectedWarning is the warning when an edit took name's own
+// protected mark off while twins, other entries of the same kind (a
+// server, a postgres resource), keep theirs: the guard still treats name
+// as protected through them (protectedHost, protectedConn). edit is the
+// entry's edit command up to the verb; the line names the one edit that
+// takes the mark off all of them.
+func stillProtectedWarning(kind, name string, twins []string, edit string) string {
+	return fmt.Sprintf("%s is still protected through %s, the same %s; to turn protection off for all of them: `%s %s --protected=false`",
+		name, strings.Join(twins, ", "), kind, edit, strings.Join(append([]string{name}, twins...), " "))
+}
+
+// connTwinMark applies the twin rule after an edit of cn (old is cn
+// before it). An edit that moves cn onto a protected resource gives it the
+// resource's mark, as add does for a new name. An edit that takes cn's own
+// mark off (clears) keeps it off, and the warning names the entries it is
+// still protected through. Any other edit leaves the mark as it is.
+func connTwinMark(s *store.State, old, cn *store.Conn, clears bool) []string {
+	if cn.Protected {
+		return nil
+	}
+	if inventory.ConnAddrKey(old) != inventory.ConnAddrKey(cn) {
+		if twin := protectedTwinConn(s, cn); twin != "" {
+			cn.Protected = true
+			return []string{sameTwinWarning(cn.Kind+" resource", cn.Name, twin)}
+		}
+		return nil
+	}
+	if !clears {
+		return nil
+	}
+	if twins := protectedTwinConns(s, cn); len(twins) > 0 {
+		edit := strings.TrimSuffix(entryVerbCmd(s, "conn", cn.Name, "edit"), " "+cn.Name)
+		return []string{stillProtectedWarning(cn.Kind+" resource", cn.Name, twins, edit)}
+	}
+	return nil
+}
+
+// clearsProtection reports whether an edit's flags take the protected mark
+// off: --protected=false or --unset protected.
+func clearsProtection(fl *pflag.FlagSet, protected bool, unset []string) bool {
+	return (fl.Changed("protected") && !protected) || slices.Contains(unset, "protected")
+}
+
+// hostTwinMark is connTwinMark for a server: an edit that moves h to the
+// address and port of a protected server gives it that server's mark; an
+// edit that takes h's own mark off keeps it off and names the servers it is
+// still protected through.
+func hostTwinMark(s *store.State, old, h *store.Host, clears bool) []string {
+	if h.Protected {
+		return nil
+	}
+	if !sameAddress(old.Address, h.Address) || old.EffectivePort() != h.EffectivePort() {
+		if twin := protectedTwinHost(s, h); twin != "" {
+			h.Protected = true
+			return []string{sameTwinWarning("server", h.Name, twin)}
+		}
+		return nil
+	}
+	if !clears {
+		return nil
+	}
+	if twins := protectedTwinHosts(s, h, 0); len(twins) > 0 {
+		return []string{stillProtectedWarning("server", h.Name, twins, "komando host "+hostProvider(h)+" edit")}
+	}
+	return nil
 }
 
 // loginClouds are the subcommands of `komando login`: a server with one of
