@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -69,6 +70,80 @@ func shorthandSuggest(cmd *cobra.Command, letter, word string) string {
 		return ""
 	}
 	return "did you mean " + strings.Join(near, " or ") + "?"
+}
+
+// flagValueErr is e for a flag given a value it does not take (pflag's
+// "invalid argument "VALUE" for "--flag" flag: OWN"): the flag's own message
+// and hint (flagHint), without pflag's words around it. The value is never
+// repeated: a password given to a flag that takes none (--ask-password=SECRET)
+// would come back. The standard library's parse errors become what the flag
+// takes; a flag's own message names "the value" where it said the value.
+func flagValueErr(cmd *cobra.Command, e *out.Error, m string) (*out.Error, bool) {
+	head, own, ok := strings.Cut(m, " flag: ")
+	if !ok {
+		return nil, false
+	}
+	value := ""
+	if q, _, ok := strings.Cut(strings.TrimPrefix(head, "invalid argument "), " for "); ok {
+		if v, err := strconv.Unquote(q); err == nil {
+			value = v
+		}
+	}
+	name := head[strings.LastIndex(head, " ")+1:] // "--warn" or "-n, --namespace"
+	name = strings.Trim(name, `"`)
+	if len(name) == 3 { // a one-letter flag (cluster -n): its short spelling
+		name = name[1:]
+	}
+	msg, hint, hinted := strings.Cut(own, flagHintSep)
+	if strings.HasPrefix(msg, "strconv.") {
+		msg = flagTakes(cmd, name)
+	}
+	e.Message = name + ": " + withoutValue(msg, value)
+	switch {
+	case hinted:
+		e.Hint = withoutValue(hint, value)
+	case exampleWith(cmd, name) != "":
+		e.Hint = "for example: " + exampleWith(cmd, name)
+	}
+	return e, true
+}
+
+// flagTakes says what the flag called name (--x or x) takes, by its type.
+func flagTakes(cmd *cobra.Command, name string) string {
+	n := strings.TrimLeft(name, "-")
+	f := cmd.Flags().Lookup(n)
+	if f == nil && len(n) == 1 {
+		f = cmd.Flags().ShorthandLookup(n)
+	}
+	t := ""
+	if f != nil {
+		t = f.Value.Type()
+	}
+	switch {
+	case t == "bool":
+		return "takes no value: give it alone, or as =true or =false"
+	case strings.HasPrefix(t, "int") || strings.HasPrefix(t, "uint") || t == "count":
+		return "takes a whole number"
+	case strings.HasPrefix(t, "float"):
+		return "takes a number"
+	case t == "duration":
+		return "takes a time like 30s, 10m or 2h"
+	}
+	return "does not take that value"
+}
+
+// withoutValue is s with the value a flag was given taken out: a "(got "v")"
+// goes, and the value as a word of its own becomes "the value". A value of
+// digits only stays: it is a count or a number (cluster -n 50 reads as a
+// --limit), and the hint that names it is the one to run.
+func withoutValue(s, value string) string {
+	if value == "" || strings.Trim(value, "0123456789") == "" {
+		return s
+	}
+	s = strings.ReplaceAll(s, " (got "+strconv.Quote(value)+")", "")
+	s = strings.ReplaceAll(s, strconv.Quote(value), "the value")
+	re := regexp.MustCompile(`(^|[^\w])` + regexp.QuoteMeta(value) + `($|[^\w])`)
+	return re.ReplaceAllString(s, "${1}the value${2}")
 }
 
 // noShorthand is e for a one-letter flag cmd does not have (pflag's text after

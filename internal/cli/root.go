@@ -113,6 +113,9 @@ func execute(cl *call, ctx context.Context, args []string) int {
 		args = filled
 		cl.args = append([]string{cl.args[0]}, filled...) // what the audit and the approval window name
 	}
+	// the words the menu or a form filled in are hidden and shown like typed ones
+	cl.out.HideInErrors(pairWords(args)...)
+	cl.out.ShowInErrors(urlWords(args)...)
 	inheritScreenAsk(cl)
 	// Ctrl-C stops the command only once the questions are answered: one
 	// at a question (or at a preview it offers) stops just that
@@ -283,24 +286,9 @@ func usageErr(cl *call, cmd *cobra.Command, err error) error {
 		}
 		return unknownCommandErr(cl, cmd, name, rest)
 	}
-	// a flag value's own message and hint (flagHint), without pflag's
-	// "invalid argument ... for ... flag:" around it
 	if strings.HasPrefix(m, "invalid argument ") {
-		if head, own, ok := strings.Cut(m, " flag: "); ok {
-			name := head[strings.LastIndex(head, " ")+1:] // "--warn" or "-n, --namespace"
-			name = strings.Trim(name, `"`)
-			if len(name) == 3 { // a one-letter flag (cluster -n): its short spelling
-				name = name[1:]
-			}
-			msg, hint, hinted := strings.Cut(own, flagHintSep)
-			e.Message = name + ": " + msg
-			switch {
-			case hinted:
-				e.Hint = hint
-			case exampleWith(cmd, name) != "":
-				e.Hint = "for example: " + exampleWith(cmd, name)
-			}
-			return e
+		if fe, ok := flagValueErr(cmd, e, m); ok {
+			return fe
 		}
 	}
 	if rest, ok := strings.CutPrefix(m, "unknown shorthand flag: '"); ok && len(rest) > 1 {

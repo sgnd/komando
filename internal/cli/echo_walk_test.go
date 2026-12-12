@@ -165,14 +165,26 @@ func TestEveryCommandKeepsAPasswordOutOfEveryAnswer(t *testing.T) {
 				}
 			}
 		}
-		m := echoWalkMarkers[0]
-		lines = append(lines, run{with(walkPositionals(c, m.text, true)...), m.tokens, false, false})
-		for _, f := range walkStringFlags(c) {
-			if key := path[0] + " " + f; !seenFlag[key] {
-				seenFlag[key] = true
-				lines = append(lines, run{with(append(walkPositionals(c, "x", false), "--"+f+"="+m.text)...), m.tokens, false, false})
+		// the pair and the URL in every argument and in every text flag
+		for _, m := range []struct {
+			text   string
+			tokens []string
+		}{echoWalkMarkers[0], echoWalkMarkers[len(echoWalkMarkers)-1]} {
+			lines = append(lines, run{with(walkPositionals(c, m.text, true)...), m.tokens, false, false})
+			for _, f := range walkStringFlags(c) {
+				if key := path[0] + " " + f + " " + m.text; !seenFlag[key] {
+					seenFlag[key] = true
+					lines = append(lines, run{with(append(walkPositionals(c, "x", false), "--"+f+"="+m.text)...), m.tokens, false, false})
+				}
 			}
 		}
+		// a flag that takes no value, given one (--ask-password=SECRET)
+		c.Flags().VisitAll(func(f *pflag.Flag) {
+			if key := path[0] + " " + f.Name + " bool"; f.Value.Type() == "bool" && f.Name != "help" && !seenFlag[key] {
+				seenFlag[key] = true
+				lines = append(lines, run{with(append(walkPositionals(c, "x", false), "--"+f.Name+"="+echoWalkGlued)...), []string{echoWalkGlued}, false, false})
+			}
+		})
 		t.Run(strings.Join(path, " "), func(t *testing.T) {
 			t.Chdir(t.TempDir()) // a flag that names a file may make one
 			invHome(t)

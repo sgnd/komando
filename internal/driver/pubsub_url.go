@@ -28,10 +28,10 @@ func parsePubsub(u *url.URL, t Target) (Target, error) {
 		return Target{}, out.Usage("a pubsub URL has no user: the login is gcloud's, or a service account key in --credential")
 	}
 	if !gcpProject.MatchString(t.Project) {
-		return Target{}, out.Usage("pubsub URL is pubsub://PROJECT, such as pubsub://my-project (the Google Cloud project ID: 6 to 30 lowercase letters, digits and hyphens), not %q", u.Host)
+		return Target{}, out.Usage("pubsub URL is pubsub://PROJECT, such as pubsub://my-project (the Google Cloud project ID: 6 to 30 lowercase letters, digits and hyphens)")
 	}
 	if p := strings.Trim(u.Path, "/"); p != "" {
-		return Target{}, out.Usage("a pubsub URL names a project only: drop %q from it (topics and subscriptions are given to each command)", "/"+p)
+		return Target{}, out.Usage("a pubsub URL names a project only: drop the path from it (topics and subscriptions are given to each command)")
 	}
 	q := u.Query()
 	if err := onlyOptions(q, "pubsub", "endpoint", "insecure"); err != nil {
@@ -41,7 +41,7 @@ func parsePubsub(u *url.URL, t Target) (Target, error) {
 		return Target{}, err
 	}
 	if t.Path != "" {
-		return Target{}, out.Usage("the pubsub endpoint is a server only, such as http://localhost:8085: drop %q from it", "/"+t.Path)
+		return Target{}, out.Usage("the pubsub endpoint is a server only, such as http://localhost:8085: drop the path from it")
 	}
 	if v := q.Get("insecure"); v != "" && v != "1" {
 		return Target{}, out.Usage("pubsub insecure option can only be 1")

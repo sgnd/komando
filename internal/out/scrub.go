@@ -1,6 +1,7 @@
 package out
 
 import (
+	"bytes"
 	"encoding/json"
 	"regexp"
 	"slices"
@@ -155,12 +156,50 @@ func (e *Error) scrubbedBy(f func(string) string) *Error {
 	c.say, c.sayHint = f(e.say), f(e.sayHint)
 	if e.Details != nil {
 		if b, err := json.Marshal(e.Details); err == nil {
-			if s := f(string(b)); s != string(b) {
+			if s := detailsMapped(b, f); s != string(b) {
 				c.Details = json.RawMessage(s)
 			}
 		}
 	}
 	return &c
+}
+
+// detailsMapped is the JSON b with f applied to each text in it, keys too, as
+// decoded (a URL's & is \u0026 in JSON's text), and f on the whole text for
+// a document that does not decode.
+func detailsMapped(b []byte, f func(string) string) string {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	var v any
+	if dec.Decode(&v) != nil {
+		return f(string(b))
+	}
+	var walk func(any) any
+	walk = func(x any) any {
+		switch x := x.(type) {
+		case string:
+			return f(x)
+		case []any:
+			for i, e := range x {
+				x[i] = walk(e)
+			}
+		case map[string]any:
+			res := make(map[string]any, len(x))
+			for k, e := range x {
+				res[f(k)] = walk(e)
+			}
+			return res
+		}
+		return x
+	}
+	nb, err := json.Marshal(walk(v))
+	if err != nil {
+		return f(string(b))
+	}
+	if string(nb) == string(b) {
+		return string(b)
+	}
+	return string(nb)
 }
 
 // HideInErrors makes the printer hide the words (the arguments of the command
@@ -183,6 +222,10 @@ func (p *Printer) ShowInErrors(words ...string) {
 	for _, w := range words {
 		if s := ShownWord(w); s != w {
 			p.errShow = append(p.errShow, [2]string{w, s})
+			// the same word read as a file path: filepath.Clean writes :// as :/
+			if c := strings.Replace(w, "://", ":/", 1); c != w {
+				p.errShow = append(p.errShow, [2]string{c, s})
+			}
 		}
 	}
 	slices.SortFunc(p.errShow, func(a, b [2]string) int { return len(b[0]) - len(a[0]) })
@@ -192,9 +235,38 @@ func (p *Printer) ShowInErrors(words ...string) {
 // and hosts: for a record that keeps what a command was given.
 func (p *Printer) ShowTyped(s string) string {
 	for _, w := range p.errShow {
-		s = strings.ReplaceAll(s, w[0], w[1])
+		s = replaceWord(s, w[0], w[1])
 	}
 	return s
+}
+
+// replaceWord is s with each copy of w that ends there (at the end of s, or
+// before a character no URL goes on with: a space, a quote, a bracket) given
+// as by: https://host/ in https://host/x is part of another URL and stays.
+func replaceWord(s, w, by string) string {
+	var b strings.Builder
+	for {
+		i := strings.Index(s, w)
+		if i < 0 {
+			b.WriteString(s)
+			return b.String()
+		}
+		end := i + len(w)
+		b.WriteString(s[:i])
+		if end == len(s) || !urlGoesOn(s[end]) {
+			b.WriteString(by)
+		} else {
+			b.WriteString(w)
+		}
+		s = s[end:]
+	}
+}
+
+// urlGoesOn: a URL may go on with c (RFC 3986's unreserved, delimiter and
+// percent characters, without the ones a text puts after a URL: ' ( ) , ; :
+// and !, as in "open URL: no such file").
+func urlGoesOn(c byte) bool {
+	return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || strings.IndexByte("-._~/?#[@$&*+=%", c) >= 0
 }
 
 // ScrubText is s as an error, a warning, a stop or an audit text may show it:

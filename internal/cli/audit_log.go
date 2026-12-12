@@ -53,14 +53,20 @@ func errorTextsHidden(cl *call, rec map[string]any) map[string]any {
 }
 
 // typedURLsShown is rec with each URL of the command line (urlWords) shown by
-// its scheme and hosts in every text of it: a target, a name or an error may
-// repeat one, with its login name and a token in its query.
+// its scheme and hosts in the fields that hold komando's own arguments and
+// messages (auditTargetFields and args): a target, a name or an error may
+// repeat one, with its login name and a token in its query. The fields that
+// record what ran on a server or in a database (remote, sql, mongo_command,
+// with their *_sha256) are evidence and keep it byte for byte.
 func typedURLsShown(cl *call, rec map[string]any) map[string]any {
 	if cl == nil || cl.out == nil {
 		return rec
 	}
 	var res map[string]any
 	for k, v := range rec {
+		if !auditTargetFields[k] && k != "args" {
+			continue // what ran (remote, sql, ...) and komando's own values stay as they are
+		}
 		w := mapStrings(v, cl.out.ShowTyped)
 		if before, after := jsonText(v), jsonText(w); before == after {
 			continue

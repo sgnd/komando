@@ -164,15 +164,17 @@ type secretPlace struct {
 }
 
 // connPlaceSettings are the settings of a conn URL whose values say where and
-// how a login goes (a host, a port, a CA, a TLS mode): a message shows their
-// values, so the person who answers sees the place. Any other setting is shown
-// by its name alone.
+// how a login goes (a host, a port, a CA, a TLS mode, a SASL mechanism). The
+// approval window and the stop show their values: the person who answers
+// decides on them. Any other setting is shown by its name alone, as its value
+// was typed and may be a token; the stop's text is also what the audit keeps.
 var connPlaceSettings = map[string]bool{
 	"host": true, "hostaddr": true, "port": true, "service": true, "dbname": true, "database": true,
 	"sslmode": true, "sslrootcert": true, "sslcert": true, "ca": true, "tls": true, "insecure": true,
 	"resolve": true, "sentinel": true, "sentinels": true, "sentinel_auth": true, "management": true,
 	"authmechanism": true, "authsource": true, "replicaset": true, "directconnection": true,
 	"endpoint": true, "region": true, "encrypt": true, "trustservercertificate": true,
+	"sasl": true, "mechanism": true, "auth": true, "authentication": true, "security_protocol": true,
 }
 
 // text is the place as a message says it.
@@ -243,8 +245,10 @@ func connPlace(c *store.Conn) secretPlace {
 		dest += " (" + strings.Join(set, "&") + ")"
 		shownSet := make([]string, len(set))
 		for i, kv := range set {
-			if k, _, _ := strings.Cut(kv, "="); !connPlaceSettings[strings.ToLower(k)] {
+			if k, v, _ := strings.Cut(kv, "="); !connPlaceSettings[strings.ToLower(k)] {
 				kv = k // a value of another setting was typed and may be a token
+			} else {
+				kv = k + "=" + out.ShownWord(v) // an endpoint is a URL: its scheme and hosts
 			}
 			shownSet[i] = kv
 		}

@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -273,5 +275,51 @@ func TestLoginPlaceStopKeepsTheURLsLoginOut(t *testing.T) {
 	}
 	if !strings.Contains(log, "db3.internal:5432") {
 		t.Errorf("the stops' records do not name the place: %s", log)
+	}
+}
+
+// The audit's record of what ran on a server or in a database is evidence: a
+// typed URL that the command line also holds stays in remote and sql as it ran,
+// and each still matches its hash; the fields of komando's own arguments and
+// messages show it by its scheme and hosts.
+func TestAuditKeepsWhatRanAsItRan(t *testing.T) {
+	invHome(t)
+	u := "postgres://" + usrTok + "@db/a?sig=" + pwTok
+	tcl.out.ShowInErrors(u)
+	t.Cleanup(func() { tcl.out.ShowInErrors() })
+	sum := func(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
+	remote, sql := "echo "+u, "select '"+u+"'"
+	if err := appendAudit(tcl, "", map[string]any{
+		"command": "host.ssh.exec", "ts": "2026-12-13T00:00:00Z",
+		"remote": remote, "remote_sha256": sum(remote), "sql": sql, "sql_sha256": sum(sql),
+		"conns": []string{u}, "error": "no conn named " + u,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	log := auditText(t)
+	var rec map[string]any
+	if err := json.Unmarshal([]byte(log[strings.LastIndex(log, "\n")+1:]), &rec); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"remote", "sql"} {
+		if v, _ := rec[k].(string); sum(v) != rec[k+"_sha256"] || !strings.Contains(v, u) {
+			t.Errorf("%s is not what ran: %v", k, rec[k])
+		}
+	}
+	if b, _ := json.Marshal([]any{rec["conns"], rec["error"]}); strings.Contains(string(b), pwTok) || strings.Contains(string(b), usrTok) {
+		t.Errorf("the record's own fields hold the typed URL: %s", b)
+	}
+}
+
+// A flag that takes no value, given one, is named with what it takes: the
+// value (a password typed after --ask-password=) is not repeated.
+func TestFlagValueIsNotRepeated(t *testing.T) {
+	invHome(t)
+	_, e := invRun(t, "host", "ssh", "add", "w1", "10.0.0.5", "--ask-password="+pwTok)
+	if e == nil || e.Code != "USAGE" {
+		t.Fatalf("%+v", e)
+	}
+	if b, _ := json.Marshal(e); strings.Contains(string(b), pwTok) || !strings.HasPrefix(e.Message, "--ask-password: ") {
+		t.Errorf("the error: %s", b)
 	}
 }
