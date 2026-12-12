@@ -38,7 +38,7 @@ func TestParseSQSRefuses(t *testing.T) {
 		"sqs://":                              "sqs://REGION",
 		"sqs://eu-west-1:443":                 "sqs://REGION",
 		"sqs://EU-WEST-1":                     "sqs://REGION",
-		"sqs://eu-west-1/orders":              "drop \"/orders\"",
+		"sqs://eu-west-1/orders":              "drop the path",
 		"sqs://eu-west-1?queue=orders":        "unknown sqs URL option",
 		"sqs://eu-west-1?account=12":          "12-digit",
 		"sqs://eu-west-1?endpoint=ftp://x":    "endpoint is a URL",

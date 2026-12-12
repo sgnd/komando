@@ -83,8 +83,9 @@ func swappedLine(args []string, wrong, right string) (string, bool) {
 	if i := slices.Index(w, "--"); i >= 0 {
 		w = append(w[:i:i], "--", "…")
 	}
-	// an argument that holds a login name with a password gives no line: the hint would repeat it
-	if slices.ContainsFunc(w, argHoldsPair) {
+	// an argument that holds a login name with a password, or a URL with a login
+	// name or a query (inventory.Shown), gives no line: the hint would repeat it
+	if slices.ContainsFunc(w, argHoldsPair) || slices.ContainsFunc(w, argNotRepeated) {
 		return "", false
 	}
 	w, ok := withoutSecretArgs(w)
@@ -99,6 +100,24 @@ func swappedLine(args []string, wrong, right string) (string, bool) {
 // of them, whole or in part, shows [hidden] in its place. They are the words
 // as the shell gave them (a quoted word with a space is one), not the text
 // cut again.
+// urlWords are the URLs of args, whole or after a flag's =, up to --: an error,
+// a hint, a warning or an audit record that repeats one shows it by its scheme
+// and hosts (out.ShowInErrors), as a URL may hold a login name and a token.
+func urlWords(args []string) []string {
+	var words []string
+	for _, a := range args {
+		if a == "--" {
+			break // the words after it are the remote command's own
+		}
+		for _, w := range []string{a, a[strings.Index(a, "=")+1:]} {
+			if out.SchemeOf(w) != "" && !slices.Contains(words, w) {
+				words = append(words, w)
+			}
+		}
+	}
+	return words
+}
+
 func pairWords(args []string) []string {
 	var words []string
 	for _, a := range args {
@@ -128,6 +147,13 @@ func pairWords(args []string) []string {
 		}
 	}
 	return words
+}
+
+// argNotRepeated: a (or a part of it, in a list or after =) is a word an error
+// shows otherwise (inventory.Shown): a URL with a login name, a path or a query.
+func argNotRepeated(a string) bool {
+	return slices.ContainsFunc(append(strings.FieldsFunc(a, func(r rune) bool { return r == ',' || r == '=' }), a),
+		func(p string) bool { return inventory.Shown(p) != p })
 }
 
 // argHoldsPair: a (or a part of it, in a list or after =) holds or may hold a

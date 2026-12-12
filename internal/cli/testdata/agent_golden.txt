@@ -14249,25 +14249,25 @@ Hint: for example: --env A=... --env B=...
 ### komando -o json storage s3 object delete x1 --prefix a/ -n 10 --dry-run (agent json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.s3.object.delete","error":{"code":"USAGE","message":"unknown shorthand flag: 'n' in -n","hint":"see `komando storage s3 object delete --help`"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.s3.object.delete","error":{"code":"USAGE","message":"komando storage s3 object delete has no -n flag","hint":"see `komando storage s3 object delete --help`"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage s3 object delete x1 --prefix a/ -n 10 --dry-run (agent text)
 exit 2
 --- stdout
 --- stderr
-Error: unknown shorthand flag: 'n' in -n
+Error: komando storage s3 object delete has no -n flag
 Hint: see `komando storage s3 object delete --help`
 (code USAGE, exit 2)
 ### komando -o json storage s3 object delete x1 --prefix a/ -n 10 --dry-run (script json)
 exit 2
 --- stdout
-{"ok":false,"command":"storage.s3.object.delete","error":{"code":"USAGE","message":"unknown shorthand flag: 'n' in -n","hint":"see `komando storage s3 object delete --help`"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+{"ok":false,"command":"storage.s3.object.delete","error":{"code":"USAGE","message":"komando storage s3 object delete has no -n flag","hint":"see `komando storage s3 object delete --help`"},"meta":{"contract":3,"version":"V","duration_ms":0}}
 --- stderr
 ### komando -o text storage s3 object delete x1 --prefix a/ -n 10 --dry-run (script text)
 exit 2
 --- stdout
 --- stderr
-Error: unknown shorthand flag: 'n' in -n
+Error: komando storage s3 object delete has no -n flag
 Hint: see `komando storage s3 object delete --help`
 (code USAGE, exit 2)
 ### komando -o json host ssh exec web1 -- rm -rf / (agent json, gate inventory)

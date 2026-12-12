@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/sgnd/komando/internal/driver"
+	"github.com/sgnd/komando/internal/out"
 )
 
 // A password typed where it does not belong never comes back in an error or
@@ -161,5 +164,168 @@ func TestDryRunStopKeepsATypedPasswordOut(t *testing.T) {
 		if strings.Contains(string(env.Data.Blocked)+string(env.Meta.Blocked), pwTok) {
 			t.Errorf("%v: the stop shows the password: %s", args, env.Data.Blocked)
 		}
+	}
+}
+
+// An address typed in the wrong place (a URL of another provider in an add or
+// an edit --url, a URL where the name goes, a name that is taken) is refused
+// without its login name, its password or its query: the refusal names the URL
+// by its scheme and hosts, or names the entry. The raw error, the printed
+// answer and the audit log hold none of them. usrTok is a login name; pwTok
+// stands where url.Parse reads a password as a port and a path, and in a query.
+const usrTok = "usrQ7K"
+
+func TestWrongPlaceAddressKeepsItsLoginOut(t *testing.T) {
+	invHome(t)
+	mustRun(t, "database", "postgres", "add", "d0", "postgres://app@db/a", "--protected")
+	mustRun(t, "site", "web", "add", "s0", "https://app.example.com/")
+	mustRun(t, "host", "ssh", "add", "h0", "10.0.0.5")
+	other := "postgres://" + usrTok + "@db2/a?token=" + pwTok
+	misread := "mysql://" + usrTok + ":123/" + pwTok + "@db2/a"
+	for _, c := range []struct {
+		args []string
+		code string
+		says string // what the refusal names instead
+	}{
+		{[]string{"database", "mysql", "add", "d1", other}, "WRONG_KIND", "postgres://db2 is a postgres URL"},
+		{[]string{"database", "postgres", "add", "d1", misread}, "WRONG_KIND", "mysql://db2 is a mysql URL"},
+		{[]string{"database", "postgres", "edit", "d0", "--url", "mysql://" + usrTok + "@db2/a?token=" + pwTok}, "WRONG_KIND", "mysql://db2 is a mysql URL"},
+		{[]string{"database", "postgres", "edit", "d0", "--url=" + misread}, "WRONG_KIND", "mysql://db2 is a mysql URL"},
+		{[]string{"site", "web", "add", "s1", other}, "WRONG_KIND", "postgres://db2 is a postgres URL"},
+		{[]string{"site", "web", "edit", "s0", "--url", other}, "WRONG_KIND", "postgres://db2 is a postgres URL"},
+		{[]string{"cache", "redis", "add", "c1", other}, "WRONG_KIND", "postgres://db2 is a postgres URL"},
+		{[]string{"site", "web", "add", "s2", "https://" + usrTok + ":" + pwTok + "@h.example/"}, "SITE_URL_INVALID", ""},
+		{[]string{"site", "web", "edit", "s0", "--url", "https://" + usrTok + ":" + pwTok + "@h.example/"}, "SITE_URL_INVALID", ""},
+		{[]string{"database", "postgres", "add", "postgres://" + usrTok + ":" + pwTok + "@db2/a", "d2"}, "USAGE", "an address cannot be a conn name"},
+		{[]string{"database", "postgres", "add", other, "d2"}, "USAGE", "an address cannot be a conn name"},
+		{[]string{"database", "postgres", "add", "d0", other}, "CONN_EXISTS", `"d0" already exists`},
+		{[]string{"database", "postgres", "add", "h0", other}, "NAME_TAKEN", "h0"},
+		{[]string{"queue", "nats", "add", "n1", "nats://h:4222?creds=" + pwTok}, "USAGE", "takes credential:NAME"},
+		{[]string{"queue", "nats", "add", "n1", "nats://" + usrTok + "@h:4222?creds=credential:x"}, "USAGE", "drop the user"},
+		{[]string{"storage", "smb", "add", "m1", "smb://" + usrTok + ";u@h/share?domain=" + pwTok}, "USAGE", "two domains"},
+	} {
+		_, e := invRun(t, c.args...)
+		if e == nil || e.Code != c.code {
+			t.Errorf("%v: %+v, want %s", c.args, e, c.code)
+			continue
+		}
+		raw, _ := json.Marshal(e)
+		if strings.Contains(string(raw), pwTok) || strings.Contains(string(raw), usrTok) {
+			t.Errorf("%v: the error repeats the typed login: %s", c.args, raw)
+		}
+		if !strings.Contains(e.Message, c.says) {
+			t.Errorf("%v: the error does not say %q: %s", c.args, c.says, e.Message)
+		}
+		if _, printed := runMain(t, c.args...); strings.Contains(printed, pwTok) || strings.Contains(printed, usrTok) {
+			t.Errorf("%v: the answer repeats the typed login: %s", c.args, printed)
+		}
+	}
+	// a stop on a protected entry is recorded with the command line: the URL in
+	// it keeps its scheme, hosts and path
+	if code, _ := runMain(t, "database", "postgres", "edit", "d0", "--url", other); code != out.ExitPolicy {
+		t.Fatalf("an edit of a protected conn's URL: exit %d, want a stop", code)
+	}
+	log := auditText(t)
+	if strings.Contains(log, pwTok) || strings.Contains(log, usrTok) {
+		t.Errorf("the audit log holds the typed login: %s", log)
+	}
+	if !strings.Contains(log, "postgres://db2") {
+		t.Errorf("the stop's record does not say which URL: %s", log)
+	}
+}
+
+// The stop on where a conn's login goes (an AI agent's add or edit of a conn
+// that asks for a typed password, or of one that sends a stored password) and
+// its record name the place by its hosts and by the settings that say where and
+// how: not the URL's login name, and no value of another setting. The one stop
+// that is about the login name, a change of the user in a login-ask conn's URL,
+// names the user, now and before: it is the account the person types the
+// password of. The hint that hands the line to a person repeats the line on
+// purpose and is not recorded.
+func TestLoginPlaceStopKeepsTheURLsLoginOut(t *testing.T) {
+	invHome(t)
+	mustRun(t, "database", "postgres", "add", "pa", "postgres://app@db.internal:5432/app", "--login", "ask")
+	mustRun(t, "database", "postgres", "add", "pg1", "postgres://app@db.internal:5432/app", "--credential", savedName(t, "pg1-pw", "stored-pw"))
+	setCallerEnv(t, "CLAUDECODE", "1")
+	moved := "postgres://" + usrTok + "@db3.internal:5432/app?sslmode=require&sig=" + pwTok
+	for _, c := range []struct {
+		args []string
+		code string
+	}{
+		{[]string{"database", "postgres", "add", "pb", moved, "--login", "ask"}, "NEEDS_PERSON"},
+		{[]string{"database", "postgres", "edit", "pa", "--url", moved}, "NEEDS_PERSON"},
+		{[]string{"database", "postgres", "edit", "pa", "--url", "postgres://acct9@db.internal:5432/app"}, "NEEDS_PERSON"},
+		{[]string{"database", "postgres", "edit", "pg1", "--url", moved}, "SECRET_DESTINATION"},
+	} {
+		_, e := invRun(t, c.args...)
+		if e == nil || e.Code != c.code {
+			t.Errorf("%v: %+v, want %s", c.args, e, c.code)
+			continue
+		}
+		if strings.Contains(e.Message, pwTok) || strings.Contains(e.Message, usrTok) {
+			t.Errorf("%v: the stop repeats the URL's login or a setting's value: %s", c.args, e.Message)
+		}
+		if userChange := strings.Contains(c.args[len(c.args)-1], "acct9@"); userChange != strings.Contains(e.Message, `user "acct9" instead of "app"`) {
+			t.Errorf("%v: the stop about a change of the user must name the user now and before, and no other stop names a user: %s", c.args, e.Message)
+		}
+		if c.code == "SECRET_DESTINATION" && !strings.Contains(e.Message, "db3.internal:5432 (sig&sslmode=require)") {
+			t.Errorf("%v: the stop does not name the place and its settings: %s", c.args, e.Message)
+		}
+		if code, _ := runMain(t, c.args...); code != out.ExitPolicy {
+			t.Errorf("%v: exit %d, want a stop", c.args, code)
+		}
+	}
+	log := auditText(t)
+	if strings.Contains(log, pwTok) || strings.Contains(log, usrTok) {
+		t.Errorf("the audit log holds the URL's login or a setting's value: %s", log)
+	}
+	if !strings.Contains(log, "db3.internal:5432") {
+		t.Errorf("the stops' records do not name the place: %s", log)
+	}
+}
+
+// The audit's record of what ran on a server or in a database is evidence: a
+// typed URL that the command line also holds stays in remote and sql as it ran,
+// and each still matches its hash; the fields of komando's own arguments and
+// messages show it by its scheme and hosts.
+func TestAuditKeepsWhatRanAsItRan(t *testing.T) {
+	invHome(t)
+	u := "postgres://" + usrTok + "@db/a?sig=" + pwTok
+	tcl.out.ShowInErrors(u)
+	t.Cleanup(func() { tcl.out.ShowInErrors() })
+	sum := func(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
+	remote, sql := "echo "+u, "select '"+u+"'"
+	if err := appendAudit(tcl, "", map[string]any{
+		"command": "host.ssh.exec", "ts": "2026-12-13T00:00:00Z",
+		"remote": remote, "remote_sha256": sum(remote), "sql": sql, "sql_sha256": sum(sql),
+		"conns": []string{u}, "error": "no conn named " + u,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	log := auditText(t)
+	var rec map[string]any
+	if err := json.Unmarshal([]byte(log[strings.LastIndex(log, "\n")+1:]), &rec); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"remote", "sql"} {
+		if v, _ := rec[k].(string); sum(v) != rec[k+"_sha256"] || !strings.Contains(v, u) {
+			t.Errorf("%s is not what ran: %v", k, rec[k])
+		}
+	}
+	if b, _ := json.Marshal([]any{rec["conns"], rec["error"]}); strings.Contains(string(b), pwTok) || strings.Contains(string(b), usrTok) {
+		t.Errorf("the record's own fields hold the typed URL: %s", b)
+	}
+}
+
+// A flag that takes no value, given one, is named with what it takes: the
+// value (a password typed after --ask-password=) is not repeated.
+func TestFlagValueIsNotRepeated(t *testing.T) {
+	invHome(t)
+	_, e := invRun(t, "host", "ssh", "add", "w1", "10.0.0.5", "--ask-password="+pwTok)
+	if e == nil || e.Code != "USAGE" {
+		t.Fatalf("%+v", e)
+	}
+	if b, _ := json.Marshal(e); strings.Contains(string(b), pwTok) || !strings.HasPrefix(e.Message, "--ask-password: ") {
+		t.Errorf("the error: %s", b)
 	}
 }

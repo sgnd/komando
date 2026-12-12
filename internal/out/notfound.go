@@ -57,7 +57,7 @@ func NotFound(kind, name string) *Error {
 	}
 	e := Errf(ExitNotFound, NotFoundCode(kind),
 		fmt.Sprintf("see them with `komando %s`", list),
-		"no %s named %q", KindWord(kind), name)
+		"no %s named %q", KindWord(kind), ShownWord(name))
 	if e.Code == "TARGET_NOT_FOUND" {
 		e.wanted = kind
 	}

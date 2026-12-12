@@ -23,7 +23,7 @@ import (
 // keep the chain in order (internal/auditlog), and sends it to syslog
 // too when the audit_syslog setting names a target.
 func appendAudit(cl *call, syslog string, rec map[string]any) error {
-	rec = errorTextsHidden(cl, rec)
+	rec = typedURLsShown(cl, errorTextsHidden(cl, rec))
 	line, err := writeAudit(rec)
 	if err == nil && syslog != "" {
 		sendSyslog(cl, syslog, line, time.Now())
@@ -50,6 +50,88 @@ func errorTextsHidden(cl *call, rec map[string]any) map[string]any {
 		res[k] = cl.out.ScrubText(s)
 	}
 	return res
+}
+
+// typedURLsShown is rec with each URL of the command line (urlWords) shown by
+// its scheme and hosts in the fields that hold komando's own arguments and
+// messages (auditTargetFields and args): a target, a name or an error may
+// repeat one, with its login name and a token in its query. The fields that
+// record what ran on a server or in a database (remote, sql, mongo_command,
+// with their *_sha256) are evidence and keep it byte for byte.
+func typedURLsShown(cl *call, rec map[string]any) map[string]any {
+	if cl == nil || cl.out == nil {
+		return rec
+	}
+	var res map[string]any
+	for k, v := range rec {
+		if !auditTargetFields[k] && k != "args" {
+			continue // what ran (remote, sql, ...) and komando's own values stay as they are
+		}
+		w := mapStrings(v, cl.out.ShowTyped)
+		if before, after := jsonText(v), jsonText(w); before == after {
+			continue
+		}
+		if res == nil {
+			res = maps.Clone(rec)
+		}
+		res[k] = w
+	}
+	if res == nil {
+		return rec
+	}
+	return res
+}
+
+// jsonText is v as JSON writes it, to tell whether two values say the same.
+func jsonText(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+// mapStrings is v with f applied to every text in it, the keys of a map and the
+// fields of a struct too (as JSON reads them).
+func mapStrings(v any, f func(string) string) any {
+	switch v := v.(type) {
+	case string:
+		return f(v)
+	case []string:
+		res := make([]string, len(v))
+		for i, s := range v {
+			res[i] = f(s)
+		}
+		return res
+	case nil, bool, int, int64, float64:
+		return v
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return v
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	var any1 any
+	if dec.Decode(&any1) != nil {
+		return v
+	}
+	var walk func(any) any
+	walk = func(x any) any {
+		switch x := x.(type) {
+		case string:
+			return f(x)
+		case []any:
+			for i, e := range x {
+				x[i] = walk(e)
+			}
+		case map[string]any:
+			res := make(map[string]any, len(x))
+			for k, e := range x {
+				res[f(k)] = walk(e)
+			}
+			return res
+		}
+		return x
+	}
+	return walk(any1)
 }
 
 func writeAudit(rec map[string]any) ([]byte, error) { return auditlog.Append(scrubRecord(rec)) }

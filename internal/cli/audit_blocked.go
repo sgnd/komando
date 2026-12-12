@@ -133,6 +133,10 @@ func blockedLine(cl *call) string {
 			words[i] = flag + "=" + pageOrigin(v)
 		} else if pageAddress(w) {
 			words[i] = pageOrigin(w)
+		} else if flag, v, ok := strings.Cut(w, "="); ok && strings.HasPrefix(w, "-") && connAddress(v) {
+			words[i] = flag + "=" + out.SafeOrigin(v)
+		} else if connAddress(w) {
+			words[i] = out.SafeOrigin(w)
 		}
 	}
 	return cl.out.Stored(strings.TrimPrefix(commandLineOf(words), "komando "))
@@ -143,6 +147,15 @@ func blockedLine(cl *call) string {
 func pageAddress(w string) bool {
 	low := strings.ToLower(w)
 	return strings.HasPrefix(low, "https://") || strings.HasPrefix(low, "http://")
+}
+
+// connAddress: the word is a URL with a login name, a path or a query in it
+// (postgres://app@db/shop?token=...). The record keeps its scheme and hosts
+// (out.SafeOrigin): the login name, the path and the query were typed, and a
+// password or a token may be among them.
+func connAddress(w string) bool {
+	scheme := out.SchemeOf(w)
+	return scheme != "" && strings.ContainsAny(w[len(scheme):], "@/?#")
 }
 
 // pageOrigin is a page address reduced to its origin, or [hidden] when it

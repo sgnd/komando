@@ -139,7 +139,7 @@ func parseTunnel(kind, spec string) (tunnelSpec, error) {
 // tunnelShown is part of a tunnel spec as an error may repeat it: the part,
 // or what stands for it when the spec holds a login name with a password.
 func tunnelShown(spec, part string) string {
-	if inventory.HoldsSecretPair(spec) {
+	if inventory.Shown(spec) != spec { // a password, or a URL with a login name or a query
 		return inventory.Hidden
 	}
 	return part

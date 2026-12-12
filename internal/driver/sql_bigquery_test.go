@@ -200,7 +200,7 @@ func TestParseBigQuery(t *testing.T) {
 		"bigquery://my-project/shop/orders":                       "one dataset",
 		"bigquery://my-project?tls=false":                         "always HTTPS",
 		"bigquery://my-project?credentials=x":                     "unknown bigquery URL option",
-		"bigquery://my-project?location=e%20u":                    "not a location",
+		"bigquery://my-project?location=e%20u":                    "takes a location",
 		"bigquery://my-project?ca=proxy":                          "credential:NAME",
 		"bigquery://my-project?endpoint=ftp://x":                  "endpoint is a URL",
 		"bigquery://my-project?endpoint=http://x&ca=credential:c": "https:// endpoint",

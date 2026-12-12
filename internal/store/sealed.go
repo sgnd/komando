@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"sync/atomic"
 
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sealdb"
@@ -222,8 +223,16 @@ func SettingsLocked(fn func(Settings) error) error {
 	return fn(s.Settings)
 }
 
+// loads counts this process's full reads of the inventory (Load).
+var loads atomic.Int64
+
+// Loads is how many times this process has read the whole inventory: a
+// benchmark and a test keep one command's reads to the ones it needs.
+func Loads() int64 { return loads.Load() }
+
 // Load reads the inventory. Callers that change it use Update.
 func Load() (*State, error) {
+	loads.Add(1)
 	// the folder, as before; never the store or a key
 	if err := ensureHome(); err != nil {
 		return nil, err

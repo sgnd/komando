@@ -243,8 +243,9 @@ type Printer struct {
 	Width   func() int
 	skipped []Skipped
 	blocked *Error
-	errHide []string // see HideInErrors
-	need    []string // meta.would_need
+	errHide []string    // see HideInErrors
+	errShow [][2]string // see ShowInErrors
+	need    []string    // meta.would_need
 	pinned  []HostKey
 	warns   []string
 	mu      sync.Mutex // pinned, warns: connections run side by side
@@ -300,7 +301,9 @@ func (p *Printer) redactJSON(b []byte, envelope bool) []byte {
 	}
 	b = p.hideBase64JSON(p.sentJSON(b)) // first: the later passes cannot see into base64
 	for _, h := range p.hideList() {
-		b = bytes.ReplaceAll(b, []byte(h.json), []byte(h.label))
+		if pat := []byte(h.json); bytes.Contains(b, pat) { // ReplaceAll copies the whole document even when nothing matches
+			b = bytes.ReplaceAll(b, pat, []byte(h.label))
+		}
 	}
 	if p.Mask {
 		b = maskJSON(b, envelope)

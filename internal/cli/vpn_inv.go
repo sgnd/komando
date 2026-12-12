@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
@@ -55,7 +56,7 @@ func pickVpns(cl *call, s *store.State, args []string) ([]*store.Vpn, error) {
 				return nil, err
 			}
 			if vs = sel.Vpns; len(vs) == 0 {
-				return nil, out.Errf(out.ExitNotFound, "TARGET_EMPTY", "run `komando list "+a+"` to see what it picks", "target %q picked no VPNs", a)
+				return nil, out.Errf(out.ExitNotFound, "TARGET_EMPTY", listPicksHint(a), "target %q picked no VPNs", inventory.Shown(a))
 			}
 		}
 		for _, v := range vs {

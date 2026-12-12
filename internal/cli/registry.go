@@ -272,6 +272,9 @@ func catalogErr(r *registry.Client, err error) error {
 
 // imageArg splits and checks REPO[:TAG|@DIGEST] before it goes into a URL.
 func imageArg(s string) (repo, ref string, err error) {
+	if err := notAnImage(s); err != nil {
+		return "", "", err
+	}
 	repo, ref = splitImage(s)
 	if err := registry.CheckRepo(repo); err != nil {
 		return "", "", out.Usage("%s: %v", s, err)
@@ -280,6 +283,19 @@ func imageArg(s string) (repo, ref string, err error) {
 		return "", "", out.Usage("%s: %v", s, err)
 	}
 	return repo, ref, nil
+}
+
+// notAnImage refuses a URL given where an image goes, by its scheme and hosts:
+// split as REPO[:TAG|@DIGEST], its login name and query would come back in
+// pieces no later rule knows. An image reference has no scheme.
+func notAnImage(s string) error {
+	if out.SchemeOf(s) == "" {
+		return nil
+	}
+	if shown := out.ShownWord(s); shown != s {
+		return out.Usage("%s is a URL, not an image: give REPO[:TAG|@DIGEST], like shop/api:1.2", shown)
+	}
+	return nil
 }
 
 func repoArg(s string) error {

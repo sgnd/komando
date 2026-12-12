@@ -140,3 +140,21 @@ func TestLoginAskConnURLUser(t *testing.T) {
 		t.Errorf("%+v", e)
 	}
 }
+
+// The stop names the account the typed password would be for, now and before, and
+// the place it goes to: the person decides on those. A setting that does not say where
+// or how a login goes is named, not repeated (its value was typed and may be a token).
+func TestLoginAskConnURLUserStopSaysWhichUser(t *testing.T) {
+	invHome(t)
+	mustRun(t, "database", "postgres", "add", "pg1", "postgres://app@db.internal:5432/app", "--login", "ask")
+	setCallerEnv(t, "CLAUDECODE", "1")
+	e := wantCode(t, "NEEDS_PERSON", "database", "postgres", "edit", "pg1", "--url", "postgres://postgres@db.internal:5432/app?application_name=Tr0ub4dor")
+	for _, want := range []string{`user "postgres"`, `instead of "app"`, "db.internal:5432"} {
+		if !strings.Contains(e.Message, want) {
+			t.Errorf("the stop does not say %q: %s", want, e.Message)
+		}
+	}
+	if strings.Contains(e.Message+e.Hint, "Tr0ub4dor") {
+		t.Errorf("the stop repeats the value of a setting that does not say where the login goes: %+v", e)
+	}
+}

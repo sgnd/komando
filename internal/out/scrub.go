@@ -1,6 +1,7 @@
 package out
 
 import (
+	"bytes"
 	"encoding/json"
 	"regexp"
 	"slices"
@@ -43,6 +44,50 @@ func SafeAddress(s string) string {
 		}
 	}
 	return scheme + auth + path
+}
+
+// SafeOrigin is the part of a URL an error or a record may repeat: its scheme
+// and its hosts, without what stands before the last @ (a login name, or a
+// password url.Parse reads as a port and a path), the path, the query and the
+// fragment. The path goes too: a web hook's or a bot's token is written there,
+// and the scheme and the hosts already say what the URL is. A URL with no host
+// (a file: sqlite:///var/app.db) is its scheme; text with no scheme, or a host
+// part it cannot read, is SafeAddress's.
+func SafeOrigin(s string) string {
+	scheme := schemeRe.FindString(s)
+	if scheme == "" {
+		return SafeAddress(s)
+	}
+	rest := s[len(scheme):]
+	if i := strings.LastIndex(rest, "@"); i >= 0 {
+		rest = rest[i+1:]
+	}
+	if i := strings.IndexAny(rest, "/?#"); i >= 0 {
+		rest = rest[:i]
+	}
+	if rest == "" {
+		return scheme
+	}
+	for _, h := range strings.Split(rest, ",") {
+		if !hostPortRe.MatchString(h) {
+			return Hidden
+		}
+	}
+	return scheme + rest
+}
+
+// ShownWord is a word an error repeats (a name, a target): the word itself,
+// Hidden when it holds a login name with a password, and the scheme and hosts
+// (SafeOrigin) of a URL with a login name, a path, a query or a fragment, typed
+// where a name goes.
+func ShownWord(s string) string {
+	if HoldsPairAt(s) {
+		return Hidden
+	}
+	if scheme := schemeRe.FindString(s); scheme != "" && strings.ContainsAny(s[len(scheme):], "@/?#") {
+		return SafeOrigin(s)
+	}
+	return s
 }
 
 // SchemeOf is the scheme of s with its "://", or "".
@@ -111,12 +156,50 @@ func (e *Error) scrubbedBy(f func(string) string) *Error {
 	c.say, c.sayHint = f(e.say), f(e.sayHint)
 	if e.Details != nil {
 		if b, err := json.Marshal(e.Details); err == nil {
-			if s := f(string(b)); s != string(b) {
+			if s := detailsMapped(b, f); s != string(b) {
 				c.Details = json.RawMessage(s)
 			}
 		}
 	}
 	return &c
+}
+
+// detailsMapped is the JSON b with f applied to each text in it, keys too, as
+// decoded (a URL's & is \u0026 in JSON's text), and f on the whole text for
+// a document that does not decode.
+func detailsMapped(b []byte, f func(string) string) string {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	var v any
+	if dec.Decode(&v) != nil {
+		return f(string(b))
+	}
+	var walk func(any) any
+	walk = func(x any) any {
+		switch x := x.(type) {
+		case string:
+			return f(x)
+		case []any:
+			for i, e := range x {
+				x[i] = walk(e)
+			}
+		case map[string]any:
+			res := make(map[string]any, len(x))
+			for k, e := range x {
+				res[f(k)] = walk(e)
+			}
+			return res
+		}
+		return x
+	}
+	nb, err := json.Marshal(walk(v))
+	if err != nil {
+		return f(string(b))
+	}
+	if string(nb) == string(b) {
+		return string(b)
+	}
+	return string(nb)
 }
 
 // HideInErrors makes the printer hide the words (the arguments of the command
@@ -129,12 +212,72 @@ func (p *Printer) HideInErrors(words ...string) {
 	slices.SortFunc(p.errHide, func(a, b string) int { return len(b) - len(a) })
 }
 
+// ShowInErrors makes the printer show each of the words (URLs of the command
+// line with a login name, a path or a query) by its scheme and hosts
+// (ShownWord) wherever an error, a warning or a stop of a dry run repeats it,
+// whatever the code that wrote the text. It replaces the words of an earlier
+// call; the output of a command that succeeded is not touched.
+func (p *Printer) ShowInErrors(words ...string) {
+	p.errShow = nil
+	for _, w := range words {
+		if s := ShownWord(w); s != w {
+			p.errShow = append(p.errShow, [2]string{w, s})
+			// the same word read as a file path: filepath.Clean writes :// as :/
+			if c := strings.Replace(w, "://", ":/", 1); c != w {
+				p.errShow = append(p.errShow, [2]string{c, s})
+			}
+		}
+	}
+	slices.SortFunc(p.errShow, func(a, b [2]string) int { return len(b[0]) - len(a[0]) })
+}
+
+// ShowTyped is s with the words ShowInErrors was given shown by their scheme
+// and hosts: for a record that keeps what a command was given.
+func (p *Printer) ShowTyped(s string) string {
+	for _, w := range p.errShow {
+		s = replaceWord(s, w[0], w[1])
+	}
+	return s
+}
+
+// replaceWord is s with each copy of w that ends there (at the end of s, or
+// before a character no URL goes on with: a space, a quote, a bracket) given
+// as by: https://host/ in https://host/x is part of another URL and stays.
+func replaceWord(s, w, by string) string {
+	var b strings.Builder
+	for {
+		i := strings.Index(s, w)
+		if i < 0 {
+			b.WriteString(s)
+			return b.String()
+		}
+		end := i + len(w)
+		b.WriteString(s[:i])
+		if end == len(s) || !urlGoesOn(s[end]) {
+			b.WriteString(by)
+		} else {
+			b.WriteString(w)
+		}
+		s = s[end:]
+	}
+}
+
+// urlGoesOn: a URL may go on with c (RFC 3986's unreserved, delimiter and
+// percent characters, without the ones a text puts after a URL: ' ( ) , ; :
+// and !, as in "open URL: no such file").
+func urlGoesOn(c byte) bool {
+	return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || strings.IndexByte("-._~/?#[@$&*+=%", c) >= 0
+}
+
 // ScrubText is s as an error, a warning, a stop or an audit text may show it:
 // the words HideInErrors was given and every login name with a password hidden.
 func (p *Printer) ScrubText(s string) string { return p.scrubText(s) }
 
 // scrubText is s as an error, a warning or a stop may show it.
 func (p *Printer) scrubText(s string) string {
+	// the typed URLs first: a pair word's pieces (a login name read as a
+	// password after --from=) would cut them before they are found whole
+	s = p.ShowTyped(s)
 	for _, w := range p.errHide {
 		if w != "" {
 			s = strings.ReplaceAll(s, w, Hidden)

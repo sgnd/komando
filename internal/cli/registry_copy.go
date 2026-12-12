@@ -74,6 +74,11 @@ func (d copyData) Text() string {
 }
 
 func runRegistryCopy(cl *call, ctx context.Context, from, to string) error {
+	for _, a := range []string{from, to} {
+		if err := notAnImage(a); err != nil {
+			return err
+		}
+	}
 	srcName, srcImage, ok := strings.Cut(from, ":")
 	if !ok || srcImage == "" || strings.Contains(srcName, "/") {
 		return out.Usage("write the source as CONN:IMAGE, for example ghcr:org/app:1.4.2 (%q has no registry conn in front)", from)

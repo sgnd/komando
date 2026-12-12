@@ -334,7 +334,32 @@ func (d *DB) Update(ctx context.Context, fn func(*Tx) error) error {
 	return d.run(ctx, true, fn)
 }
 
-func (d *DB) run(ctx context.Context, write bool, fn func(*Tx) error) (err error) {
+// steps and policyScans count this process's store steps and the policy scans
+// they made (a step with a policy reads, decrypts and checks every safety row).
+var steps, policyScans atomic.Int64
+
+// Steps is how many steps (View and Update) this process has run; PolicyScans
+// is how many of them scanned the policy rows. A benchmark and a test keep one
+// command's passes to the ones it needs.
+func Steps() int64 { return steps.Load() }
+
+// PolicyScans: see Steps.
+func PolicyScans() int64 { return policyScans.Load() }
+
+func (d *DB) run(ctx context.Context, write bool, fn func(*Tx) error) error {
+	return d.step(ctx, write, true, fn)
+}
+
+// KeyCurrent runs a read step that does nothing but check the key, as every
+// step does first, and answers ErrKeyChanged when another process changed it. It
+// does not scan the policy rows: a step that reads or writes does that itself.
+func (d *DB) KeyCurrent(ctx context.Context) error {
+	return d.step(ctx, false, false, func(*Tx) error { return nil })
+}
+
+// step is run; scanPolicy says whether the policy rows are scanned before fn
+// (every step that has a use for them does).
+func (d *DB) step(ctx context.Context, write, scanPolicy bool, fn func(*Tx) error) (err error) {
 	if err := d.stopped(write); err != nil {
 		return err
 	}
@@ -379,13 +404,15 @@ func (d *DB) run(ctx context.Context, write bool, fn func(*Tx) error) (err error
 			}
 		}
 	}()
+	steps.Add(1)
 	tx := &Tx{ctx: ctx, c: c, key: d.key, write: write, ix: &ixState{}, pol: d.policy.Load()}
 	if d.opened {
 		if err := tx.checkKey(); err != nil {
 			return err
 		}
 	}
-	if tx.pol != nil {
+	if tx.pol != nil && scanPolicy {
+		policyScans.Add(1)
 		if tx.polRows, err = tx.pol.check(tx); err != nil {
 			return err
 		}

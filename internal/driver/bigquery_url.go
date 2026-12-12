@@ -53,7 +53,7 @@ func ParseBigQueryURL(raw string) (BigQueryConn, error) {
 	b := BigQueryConn{Project: u.Hostname(), Endpoint: BigQueryEndpoint}
 	if path := strings.Trim(u.Path, "/"); path != "" {
 		if !bqDataset.MatchString(path) {
-			return BigQueryConn{}, out.Usage("bigquery URL path is one dataset (letters, digits and _), not %q", u.Path)
+			return BigQueryConn{}, out.Usage("the bigquery URL path is one dataset (letters, digits and _)")
 		}
 		b.Dataset = path
 	}
@@ -68,7 +68,7 @@ func ParseBigQueryURL(raw string) (BigQueryConn, error) {
 		}
 	}
 	if b.Location = q.Get("location"); b.Location != "" && !bqLocation.MatchString(b.Location) {
-		return BigQueryConn{}, out.Usage("bigquery location %q is not a location (EU, US, europe-west1, ...)", b.Location)
+		return BigQueryConn{}, out.Usage("the bigquery location option takes a location (EU, US, europe-west1, ...)")
 	}
 	if e := q.Get("endpoint"); e != "" {
 		b.Endpoint = strings.TrimRight(e, "/")
