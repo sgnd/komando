@@ -62,6 +62,7 @@ var familyWord = map[string][2]string{
 	"storage":  {"file storage", "file storages"},
 	"cluster":  {"cluster", "clusters"},
 	"registry": {"image registry", "image registries"},
+	"site":     {"web site", "web sites"},
 }
 
 // connWord names the kind of the protected conns ("database"), or
@@ -217,7 +218,7 @@ func otherKindSay(st *store.State, cmd *cobra.Command, kind, name, one string) (
 // entryFamilies are the top commands whose verbs act on an entry of the
 // inventory: a server, a VPN or an entry of a type.
 var entryFamilies = map[string]bool{"host": true, "vpn": true, "db": true, "cache": true, "queue": true,
-	"storage": true, "cluster": true, "registry": true}
+	"storage": true, "cluster": true, "registry": true, "site": true}
 
 // sameVerbPath is the command that does verb for the entry name of kind: a
 // server's under its provider (host ssh edit), a VPN's under its kind, a
@@ -251,7 +252,7 @@ func sameVerbPath(root *cobra.Command, st *store.State, kind, name, verb string)
 // addHintProviders is the provider addHint names for a moved type of conns,
 // as the empty-list hints of the prompter do (komando queue kafka add).
 var addHintProviders = map[string]string{"database": "postgres", "cache": "redis", "queue": "kafka", "storage": "s3",
-	"cluster": "kubernetes", "registry": "oci"}
+	"cluster": "kubernetes", "registry": "oci", "site": "web"}
 
 // addHint says how to add the first of what a command works with. A person
 // at a terminal can type the add command alone, which asks step by step.

@@ -116,6 +116,7 @@ var dryRunTreeSeeds = []struct {
 	{"storage", "s3", "s3://AKIAEXAMPLE@bucket/files?region=eu-west-1&endpoint=http://127.0.0.1:%d", nil},
 	{"database", "bigquery", "bigquery://my-project/shop?endpoint=http://127.0.0.1:%d", nil},
 	{"registry", "oci", "registry://127.0.0.1:%d?tls=false", nil},
+	{"site", "web", "http://127.0.0.1:%d/", nil},
 	{"cluster", "kubernetes", "kubernetes://127.0.0.1:%d", []string{"--credential", "tree-pass"}},
 	{"host", "winrm", "winrm://admin@127.0.0.1:%d", []string{"--credential", "tree-winrm-pass"}},
 	{"queue", "pubsub", "pubsub://my-project?endpoint=http://127.0.0.1:%d", nil},

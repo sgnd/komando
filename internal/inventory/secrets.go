@@ -146,6 +146,9 @@ func renameURLSecretRefs(rawURL, from, to string) (string, bool) {
 // so options it does not change keep their order and their escaping.
 // Secret names need no escaping (ValidName).
 func MapURLSecretRefs(rawURL string, fn func(opt, name string) string) string {
+	if low := strings.ToLower(rawURL); strings.HasPrefix(low, "https://") || strings.HasPrefix(low, "http://") {
+		return rawURL // a web page's query is the page's own: it holds no reference of komando's
+	}
 	rest, frag, hasFrag := strings.Cut(rawURL, "#")
 	head, query, ok := strings.Cut(rest, "?")
 	if !ok || query == "" {

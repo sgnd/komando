@@ -7982,6 +7982,174 @@ exit 2
 Error: registry oci test takes TARGET
 Hint: for example: komando registry oci test ghcr (more in `komando registry oci test --help`)
 (code USAGE, exit 2)
+### komando -o json site web add (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"site.web.add","error":{"code":"USAGE","message":"komando site web add needs a name and what to add","hint":"for example: komando site web add app https://app.corp.example/d/overview --via web1. A person can type `komando site web add` alone at a terminal to be asked step by step"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text site web add (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: komando site web add needs a name and what to add
+Hint: for example: komando site web add app https://app.corp.example/d/overview --via web1. A person can type `komando site web add` alone at a terminal to be asked step by step
+(code USAGE, exit 2)
+### komando -o json site web add (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"site.web.add","error":{"code":"USAGE","message":"komando site web add needs a name and what to add","hint":"for example: komando site web add app https://app.corp.example/d/overview --via web1. A person can type `komando site web add` alone at a terminal to be asked step by step"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text site web add (script text)
+exit 2
+--- stdout
+--- stderr
+Error: komando site web add needs a name and what to add
+Hint: for example: komando site web add app https://app.corp.example/d/overview --via web1. A person can type `komando site web add` alone at a terminal to be asked step by step
+(code USAGE, exit 2)
+### komando -o json site web edit (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"site.web.edit","error":{"code":"USAGE","message":"site web edit takes NAME","hint":"for example: komando site web edit app --add-tag critical (more in `komando site web edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text site web edit (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: site web edit takes NAME
+Hint: for example: komando site web edit app --add-tag critical (more in `komando site web edit --help`)
+(code USAGE, exit 2)
+### komando -o json site web edit (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"site.web.edit","error":{"code":"USAGE","message":"site web edit takes NAME","hint":"for example: komando site web edit app --add-tag critical (more in `komando site web edit --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text site web edit (script text)
+exit 2
+--- stdout
+--- stderr
+Error: site web edit takes NAME
+Hint: for example: komando site web edit app --add-tag critical (more in `komando site web edit --help`)
+(code USAGE, exit 2)
+### komando -o json site web remove (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"site.web.remove","error":{"code":"USAGE","message":"site web remove takes TARGET...","hint":"for example: komando site web remove app --dry-run (more in `komando site web remove --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text site web remove (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: site web remove takes TARGET...
+Hint: for example: komando site web remove app --dry-run (more in `komando site web remove --help`)
+(code USAGE, exit 2)
+### komando -o json site web remove (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"site.web.remove","error":{"code":"USAGE","message":"site web remove takes TARGET...","hint":"for example: komando site web remove app --dry-run (more in `komando site web remove --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text site web remove (script text)
+exit 2
+--- stdout
+--- stderr
+Error: site web remove takes TARGET...
+Hint: for example: komando site web remove app --dry-run (more in `komando site web remove --help`)
+(code USAGE, exit 2)
+### komando -o json site web rename (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"site.web.rename","error":{"code":"USAGE","message":"site web rename takes NAME NEW","hint":"for example: komando site web rename app app-2 --dry-run (more in `komando site web rename --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text site web rename (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: site web rename takes NAME NEW
+Hint: for example: komando site web rename app app-2 --dry-run (more in `komando site web rename --help`)
+(code USAGE, exit 2)
+### komando -o json site web rename (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"site.web.rename","error":{"code":"USAGE","message":"site web rename takes NAME NEW","hint":"for example: komando site web rename app app-2 --dry-run (more in `komando site web rename --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text site web rename (script text)
+exit 2
+--- stdout
+--- stderr
+Error: site web rename takes NAME NEW
+Hint: for example: komando site web rename app app-2 --dry-run (more in `komando site web rename --help`)
+(code USAGE, exit 2)
+### komando -o json site web rename x1 (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"site.web.rename","error":{"code":"USAGE","message":"site web rename takes NAME NEW","hint":"for example: komando site web rename app app-2 --dry-run (more in `komando site web rename --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text site web rename x1 (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: site web rename takes NAME NEW
+Hint: for example: komando site web rename app app-2 --dry-run (more in `komando site web rename --help`)
+(code USAGE, exit 2)
+### komando -o json site web rename x1 (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"site.web.rename","error":{"code":"USAGE","message":"site web rename takes NAME NEW","hint":"for example: komando site web rename app app-2 --dry-run (more in `komando site web rename --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text site web rename x1 (script text)
+exit 2
+--- stdout
+--- stderr
+Error: site web rename takes NAME NEW
+Hint: for example: komando site web rename app app-2 --dry-run (more in `komando site web rename --help`)
+(code USAGE, exit 2)
+### komando -o json site web show (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"site.web.show","error":{"code":"USAGE","message":"site web show takes NAME","hint":"for example: komando site web show app (more in `komando site web show --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text site web show (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: site web show takes NAME
+Hint: for example: komando site web show app (more in `komando site web show --help`)
+(code USAGE, exit 2)
+### komando -o json site web show (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"site.web.show","error":{"code":"USAGE","message":"site web show takes NAME","hint":"for example: komando site web show app (more in `komando site web show --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text site web show (script text)
+exit 2
+--- stdout
+--- stderr
+Error: site web show takes NAME
+Hint: for example: komando site web show app (more in `komando site web show --help`)
+(code USAGE, exit 2)
+### komando -o json site web test (agent json)
+exit 2
+--- stdout
+{"ok":false,"command":"site.web.test","error":{"code":"USAGE","message":"site web test takes TARGET","hint":"for example: komando site web test app (more in `komando site web test --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text site web test (agent text)
+exit 2
+--- stdout
+--- stderr
+Error: site web test takes TARGET
+Hint: for example: komando site web test app (more in `komando site web test --help`)
+(code USAGE, exit 2)
+### komando -o json site web test (script json)
+exit 2
+--- stdout
+{"ok":false,"command":"site.web.test","error":{"code":"USAGE","message":"site web test takes TARGET","hint":"for example: komando site web test app (more in `komando site web test --help`)"},"meta":{"contract":3,"version":"V","duration_ms":0}}
+--- stderr
+### komando -o text site web test (script text)
+exit 2
+--- stdout
+--- stderr
+Error: site web test takes TARGET
+Hint: for example: komando site web test app (more in `komando site web test --help`)
+(code USAGE, exit 2)
 ### komando -o json snippet create (agent json)
 exit 2
 --- stdout

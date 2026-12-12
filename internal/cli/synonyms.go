@@ -34,7 +34,7 @@ var nounAliases = map[string][]string{
 	"group": {"groups"}, "snippet": {"snippets"},
 	"policy":   {"policies"},
 	"database": {"databases"}, "cache": {"caches"},
-	"queue": {"queues"}, "cluster": {"clusters"}, "registry": {"registries"},
+	"queue": {"queues"}, "cluster": {"clusters"}, "registry": {"registries"}, "site": {"sites"},
 }
 
 // addNounAliases gives each top-level noun its nounAliases.

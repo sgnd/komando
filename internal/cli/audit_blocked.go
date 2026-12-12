@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
@@ -128,7 +129,27 @@ func blockedLine(cl *call) string {
 			words[i] = flag + "=" + inventory.Hidden
 		} else if inventory.HoldsPairAt(w) {
 			words[i] = inventory.Hidden
+		} else if flag, v, ok := strings.Cut(w, "="); ok && strings.HasPrefix(w, "-") && pageAddress(v) {
+			words[i] = flag + "=" + pageOrigin(v)
+		} else if pageAddress(w) {
+			words[i] = pageOrigin(w)
 		}
 	}
 	return cl.out.Stored(strings.TrimPrefix(commandLineOf(words), "komando "))
+}
+
+// pageAddress: the word is the address of a web page (a site's URL), whose path
+// and query are the page's own and are not kept in the record.
+func pageAddress(w string) bool {
+	low := strings.ToLower(w)
+	return strings.HasPrefix(low, "https://") || strings.HasPrefix(low, "http://")
+}
+
+// pageOrigin is a page address reduced to its origin, or [hidden] when it
+// cannot be read (it may hold a password typed by mistake).
+func pageOrigin(w string) string {
+	if o, err := driver.OriginOf(w); err == nil {
+		return o
+	}
+	return inventory.Hidden
 }

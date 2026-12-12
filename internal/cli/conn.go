@@ -368,7 +368,7 @@ func connShowCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cl.out.Print(runningLeaf(cl), connView{Conn: c, Login: c.LoginMode()}, nil)
+			cl.out.Print(runningLeaf(cl), connView{Conn: c, Login: c.LoginMode(), Origin: siteOrigin(c)}, nil)
 			return nil
 		}),
 	}
@@ -698,6 +698,7 @@ var connAddKinds = map[string]struct{ what, form, example string }{
 	"storage":  {"file storage", "File storage", "komando storage s3 add backups 's3://AKIAEXAMPLE@my-bucket/db?region=eu-west-1' --ask-password"},
 	"cluster":  {"cluster", "Kubernetes", "komando cluster kubernetes add prod-k8s k8s://api.cluster.example:6443 --credential prod-kubeconfig"},
 	"registry": {"image registry", "Container registry", "komando registry oci add ghcr registry://myuser@ghcr.io --ask-password"},
+	"site":     {"web site", "Web sites", "komando site web add app https://app.corp.example/d/overview --via web1"},
 }
 
 // addKindFits refuses a URL of another area in `komando KIND add`
