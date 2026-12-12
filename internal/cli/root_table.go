@@ -663,6 +663,7 @@ func inventoryHandlers(typ string, providers ...string) {
 			return runBody(cl, ctx, connAddCmdFor(familyOfType(typ)), in, nil)
 		}
 		leafBodies[key("edit")] = connEditCmd
+		details["komando "+typ+" "+p+" edit"] = connEditLong(typ)
 		handlers[key("edit")] = func(cl *call, ctx context.Context, in leafInput) error {
 			check := func() error { return withTargets(cl, in.Args, typ, p, "edit") }
 			if len(in.Args) == 1 && !isSelector(in.Args[0]) {

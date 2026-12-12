@@ -122,6 +122,21 @@ func runConnEditMany(cmd *cobra.Command, args []string, f *connFlags) error {
 	return nil
 }
 
+// connEditLong is the help of the edit of a type's entries (database):
+// what several at once take, as host edit's help says it for servers.
+func connEditLong(typ string) string {
+	return `Changes only the settings you pass. Give one name, several names, or a
+selector (@group, tag:prod, 'web-*') to change many ` + formPlural(typ) + ` at once; several
+at once take only their marks: --protected, --notes, --label, --add-group,
+--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try
+--dry-run first.
+
+--protected marks a production ` + typ + `: komando asks you before every
+change, and an AI agent needs your yes in a window. Turning its protection
+off asks the same way; one yes covers every entry in the command, so one
+edit of every entry of a shared server clears them together.`
+}
+
 // runningEditLeaf is the type and provider of the edit leaf this call
 // runs (database postgres edit), and false when it runs no such leaf.
 func runningEditLeaf(cl *call) (typ, provider string, ok bool) {
