@@ -193,6 +193,14 @@ func sameProgram(name, exe string, fold bool) bool {
 // ReapIdle closes sessions unused for longer than vpn_idle. It runs at
 // the start of every komando command, so sessions do not stay up forever.
 func ReapIdle() {
+	// the sessions are in runtime.json: a call with none, which is most of
+	// them, reads no inventory for this. A file that is not there yet has no
+	// session to close (a store just moved carries its runtime records into
+	// it at the next read, and they are looked at the call after).
+	rt, err := store.ReadRuntime()
+	if err != nil || len(rt.Sessions) == 0 {
+		return
+	}
 	st, err := store.Load()
 	if err != nil || len(st.Sessions) == 0 {
 		return
