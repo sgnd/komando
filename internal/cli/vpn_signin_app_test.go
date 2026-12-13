@@ -396,3 +396,35 @@ func TestSignInChecksTheSavedUser(t *testing.T) {
 		t.Errorf("no saved user: %q, %v", got, err)
 	}
 }
+
+// A sign-in page that is an address must be https: anything else is
+// refused before the app is handed a page.
+func TestSignInToAppRefusesAPageThatIsNotHTTPS(t *testing.T) {
+	w, app, r := standInApp(t)
+	_, err := w.show(context.Background(), sslvpn.BrowserPage{URL: "http://portal.example/saml"})
+	if err == nil || !strings.Contains(err.Error(), "not an https address") {
+		t.Errorf("got %v", err)
+	}
+	_ = app.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
+	if line, err := r.ReadString('\n'); err == nil {
+		t.Errorf("a page was sent: %q", line)
+	}
+}
+
+// An app that closed its end before the page cancels the sign-in as closed;
+// Ctrl-C while the app has the page cancels it as stopped, not as a
+// timeout.
+func TestSignInToAppClosedOrStopped(t *testing.T) {
+	w, app, _ := standInApp(t)
+	app.Close()
+	_, err := w.show(context.Background(), sslvpn.BrowserPage{URL: "https://portal.example/saml"})
+	wantSignInCode(t, err, "VPN_LOGIN_FAILED", "closed the sign-in")
+	wantReason(t, err, "closed")
+
+	w, _, r := standInApp(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { readPage(t, r); cancel() }()
+	_, err = w.show(ctx, sslvpn.BrowserPage{URL: "https://portal.example/saml"})
+	wantSignInCode(t, err, "VPN_LOGIN_FAILED", "stopped")
+	wantReason(t, err, "stopped")
+}

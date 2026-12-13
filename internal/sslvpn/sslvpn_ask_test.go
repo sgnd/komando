@@ -492,3 +492,51 @@ func TestALoginBodyIsNotRedirectedToAnotherHost(t *testing.T) {
 		}
 	}
 }
+
+// acListMux is an AnyConnect stand-in whose first form holds the list sel
+// and logs in on the saved password; body is the reply it got.
+func acListMux(sel string, body *string) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(b), `type="init"`) {
+			io.WriteString(w, `<config-auth type="auth-request"><auth id="main"><form action="/auth">`+
+				`<input type="password" name="password" label="Password:"/>`+sel+`</form></auth></config-auth>`)
+			return
+		}
+		*body = string(b)
+		if strings.Contains(*body, "<password>s3cret</password>") {
+			io.WriteString(w, `<config-auth type="complete"><session-token>COOKIE42</session-token></config-auth>`)
+			return
+		}
+		io.WriteString(w, `<config-auth type="auth-request"><auth id="main"><error>Login failed.</error><form><input type="password" name="password"/></form></auth></config-auth>`)
+	})
+	return mux
+}
+
+// A list that is not the group list: an empty one is sent empty without a
+// question; one with choices is asked with no label of komando's; an
+// answer that is not one of its choices ends the login.
+func TestAnyConnectOtherLists(t *testing.T) {
+	login := func(t *testing.T, sel string, ask loginq.Ask) (string, error) {
+		var body string
+		o, _ := fakeGateway(t, acListMux(sel, &body), func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
+		o.User, o.Password, o.Ask = "e2e", "s3cret", ask
+		_, err := AnyConnectLogin(context.Background(), o)
+		return body, err
+	}
+	if body, err := login(t, `<select name="realm"></select>`, nil); err != nil || !strings.Contains(body, "<realm></realm>") {
+		t.Errorf("an empty list: %q %v", body, err)
+	}
+	two := `<select name="realm" label="Realm:"><option value="r1">One</option><option value="r2">Two</option></select>`
+	var asked loginq.Question
+	body, err := login(t, two, func(q loginq.Question) (string, error) { asked = q; return "Two", nil })
+	if err != nil || !strings.Contains(body, "<realm>r2</realm>") || asked.Label != "" || asked.Text != "Realm:" {
+		t.Errorf("a list of two: %q %v, asked %+v", body, err, asked)
+	}
+	_, err = login(t, two, func(loginq.Question) (string, error) { return "Three", nil })
+	var le *LoginError
+	if !errors.As(err, &le) || !strings.Contains(le.Msg, "not one of the VPN's choices") {
+		t.Errorf("an answer not on the list: %v", err)
+	}
+}

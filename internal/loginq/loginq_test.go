@@ -35,6 +35,9 @@ func TestPick(t *testing.T) {
 	if _, ok := Pick([]string{"Ab", "aB"}, "AB"); ok {
 		t.Error("an ambiguous name was picked")
 	}
+	if i, ok := Pick([]string{"Ab", "aB", "AB"}, "ab"); ok {
+		t.Errorf("a name three options fold to was picked: %d", i)
+	}
 }
 
 // What a server sends is cleaned and cut before anyone shows it; komando's
