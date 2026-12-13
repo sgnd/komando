@@ -360,6 +360,7 @@ func TestVersionFeaturesOnlyWhereTheyWork(t *testing.T) {
 // The user a sign-in names must be the VPN's saved user, by the same rule
 // on every way of signing in; a VPN saved without a user compares nothing.
 func TestSignInChecksTheSavedUser(t *testing.T) {
+	t.Cleanup(func() { tcl.signInWay = "" }) // the shared call: no start of this test records it
 	for _, c := range []struct {
 		saved, signed string
 		same          bool
@@ -369,7 +370,7 @@ func TestSignInChecksTheSavedUser(t *testing.T) {
 		{"ana@corp.example", "ana@corp.example", true}, {"ana@corp.example", "ana@other.example", false},
 		{"ana@corp.example", "ana", false}, {"CORP\\ana", "corp\\ana", true}, {"CORP\\ana", "ana", false},
 	} {
-		if got := sameVPNUser(c.saved, c.signed); got != c.same {
+		if got := sslvpn.SameUser(c.saved, c.signed); got != c.same {
 			t.Errorf("saved %q, signed %q: %v", c.saved, c.signed, got)
 		}
 	}

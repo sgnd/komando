@@ -90,3 +90,25 @@ func unreachable(err error) bool {
 	var cert *tls.CertificateVerificationError
 	return errors.As(err, &dns) || errors.As(err, &op) && op.Op == "dial" || errors.As(err, &cert)
 }
+
+// SameUser: the user a sign-in names is the VPN's saved user, ignoring
+// case. When the saved user holds an @ or a \ the whole names are
+// compared; otherwise the signed-in name is cut to its bare name (after
+// the last \, before the first @), so CORP\ana, ana@corp.example and ana
+// are all ana. A sign-in that names no user is not the saved one.
+func SameUser(saved, signed string) bool {
+	saved, signed = strings.ToLower(saved), strings.ToLower(signed)
+	if signed == "" {
+		return false
+	}
+	if strings.ContainsAny(saved, "@\\") {
+		return saved == signed
+	}
+	if i := strings.LastIndex(signed, "\\"); i >= 0 {
+		signed = signed[i+1:]
+	}
+	if i := strings.Index(signed, "@"); i >= 0 {
+		signed = signed[:i]
+	}
+	return saved == signed
+}

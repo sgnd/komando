@@ -40,12 +40,8 @@ func sslLogin(cl *call, ctx context.Context, v *store.Vpn, interactive bool) (st
 		// the server's questions go to the app (signInApp.ask)
 		w := &signInWindow{cl: cl, v: v, app: cl.signIn}
 		cookie, err := sslVPNLogin(ctx, v, loginAsker(cl, interactive), cl.signIn.waiting, w.show, cl.out.Err)
-		var le *sslvpn.LoginError
-		if errors.As(err, &le) && le.Expired {
-			// a new password is not asked through the app: the saved one
-			// would go stale behind the person's back
-			return "", appStops(v, "password_change", "VPN "+v.Name+"'s password has expired, and the app does not change it",
-				"change it at a terminal with `komando vpn "+v.Kind+" start "+v.Name+"`, then save the new one with `komando credential password add "+cmp.Or(strings.TrimPrefix(v.KeyRef, "credential:"), "NAME")+"`")
+		if le := (*sslvpn.LoginError)(nil); errors.As(err, &le) && le.Expired {
+			return "", passwordChangeStop(v)
 		}
 		return cookie, err
 	}
@@ -112,35 +108,13 @@ func (w *signInWindow) show(ctx context.Context, p sslvpn.BrowserPage) (string, 
 		back, err = w.byPaste(ctx, p)
 		w.cl.signInWay = "paste"
 	}
-	if err == nil && w.v != nil && w.v.User != "" && !sameVPNUser(w.v.User, sslvpn.GPCallbackUser(back)) {
+	if err == nil && w.v != nil && w.v.User != "" && !sslvpn.SameUser(w.v.User, sslvpn.GPCallbackUser(back)) {
 		e := out.Errf(out.ExitError, "VPN_LOGIN_FAILED", "sign in as "+w.v.User+", or change the VPN's user with `komando vpn "+w.v.Kind+" edit "+w.v.Name+" --user NAME`",
 			"VPN %s: the sign-in failed: it was for another user than %s", w.v.Name, w.v.User)
 		e.Details = map[string]string{"reason": "wrong_user"}
 		return "", e
 	}
 	return back, err
-}
-
-// sameVPNUser: the user a sign-in names is the VPN's saved user, ignoring
-// case. When the saved user holds an @ or a \ the whole names are
-// compared; otherwise the signed-in name is cut to its bare name (after
-// the last \, before the first @), so CORP\ana, ana@corp.example and ana
-// are all ana. A sign-in that names no user is not the saved one.
-func sameVPNUser(saved, signed string) bool {
-	saved, signed = strings.ToLower(saved), strings.ToLower(signed)
-	if signed == "" {
-		return false
-	}
-	if strings.ContainsAny(saved, "@\\") {
-		return saved == signed
-	}
-	if i := strings.LastIndex(signed, "\\"); i >= 0 {
-		signed = signed[i+1:]
-	}
-	if i := strings.Index(signed, "@"); i >= 0 {
-		signed = signed[:i]
-	}
-	return saved == signed
 }
 
 // inOwnWindow is the sign-in in a browser window komando opened, which
@@ -507,12 +481,13 @@ func waitingNotice(cl *call) func() {
 // the vault's passphrase, a session cookie) never travel on it, and stdin
 // is not read.
 type signInApp struct {
-	conn net.Conn
-	r    *bufio.Reader
-	vpn  string
-	kind string
-	ctx  context.Context // the command's: Ctrl-C ends a wait for an answer
-	hide func(string)    // hides an answer typed hidden in this command's output
+	conn   net.Conn
+	r      *bufio.Reader
+	vpn    string
+	kind   string
+	keyRef string          // the VPN's saved password, named in the hint of a password to change
+	ctx    context.Context // the command's: Ctrl-C ends a wait for an answer
+	hide   func(string)    // hides an answer typed hidden in this command's output
 
 	steps loginq.Steps // the server steps and the questions of each; only the asking goroutine uses it
 
@@ -616,7 +591,7 @@ func openSignInApp(v *store.Vpn) (*signInApp, error) {
 		return nil, out.Errf(out.ExitUsage, "USAGE", "the desktop app passes one end of a stream socketpair as descriptor 3",
 			"--sign-in-to-app needs the app's channel: descriptor %d is %s", signInAppFD, err)
 	}
-	return &signInApp{conn: c, r: bufio.NewReaderSize(c, 4096), vpn: v.Name, kind: v.Kind, ctx: context.Background(), hide: func(string) {}}, nil
+	return &signInApp{conn: c, r: bufio.NewReaderSize(c, 4096), vpn: v.Name, kind: v.Kind, keyRef: v.KeyRef, ctx: context.Background(), hide: func(string) {}}, nil
 }
 
 func (a *signInApp) close() { _ = a.conn.Close() }
@@ -668,6 +643,9 @@ func (a *signInApp) page(ctx context.Context, p sslvpn.BrowserPage) (string, err
 // a control character, a choice not among the options sent, a declined
 // notice. Nothing is asked again.
 func (a *signInApp) ask(q loginq.Question) (string, error) {
+	if q.NewPassword {
+		return "", passwordChangeStop(&store.Vpn{Name: a.vpn, Kind: a.kind, KeyRef: a.keyRef})
+	}
 	shown := loginq.AppShown(q, shownWords)
 	if f := loginq.AppAskable(q, shown); f != nil {
 		return "", a.cancelled(f)
@@ -779,12 +757,16 @@ func (a *signInApp) cancelled(f *loginq.Fault) error {
 		"start it again from the app, or run `komando vpn "+a.kind+" start "+a.vpn+"` at a terminal")
 }
 
-// appStops is VPN_LOGIN_REQUIRED of a start through the app that the app
-// cannot finish (a password to change), with reason in its details: the
-// person goes on at a terminal.
-func appStops(v *store.Vpn, reason, msg, hint string) error {
-	e := toErr(loginRequiredBecause(v, reason))
-	e.Message, e.Hint = msg, hint
+// passwordChangeStop is VPN_LOGIN_REQUIRED, reason password_change, of a
+// start through the app whose server wants a new password (Pulse says the
+// password expired; AnyConnect's form asks for a new one): it is not asked
+// through the app, as the saved one would go stale behind the person's
+// back. The person goes on at a terminal.
+func passwordChangeStop(v *store.Vpn) error {
+	e := toErr(loginRequiredBecause(v, "password_change"))
+	e.Message = "VPN " + v.Name + "'s password has expired, and the app does not change it"
+	e.Hint = "change it at a terminal with `komando vpn " + v.Kind + " start " + v.Name + "`, then save the new one with `komando credential password add " +
+		cmp.Or(strings.TrimPrefix(v.KeyRef, "credential:"), "NAME") + "`"
 	return e
 }
 

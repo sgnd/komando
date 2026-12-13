@@ -430,3 +430,39 @@ func TestGlobalProtectSkipsOnlyAnUnreachableGateway(t *testing.T) {
 		t.Errorf("a gateway that timed out: %v, gateways asked %v", err, hosts)
 	}
 }
+
+// An AnyConnect form that asks for a new password and its confirmation (an
+// expired password being changed) marks those questions NewPassword, by the
+// fields' names only; a second-factor field in a password field does not.
+func TestAnyConnectMarksANewPassword(t *testing.T) {
+	for name, want := range map[string]bool{"new_password": true, "verify_password": true, "confirm-password": true, "NewPIN": true,
+		"password": false, "secondary_password": false, "answer": false, "new_answer": false} {
+		if got := acNewPassword(name); got != want {
+			t.Errorf("%q: %v", name, got)
+		}
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body := string(b)
+		switch {
+		case strings.Contains(body, `type="init"`):
+			io.WriteString(w, `<config-auth type="auth-request"><auth id="main"><form><input type="text" name="username"/><input type="password" name="password"/></form></auth></config-auth>`)
+		case strings.Contains(body, "<new_password>"):
+			io.WriteString(w, `<config-auth type="complete"><session-token>COOKIE42</session-token></config-auth>`)
+		default:
+			io.WriteString(w, `<config-auth type="auth-request"><auth id="passwd"><form><input type="password" name="new_password" label="Your password expired. New password:"/>`+
+				`<input type="password" name="verify_password" label="Again:"/></form></auth></config-auth>`)
+		}
+	})
+	o, _ := fakeGateway(t, mux, func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
+	o.User, o.Password = "e2e", "s3cret"
+	var asked []loginq.Question
+	o.Ask = func(q loginq.Question) (string, error) { asked = append(asked, q); return "n3w-pass", nil }
+	if cookie, err := AnyConnectLogin(context.Background(), o); err != nil || cookie == "" {
+		t.Fatalf("login %q %v", cookie, err)
+	}
+	if len(asked) != 2 || !asked[0].NewPassword || !asked[1].NewPassword || asked[0].Kind != loginq.Password {
+		t.Errorf("asked %+v", asked)
+	}
+}

@@ -495,6 +495,10 @@ opening a window or asking at a terminal. It is taken by `anyconnect`,
 - A server that asks for a new password (an expired one) stops the start
   with `VPN_LOGIN_REQUIRED`, `reason: password_change`: change it at a
   terminal, then save the new one with `komando credential password add NAME`.
+  Pulse reaches it when its server says the password expired, AnyConnect
+  when its form asks for a new password (a password field named
+  `new_password`, `verify_password` or the like); the app is never asked
+  for one.
 - A locked vault stops the start before anything is sent, with
   `AUDIT_UNAVAILABLE`, `reason: vault_locked` (the store, which keeps the
   audit log, shares the vault's key). The app never asks for the vault's

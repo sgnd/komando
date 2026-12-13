@@ -247,7 +247,8 @@ func AnyConnectLogin(ctx context.Context, o Options) (string, error) {
 			case in.Type == "password" || in.Type == "text":
 				// a field after the password is the second factor: the type of the
 				// field says whether it is hidden, never the words of its label
-				if v, err = o.ask(loginq.Question{Kind: fieldKind(in.Type), Text: cmp.Or(in.Label, in.Name), Hidden: in.Type == "password"}); err != nil {
+				q := loginq.Question{Kind: fieldKind(in.Type), Text: cmp.Or(in.Label, in.Name), Hidden: in.Type == "password", NewPassword: in.Type == "password" && acNewPassword(in.Name)}
+				if v, err = o.ask(q); err != nil {
 					return "", err
 				}
 			}
@@ -469,4 +470,18 @@ func fieldKind(typ string) loginq.Kind {
 		return loginq.Password
 	}
 	return loginq.Text
+}
+
+// acNewPassword: a password field of that name asks for a new password or
+// its confirmation (an expired password being changed: new_password,
+// verify_password, confirm-password ...). Only the field's name is read,
+// never its label.
+func acNewPassword(name string) bool {
+	n := strings.NewReplacer("_", "", "-", "").Replace(strings.ToLower(name))
+	for _, p := range []string{"new", "verify", "confirm"} {
+		if strings.HasPrefix(n, p) && (strings.Contains(n, "pass") || strings.Contains(n, "pin")) {
+			return true
+		}
+	}
+	return false
 }

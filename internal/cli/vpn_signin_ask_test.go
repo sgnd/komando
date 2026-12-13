@@ -450,3 +450,15 @@ func TestWaitingRacesNoQuestion(t *testing.T) {
 		t.Errorf("waiting names %q", a.waitHost)
 	}
 }
+
+// A question for a new password (an expired one being changed) is not put
+// to the app: the start stops with VPN_LOGIN_REQUIRED, reason
+// password_change, and the app is handed nothing.
+func TestTheAppIsNotAskedANewPassword(t *testing.T) {
+	w, app, r := standInApp(t)
+	_, err := w.app.ask(loginq.Question{Kind: loginq.Password, Text: "New password:", Hidden: true, NewPassword: true, Server: "vpn.corp.example"})
+	if e := toErr(err); e == nil || e.Code != "VPN_LOGIN_REQUIRED" || !strings.Contains(string(detailsJSON(t, e.Details)), `"reason":"password_change"`) {
+		t.Errorf("%+v", e)
+	}
+	quiet(t, app, r)
+}

@@ -42,6 +42,11 @@ type Question struct {
 	Hidden  bool     `json:"hidden,omitempty"`  // the answer is typed hidden; from the field's type or the protocol's flag, never from the server's words
 	Options []string `json:"options,omitempty"` // a choice's options, as sent
 	Server  string   `json:"server,omitempty"`  // the host that asks (a portal's, then a gateway's; an OpenVPN remote; an IPsec peer)
+	// NewPassword: the field asks for a new password or its confirmation
+	// (an expired one being changed), by the protocol's name of the field,
+	// never by the server's words. Whoever must not change a saved
+	// password behind the person's back stops at it.
+	NewPassword bool `json:"new_password,omitempty"`
 }
 
 // Ask puts a Question to a person and returns the answer, one line. It owns
