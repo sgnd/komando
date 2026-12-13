@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -20,28 +21,37 @@ import (
 )
 
 // The session server's stand-in for the descriptor test: it says what its
-// descriptor 3 is and sends the start one event on it.
+// descriptors 3 and 4 are, and whether each is close-on-exec once serve has
+// taken them, and sends the start one event.
 func TestRelayFDChild(t *testing.T) {
 	if os.Getenv("KOMANDO_TEST_RELAY_FD_CHILD") != "1" {
 		t.Skip("the stand-in program of TestSessionServerOfAnAppModeParentGetsTheRelayNotTheAppSocket")
 	}
 	in := bufio.NewReader(os.Stdin)
 	readTicket(in)
-	var st syscall.Stat_t
-	if err := syscall.Fstat(3, &st); err != nil {
-		fmt.Fprintf(os.Stdout, "fd3 %v\n", err)
-		os.Exit(1)
+	kinds := []string{fdKind(3), fdKind(4)}
+	w, answers := loginq.ChildEnds(slices.Contains(os.Args, loginq.AskFlag))
+	for _, fd := range []uintptr{3, 4} {
+		flags, _, errno := syscall.Syscall(syscall.SYS_FCNTL, fd, syscall.F_GETFD, 0)
+		kinds = append(kinds, fmt.Sprintf("cloexec=%v", errno == 0 && flags&syscall.FD_CLOEXEC != 0))
 	}
-	kind := "other"
+	os.WriteFile(os.Getenv("KOMANDO_TEST_RELAY_FD_RESULT"), []byte(strings.Join(kinds, " ")), 0o600)
+	loginq.NewSide(w, answers).Needs(loginq.Code)
+	os.Exit(1)
+}
+
+func fdKind(fd int) string {
+	var st syscall.Stat_t
+	if err := syscall.Fstat(fd, &st); err != nil {
+		return "none"
+	}
 	switch st.Mode & syscall.S_IFMT {
 	case syscall.S_IFIFO:
-		kind = "pipe"
+		return "pipe"
 	case syscall.S_IFSOCK:
-		kind = "socket"
+		return "socket"
 	}
-	os.WriteFile(os.Getenv("KOMANDO_TEST_RELAY_FD_RESULT"), []byte(kind), 0o600)
-	loginq.NewSide(loginq.Writer(), in, make(chan struct{})).Needs(loginq.Code)
-	os.Exit(1)
+	return "other"
 }
 
 // A start in app mode holds the app's channel on its own descriptor 3
@@ -57,6 +67,11 @@ func TestSessionServerOfAnAppModeParentGetsTheRelayNotTheAppSocket(t *testing.T)
 	}
 	syscall.CloseOnExec(fds[0])
 	syscall.CloseOnExec(fds[1])
+	for _, fd := range fds { // non-blocking, so the read deadline below can end the read
+		if err := syscall.SetNonblock(fd, true); err != nil {
+			t.Fatal(err)
+		}
+	}
 	app := os.NewFile(uintptr(fds[0]), "app-end")
 	appPeer := os.NewFile(uintptr(fds[1]), "app-peer")
 	t.Cleanup(func() { app.Close(); appPeer.Close() })
@@ -68,13 +83,14 @@ func TestSessionServerOfAnAppModeParentGetsTheRelayNotTheAppSocket(t *testing.T)
 	serveCommand = func(string, string, string, *store.VpnSession) *exec.Cmd { return c }
 	t.Cleanup(func() { serveCommand = saved })
 
-	_, _, err = spawnServeAsking(context.Background(), "office", filepath.Join(t.TempDir(), "office.log"), 20*time.Second, "", &store.VpnSession{}, &serveRelay{})
+	ask := func(loginq.Question) (string, error) { t.Error("asked"); return "", nil }
+	_, _, err = spawnServeAsking(context.Background(), "office", filepath.Join(t.TempDir(), "office.log"), 20*time.Second, "", &store.VpnSession{}, &serveRelay{Ask: ask})
 	var n *serveNeedsLogin
 	if !errors.As(err, &n) || n.kind != loginq.Code {
 		t.Fatalf("the relay's event did not arrive: %v", err)
 	}
-	if b, _ := os.ReadFile(result); strings.TrimSpace(string(b)) != "pipe" {
-		t.Errorf("the session server's descriptor 3 is %q, want the relay's pipe", b)
+	if b, _ := os.ReadFile(result); strings.TrimSpace(string(b)) != "pipe pipe cloexec=true cloexec=true" {
+		t.Errorf("the session server's descriptors 3 and 4 are %q, want the relay's pipes, close-on-exec", b)
 	}
 	// nothing came to the app's end
 	appPeer.SetReadDeadline(time.Now().Add(300 * time.Millisecond))

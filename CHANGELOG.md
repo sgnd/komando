@@ -13,10 +13,13 @@ its highlights; the sections below them give the details. Versions follow
 - **`VPN_LOGIN_REQUIRED` says why in its details** (`reason`: `no_terminal`, `agent`, `prompt`).
 - **`komando version -o json` lists `features`** (`sign_in_to_app`, on macOS).
 - **The audit's record of a VPN start says how its sign-in was shown** (`sign_in`: `app`, `window`, `paste` or `none`).
+- **komando's own OpenVPN and IPsec clients ask a person the server's questions at `vpn KIND start`.** OpenVPN's `static-challenge` and its dynamic challenge (`CRV1`), and an IPsec server's XAUTH question after the password (a one-time code, an answer, the next code of a token), are shown at the terminal and the answer goes to the server; nothing of it is logged, audited or kept, and the saved password is not sent again for a challenge. A script or an agent that meets such a question stops with `VPN_LOGIN_REQUIRED`, `details.reason` `prompt` and `details.asks` the kind of question (`password`, `code`, `text`, `choice`, `notice`). On Windows such a question is not asked yet, and the stop says to type the code joined to the password where the server takes it.
 
 ### Changed
 
 - **A GlobalProtect VPN saved with a user takes only a sign-in for that user.** In komando's own window, by a pasted address and through the app alike, the user the sign-in names must be the saved one (`CORP\ana`, `ana@corp.example` and `ANA` are `ana`); another user stops the start with `VPN_LOGIN_FAILED`. Before, a sign-in as anyone was taken. A VPN saved without a user is not affected.
+- **A VPN server's question at the terminal names the server and shows its words as the server's.** The question's text is under a line such as `vpn.corp.example asks, in its own words:`, each of its lines marked `  | `, and the last line is komando's own label (`One-time code or answer:`, `Password for ana at vpn.corp.example:`); a choice says which server offers it, and a sign-in notice which server shows it. Before, the server's text was the prompt itself, so a server could word a question as komando's own (`Vault passphrase:`). An answer to a password question is always typed hidden.
+- **An AnyConnect field asked after the password has the kind of its field**: a password field is a `password` question and a text field a `text` question (before, both were a `code`).
 
 ## [0.30.2] - 2026-12-13
 

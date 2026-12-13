@@ -51,24 +51,51 @@ const (
 	MaxOptions      = 50
 )
 
+// labels are komando's fixed words for a question of each kind.
+var labels = map[Kind]string{
+	Password: "Password",
+	Code:     "One-time code or answer",
+	Text:     "Answer",
+	Choice:   "Choice",
+	Notice:   "Notice",
+}
+
+// KindLabel is komando's fixed label for a question of kind k: for a
+// question that has none of its own, and for every question that comes from
+// another process, whose own label is never taken.
+func KindLabel(k Kind) string { return labels[k] }
+
 // Clean is q with the server's words made fit to show: each text passes
 // through clean (the caller's cleaner of control and direction characters)
-// and is cut to MaxQuestionText (MaxNoticeText for a notice) characters,
-// and a choice has at most MaxOptions options. Label is komando's and stays.
+// and is cut (Cut). Label is komando's and stays.
 func Clean(q Question, clean func(string) string) Question {
+	q.Text = clean(q.Text)
+	q.Server = clean(q.Server)
+	if q.Options != nil {
+		opts := make([]string, min(len(q.Options), MaxOptions))
+		for i := range opts {
+			opts[i] = clean(q.Options[i])
+		}
+		q.Options = opts
+	}
+	return Cut(q)
+}
+
+// Cut is q with the server's words cut to what is shown: Text to
+// MaxQuestionText characters (MaxNoticeText for a notice), Server and each
+// option to MaxQuestionText, and at most MaxOptions options. The slice of
+// options is a new one: q's caller keeps its own.
+func Cut(q Question) Question {
 	limit := MaxQuestionText
 	if q.Kind == Notice {
 		limit = MaxNoticeText
 	}
-	q.Text = cut(clean(q.Text), limit)
-	q.Server = cut(clean(q.Server), MaxQuestionText)
-	if len(q.Options) > MaxOptions {
-		q.Options = q.Options[:MaxOptions]
-	}
+	q.Text = cut(q.Text, limit)
+	q.Server = cut(q.Server, MaxQuestionText)
 	if q.Options != nil {
-		opts := make([]string, len(q.Options))
-		for i, o := range q.Options {
-			opts[i] = cut(clean(o), MaxQuestionText)
+		opts := make([]string, min(len(q.Options), MaxOptions))
+		for i := range opts {
+			opts[i] = cut(q.Options[i], MaxQuestionText)
 		}
 		q.Options = opts
 	}
@@ -83,23 +110,28 @@ func cut(s string, n int) string {
 }
 
 // Pick finds the option a person meant: its number in the list, its name,
-// or its name in other upper and lower case when only one option has it.
-func Pick(options []string, v string) (string, bool) {
+// or its name in other upper and lower case when only one option has it. It
+// returns the option's index.
+func Pick(options []string, v string) (int, bool) {
 	v = strings.TrimSpace(v)
 	if n, err := strconv.Atoi(v); err == nil && n >= 1 && n <= len(options) {
-		return options[n-1], true
+		return n - 1, true
 	}
-	var folded []string
-	for _, o := range options {
+	folded := -1
+	for i, o := range options {
 		if o == v {
-			return o, true
+			return i, true
 		}
 		if strings.EqualFold(o, v) {
-			folded = append(folded, o)
+			if folded >= 0 {
+				folded = -2 // more than one: none is meant
+			} else if folded == -1 {
+				folded = i
+			}
 		}
 	}
-	if len(folded) == 1 {
-		return folded[0], true
+	if folded >= 0 {
+		return folded, true
 	}
-	return "", false
+	return -1, false
 }

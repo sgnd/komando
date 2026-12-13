@@ -16,13 +16,21 @@ func TestPick(t *testing.T) {
 		{"2", "Admins", true}, {" Admins ", "Admins", true}, {"users", "Users", true}, {"ADMINS-EU", "admins-eu", true},
 		{"3", "admins-eu", true}, {"4", "", false}, {"0", "", false}, {"admin", "", false}, {"", "", false},
 	} {
-		if got, ok := Pick(opts, c.in); got != c.want || ok != c.ok {
-			t.Errorf("Pick(%q) = %q, %v; want %q, %v", c.in, got, ok, c.want, c.ok)
+		i, ok := Pick(opts, c.in)
+		got := ""
+		if ok {
+			got = opts[i]
+		}
+		if got != c.want || ok != c.ok {
+			t.Errorf("Pick(%q) = %d (%q), %v; want %q, %v", c.in, i, got, ok, c.want, c.ok)
 		}
 	}
 	// two options that differ only in case: the exact one wins, a third spelling is not either
-	if got, ok := Pick([]string{"Ab", "aB"}, "aB"); got != "aB" || !ok {
-		t.Errorf("exact: %q %v", got, ok)
+	if i, ok := Pick([]string{"Ab", "aB"}, "aB"); i != 1 || !ok {
+		t.Errorf("exact: %d %v", i, ok)
+	}
+	if i, ok := Pick([]string{"Ab", "x", "aB"}, "ab"); ok {
+		t.Errorf("an ambiguous name, apart in the list, was picked: %d", i)
 	}
 	if _, ok := Pick([]string{"Ab", "aB"}, "AB"); ok {
 		t.Error("an ambiguous name was picked")
@@ -48,5 +56,31 @@ func TestCleanCutsAndCleansTheServersWords(t *testing.T) {
 	}
 	if q.Options[0] != "x" || len(q.Text) != 500 {
 		t.Error("the question that was passed in was changed")
+	}
+}
+
+// Cut cuts what a server sent without cleaning it (the session server cuts
+// before it sends; the start cleans), and leaves the caller's options alone.
+func TestCutOnlyCuts(t *testing.T) {
+	opts := []string{strings.Repeat("o", 300), "\x1bx"}
+	q := Question{Kind: Choice, Text: strings.Repeat("t", 300) + "\x1b", Options: opts}
+	got := Cut(q)
+	if len([]rune(got.Text)) != MaxQuestionText || len([]rune(got.Options[0])) != MaxQuestionText || got.Options[1] != "\x1bx" {
+		t.Errorf("%+v", got)
+	}
+	if len(opts[0]) != 300 {
+		t.Error("the caller's options were changed")
+	}
+}
+
+// Every kind on the list has komando's own label.
+func TestEveryKindHasALabel(t *testing.T) {
+	for _, k := range Kinds {
+		if KindLabel(k) == "" {
+			t.Errorf("%s has no label", k)
+		}
+	}
+	if KindLabel("weird") != "" {
+		t.Error("a kind not on the list has a label")
 	}
 }

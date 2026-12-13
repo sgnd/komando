@@ -108,8 +108,10 @@ func TestAnyConnect(t *testing.T) {
 	}
 	step = 0
 	o.Ask = func(q loginq.Question) (string, error) {
-		// the field's own label is the server's words; its type decides that it is hidden
-		if q.Kind != loginq.Code || q.Text != "OTP:" || q.Label != "" || !q.Hidden {
+		// the field's own label is the server's words; its type decides the kind
+		// (a password field: komando cannot tell a code from a second password) and
+		// that it is hidden
+		if q.Kind != loginq.Password || q.Text != "OTP:" || q.Label != "" || !q.Hidden {
 			t.Errorf("asked %+v", q)
 		}
 		return "123456", nil

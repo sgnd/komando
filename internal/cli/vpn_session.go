@@ -242,8 +242,8 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 				return nil, err
 			}
 		}
-		relay := &serveRelay{Ask: loginAsker(cl, interactive), Server: vpnServerOf(v)}
-		if relay.Ask != nil {
+		relay := &serveRelay{Ask: loginAsker(cl, v, interactive), Server: vpnServerOf(v)}
+		if interactive {
 			relay.Waiting = waitingNotice(cl)
 		}
 		pid, addr, err := spawnServeAsking(ctx, v.Name, logFile, timeout+15*time.Second, typed, s, relay)

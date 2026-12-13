@@ -77,8 +77,7 @@ func vpnServeCmd() *cobra.Command {
 			if err := checkTicket(cl, ticket, "vpn serve", "vpn KIND start "+args[0]); err != nil {
 				return fail(err)
 			}
-			loginDone := make(chan struct{})
-			side = serveRelaySide(in, relay, ask, loginDone)
+			side = serveRelaySide(relay, ask)
 			defer side.Close()
 			st, err := loadState()
 			if err != nil {
@@ -96,7 +95,7 @@ func vpnServeCmd() *cobra.Command {
 			ctx := cmd.Context()
 			started := time.Now()
 			d, closer, err := openRouteDirect(ctx, v, sshOpts(cl, st).ConnectTimeout)
-			close(loginDone)
+			side.LoginDone()
 			if err != nil {
 				return fail(err)
 			}
@@ -107,6 +106,8 @@ func vpnServeCmd() *cobra.Command {
 			}
 			hold.serving(ln.Addr().String(), closer)
 			fmt.Fprintf(cl.out.W, "READY %s\n", ln.Addr())
+			side.Ready(ln.Addr().String())
+			side.Close() // the start is gone now: a later question of the server ends the session
 			idle, _ := time.ParseDuration(st.Settings.VpnIdle)
 			var use sessionUse
 			use.touch()
@@ -128,7 +129,7 @@ func vpnServeCmd() *cobra.Command {
 					<-ended.Done()
 					if e, ok := closer.(interface{ Err() error }); ok && e.Err() != nil {
 						// a timestamp like the log's other lines, and how long it ran
-						fmt.Fprintf(cl.out.W, "%s ENDED %v (after %s)\n", time.Now().Format("2006/01/02 15:04:05"), e.Err(), time.Since(started).Round(time.Second))
+						fmt.Fprintf(cl.out.W, "%s ENDED %s (after %s)\n", time.Now().Format("2006/01/02 15:04:05"), loginq.OneLine(e.Err().Error()), time.Since(started).Round(time.Second))
 					}
 					ln.Close()
 				}()
@@ -155,7 +156,7 @@ func vpnServeCmd() *cobra.Command {
 	c.Flags().BoolVar(&passwordStdin, "password-stdin", false, "read the SOCKS login and a typed VPN password from stdin")
 	c.Flags().BoolVar(&passStdin, strings.TrimPrefix(vault.PassStdinFlag, "--"), false, "then read the vault passphrase from stdin (vpn up passes it)")
 	c.Flags().BoolVar(&relay, strings.TrimPrefix(loginq.RelayFlag, "--"), false, "tell the start that began this process what the login needs, on descriptor 3")
-	c.Flags().BoolVar(&ask, strings.TrimPrefix(loginq.AskFlag, "--"), false, "a person is waiting: ask them the VPN server's questions (answers come on stdin)")
+	c.Flags().BoolVar(&ask, strings.TrimPrefix(loginq.AskFlag, "--"), false, "a person is waiting: ask them the VPN server's questions (answers come on descriptor 4)")
 	return c
 }
 
@@ -246,63 +247,52 @@ var spawnServe = func(ctx context.Context, name, logFile string, wait time.Durat
 // (kept in s), a password a person typed and the vault passphrase, all on
 // its stdin. Ctrl-C (ctx) while it waits stops that server: a VPN the
 // person cancelled does not come up after all. A question of the VPN's
-// server is not answered: see spawnServeAsking.
+// server is not answered (see spawnServeAsking): it ends the start with
+// VPN_LOGIN_REQUIRED.
 func spawnServeWith(ctx context.Context, name, logFile string, wait time.Duration, password string, s *store.VpnSession) (int, string, error) {
-	return spawnServeAsking(ctx, name, logFile, wait, password, s, nil)
+	return spawnServeAsking(ctx, name, logFile, wait, password, s, &serveRelay{})
 }
 
-// serveRelay is how a started session server reaches the person (see
-// loginq's relay): who asks the questions (nil: nobody is there), the host
-// the VPN's server is (the VPN's own saved address, which the parent puts on
-// every question) and what to do when the server keeps the last answer for a
-// while.
+// serveRelay is how a started session server reaches the start (see
+// loginq's relay): who answers its questions (nil: nobody is there), the
+// host the VPN's server is (the VPN's own saved address, which the start
+// puts on every question) and what to do when the server keeps the last
+// answer for a while.
 type serveRelay struct {
 	Ask     loginq.Ask
 	Server  string
 	Waiting func()
 }
 
-// relayPipes are the two pipes of a session server's relay as the start holds
+// relayPipes are the pipes of a session server's relay as the start holds
 // them: events from serve, answers to it.
 type relayPipes struct {
-	events     chan loginq.Event
-	answers    *io.PipeWriter // nil when nobody answers
-	r          *os.File
-	closeChild func()
+	*loginq.Pipes
+	events chan loginq.Event
+	quit   chan struct{}
 }
 
 // attachServeRelay gives the command of a session server its relay: the
-// flags, the pipe on descriptor 3 and, for a person, the stdin that stays
-// open for the answers.
+// flags and the pipes on descriptors 3 and, for a person, 4.
 func attachServeRelay(c *exec.Cmd, relay *serveRelay) (*relayPipes, error) {
-	p := &relayPipes{}
-	c.Args = append(c.Args, loginq.RelayFlag)
-	if relay.Ask != nil {
-		pr, pw := io.Pipe()
-		p.answers = pw
-		c.Args = append(c.Args, loginq.AskFlag)
-		if c.Stdin != nil {
-			c.Stdin = io.MultiReader(c.Stdin, pr)
-		} else {
-			c.Stdin = pr
-		}
-	}
-	r, closeChild, err := loginq.Attach(c)
+	p, err := loginq.Attach(c, relay.Ask != nil)
 	if err != nil {
-		p.close()
 		return nil, err
 	}
-	p.r, p.closeChild = r, closeChild
-	p.events = make(chan loginq.Event, 8)
-	go loginq.ReadEvents(r, p.events, relay.Server, term.CleanText)
-	return p, nil
+	c.Args = append(c.Args, loginq.RelayFlag)
+	if relay.Ask != nil {
+		c.Args = append(c.Args, loginq.AskFlag)
+	}
+	rp := &relayPipes{Pipes: p, events: make(chan loginq.Event, 8), quit: make(chan struct{})}
+	go loginq.ReadEvents(p.Events, rp.events, rp.quit, relay.Server, term.CleanText)
+	return rp, nil
 }
 
-// started: serve has the child's end of the pipe now; this process must not
-// hold it, or serve's end closing would never show here.
+// started: serve has the child's ends of the pipes now; this process must
+// not hold them, or serve's end closing would never show here.
 func (p *relayPipes) started() {
 	if p != nil {
-		p.closeChild()
+		p.Started()
 	}
 }
 
@@ -310,21 +300,16 @@ func (p *relayPipes) close() {
 	if p == nil {
 		return
 	}
-	if p.answers != nil {
-		p.answers.Close()
-	}
-	if p.closeChild != nil {
-		p.closeChild()
-	}
-	if p.r != nil {
-		p.r.Close()
-	}
+	close(p.quit)
+	p.Close()
 }
 
 // spawnServeAsking is spawnServeWith for a VPN whose own client may ask a
-// question while it logs in. relay says who answers (nil: no relay, a
-// question is not looked for). Each answer restarts the wait: a person takes
-// their time.
+// question while it logs in. relay says who answers. Where the system has
+// pipes for a child, serve tells the start everything on them (a question,
+// up, failed) and its log is not read for any of it; elsewhere the start
+// reads serve's own lines in the log. Each answer restarts the wait: a
+// person takes their time.
 func spawnServeAsking(ctx context.Context, name, logFile string, wait time.Duration, password string, s *store.VpnSession, relay *serveRelay) (int, string, error) {
 	self, err := os.Executable()
 	if err != nil {
@@ -332,7 +317,7 @@ func spawnServeAsking(ctx context.Context, name, logFile string, wait time.Durat
 	}
 	c := serveCommand(self, name, password, s)
 	var rp *relayPipes
-	if relay != nil && relayAvailable {
+	if relayAvailable {
 		if rp, err = attachServeRelay(c, relay); err != nil {
 			return 0, "", err
 		}
@@ -346,7 +331,13 @@ func spawnServeAsking(ctx context.Context, name, logFile string, wait time.Durat
 		return 0, "", err
 	}
 	rp.started()
-	addr, needs, err := awaitServe(ctx, name, logFile, wait, rp, relay)
+	var addr string
+	var needs loginq.Kind
+	if rp != nil {
+		addr, needs, err = awaitRelay(ctx, name, wait, rp, relay)
+	} else {
+		addr, needs, err = awaitLog(ctx, name, logFile, wait)
+	}
 	if err != nil {
 		_ = netx.Terminate(pid)
 		return 0, "", err
@@ -357,42 +348,35 @@ func spawnServeAsking(ctx context.Context, name, logFile string, wait time.Durat
 			return 0, "", &serveNeedsLogin{kind: needs}
 		}
 		b, _ := os.ReadFile(logFile)
-		if k := loginq.NeedsLogin(string(b)); k != "" {
-			return 0, "", &serveNeedsLogin{kind: k}
-		}
 		return 0, "", out.Errf(out.ExitConnect, "VPN_DOWN", "the message ends with its log; `komando vpn "+vpnKindWord(name)+" test "+name+"` tries again, and a person reads the whole log in "+logFile, "VPN %s did not start: %s", name, strings.TrimSpace(string(b)))
 	}
 	return pid, addr, nil
 }
 
-// awaitServe waits for serve's SOCKS address (READY in its log) and answers
-// what it asks on the relay. It returns the address, or the kind of a
-// question nobody could answer, or "" and nothing when serve gave up or the
-// time ran out. Its error is Ctrl-C or the person's or a refused answer.
-func awaitServe(ctx context.Context, name string, logFile string, wait time.Duration, rp *relayPipes, relay *serveRelay) (string, loginq.Kind, error) {
-	var events <-chan loginq.Event
-	if rp != nil {
-		events = rp.events
-	}
-	for end := time.Now().Add(wait); time.Now().Before(end); {
-		if err := ctx.Err(); err != nil {
-			return "", "", stoppedBeforeUp(name, err)
-		}
-		b, _ := os.ReadFile(logFile)
-		logText := string(b)
-		if i := strings.Index(logText, "READY "); i >= 0 {
-			return strings.TrimSpace(strings.SplitN(logText[i+6:], "\n", 2)[0]), "", nil
-		}
-		if strings.Contains(logText, "ERROR ") || (events == nil && loginq.NeedsLogin(logText) != "") {
-			return "", "", nil
-		}
+// awaitRelay waits for serve's events: up, failed, a question it asks (put
+// to relay.Ask) or one nobody could answer. It returns the SOCKS address, or
+// the kind of a question nobody could answer, or "" and nothing when serve
+// failed, ended or the time ran out. Its error is Ctrl-C or the person's or
+// a refused answer. The log is not read: what serve's server sends may be in
+// it.
+func awaitRelay(ctx context.Context, name string, wait time.Duration, rp *relayPipes, relay *serveRelay) (string, loginq.Kind, error) {
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	for {
 		select {
-		case ev, ok := <-events:
+		case <-ctx.Done():
+			return "", "", stoppedBeforeUp(name, ctx.Err())
+		case <-timer.C:
+			return "", "", nil
+		case ev, ok := <-rp.events:
 			if !ok {
-				events = nil // serve closed its end: it ended
-				continue
+				return "", "", nil // serve ended
 			}
 			switch ev.Type {
+			case loginq.EventReady:
+				return ev.Addr, "", nil
+			case loginq.EventError:
+				return "", "", nil
 			case loginq.EventNeeds:
 				return "", ev.Kind, nil
 			case loginq.EventWait:
@@ -400,25 +384,50 @@ func awaitServe(ctx context.Context, name string, logFile string, wait time.Dura
 					relay.Waiting()
 				}
 			case loginq.EventAsk:
-				if relay.Ask == nil {
+				if relay.Ask == nil || rp.Answers == nil {
 					continue // serve was not told a person is there; it does not ask
 				}
 				answer, err := relay.Ask(*ev.Question)
 				if err == nil {
-					err = loginq.SendAnswer(rp.answers, answer)
+					err = loginq.SendAnswer(rp.Answers, answer)
 				}
 				if err != nil {
 					return "", "", err
 				}
-				end = time.Now().Add(wait)
+				timer.Reset(wait)
 			}
-		case <-time.After(200 * time.Millisecond):
 		}
 	}
+}
+
+// awaitLog waits for serve's own lines in its log, on a system with no pipe
+// for a child: READY and its address, ERROR, or NEEDS_LOGIN and the kind of
+// a question nobody could answer, each at the start of a line.
+func awaitLog(ctx context.Context, name, logFile string, wait time.Duration) (string, loginq.Kind, error) {
+	var addr string
+	var needs loginq.Kind
+	waitFor(wait, func() bool {
+		if ctx.Err() != nil {
+			return true
+		}
+		b, _ := os.ReadFile(logFile)
+		text := string(b)
+		if a, ok := loginq.LogLine(text, "READY "); ok {
+			if loginq.LocalAddr(a) {
+				addr = a
+			}
+			return true
+		}
+		if _, ok := loginq.LogLine(text, "ERROR "); ok {
+			return true
+		}
+		needs = loginq.NeedsLogin(text)
+		return needs != ""
+	})
 	if err := ctx.Err(); err != nil {
 		return "", "", stoppedBeforeUp(name, err)
 	}
-	return "", "", nil
+	return addr, needs, nil
 }
 
 // stoppedBeforeUp is the stop for a start that Ctrl-C ended: nothing is left
@@ -446,8 +455,8 @@ func serveFailure(v *store.Vpn, err error) error {
 	stop := netx.LoginRequiredAsking(v, n.kind)
 	if !relayAvailable {
 		// a person at the terminal gets the same stop, so say what they can do
-		e := toErr(stop)
-		e.Hint = "a question of a VPN's server cannot be asked on this system yet: type the code joined to the password at `komando vpn " + v.Kind + " start " + v.Name + "`, where the server takes it that way"
+		// (the hint is set on the stop's own error, which stop returns)
+		toErr(stop).Hint = "a question of a VPN's server cannot be asked on this system yet: type the code joined to the password at `komando vpn " + v.Kind + " start " + v.Name + "`, where the server takes it that way"
 	}
 	return stop
 }
@@ -474,26 +483,32 @@ func vpnServerOf(v *store.Vpn) string {
 }
 
 // serveRelaySide is serve's end of the relay when it was started with one:
-// its questions go to the start that began it, and (with ask) the answers
-// come on stdin. nil when there is no relay.
-func serveRelaySide(in *bufio.Reader, relay, ask bool, done <-chan struct{}) *loginq.Side {
+// it tells the start how the login goes and, with ask, its questions go to
+// the start and the answers come back on descriptor 4. nil when there is no
+// relay.
+func serveRelaySide(relay, ask bool) *loginq.Side {
 	if !relay {
-		return nil // descriptor 3 may be anything else; it is touched only when the start says it is the pipe
+		return nil // descriptors 3 and 4 may be anything else; they are touched only when the start says they are the pipes
 	}
-	w := loginq.Writer()
+	w, answers := loginq.ChildEnds(ask)
 	if w == nil {
 		return nil
 	}
-	side := loginq.NewSide(w, in, done)
-	if ask {
+	var side *loginq.Side
+	if answers != nil {
+		side = loginq.NewSide(w, answers)
 		netx.Ask = side.Asker()
+	} else {
+		side = loginq.NewSide(w, nil)
 	}
 	return side
 }
 
 // vpnServeFail ends serve's work with err: a question nobody could answer is not
-// an error of the VPN, and the start says so on the pipe (or, with no pipe, in
-// the log); anything else is an ERROR line in the log.
+// an error of the VPN, and the start is told so on the pipe (or, with no pipe, in
+// the log); anything else is an ERROR line in the log, on one line so that a
+// server's words in it cannot start a line of their own, and a failure on the
+// pipe.
 func vpnServeFail(cl *call, side *loginq.Side, err error) error {
 	if kind := netx.AskedFor(err); kind != "" {
 		if !side.Needs(kind) {
@@ -501,7 +516,8 @@ func vpnServeFail(cl *call, side *loginq.Side, err error) error {
 		}
 		return exitCode(1)
 	}
-	fmt.Fprintf(cl.out.W, "ERROR %v\n", err)
+	fmt.Fprintf(cl.out.W, "ERROR %s\n", loginq.OneLine(err.Error()))
+	side.Failed()
 	return exitCode(1)
 }
 

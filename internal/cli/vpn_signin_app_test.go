@@ -307,7 +307,7 @@ func TestSignInToAppThroughVpnStart(t *testing.T) {
 
 	app, r := appEndFor(t)
 	var gotAnswer string
-	sslVPNLogin = func(ctx context.Context, v *store.Vpn, prompt func(string, bool) (string, error),
+	sslVPNLogin = func(ctx context.Context, v *store.Vpn, _ loginq.Ask,
 		browser func(context.Context, sslvpn.BrowserPage) (string, error), _ io.Writer) (string, error) {
 		back, err := browser(ctx, sslvpn.BrowserPage{URL: "https://idp.example/saml"})
 		gotAnswer = back
@@ -337,13 +337,13 @@ func TestSignInToAppThroughVpnStart(t *testing.T) {
 	}
 
 	app, r = appEndFor(t)
-	sslVPNLogin = func(ctx context.Context, v *store.Vpn, prompt func(string, bool) (string, error),
+	sslVPNLogin = func(ctx context.Context, v *store.Vpn, ask loginq.Ask,
 		_ func(context.Context, sslvpn.BrowserPage) (string, error), _ io.Writer) (string, error) {
-		return prompt("Password for corp-secret-realm:", true)
+		return ask(loginq.Question{Kind: loginq.Password, Text: "Password for corp-secret-realm:", Hidden: true, Server: "vpn.corp.example"})
 	}
 	_, e = invRun(t, "vpn", "globalprotect", "start", "corp", "--sign-in-to-app")
 	if e == nil || e.Code != "VPN_LOGIN_REQUIRED" || strings.Contains(e.Message, "corp-secret-realm") ||
-		!strings.Contains(string(detailsJSON(t, e.Details)), `"reason":"prompt"`) {
+		!strings.Contains(string(detailsJSON(t, e.Details)), `"reason":"prompt"`) || !strings.Contains(string(detailsJSON(t, e.Details)), `"asks":"password"`) {
 		t.Errorf("a question: %+v", e)
 	}
 	_ = app.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
