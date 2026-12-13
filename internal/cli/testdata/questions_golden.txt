@@ -2681,6 +2681,7 @@ title: Cisco AnyConnect: save a VPN, connect it and check it
 title: Save a Cisco AnyConnect VPN under a short name
 - arg0 | Name | Name? |  |  | check
 - flag:ask-password | --ask-password | Type the password now (hidden, a person at a terminal); it is stored as a password credential |  |  | advanced,default,choices
+- flag:auth-group | --auth-group | The group to sign in to, when the server offers more than one |  |  | optional,advanced,check
 - flag:check | --check | Host:port reachable only through this VPN (start and test connect to it) |  |  | optional,advanced,check
 - flag:credential | --credential | The credential holding the login password |  |  | optional,advanced,check
 - flag:group | --group | Put it in these groups |  |  | optional,advanced,check
@@ -2701,13 +2702,14 @@ title: Change saved Cisco AnyConnect VPNs (only the flags you give)
 - flag:notes | --notes | Notes about this VPN? | Anything to remember. Leave empty to keep them. | office in Jakarta, ask Budi for access | optional,check
 - flag:add-group | --add-group | Put it in these groups |  |  | optional,advanced,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
+- flag:auth-group | --auth-group | The group to sign in to, when the server offers more than one |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
 - flag:mfa | --mfa | A person answers the second factor at each connect |  |  | optional,advanced,choices
 - flag:portal | --portal | The VPN server or portal |  |  | optional,advanced,check
 - flag:protected | --protected | Changes need a person's yes |  |  | optional,advanced,choices
 - flag:rm-group | --rm-group | Take it out of these groups |  |  | optional,advanced,check
 - flag:rm-tag | --rm-tag | Remove these tags |  |  | optional,advanced,check
-- flag:unset | --unset | Clear these settings: check, user, credential, notes |  |  | optional,advanced,check
+- flag:unset | --unset | Clear these settings: check, user, credential, auth-group, notes |  |  | optional,advanced,check
 ### komando vpn anyconnect list
 title: List the saved Cisco AnyConnect VPNs
 - arg0 | Target (VPNs) | Only some VPNs? (leave empty for all) | Pick one, or type @group or tag:office. |  | optional,free,choices,check

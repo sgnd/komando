@@ -180,9 +180,9 @@ func socksTunnel(st *store.State, addr string) string {
 
 // vpnEditFlags are vpn edit's flags.
 type vpnEditFlags struct {
-	check, address, service, user, passwordRef, notes, server, pskRef, localID, remoteID, portal, ca string
-	addGroups, rmGroups, addTags, rmTags, labels, unset                                              []string
-	mfa, legacyCrypto, allowPAP, protected                                                           bool
+	check, address, service, user, passwordRef, notes, server, pskRef, localID, remoteID, portal, ca, authGroup string
+	addGroups, rmGroups, addTags, rmTags, labels, unset                                                         []string
+	mfa, legacyCrypto, allowPAP, protected                                                                      bool
 }
 
 func (e *vpnEditFlags) bind(c *cobra.Command) {
@@ -196,6 +196,7 @@ func (e *vpnEditFlags) bind(c *cobra.Command) {
 	f.StringVar(&e.pskRef, "psk-ref", "", "L2TP, IPsec, IKEv2: the pre-shared key (IPsec: the group password)")
 	f.StringVar(&e.localID, "id", "", "IPsec: the group name; IKEv2: your identity")
 	f.StringVar(&e.remoteID, "remote-id", "", "IKEv2: the server's identity")
+	f.StringVar(&e.authGroup, "auth-group", "", "AnyConnect: the group to sign in to, when the server offers more than one")
 	f.StringVar(&e.user, "user", "", "user name for the VPN login")
 	f.StringVar(&e.passwordRef, "password-ref", "", "password as credential:NAME (saved with komando credential password add NAME)")
 	f.BoolVar(&e.mfa, "mfa", false, "the login needs a person (MFA, SSO)")

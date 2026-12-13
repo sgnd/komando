@@ -52,6 +52,9 @@ type Options struct {
 	// notice to accept); nil means nobody is there, so such a login fails
 	// with ErrNeedsPerson.
 	Ask loginq.Ask
+	// Group is the group to sign in to when the server offers more than
+	// one (AnyConnect's group list); "" asks a person.
+	Group string
 	// Browser shows a sign-in page to a person and returns the address the
 	// sign-in ends on (GlobalProtect: globalprotectcallback:...); nil means
 	// nobody is there, so a browser login fails.

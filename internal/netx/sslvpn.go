@@ -54,7 +54,7 @@ func BuiltinSSLFor(v *store.Vpn) bool {
 }
 
 func sslOptions(v *store.Vpn, password string, ask loginq.Ask) sslvpn.Options {
-	return sslvpn.Options{Portal: v.Portal, User: v.User, Password: password, Ask: ask}
+	return sslvpn.Options{Portal: v.Portal, User: v.User, Password: password, Ask: ask, Group: v.AuthGroup}
 }
 
 // SSLVPNLogin logs in at the terminal and returns the session cookie.
@@ -119,7 +119,7 @@ func signInNotice(w io.Writer) func(string) {
 
 func openSSLVPN(ctx context.Context, v *store.Vpn, timeout time.Duration) (Dialer, io.Closer, error) {
 	cookie := SessionSecret
-	ctx, cancel := context.WithTimeout(ctx, max(timeout, 60*time.Second))
+	ctx, cancel := context.WithTimeout(ctx, ConnectLimit(timeout))
 	defer cancel()
 	if cookie == "" { // no person: only a stored password can log in
 		if v.MFA {
@@ -159,6 +159,10 @@ func openSSLVPN(ctx context.Context, v *store.Vpn, timeout time.Duration) (Diale
 func sslErr(v *store.Vpn, err error) error {
 	if err == nil {
 		return nil
+	}
+	var np *sslvpn.NeedsPersonError
+	if errors.As(err, &np) {
+		return LoginRequiredAsking(v, np.Kind) // says which kind of question the server asked
 	}
 	if errors.Is(err, sslvpn.ErrNeedsPerson) {
 		return LoginRequired(v)

@@ -4,10 +4,12 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sgnd/komando/internal/ipsec"
 	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/sslvpn"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -72,4 +74,41 @@ func toErrCode(err error) string {
 		return oe.Code
 	}
 	return ""
+}
+
+// An SSL VPN saved with a password whose server asks a code: a script's
+// connect is VPN_LOGIN_REQUIRED that says which kind of question it was.
+func TestSSLQuestionWithNobodyThereSaysWhatTheServerAsked(t *testing.T) {
+	v := &store.Vpn{Name: "corp", Kind: "anyconnect"}
+	err := sslErr(v, &sslvpn.NeedsPersonError{Kind: loginq.Code})
+	if AskedFor(err) != loginq.Code || toErrCode(err) != "VPN_LOGIN_REQUIRED" {
+		t.Errorf("got %v", err)
+	}
+	if e := sslErr(v, sslvpn.ErrNeedsPerson); AskedFor(e) != "" || toErrCode(e) != "VPN_LOGIN_REQUIRED" {
+		t.Errorf("a plain ErrNeedsPerson: %v", e)
+	}
+}
+
+// A browser sign-in that nobody is there to do (a script's start of a
+// GlobalProtect VPN whose portal signs in through a browser) says so too:
+// reason prompt, asks browser, never a plain stop.
+func TestSSLBrowserSignInWithNobodyThereSaysSo(t *testing.T) {
+	v := &store.Vpn{Name: "corp", Kind: "globalprotect"}
+	err := sslErr(v, &sslvpn.NeedsPersonError{Kind: loginq.Browser})
+	var oe *out.Error
+	if AskedFor(err) != loginq.Browser || !errors.As(err, &oe) || oe.Code != "VPN_LOGIN_REQUIRED" {
+		t.Fatalf("got %v", err)
+	}
+	if d, ok := oe.Details.(map[string]string); !ok || d["reason"] != "prompt" || d["asks"] != "browser" {
+		t.Errorf("details %v", oe.Details)
+	}
+}
+
+// One connection may take the larger of the timeout and 60 seconds.
+func TestConnectLimit(t *testing.T) {
+	for in, want := range map[time.Duration]time.Duration{0: time.Minute, 15 * time.Second: time.Minute, 2 * time.Minute: 2 * time.Minute} {
+		if got := ConnectLimit(in); got != want {
+			t.Errorf("ConnectLimit(%v) = %v, want %v", in, got, want)
+		}
+	}
 }

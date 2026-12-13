@@ -22,6 +22,7 @@ var asksText = map[loginq.Kind]string{
 	loginq.Text:     "an answer",
 	loginq.Choice:   "which one to choose",
 	loginq.Notice:   "a notice to accept",
+	loginq.Browser:  "a browser sign-in",
 }
 
 // loginAsk is a VPN_LOGIN_REQUIRED stop that says why: the server asked a

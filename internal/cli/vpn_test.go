@@ -3,10 +3,12 @@ package cli
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"log"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -463,4 +465,69 @@ func mustState(t *testing.T) *store.State {
 		t.Fatal(err)
 	}
 	return st
+}
+
+// --auth-group saves the AnyConnect group a script signs in to: add and
+// edit set it, show says it, --unset clears it; other kinds refuse it, and
+// so does a value that is not one line of a name.
+func TestVpnAuthGroup(t *testing.T) {
+	invHome(t)
+	mustRun(t, "vpn", "anyconnect", "add", "corp", "--portal", "vpn.example.com", "--auth-group", "Staff VPN")
+	group := func() string { st, _ := store.Load(); return st.Vpns["corp"].AuthGroup }
+	if g := group(); g != "Staff VPN" {
+		t.Errorf("add: %q", g)
+	}
+	if res := mustRun(t, "vpn", "anyconnect", "show", "corp"); !strings.Contains(fmt.Sprint(res), "auth_group:Staff VPN") {
+		t.Errorf("show: %v", res)
+	}
+	mustRun(t, "vpn", "anyconnect", "edit", "corp", "--auth-group", "admin")
+	if g := group(); g != "admin" {
+		t.Errorf("edit: %q", g)
+	}
+	wantCode(t, "USAGE", "vpn", "anyconnect", "edit", "corp", "--auth-group", "")
+	wantCode(t, "USAGE", "vpn", "anyconnect", "edit", "corp", "--auth-group", "-x")
+	wantCode(t, "USAGE", "vpn", "anyconnect", "edit", "corp", "--auth-group", "a\nb")
+	for _, hidden := range []string{"\u200b", "\u2060", "\ufeff", "\u00ad", "\u202e"} {
+		wantCode(t, "USAGE", "vpn", "anyconnect", "edit", "corp", "--auth-group", "st"+hidden+"aff")
+	}
+	mustRun(t, "vpn", "anyconnect", "edit", "corp", "--unset", "auth-group")
+	if g := group(); g != "" {
+		t.Errorf("--unset: %q", g)
+	}
+	// export carries the group, and import brings it back
+	mustRun(t, "vpn", "anyconnect", "edit", "corp", "--auth-group", "staff")
+	f := filepath.Join(t.TempDir(), "backup.json")
+	mustRun(t, "export", "--to", f)
+	if b, _ := os.ReadFile(f); !strings.Contains(string(b), `"auth_group": "staff"`) {
+		t.Errorf("export file: %s", b)
+	}
+	invHome(t)
+	mustRun(t, "import", "komando", f)
+	if g := group(); g != "staff" {
+		t.Errorf("import: %q", g)
+	}
+	// a protected VPN: changing its group needs a person's yes, as any
+	// other change of its login
+	mustRun(t, "vpn", "anyconnect", "add", "prot", "--portal", "vpn.example.com", "--protected")
+	wantCode(t, "PROTECTED_TARGET", "vpn", "anyconnect", "edit", "prot", "--auth-group", "staff")
+	mustRun(t, "vpn", "globalprotect", "add", "gp", "--portal", "vpn.example.com")
+	wantCode(t, "USAGE", "vpn", "globalprotect", "edit", "gp", "--auth-group", "staff")
+	wantCode(t, "USAGE", "vpn", "globalprotect", "add", "gp2", "--portal", "vpn.example.com", "--auth-group", "staff")
+}
+
+// The start waits for its session's server longer than one connection of
+// that server may take, whatever the connect_timeout setting says.
+func TestServeWaitOutlastsAConnection(t *testing.T) {
+	for _, setting := range []string{"", "5s", "60s", "2m", "bad"} {
+		st := &store.State{}
+		st.Settings.ConnectTimeout = setting
+		if w, c := serveWait(st), netx.ConnectLimit(serveConnectTimeout(st)); w <= c || w-c != 15*time.Second {
+			t.Errorf("connect_timeout %q: the start waits %v for a connection of up to %v", setting, w, c)
+		}
+	}
+	st := &store.State{}
+	st.Settings.ConnectTimeout = "2m"
+	if w := serveWait(st); w != 135*time.Second {
+		t.Errorf("2m: %v", w)
+	}
 }

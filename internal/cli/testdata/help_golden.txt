@@ -16014,6 +16014,7 @@ Examples:
 
 Flags:
       --ask-password[=true|false]   type the password now (hidden, a person at a terminal); it is stored as a password credential
+      --auth-group string           the group to sign in to, when the server offers more than one
       --check string                host:port reachable only through this VPN (start and test connect to it)
       --credential string           the credential holding the login password
       --group strings               put it in these groups
@@ -16055,6 +16056,7 @@ Examples:
 Flags:
       --add-group strings        put it in these groups
       --add-tag strings          add these tags
+      --auth-group string        the group to sign in to, when the server offers more than one
       --check string             host:port reachable only through this VPN (start and test connect to it)
       --credential string        the credential holding the login password
   -h, --help[=true|false]        help for edit
@@ -16065,7 +16067,7 @@ Flags:
       --protected[=true|false]   changes need a person's yes
       --rm-group strings         take it out of these groups
       --rm-tag strings           remove these tags
-      --unset strings            clear these settings: check, user, credential, notes
+      --unset strings            clear these settings: check, user, credential, auth-group, notes
       --user string              user name for the VPN login
 
 Global Flags (all of them: komando --help):

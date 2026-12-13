@@ -37,10 +37,10 @@ office   wireguard      -     -       db1       connects for each command
 | `openvpn` | OpenVPN and Pritunl profiles | inside komando | no |
 | `anyconnect` | Cisco AnyConnect and ocserv | inside komando | no |
 | `tailscale` | Tailscale, or your own Headscale server (`--server URL`) | inside komando | no |
-| `fortinet` | Fortinet SSL VPN (FortiClient) | inside komando, experimental (see below) | no |
-| `globalprotect` | Palo Alto GlobalProtect | inside komando; tried on Prisma Access (see below) | no |
-| `f5` | F5 BIG-IP SSL VPN | inside komando, experimental | no |
-| `pulse` | Pulse Secure / Ivanti Connect Secure | inside komando, experimental | no |
+| `fortinet` | Fortinet SSL VPN (FortiClient) | `openconnect` and `ocproxy` when installed, else inside komando (experimental, see below) | no |
+| `globalprotect` | Palo Alto GlobalProtect | inside komando without `--user` (the browser sign-in); with `--user`, `openconnect` and `ocproxy` when installed; tried on Prisma Access (see below) | no |
+| `f5` | F5 BIG-IP SSL VPN | `openconnect` and `ocproxy` when installed, else inside komando (experimental) | no |
+| `pulse` | Pulse Secure / Ivanti Connect Secure | `openconnect` and `ocproxy` when installed, else inside komando (experimental) | no |
 | `l2tp` | L2TP/IPsec with a pre-shared key (Windows Server, MikroTik, strongSwan + xl2tpd, many routers) | inside komando | no |
 | `ipsec` | Cisco-style IPsec: group name and password, then your login (XAUTH): Cisco ASA/IOS, MikroTik, strongSwan; the "IPSec" type of macOS and iOS | inside komando | no |
 | `ikev2` | IKEv2/IPsec, with a pre-shared key or a user login (EAP-MSCHAPv2) checked against the server's certificate | inside komando | no |
@@ -117,6 +117,9 @@ komando vpn proxy add office --proxy-address proxy.corp.example:3128
   the references and the server (`SECRET_DESTINATION`).
 - `--portal` is the VPN server for `anyconnect`, `fortinet`,
   `globalprotect`, `f5` and `pulse`.
+- `--auth-group` (`anyconnect` only) is the group to sign in to when the
+  server offers more than one. See
+  [AnyConnect and the other SSL VPNs](#anyconnect-and-the-other-ssl-vpns).
 - `--server` is the VPN server for `l2tp`, `ipsec` and `ikev2`, and
   `--psk-credential` its pre-shared key ("shared secret"; for `ipsec` the group
   password), as a reference like `--credential`. See
@@ -238,7 +241,15 @@ komando vpn socks edit tag:prod --protected        # mark VPNs protected (like h
   `komando vpn KIND test NAME`. Each VPN also says `needs_login`: whether
   connecting it needs a person to log in (MFA or a browser sign-in, or a
   user with no saved password). While such a VPN is down, a command behind
-  it stops with `VPN_LOGIN_REQUIRED`.
+  it stops with `VPN_LOGIN_REQUIRED`. `needs_login` is what komando can know
+  from what is saved: it cannot know that a server will ask a question the
+  VPN's settings do not show. An SSL VPN saved with a password, or an
+  OpenVPN profile with a challenge, says `needs_login: false` and still ends a
+  script's connect with `VPN_LOGIN_REQUIRED` when the server asks for a code:
+  the stop says which kind of question it was (`details.reason` is `prompt`,
+  `details.asks` is `code`, `password`, `text`, `choice` or `notice`, or
+  `browser` for a browser sign-in), never the server's words. A person then connects it once with
+  `komando vpn KIND start NAME`.
 - `vpn KIND remove` refuses a VPN that is still on a `--via` path (`VPN_IN_USE`, also
   with `--dry-run`). Change those `--via` paths first. Its answer lists the
   VPNs it removed (`removed`, always a list); `--dry-run` lists them as
@@ -274,7 +285,9 @@ komando vpn socks edit tag:prod --protected        # mark VPNs protected (like h
 
 komando has its own OpenVPN client. It supports UDP and TCP, `tls-auth` and
 `tls-crypt`, AES-GCM, ChaCha20-Poly1305 and AES-CBC, and logging in with
-certificates, a user name and password, or both.
+a user name and password, with a client certificate, or both. The
+certificate and its key must be inline in the profile and the key must have
+no passphrase: an encrypted key, `pkcs12` and smart cards are refused.
 
 - The profile is checked when you add it. An option the client does not
   understand is refused by name (`OVPN_UNSUPPORTED`), and what a person
@@ -302,9 +315,12 @@ certificates, a user name and password, or both.
   before encrypting leaks data (the VORACLE attack). `comp-lzo no` and
   `compress stub-v2` are fine.
 - With `auth-user-pass` in the profile, give `--user` and either
-  `--credential`, or `--mfa` to type the password (with a PIN or one-time
-  code, for Pritunl) at `komando vpn KIND start`. Plain OpenVPN profiles exported
-  from Pritunl work.
+  `--credential`, or no `--credential`: komando then sets `--mfa` itself, and
+  a person types the password (with a PIN or one-time code, for Pritunl) at
+  `komando vpn KIND start`. `--mfa` with `--credential` only marks the VPN as
+  one a person must connect: the saved password is sent, and nothing is
+  asked unless the server asks. Plain OpenVPN profiles exported from Pritunl
+  work.
 - A server that asks for a code after the user name and password is answered
   by a person at `komando vpn KIND start`, in the two ways OpenVPN has:
   - a profile with `static-challenge "question" 0` (or `1`, the answer is
@@ -323,9 +339,12 @@ certificates, a user name and password, or both.
   no `auth-user-pass` ignores it and says so in `warnings`.
 - A push approval (Duo, Okta, an authenticator app) that the server holds
   its answer for works as long as the server answers within about 60
-  seconds of the connection: komando's client waits 60 seconds for the login
-  to finish, which is also OpenVPN's own default for the server
-  (`hand-window`). Once the answer went out, komando does not send the login
+  seconds of the connection: komando's client gives each connection 60
+  seconds to finish its login (the `connect_timeout` setting, when it is
+  longer), which is also OpenVPN's own default for the server
+  (`hand-window`). The time you take to answer a question between two
+  connections is not counted: `komando vpn openvpn start` waits for you, and
+  each answer starts its wait again. Once the answer went out, komando does not send the login
   again; it only repeats `PUSH_REQUEST` every 3 seconds until the options
   arrive. After 3 seconds without an answer it tells you to approve on your
   phone. komando does not speak `AUTH_PENDING`, so a server that needs longer
@@ -341,6 +360,20 @@ certificates, a user name and password, or both.
 
 `anyconnect` runs inside komando. Traffic goes over DTLS (UDP, faster) when
 the server offers it, and falls back to TLS when UDP is blocked.
+
+A server that offers more than one group to sign in to (the group list of
+the Cisco client) is asked: `komando vpn anyconnect start NAME` shows the
+groups and you choose one. komando never takes the first group silently.
+To connect from a script or an agent, save the group with
+`--auth-group NAME` on `vpn anyconnect add` or `edit` (the group's value,
+or its name as the list shows it: a value is matched first, and a name
+must name one group only); `vpn anyconnect show` says it as `auth_group`,
+and `--unset auth-group` clears it. Without a saved group, a start with
+nobody to choose stops with `VPN_LOGIN_REQUIRED` (`details.reason` is
+`prompt`, `details.asks` is `choice`). A saved group the server does not
+offer ends the login, also when the server offers one group only: komando
+never signs in to another group in its place. Clear the saved group and
+choose again at `komando vpn anyconnect start`.
 
 `fortinet`, `globalprotect`, `f5` and `pulse` also have their own clients in
 komando. `globalprotect` has been tried against a real Prisma Access portal

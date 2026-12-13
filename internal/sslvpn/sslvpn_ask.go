@@ -8,11 +8,18 @@ import (
 	"github.com/sgnd/komando/internal/loginq"
 )
 
+// NeedsPersonError is ErrNeedsPerson with the kind of question nobody could
+// answer: the caller's stop says it, in its own words.
+type NeedsPersonError struct{ Kind loginq.Kind }
+
+func (e *NeedsPersonError) Error() string        { return ErrNeedsPerson.Error() }
+func (e *NeedsPersonError) Is(target error) bool { return target == ErrNeedsPerson }
+
 // ask puts q to the person, naming the portal as the one that asks. With
 // nobody to ask it is ErrNeedsPerson.
 func (o Options) ask(q loginq.Question) (string, error) {
 	if o.Ask == nil {
-		return "", ErrNeedsPerson
+		return "", &NeedsPersonError{Kind: q.Kind}
 	}
 	q.Server = PortalHost(o.Portal)
 	return o.Ask(q)

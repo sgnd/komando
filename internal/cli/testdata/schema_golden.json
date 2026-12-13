@@ -15449,6 +15449,11 @@
             "usage": "type the password now (hidden, a person at a terminal); it is stored as a password credential"
           },
           {
+            "name": "auth-group",
+            "type": "string",
+            "usage": "the group to sign in to, when the server offers more than one"
+          },
+          {
             "name": "check",
             "type": "string",
             "usage": "host:port reachable only through this VPN (start and test connect to it)"
@@ -15538,6 +15543,11 @@
             "usage": "add these tags"
           },
           {
+            "name": "auth-group",
+            "type": "string",
+            "usage": "the group to sign in to, when the server offers more than one"
+          },
+          {
             "name": "check",
             "type": "string",
             "usage": "host:port reachable only through this VPN (start and test connect to it)"
@@ -15591,7 +15601,7 @@
             "name": "unset",
             "type": "stringSlice",
             "default": "[]",
-            "usage": "clear these settings: check, user, credential, notes"
+            "usage": "clear these settings: check, user, credential, auth-group, notes"
           },
           {
             "name": "user",

@@ -307,7 +307,7 @@ func (st *stored3) fillState(s *State, recipes []sealdb.Record) error {
 		s.Vpns[v.Name] = &Vpn{Name: v.Name, Kind: v.Provider, Config: v.Config, ConfigRef: credRef(v.ConfigCredential),
 			Address: v.Address, Portal: v.Portal, Service: v.Service, Server: v.Server, User: v.User,
 			KeyRef: credRef(v.Credential), PSKRef: credRef(v.PSKCredential), LocalID: v.LocalID, RemoteID: v.RemoteID,
-			CA: v.CA, MFA: v.MFA, Protected: v.Protected, Check: v.Check, Groups: st.groupsOf(id), Tags: v.Tags,
+			AuthGroup: v.AuthGroup, CA: v.CA, MFA: v.MFA, Protected: v.Protected, Check: v.Check, Groups: st.groupsOf(id), Tags: v.Tags,
 			Labels: v.Labels, Notes: v.Notes, LegacyCrypto: v.LegacyCrypto, AllowPAP: v.AllowPAP,
 			CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt, Rec: Rec{ID: id, Version: st.ver[id]}}
 	}
@@ -591,6 +591,7 @@ func (w *writer3) vpn(x *Vpn) error {
 	v.Server, v.User, v.LocalID, v.RemoteID, v.CA, v.MFA = x.Server, x.User, x.LocalID, x.RemoteID, x.CA, x.MFA
 	v.Protected, v.Check, v.Tags, v.Labels, v.Notes = x.Protected, x.Check, x.Tags, x.Labels, x.Notes
 	v.LegacyCrypto, v.AllowPAP, v.CreatedAt, v.UpdatedAt = x.LegacyCrypto, x.AllowPAP, x.CreatedAt, x.UpdatedAt
+	v.AuthGroup = x.AuthGroup
 	if err := refuseOldRefs(e, v); err != nil {
 		return err
 	}
