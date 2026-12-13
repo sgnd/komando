@@ -7,6 +7,15 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **`vpn KIND status` says `needs_login` for each VPN**: whether connecting it needs a person to log in (MFA or a browser sign-in, or a user with no saved password), as the start decides. A VPN that is down and needs one says how to connect it in `detail`. Before, only `mfa` said it, and a VPN with a user and no saved password looked as if it connected by itself.
+
+### Fixed
+
+- **A GlobalProtect sign-in that the portal starts with a form no longer leaves you without a page.** With no Chrome, Edge, Brave or Chromium on the computer, komando wrote the form to a file, said the sign-in opened in your browser, opened nothing and printed no address. It now shows the form once on an address on `127.0.0.1`, as a page with an origin of its own that reaches no other service's cookies there, opens it and prints it (`komando: sign in at ...`).
+- **Over SSH, or on Linux with no display, a browser sign-in opens no window and starts no browser on a screen you do not see.** komando prints the address to open in your own browser and waits for the pasted result, as it does without a Chrome-family browser, and names the port forward for an address on `127.0.0.1`.
+
 ## [0.30.1] - 2026-12-13
 
 ### Highlights

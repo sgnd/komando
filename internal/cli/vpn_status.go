@@ -81,7 +81,7 @@ func vpnStatusRows(st *store.State, vpns []*store.Vpn) []vpnStatusRow {
 	rows := make([]vpnStatusRow, len(vpns))
 	var wg sync.WaitGroup
 	for i, v := range vpns {
-		r := vpnStatusRow{Name: v.Name, Kind: v.Kind, MFA: v.MFA, UsedBy: vpnUsers(st, v.Name)}
+		r := vpnStatusRow{Name: v.Name, Kind: v.Kind, MFA: v.MFA, NeedsLogin: needsPersonLogin(v), UsedBy: vpnUsers(st, v.Name)}
 		if s := st.Sessions[v.Name]; s != nil && netx.SessionAlive(s) {
 			r.Up, r.Since, r.LastUsed, r.Socks = true, s.StartedAt, s.LastUsed, s.Socks
 			r.Detail = "session running"
@@ -101,6 +101,9 @@ func vpnStatusRows(st *store.State, vpns []*store.Vpn) []vpnStatusRow {
 			r.Detail = "connects for each command"
 		} else {
 			r.Detail = "not connected"
+			if r.NeedsLogin {
+				r.Detail = "not connected; a person logs in with `komando vpn " + v.Kind + " start " + v.Name + "`"
+			}
 			r.LastEnd, r.LastLog = lastSessionEnd(v.Name, oneOf(v.Kind, "l2tp", "ipsec", "ikev2"))
 		}
 		rows[i] = r

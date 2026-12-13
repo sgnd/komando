@@ -86,7 +86,6 @@ var writesOwnFiles = map[string]string{
 	"tunnelStartCmd":       "a tunnel's log file in komando's folder",
 	"background":           "a VPN session's log file in komando's folder",
 	"startSession":         "a VPN session's log file in komando's folder",
-	"signInWindow.show":    "a sign-in page in a new temporary folder of its own",
 	"renameVpn":            "moves a VPN's folder inside komando's folder",
 	"swapExe":              "komando's own program (update)",
 	"replaceSelf":          "komando's own program (update)",

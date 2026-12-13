@@ -235,7 +235,10 @@ komando vpn socks edit tag:prod --protected        # mark VPNs protected (like h
   unused tunnel); `dead` (also `tunnel_dead: true`) when there was no
   handshake for 3 minutes although something was sent or a
   `PersistentKeepalive` is set. Check a dead one with
-  `komando vpn KIND test NAME`.
+  `komando vpn KIND test NAME`. Each VPN also says `needs_login`: whether
+  connecting it needs a person to log in (MFA or a browser sign-in, or a
+  user with no saved password). While such a VPN is down, a command behind
+  it stops with `VPN_LOGIN_REQUIRED`.
 - `vpn KIND remove` refuses a VPN that is still on a `--via` path (`VPN_IN_USE`, also
   with `--dry-run`). Change those `--via` paths first. Its answer lists the
   VPNs it removed (`removed`, always a list); `--dry-run` lists them as
@@ -364,7 +367,19 @@ the page.
 - With none of those browsers, the sign-in opens in your own browser. The
   last page has a link or button that opens GlobalProtect: copy that
   link's address (it starts with `globalprotectcallback:`) and paste it
-  into the terminal.
+  into the terminal. komando prints the address it opened
+  (`komando: sign in at ...`). A portal that starts the sign-in with a form
+  rather than an address gets one on `127.0.0.1`, which shows that form
+  once, as a page with an origin of its own (it cannot reach another
+  service's cookies on `127.0.0.1`). The form holds no password. While
+  your browser opens it, another user of this computer can see the
+  address in the list of running programs and open it first. You then
+  see "already opened": run the command again.
+- Over SSH, or on Linux with no display, komando opens no window and
+  starts no browser: either would be on a screen you do not see. Open the
+  printed address in your own browser and paste the result. An address on `127.0.0.1` is on
+  the computer you are connected to: forward its port first
+  (`ssh -L PORT:127.0.0.1:PORT` to it).
 
 ## L2TP/IPsec, IPsec and IKEv2 details
 

@@ -698,17 +698,21 @@ func (d vpnDownData) Text() string {
 }
 
 type vpnStatusRow struct {
-	Name     string    `json:"name"`
-	Kind     string    `json:"kind"`
-	Up       bool      `json:"up"`
-	MFA      bool      `json:"mfa,omitempty"`
-	Since    time.Time `json:"since,omitzero"`
-	LastUsed time.Time `json:"last_used,omitzero"`
-	Socks    string    `json:"socks,omitempty"`
-	UsedBy   []string  `json:"used_by,omitempty"`
-	Detail   string    `json:"detail,omitempty"`   // how "up" was seen, or why not
-	LastEnd  string    `json:"last_end,omitempty"` // why its last session ended, from the session log
-	LastLog  []string  `json:"last_log,omitempty"` // l2tp, ipsec, ikev2: the last lines of that log (no secrets in it)
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+	Up   bool   `json:"up"`
+	MFA  bool   `json:"mfa,omitempty"`
+	// NeedsLogin: connecting it needs a person to log in (MFA or SSO, or a
+	// user with no saved password), as the start decides; a command behind
+	// it fails with VPN_LOGIN_REQUIRED while it is down
+	NeedsLogin bool      `json:"needs_login"`
+	Since      time.Time `json:"since,omitzero"`
+	LastUsed   time.Time `json:"last_used,omitzero"`
+	Socks      string    `json:"socks,omitempty"`
+	UsedBy     []string  `json:"used_by,omitempty"`
+	Detail     string    `json:"detail,omitempty"`   // how "up" was seen, or why not
+	LastEnd    string    `json:"last_end,omitempty"` // why its last session ended, from the session log
+	LastLog    []string  `json:"last_log,omitempty"` // l2tp, ipsec, ikev2: the last lines of that log (no secrets in it)
 	// WireGuard sessions: the last handshake, its age in seconds, and
 	// whether it is older than wgDeadAfter (or none came at all)
 	LastHandshake time.Time `json:"last_handshake_at,omitzero"`
