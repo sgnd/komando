@@ -513,7 +513,11 @@ func GlobalProtectLogin(ctx context.Context, o Options) (GPSession, error) {
 		names = []string{u.Host}
 	}
 	var last error
+	tried := 0
 	for _, name := range names {
+		if tried == gpGatewayTries {
+			return GPSession{}, fmt.Errorf("no gateway of the %d tried could be reached (the portal names %d): %w", tried, len(names), last)
+		}
 		gu, err := portalURL(name)
 		if err == nil && !hostNameOK(gu.Hostname()) {
 			// the host is shown to the person as the one their answer goes
@@ -526,6 +530,7 @@ func GlobalProtectLogin(ctx context.Context, o Options) (GPSession, error) {
 			continue
 		}
 		var reached atomic.Bool
+		tried++
 		s, err := gpGatewayLogin(ctx, o, gu, cred, alt, &reached)
 		if err == nil {
 			s.Gateway = gu.Host
@@ -552,6 +557,11 @@ func GlobalProtectLogin(ctx context.Context, o Options) (GPSession, error) {
 	}
 	return GPSession{}, last
 }
+
+// gpGatewayTries is how many gateways one login tries when the ones before
+// could not be reached: each may take a request's limit (a firewalled
+// gateway drops the packets), so three keep the wait within a few minutes.
+const gpGatewayTries = 3
 
 // what names a login for a notice, without its value.
 func (c gpCred) what() string {

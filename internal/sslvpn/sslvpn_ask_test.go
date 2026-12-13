@@ -4,12 +4,15 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -470,6 +473,11 @@ func TestGlobalProtectSkipsOnlyAGatewayNothingReached(t *testing.T) {
 			if second != c.next || c.next && (err != nil || s.Gateway != "127.0.0.1") || !c.next && err == nil {
 				t.Errorf("login %+v %v; the gateways received %v", s, err, got)
 			}
+			// a gateway the login reached got the password, once, and the
+			// next one nothing; one it did not reach got nothing
+			if first := slices.Index(got, "example.com:s3cret"); c.next != (first < 0) {
+				t.Errorf("gateway 1 received %v", got)
+			}
 		})
 	}
 }
@@ -583,5 +591,64 @@ func TestAnyConnectOtherLists(t *testing.T) {
 	var le *LoginError
 	if !errors.As(err, &le) || !strings.Contains(le.Msg, "not one of the VPN's choices") {
 		t.Errorf("an answer not on the list: %v", err)
+	}
+}
+
+// The mark of a gateway's login: an answer that came back marks it, also
+// to a request with no body (a GET); a body that began to go out marks it;
+// a request that reached nothing (a refused connection) does not.
+func TestReachRTMarksAnAnswerOrASentBody(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/elsewhere", http.StatusFound)
+	}))
+	defer srv.Close()
+	closed := httptest.NewServer(http.NotFoundHandler())
+	closed.Close()
+	try := func(method, url string, body io.Reader) bool {
+		var reached atomic.Bool
+		req, _ := http.NewRequest(method, url, body)
+		resp, err := (&reachRT{rt: http.DefaultTransport, reached: &reached}).RoundTrip(req)
+		if err == nil {
+			resp.Body.Close()
+		}
+		return reached.Load()
+	}
+	if !try("GET", srv.URL, nil) {
+		t.Error("an answer to a GET did not mark the login")
+	}
+	if !try("POST", srv.URL, strings.NewReader("passwd=s3cret")) {
+		t.Error("a body sent did not mark the login")
+	}
+	if try("POST", closed.URL, strings.NewReader("passwd=s3cret")) || try("GET", closed.URL, nil) {
+		t.Error("a refused connection marked the login")
+	}
+}
+
+// One login tries at most gpGatewayTries gateways that could not be
+// reached, then ends: a portal with many firewalled gateways does not keep
+// the person waiting a request's limit for each.
+func TestGlobalProtectTriesAFewGatewaysOnly(t *testing.T) {
+	var list strings.Builder
+	for i := range 6 {
+		fmt.Fprintf(&list, `<entry name="down%d.example.com"/>`, i)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/global-protect/prelogin.esp", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, gpPreloginXML("", "")) })
+	mux.HandleFunc("/global-protect/getconfig.esp", func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `<policy><portal-userauthcookie>empty</portal-userauthcookie><gateways><external><list>`+list.String()+`</list></external></gateways></policy>`)
+	})
+	o, _ := fakeGateway(t, mux, func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
+	dial, dialed := o.Dial, map[string]bool{}
+	o.Dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if strings.HasPrefix(addr, "down") {
+			dialed[addr] = true
+			return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connection refused")}
+		}
+		return dial(ctx, network, addr)
+	}
+	o.User, o.Password = "budi", "s3cret"
+	_, err := GlobalProtectLogin(context.Background(), o)
+	if err == nil || !strings.Contains(err.Error(), "3 tried") || len(dialed) != gpGatewayTries {
+		t.Errorf("%v; gateways dialled %v", err, dialed)
 	}
 }
