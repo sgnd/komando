@@ -94,9 +94,9 @@ func request(question string) []byte {
 // of control characters, and what they type is what the server gets back,
 // next to the user name and the password.
 func TestIKEv1XauthAsksThePersonTheServersQuestion(t *testing.T) {
-	var q loginq.Question
 	x := newXauthServer(t, &Options{User: "alice", Password: "pw-saved", Server: "vpn.example:500"})
-	x.a.o.Ask = func(asked loginq.Question) (string, error) { q = asked; return "482913", nil }
+	asked := make(chan loginq.Question, 1) // the login asks in its own goroutine
+	x.a.o.Ask = func(q loginq.Question) (string, error) { asked <- q; return "482913", nil }
 	done := make(chan error, 1)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -104,6 +104,7 @@ func TestIKEv1XauthAsksThePersonTheServersQuestion(t *testing.T) {
 
 	x.send(cfgReq, 1, request("Enter the code\x1b[2J from your token"))
 	got := x.answer()
+	q := <-asked
 	// the server's words, with the control characters already out; the kind and the
 	// hiding come from the attribute that asks, not from the words
 	if q.Kind != loginq.Code || q.Text != "Enter the code[2J from your token" || q.Label != "One-time code" || !q.Hidden || q.Server != "vpn.example:500" {
