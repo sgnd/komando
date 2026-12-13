@@ -48,15 +48,79 @@ type acForm struct {
 				Label string `xml:"label,attr"`
 				Value string `xml:"value,attr"`
 			} `xml:"input"`
-			Selects []struct {
-				Name    string `xml:"name,attr"`
-				Options []struct {
-					Value string `xml:"value,attr"`
-				} `xml:"option"`
-			} `xml:"select"`
+			Selects []acSelect `xml:"select"`
 		} `xml:"form"`
 	} `xml:"auth"`
 	SessionToken string `xml:"session-token"`
+}
+
+// acSelect is a list a login form offers, such as the group to sign in to
+// (group_list): each option's value goes back to the server, its text is
+// what a person reads.
+type acSelect struct {
+	Name    string `xml:"name,attr"`
+	Label   string `xml:"label,attr"`
+	Options []struct {
+		Value string `xml:"value,attr"`
+		Text  string `xml:",chardata"`
+	} `xml:"option"`
+}
+
+// acGroupList is the name of the select that lists the groups to sign in to.
+const acGroupList = "group_list"
+
+// acChoose picks the option of a form's list: the only one; for the group
+// list, the saved group (o.Group, by its value or its text); otherwise the
+// one a person chooses. With nobody to ask it is ErrNeedsPerson, of kind
+// Choice: komando never takes the first group silently.
+func acChoose(o Options, s acSelect) (string, error) {
+	switch len(s.Options) {
+	case 0:
+		return "", nil
+	case 1:
+		return s.Options[0].Value, nil
+	}
+	names := make([]string, len(s.Options))
+	for i, opt := range s.Options {
+		names[i] = cmp.Or(strings.TrimSpace(opt.Text), opt.Value)
+	}
+	group := strings.EqualFold(s.Name, acGroupList)
+	if group && o.Group != "" {
+		for i, opt := range s.Options {
+			if opt.Value == o.Group || names[i] == o.Group {
+				return opt.Value, nil
+			}
+		}
+		return "", &LoginError{Msg: fmt.Sprintf("the VPN does not offer the saved group %q (it offers %s); change it with --auth-group", o.Group, strings.Join(names, ", "))}
+	}
+	q := loginq.Question{Kind: loginq.Choice, Text: s.Label, Options: names}
+	if group {
+		q.Label = "Group"
+	}
+	v, err := o.ask(q)
+	if err != nil {
+		return "", err
+	}
+	for i, n := range names {
+		if n == v {
+			return s.Options[i].Value, nil
+		}
+	}
+	return "", &LoginError{Msg: fmt.Sprintf("%q is not one of the VPN's choices (%s)", strings.TrimSpace(v), strings.Join(names, ", "))}
+}
+
+// acLists is the answer to each list of a form (acChoose), as the fields
+// of an auth-reply.
+func acLists(o Options, sels []acSelect) (string, error) {
+	var b strings.Builder
+	for _, sel := range sels {
+		v, err := acChoose(o, sel)
+		if err != nil {
+			return "", err
+		}
+		b.WriteString("<" + sel.Name + ">" + xmlEscape(v) + "</" + sel.Name + ">")
+	}
+	return b.String(), nil
 }
 
 func acXML(typ string, inner string) []byte {
@@ -139,6 +203,10 @@ func AnyConnectLogin(ctx context.Context, o Options) (string, error) {
 			}
 			u = a
 		}
+		lists, err := acLists(o, f.Auth.Form.Selects) // the group is chosen before any code is asked
+		if err != nil {
+			return "", err
+		}
 		var fields strings.Builder
 		for _, in := range f.Auth.Form.Inputs {
 			v := in.Value
@@ -164,13 +232,7 @@ func AnyConnectLogin(ctx context.Context, o Options) (string, error) {
 			}
 			fields.WriteString("<" + in.Name + ">" + xmlEscape(v) + "</" + in.Name + ">")
 		}
-		for _, s := range f.Auth.Form.Selects {
-			v := ""
-			if len(s.Options) > 0 {
-				v = s.Options[0].Value
-			}
-			fields.WriteString("<" + s.Name + ">" + xmlEscape(v) + "</" + s.Name + ">")
-		}
+		fields.WriteString(lists)
 		opaque := ""
 		if f.Opaque != nil {
 			opaque = "<opaque is-for=\"sg\">" + string(f.Opaque.Inner) + "</opaque>"

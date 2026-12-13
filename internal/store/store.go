@@ -318,6 +318,7 @@ type Vpn struct {
 	ConfigRef string            `json:"config_ref,omitempty"` // openvpn: the whole .ovpn, kept in the vault (it may hold keys)
 	Address   string            `json:"address,omitempty"`    // socks: host:port of the proxy
 	Portal    string            `json:"portal,omitempty"`     // openconnect kinds: the VPN server or portal
+	AuthGroup string            `json:"auth_group,omitempty"` // anyconnect: the group to sign in to, when the server offers more than one
 	Service   string            `json:"service,omitempty"`    // system: the OS VPN's name, to connect it with `vpn KIND start`
 	Server    string            `json:"server,omitempty"`     // tailscale: a Headscale login server; l2tp, ipsec, ikev2: the VPN server
 	User      string            `json:"user,omitempty"`       // user name, if the VPN wants one

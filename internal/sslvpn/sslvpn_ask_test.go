@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -214,6 +215,92 @@ func TestMultiStepQuestions(t *testing.T) {
 			}
 		})
 	}
+}
+
+// acGroupMux is an AnyConnect stand-in whose first form offers the groups
+// and logs in only with the group want. It records the group it was sent.
+func acGroupMux(groups, want string, sent *string) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body := string(b)
+		if strings.Contains(body, `type="init"`) {
+			io.WriteString(w, `<config-auth type="auth-request"><auth id="main"><form action="/auth">`+
+				`<input type="text" name="username" label="Username:"/><input type="password" name="password" label="Password:"/>`+
+				`<select name="group_list" label="GROUP:">`+groups+`</select></form></auth></config-auth>`)
+			return
+		}
+		if i := strings.Index(body, "<group_list>"); i >= 0 {
+			*sent = body[i+len("<group_list>") : i+strings.Index(body[i:], "</group_list>")]
+		}
+		if *sent == want && strings.Contains(body, "<password>s3cret</password>") {
+			io.WriteString(w, `<config-auth type="complete"><session-token>COOKIE42</session-token></config-auth>`)
+			return
+		}
+		io.WriteString(w, `<config-auth type="auth-request"><auth id="main"><error>Login failed.</error><form><input type="password" name="password"/></form></auth></config-auth>`)
+	})
+	return mux
+}
+
+const acTwoGroups = `<option value="staff">Staff VPN</option><option value="admin">Admins</option>`
+
+// AnyConnect with more than one group: a person chooses (by the name the
+// list shows; the server gets the value); a saved group answers it, by its
+// value or its name; with nobody there and no saved group the login stops
+// asking a choice, never taking the first group; a saved group the server
+// does not offer ends the login; one group is taken without a question.
+func TestAnyConnectGroupChoice(t *testing.T) {
+	login := func(t *testing.T, groups, want string, setup func(*Options)) (string, error) {
+		var sent string
+		o, _ := fakeGateway(t, acGroupMux(groups, want, &sent), func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
+		o.User, o.Password = "e2e", "s3cret"
+		setup(&o)
+		_, err := AnyConnectLogin(context.Background(), o)
+		return sent, err
+	}
+	t.Run("a person chooses", func(t *testing.T) {
+		var asked loginq.Question
+		sent, err := login(t, acTwoGroups, "admin", func(o *Options) {
+			o.Ask = func(q loginq.Question) (string, error) { asked = q; return "Admins", nil }
+		})
+		if err != nil || sent != "admin" {
+			t.Fatalf("sent %q: %v", sent, err)
+		}
+		if asked.Kind != loginq.Choice || asked.Label != "Group" || asked.Text != "GROUP:" || !slices.Equal(asked.Options, []string{"Staff VPN", "Admins"}) {
+			t.Errorf("asked %+v", asked)
+		}
+	})
+	for _, saved := range []string{"admin", "Admins"} {
+		t.Run("saved "+saved, func(t *testing.T) {
+			sent, err := login(t, acTwoGroups, "admin", func(o *Options) {
+				o.Group = saved
+				o.Ask = func(q loginq.Question) (string, error) { t.Errorf("asked %+v", q); return "", errors.New("no") }
+			})
+			if err != nil || sent != "admin" {
+				t.Errorf("sent %q: %v", sent, err)
+			}
+		})
+	}
+	t.Run("nobody there", func(t *testing.T) {
+		sent, err := login(t, acTwoGroups, "staff", func(*Options) {})
+		var np *NeedsPersonError
+		if !errors.As(err, &np) || np.Kind != loginq.Choice || sent != "" {
+			t.Errorf("sent %q: %v", sent, err)
+		}
+	})
+	t.Run("a saved group not offered", func(t *testing.T) {
+		sent, err := login(t, acTwoGroups, "staff", func(o *Options) { o.Group = "gone" })
+		var le *LoginError
+		if !errors.As(err, &le) || !strings.Contains(le.Msg, `"gone"`) || !strings.Contains(le.Msg, "Staff VPN, Admins") || sent != "" {
+			t.Errorf("sent %q: %v", sent, err)
+		}
+	})
+	t.Run("one group", func(t *testing.T) {
+		sent, err := login(t, `<option value="staff">Staff VPN</option>`, "staff", func(*Options) {})
+		if err != nil || sent != "staff" {
+			t.Errorf("sent %q: %v", sent, err)
+		}
+	})
 }
 
 // With nobody there, a GlobalProtect portal that signs in through a browser

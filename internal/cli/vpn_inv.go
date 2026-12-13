@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -26,7 +27,7 @@ import (
 // vpnUnsetWords are what vpn edit --unset clears. mfa and protected are
 // not among them: --mfa=false and --protected=false say it, and need a
 // person's yes.
-var vpnUnsetWords = []string{"user", "password-ref", "psk-ref", "id", "remote-id", "ca", "check", "notes"}
+var vpnUnsetWords = []string{"user", "password-ref", "psk-ref", "id", "remote-id", "ca", "auth-group", "check", "notes"}
 
 // bindInv adds --label and --protected (and --unset on edit).
 func (e *vpnEditFlags) bindInv(c *cobra.Command, edit bool) {
@@ -196,7 +197,7 @@ func (t vpnManyText) Text() string {
 func vpnEditChecks(cmd *cobra.Command, e *vpnEditFlags) error {
 	f := cmd.Flags()
 	if len(changedFlags(cmd)) == 0 {
-		return out.Usage("nothing to change: give at least one of --check, --proxy-address, --service, --server, --portal, --user, --credential, --psk-credential, --id, --remote-id, --ca, --mfa, --legacy-crypto, --allow-pap, --notes, --label, --protected, --unset, --add-group, --rm-group, --add-tag, --rm-tag")
+		return out.Usage("nothing to change: give at least one of --check, --proxy-address, --service, --server, --portal, --user, --credential, --psk-credential, --id, --remote-id, --ca, --auth-group, --mfa, --legacy-crypto, --allow-pap, --notes, --label, --protected, --unset, --add-group, --rm-group, --add-tag, --rm-tag")
 	}
 	for _, u := range e.unset {
 		switch {
@@ -236,7 +237,7 @@ func vpnEditChecks(cmd *cobra.Command, e *vpnEditFlags) error {
 
 // vpnKindFlags are the flags only some kinds of VPN use; which kinds is
 // what the table's edit leaf of each says (vpnEditTakes).
-var vpnKindFlags = []string{"proxy-address", "service", "server", "psk-ref", "id", "remote-id", "portal", "ca"}
+var vpnKindFlags = []string{"proxy-address", "service", "server", "psk-ref", "id", "remote-id", "portal", "ca", "auth-group"}
 
 // applyVpnEdit changes v (a copy) as the flags say.
 func applyVpnEdit(cmd *cobra.Command, e *vpnEditFlags, v *store.Vpn) error {
@@ -261,7 +262,7 @@ func applyVpnEdit(cmd *cobra.Command, e *vpnEditFlags, v *store.Vpn) error {
 	}
 	for _, u := range e.unset {
 		*map[string]*string{"user": &v.User, "password-ref": &v.KeyRef, "psk-ref": &v.PSKRef, "id": &v.LocalID,
-			"remote-id": &v.RemoteID, "ca": &v.CA, "check": &v.Check, "notes": &v.Notes}[u] = ""
+			"remote-id": &v.RemoteID, "ca": &v.CA, "auth-group": &v.AuthGroup, "check": &v.Check, "notes": &v.Notes}[u] = ""
 	}
 	switch {
 	case v.Check == "" && oneOf(v.Kind, "system", "openvpn"):
@@ -280,6 +281,16 @@ func applyVpnFields(cl *call, f *pflag.FlagSet, e *vpnEditFlags, v *store.Vpn) e
 		if e.server == "" || strings.HasPrefix(e.server, "-") || strings.Contains(e.server, "/") {
 			return out.Usage("--server takes a host name or address (host or host:port)")
 		}
+	}
+	if f.Changed("auth-group") {
+		g, err := vpnAuthGroup(e.authGroup)
+		if err != nil {
+			return err
+		}
+		if g == "" {
+			return out.Usage("--auth-group takes the group's name; to clear it use --unset auth-group")
+		}
+		v.AuthGroup = g
 	}
 	if f.Changed("ca") {
 		ca, err := readVpnCA(cl, e.ca)
@@ -434,9 +445,32 @@ func vpnRemove(cl *call, check func(*store.State) error, names *[]string) (unuse
 	return unused, warnings, nil
 }
 
+// bindVpnIDFlags binds vpn add's flags that say who signs in where:
+// --id, --remote-id, --auth-group and --ca.
+func bindVpnIDFlags(f *pflag.FlagSet, localID, remoteID, authGroup, ca *string) {
+	f.StringVar(localID, "id", "", "IPsec: the group name; IKEv2: your identity (default: --user, or your address)")
+	f.StringVar(remoteID, "remote-id", "", "IKEv2: the server's identity, if not its --server name")
+	f.StringVar(authGroup, "auth-group", "", "AnyConnect: the group to sign in to, when the server offers more than one (a script then connects without asking)")
+	f.StringVar(ca, "ca", "", "IKEv2: the CA certificate (PEM) that signed the server's certificate, if not a public one")
+}
+
+// vpnAuthGroup checks the group a VPN signs in to (--auth-group): a name as
+// the server lists it, on one line, not a flag.
+func vpnAuthGroup(g string) (string, error) {
+	g = strings.TrimSpace(g)
+	if strings.HasPrefix(g, "-") || len(g) > 200 || strings.ContainsFunc(g, unicode.IsControl) {
+		return "", out.Usage("--auth-group takes the group's name as the VPN lists it (one line, at most 200 characters)")
+	}
+	return g, nil
+}
+
 // vpnAddFlagChecks checks vpn add's --check and references, and sets its
 // labels on v.
 func vpnAddFlagChecks(v *store.Vpn, pskRef string, labels []string) error {
+	var err error
+	if v.AuthGroup, err = vpnAuthGroup(v.AuthGroup); err != nil {
+		return err
+	}
 	if v.Check != "" {
 		if _, _, err := net.SplitHostPort(v.Check); err != nil {
 			return out.Usage("--check takes host:port")

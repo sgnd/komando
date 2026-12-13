@@ -114,6 +114,7 @@ type VpnV3 struct {
 	PSKCredential    string            `json:"psk_credential,omitempty"`
 	LocalID          string            `json:"id,omitempty"`
 	RemoteID         string            `json:"remote_id,omitempty"`
+	AuthGroup        string            `json:"auth_group,omitempty"`
 	CA               string            `json:"ca,omitempty"`
 	MFA              bool              `json:"mfa,omitempty"`
 	Protected        bool              `json:"protected,omitempty"`

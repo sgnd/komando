@@ -36,6 +36,7 @@ var (
 	vpnServiceOpt = Option{Name: "service", Kind: String, Help: "its name in your computer's settings, so start can connect it"}
 	vpnIDOpt      = Option{Name: "id", Kind: String, Help: "the group name (IPsec) or your identity (IKEv2; default: --user)"}
 	vpnRemoteOpt  = Option{Name: "remote-id", Kind: String, Help: "the server's identity, if not its --server name"}
+	vpnGroupOpt   = Option{Name: "auth-group", Kind: String, Help: "the group to sign in to, when the server offers more than one"}
 	vpnCAOpt      = Option{Name: "ca", Kind: File, Help: "the CA certificate (PEM) that signed the server's certificate, if not a public one"}
 	vpnPassOpt    = Option{Name: "credential", Kind: Credential, Help: "the credential holding the login password"}
 	vpnKeyOpt     = Option{Name: "credential", Kind: Credential, Help: "the credential holding the auth key"}
@@ -69,7 +70,7 @@ var vpnKinds = []vpnKind{
 		add: "--config office.ovpn --check 10.8.0.1:22 --user alice --credential office-pass"},
 	portalKind("globalprotect", "GlobalProtect", false),
 	portalKind("fortinet", "Fortinet", false),
-	portalKind("anyconnect", "Cisco AnyConnect", false),
+	withTakes(portalKind("anyconnect", "Cisco AnyConnect", false), vpnGroupOpt),
 	portalKind("pulse", "Pulse Secure or Ivanti", false),
 	portalKind("f5", "F5 BIG-IP", true),
 	{provider: provider{name: "l2tp"}, title: "L2TP/IPsec", an: true, group: "L2TP/IPsec: save a VPN, connect it and check it",
@@ -103,6 +104,12 @@ func portalKind(name, title string, an bool) vpnKind {
 	return vpnKind{provider: provider{name: name}, title: title, an: an, group: title + ": save a VPN, connect it and check it",
 		need: []Option{required(vpnPortalOpt)}, takes: []Option{vpnUserOpt, vpnPassOpt, askPassOpt},
 		add: "--portal vpn.client.com --user alice"}
+}
+
+// withTakes is k taking more options.
+func withTakes(k vpnKind, o ...Option) vpnKind {
+	k.takes = append(slices.Clone(k.takes), o...)
+	return k
 }
 
 // VpnGroupShort is the text of the group of a provider (vpn wireguard).
@@ -187,7 +194,7 @@ func (k vpnKind) editOptions() []Option {
 	}
 	unset = append(unset, vpnCheckOpt)
 	for _, a := range o {
-		if !a.Generated && slices.Contains([]string{"user", "credential", "psk-credential", "id", "remote-id", "ca"}, a.Name) {
+		if !a.Generated && slices.Contains([]string{"user", "credential", "psk-credential", "id", "remote-id", "ca", "auth-group"}, a.Name) {
 			unset = append(unset, a)
 		}
 	}

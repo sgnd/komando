@@ -117,6 +117,9 @@ komando vpn proxy add office --proxy-address proxy.corp.example:3128
   the references and the server (`SECRET_DESTINATION`).
 - `--portal` is the VPN server for `anyconnect`, `fortinet`,
   `globalprotect`, `f5` and `pulse`.
+- `--auth-group` (`anyconnect` only) is the group to sign in to when the
+  server offers more than one. See
+  [AnyConnect and the other SSL VPNs](#anyconnect-and-the-other-ssl-vpns).
 - `--server` is the VPN server for `l2tp`, `ipsec` and `ikev2`, and
   `--psk-credential` its pre-shared key ("shared secret"; for `ipsec` the group
   password), as a reference like `--credential`. See
@@ -244,8 +247,8 @@ komando vpn socks edit tag:prod --protected        # mark VPNs protected (like h
   OpenVPN profile with a challenge, says `needs_login: false` and still ends a
   script's connect with `VPN_LOGIN_REQUIRED` when the server asks for a code:
   the stop says which kind of question it was (`details.reason` is `prompt`,
-  `details.asks` is `code`, `password`, `text`, `choice` or `notice`), never
-  the server's words. A person then connects it once with
+  `details.asks` is `code`, `password`, `text`, `choice` or `notice`, or
+  `browser` for a browser sign-in), never the server's words. A person then connects it once with
   `komando vpn KIND start NAME`.
 - `vpn KIND remove` refuses a VPN that is still on a `--via` path (`VPN_IN_USE`, also
   with `--dry-run`). Change those `--via` paths first. Its answer lists the
@@ -336,9 +339,12 @@ no passphrase: an encrypted key, `pkcs12` and smart cards are refused.
   no `auth-user-pass` ignores it and says so in `warnings`.
 - A push approval (Duo, Okta, an authenticator app) that the server holds
   its answer for works as long as the server answers within about 60
-  seconds of the connection: komando's client waits 60 seconds for the login
-  to finish, which is also OpenVPN's own default for the server
-  (`hand-window`). Once the answer went out, komando does not send the login
+  seconds of the connection: komando's client gives each connection 60
+  seconds to finish its login (the `connect_timeout` setting, when it is
+  longer), which is also OpenVPN's own default for the server
+  (`hand-window`). The time you take to answer a question between two
+  connections is not counted: `komando vpn openvpn start` waits for you, and
+  each answer starts its wait again. Once the answer went out, komando does not send the login
   again; it only repeats `PUSH_REQUEST` every 3 seconds until the options
   arrive. After 3 seconds without an answer it tells you to approve on your
   phone. komando does not speak `AUTH_PENDING`, so a server that needs longer
@@ -354,6 +360,17 @@ no passphrase: an encrypted key, `pkcs12` and smart cards are refused.
 
 `anyconnect` runs inside komando. Traffic goes over DTLS (UDP, faster) when
 the server offers it, and falls back to TLS when UDP is blocked.
+
+A server that offers more than one group to sign in to (the group list of
+the Cisco client) is asked: `komando vpn anyconnect start NAME` shows the
+groups and you choose one. komando never takes the first group silently.
+To connect from a script or an agent, save the group with
+`--auth-group NAME` on `vpn anyconnect add` or `edit` (the group's name as
+the list shows it, or its value); `vpn anyconnect show` says it as
+`auth_group`, and `--unset auth-group` clears it. Without a saved group, a
+start with nobody to choose stops with `VPN_LOGIN_REQUIRED`
+(`details.reason` is `prompt`, `details.asks` is `choice`). A saved group
+the server no longer offers ends the login and names the groups it offers.
 
 `fortinet`, `globalprotect`, `f5` and `pulse` also have their own clients in
 komando. `globalprotect` has been tried against a real Prisma Access portal
