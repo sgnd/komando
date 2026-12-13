@@ -467,8 +467,11 @@ func vpnServerOf(v *store.Vpn) string {
 // its questions go to the start that began it, and (with ask) the answers
 // come on stdin. nil when there is no relay.
 func serveRelaySide(in *bufio.Reader, relay, ask bool, done <-chan struct{}) *loginq.Side {
+	if !relay {
+		return nil // descriptor 3 may be anything else; it is touched only when the start says it is the pipe
+	}
 	w := loginq.Writer()
-	if !relay || w == nil {
+	if w == nil {
 		return nil
 	}
 	side := loginq.NewSide(w, in, done)

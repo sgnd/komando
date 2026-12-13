@@ -26,24 +26,28 @@ type Remote struct {
 
 // Config is what komando uses from a .ovpn profile.
 type Config struct {
-	Remotes        []Remote
-	CA, Cert, Key  []byte // PEM
-	TLSAuth        []byte // the 256-byte static key
-	KeyDirection   int    // -1 none, 0 or 1 (tls-auth)
-	TLSCrypt       []byte // the 256-byte static key
-	Ciphers        []string
-	Auth           string // digest for tls-auth and CBC: SHA1, SHA256, SHA512
-	AuthUserPass   bool
-	RemoteCertTLS  bool // the server's certificate must be for a TLS server
-	NSCertServer   bool // ns-cert-type server: the Netscape cert type must say SSL server
-	RemoteCertEKU  string
-	RemoteCertKU   []uint16 // OpenSSL bit order; not nil: the key usage must hold all bits of one (none listed: any)
-	VerifyName     string
-	VerifyNameType string // subject (full DN), name (CN), name-prefix
-	TLSMin         string
-	Compress       string // "", "lzo-no" (comp-lzo no), "stub-v2" (compress stub-v2)
-	Setenv         map[string]string
-	TunMTU         int
+	Remotes       []Remote
+	CA, Cert, Key []byte // PEM
+	TLSAuth       []byte // the 256-byte static key
+	KeyDirection  int    // -1 none, 0 or 1 (tls-auth)
+	TLSCrypt      []byte // the 256-byte static key
+	Ciphers       []string
+	Auth          string // digest for tls-auth and CBC: SHA1, SHA256, SHA512
+	AuthUserPass  bool
+	// StaticChallenge is the question of a profile's static-challenge (the answer
+	// goes with the password, see StaticResponse); StaticEcho says it may be shown as typed.
+	StaticChallenge string
+	StaticEcho      bool
+	RemoteCertTLS   bool // the server's certificate must be for a TLS server
+	NSCertServer    bool // ns-cert-type server: the Netscape cert type must say SSL server
+	RemoteCertEKU   string
+	RemoteCertKU    []uint16 // OpenSSL bit order; not nil: the key usage must hold all bits of one (none listed: any)
+	VerifyName      string
+	VerifyNameType  string // subject (full DN), name (CN), name-prefix
+	TLSMin          string
+	Compress        string // "", "lzo-no" (comp-lzo no), "stub-v2" (compress stub-v2)
+	Setenv          map[string]string
+	TunMTU          int
 	// Warnings are things in the profile a person should know about (no
 	// secrets); the caller shows them.
 	Warnings []string
@@ -64,7 +68,7 @@ var ignored = map[string]bool{
 	"allow-compression": true, "tls-cipher": true, "tls-ciphersuites": true, "tls-groups": true, "reneg-sec": true,
 	"ping": true, "ping-restart": true, "ping-exit": true, "keepalive": true, "inactive": true,
 	"tls-timeout": true, "dev-type": true, "topology": true, "route-nopull": true,
-	"setenv-safe": true, "static-challenge": true, "data-ciphers-fallback": true, "ncp-disable": true, "ncp-ciphers": true,
+	"setenv-safe": true, "data-ciphers-fallback": true, "ncp-disable": true, "ncp-ciphers": true,
 	"tls-version-max": true, "auth-token-user": true, "machine-readable-output": true, "windows-driver": true,
 	"disable-dco": true, "lport": true, "rport": true, "bind": true, "management": true, "management-query-passwords": true,
 	"management-hold": true, "redirect-private": true, "ip-win32": true, "register-dns": true, "dhcp-renew": true,
@@ -150,6 +154,11 @@ func Parse(text string) (*Config, error) {
 				return nil, fmt.Errorf("line %d: auth-user-pass %s reads a file; komando takes the login from --user and --credential", line, arg(0))
 			}
 			c.AuthUserPass = true
+		case "static-challenge":
+			if arg(0) == "" || (arg(1) != "0" && arg(1) != "1") {
+				return nil, fmt.Errorf("line %d: static-challenge takes the question and 0 or 1 (1: the answer is shown as it is typed)", line)
+			}
+			c.StaticChallenge, c.StaticEcho = arg(0), arg(1) == "1"
 		case "remote-cert-tls":
 			if !strings.EqualFold(arg(0), "server") {
 				return nil, fmt.Errorf("line %d: remote-cert-tls %s: only server makes sense for a client", line, arg(0))
@@ -271,6 +280,10 @@ func Parse(text string) (*Config, error) {
 	}
 	if _, ok := digests[c.Auth]; !ok && c.Auth != "NONE" {
 		return nil, fmt.Errorf("auth %s is not supported (SHA1, SHA256, SHA384, SHA512)", c.Auth)
+	}
+	if c.StaticChallenge != "" && !c.AuthUserPass {
+		c.StaticChallenge = "" // there is no password to send the answer with
+		c.Warnings = append(c.Warnings, "static-challenge is ignored: the profile has no auth-user-pass to send the answer with")
 	}
 	return c.withWarnings(), nil
 }

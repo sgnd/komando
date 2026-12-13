@@ -49,13 +49,9 @@ func openOpenVPN(ctx context.Context, v *store.Vpn, timeout time.Duration) (Dial
 	}
 	cctx, cancel := context.WithTimeout(ctx, max(timeout, 60*time.Second))
 	defer cancel()
-	c, err := openvpn.Connect(cctx, cfg, login, nil)
+	c, err := connectChallenged(cctx, v, cfg, login, Ask, openvpn.Connect)
 	if err != nil {
-		var ae *openvpn.AuthError
-		if errors.As(err, &ae) {
-			return nil, nil, Down(v, fmt.Errorf("%v (check --user and the password)", err))
-		}
-		return nil, nil, Down(v, err)
+		return nil, nil, err
 	}
 	p := c.Pushed()
 	var addrs []netip.Addr
