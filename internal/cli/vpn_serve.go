@@ -33,22 +33,24 @@ var (
 )
 
 // guardedRoute is d, the dialer of VPN v, as the proxy of a route may use it:
-// it connects only to a destination that is not this computer (netx.GuardOwnAddresses).
-// A route whose network knows names of its own (a tailnet) resolves them with
-// its own lookup, which its closer offers.
+// it connects only to a destination that is neither this computer nor the far
+// end's own (netx.GuardRoute). A route whose network knows names of its own (a
+// tailnet, a stack of its own) resolves them with its own lookup, which its
+// closer offers.
 func guardedRoute(v *store.Vpn, d netx.Dialer, closer io.Closer) netx.Dialer {
 	var lookup netx.Lookup
 	if r, ok := closer.(netx.Resolver); ok {
 		lookup = r.LookupIPs
 	}
-	return netx.GuardOwnAddresses(v, d, lookup)
+	return netx.GuardRoute(v, d, lookup)
 }
 
 // socksFailure is the reply code (RFC 1928) for a destination the proxy did not
-// connect to: not allowed (2) for this computer's own address, host unreachable
-// (4) for a name that is not there, connection refused (5) for the rest.
+// connect to: not allowed (2) for this computer's own address or the far end's,
+// host unreachable (4) for a name that is not there, connection refused (5) for
+// the rest.
 func socksFailure(err error) byte {
-	if oe := (*out.Error)(nil); errors.As(err, &oe) && oe.Code == netx.OwnAddressDenied {
+	if proxyRefusal(err) != nil {
 		return 2
 	}
 	if dns := (*net.DNSError)(nil); errors.As(err, &dns) {
@@ -134,7 +136,7 @@ func vpnServeCmd() *cobra.Command {
 					ln.Close()
 				}()
 			}
-			cm := &connMgr{cl: cl, ctx: ctx, st: st, vpnDial: guardedRoute(v, d, closer)}
+			cm := &connMgr{cl: cl, ctx: ctx, st: st, vpnDial: guardedRoute(v, d, closer), route: v.Name}
 			logger := log.New(cl.out.W, "", log.LstdFlags)
 			// only a client that logged in keeps the session from going
 			// idle, for as long as its connection stays open

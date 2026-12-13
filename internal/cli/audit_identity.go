@@ -26,6 +26,7 @@ var auditEvents = []string{
 	"doctor.credential-rename", // a person renamed the newer record of a credential name two records shared
 	"doctor.end-old-jobs",      // a person marked v0.17 jobs ended; the move writes it
 	"doctor.remove-old-copies", // a person removed old copies of the store
+	"proxy.refused",            // a route's proxy refused a client's destination (the code, never the destination)
 	// the file events of copy
 	"upload", "download", "sync", "delete",
 }

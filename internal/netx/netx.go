@@ -39,7 +39,7 @@ type Kind struct {
 	Session  bool
 	Client   []string
 	Protocol string // openconnect --protocol
-	// Dials says where the route's dialer connects from (GuardOwnAddresses): the
+	// Dials says where the route's dialer connects from (GuardRoute): the
 	// zero value is this computer's own network, which is guarded in full, so a
 	// new kind is guarded until it says otherwise
 	Dials Dials

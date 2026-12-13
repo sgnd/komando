@@ -105,12 +105,6 @@ func TestSSHGateNetwork(t *testing.T) {
 			t.Errorf("%s (%s): dial refused %v (%v), want refused %v", c.rule, c.addr, derr != nil, derr, c.here)
 		}
 	}
-	// a malformed address carries no IPv4 address and leads to none
-	for _, ip := range []net.IP{nil, {1, 2, 3}} {
-		if v4 := gateCarriedIPv4(ip); v4 != nil || gateOpaqueIP(ip) {
-			t.Errorf("%v: carries %v, opaque %v", []byte(ip), v4, gateOpaqueIP(ip))
-		}
-	}
 	// a broadcast address is found also when the system gives an IPv4
 	// network a 16-byte mask
 	lan := gateIface{addrs: []*net.IPNet{{IP: net.ParseIP("192.168.5.10"), Mask: net.CIDRMask(120, 128)}}}

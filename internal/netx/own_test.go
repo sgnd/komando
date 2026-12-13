@@ -161,7 +161,7 @@ func TestGuardDialsTheCheckedAddress(t *testing.T) {
 	fakeHere(t)
 	r := newRig()
 	r.answers["rebind.example.com"] = [][]net.IP{ips("203.0.113.7"), ips("127.0.0.1")}
-	d := GuardOwnAddresses(&store.Vpn{Kind: "system"}, r.dial, r.lookup)
+	d := GuardRoute(&store.Vpn{Kind: "system"}, r.dial, r.lookup)
 	if err := r.ask(d, "rebind.example.com:8443"); err != nil {
 		t.Fatal(err)
 	}
@@ -228,34 +228,42 @@ func TestGuardByKind(t *testing.T) {
 	SystemLookup = look
 	t.Cleanup(func() { SystemLookup = saved })
 
+	own, far := OwnAddressDenied, FarOwnAddressDenied
+	code := func(err error) string {
+		if oe := (*out.Error)(nil); errors.As(err, &oe) {
+			return oe.Code
+		}
+		return ""
+	}
 	for _, c := range []struct {
 		name  string
 		v     *store.Vpn
 		d     func(Dialer) Dialer
-		here  bool // 127.0.0.1 refused
-		named bool // a name that resolves to 127.0.0.1 refused
+		here  string // the refusal of 127.0.0.1 (none: "")
+		named string // the refusal of a name that resolves to 127.0.0.1
 	}{
-		{"system", &store.Vpn{Kind: "system"}, nil, true, true},
-		{"a kind nobody decided", &store.Vpn{Kind: "future"}, nil, true, true},
-		{"wireguard", &store.Vpn{Kind: "wireguard"}, nil, false, false},
-		{"socks on this computer", &store.Vpn{Kind: "socks", Address: "127.0.0.1:1080"}, nil, true, false},
-		{"socks by name on this computer", &store.Vpn{Kind: "socks", Address: "localhost:1080"}, nil, true, false},
-		{"socks elsewhere", &store.Vpn{Kind: "socks", Address: "203.0.113.50:1080"}, nil, false, false},
-		{"proxy on this computer", &store.Vpn{Kind: "proxy", Address: "http://127.0.0.1:3128"}, nil, true, false},
-		{"proxy elsewhere", &store.Vpn{Kind: "proxy", Address: "http://proxy.example.com:3128"}, nil, false, false},
-		{"tailscale with its own lookup", &store.Vpn{Kind: "tailscale"}, func(d Dialer) Dialer { return GuardOwnAddresses(&store.Vpn{Kind: "tailscale"}, d, look) }, true, true},
-		{"tailscale without one (a session's dialer)", &store.Vpn{Kind: "tailscale"}, nil, false, false},
+		{"system", &store.Vpn{Kind: "system"}, nil, own, own},
+		{"a kind nobody decided", &store.Vpn{Kind: "future"}, nil, own, own},
+		{"wireguard with its stack's lookup", &store.Vpn{Kind: "wireguard"}, func(d Dialer) Dialer { return GuardRoute(&store.Vpn{Kind: "wireguard"}, d, look) }, far, far},
+		{"wireguard without one (a session's dialer)", &store.Vpn{Kind: "wireguard"}, nil, "", ""},
+		{"socks on this computer", &store.Vpn{Kind: "socks", Address: "127.0.0.1:1080"}, nil, own, ""},
+		{"socks by name on this computer", &store.Vpn{Kind: "socks", Address: "localhost:1080"}, nil, own, ""},
+		{"socks elsewhere", &store.Vpn{Kind: "socks", Address: "203.0.113.50:1080"}, nil, far, ""},
+		{"proxy on this computer", &store.Vpn{Kind: "proxy", Address: "http://127.0.0.1:3128"}, nil, own, ""},
+		{"proxy elsewhere", &store.Vpn{Kind: "proxy", Address: "http://proxy.example.com:3128"}, nil, far, ""},
+		{"tailscale with its own lookup", &store.Vpn{Kind: "tailscale"}, func(d Dialer) Dialer { return GuardRoute(&store.Vpn{Kind: "tailscale"}, d, look) }, own, own},
+		{"tailscale without one (a session's dialer)", &store.Vpn{Kind: "tailscale"}, nil, "", ""},
 	} {
 		r.dialed, r.lookups = nil, map[string]int{}
-		d := GuardOwnAddresses(c.v, r.dial, nil)
+		d := GuardRoute(c.v, r.dial, nil)
 		if c.d != nil {
 			d = c.d(r.dial)
 		}
-		if got := denied(r.ask(d, "127.0.0.1:80")); got != c.here {
-			t.Errorf("%s: 127.0.0.1 denied %v, want %v", c.name, got, c.here)
+		if got := code(r.ask(d, "127.0.0.1:80")); got != c.here {
+			t.Errorf("%s: 127.0.0.1 refused with %q, want %q", c.name, got, c.here)
 		}
-		if got := denied(r.ask(d, "loop.example.com:80")); got != c.named {
-			t.Errorf("%s: a name that resolves to 127.0.0.1 denied %v, want %v", c.name, got, c.named)
+		if got := code(r.ask(d, "loop.example.com:80")); got != c.named {
+			t.Errorf("%s: a name that resolves to 127.0.0.1 refused with %q, want %q", c.name, got, c.named)
 		}
 		if err := r.ask(d, "app.example.com:80"); err != nil {
 			t.Errorf("%s: an ordinary destination: %v", c.name, err)
@@ -293,7 +301,7 @@ func TestSameAddress(t *testing.T) {
 	}
 	fakeHere(t)
 	r := newRig()
-	d := GuardOwnAddresses(&store.Vpn{Kind: "system", Check: "127.0.0.1:8443"}, r.dial, r.lookup)
+	d := GuardRoute(&store.Vpn{Kind: "system", Check: "127.0.0.1:8443"}, r.dial, r.lookup)
 	if err := r.ask(d, "127.0.0.1:8443"); err != nil {
 		t.Errorf("the check address: %v", err)
 	}
@@ -399,7 +407,7 @@ func TestTailnetLookupFallsBackToTheSystem(t *testing.T) {
 	}
 	// the answer of whichever resolver is judged, and the literal is dialed
 	r := newRig()
-	d := GuardOwnAddresses(&store.Vpn{Kind: "tailscale"}, r.dial, look)
+	d := GuardRoute(&store.Vpn{Kind: "tailscale"}, r.dial, look)
 	if err := r.ask(d, "evil.example.com:80"); !denied(err) {
 		t.Errorf("a name outside the tailnet that is this computer: %v", err)
 	}
@@ -415,7 +423,7 @@ func TestTailnetLookupFallsBackToTheSystem(t *testing.T) {
 func TestUnresolvedNameIsNotARefusal(t *testing.T) {
 	fakeHere(t)
 	r := newRig()
-	d := GuardOwnAddresses(&store.Vpn{Kind: "system"}, r.dial, r.lookup)
+	d := GuardRoute(&store.Vpn{Kind: "system"}, r.dial, r.lookup)
 	err := r.ask(d, "nosuch.example.com:80")
 	var dns *net.DNSError
 	if err == nil || denied(err) || !errors.As(err, &dns) {
@@ -497,7 +505,7 @@ func TestProxyOnThisComputerRefusesItsOwnName(t *testing.T) {
 	r := newRig()
 	r.answers["macstudio"] = [][]net.IP{ips("203.0.113.50")}
 	r.answers["other.local"] = [][]net.IP{ips("203.0.113.51")}
-	proxy := GuardOwnAddresses(&store.Vpn{Kind: "socks", Address: "127.0.0.1:1080"}, r.dial, nil)
+	proxy := GuardRoute(&store.Vpn{Kind: "socks", Address: "127.0.0.1:1080"}, r.dial, nil)
 	for _, name := range []string{"MacStudio.local", "macstudio.local.", "macstudio"} {
 		if err := r.ask(proxy, name+":80"); !denied(err) {
 			t.Errorf("%s: %v", name, err)
@@ -509,7 +517,7 @@ func TestProxyOnThisComputerRefusesItsOwnName(t *testing.T) {
 	if len(r.lookups) != 0 {
 		t.Errorf("looked up %v", r.lookups)
 	}
-	full := GuardOwnAddresses(&store.Vpn{Kind: "system"}, r.dial, r.lookup)
+	full := GuardRoute(&store.Vpn{Kind: "system"}, r.dial, r.lookup)
 	if err := r.ask(full, "macstudio:80"); err != nil || r.dialed[len(r.dialed)-1] != "203.0.113.50:80" {
 		t.Errorf("a name looked up is judged by its answer: %v %v", err, r.dialed)
 	}

@@ -17,6 +17,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Changed
 
+- **A route's proxy (`tunnel start -D`, a VPN's own session) no longer connects a client to the far end's own addresses** (`FAR_OWN_ADDRESS_DENIED`, new); a forward you save (`-L`) still reaches them.
 - **A GlobalProtect VPN saved with a user takes only a sign-in for that user.** In komando's own window, by a pasted address and through the app alike, the user the sign-in names must be the saved one (`CORP\ana`, `ana@corp.example` and `ANA` are `ana`); another user stops the start with `VPN_LOGIN_FAILED`. Before, a sign-in as anyone was taken. A VPN saved without a user is not affected.
 - **A VPN server's question at the terminal names the server and shows its words as the server's.** The question's text is under a line such as `vpn.corp.example asks, in its own words:`, each of its lines marked `  | `, and the last line is komando's own label (`One-time code or answer:`, `Password for ana at vpn.corp.example:`); a choice says which server offers it, and a sign-in notice which server shows it. Before, the server's text was the prompt itself, so a server could word a question as komando's own (`Vault passphrase:`). An answer to a password question is always typed hidden.
 - **An AnyConnect field asked after the password has the kind of its field**: a password field is a `password` question and a text field a `text` question (before, both were a `code`).

@@ -42,12 +42,17 @@ var HereIP func(ip net.IP) bool
 // computer's short name are not: they are looked up, and judged by what they
 // resolve to.
 func WrittenHere(host string) bool {
+	return writtenAs(host, func(ip net.IP) bool { return HereIP != nil && HereIP(ip) })
+}
+
+// writtenAs is WrittenHere and WrittenSelf: own judges an address.
+func writtenAs(host string, own func(net.IP) bool) bool {
 	h := strings.ToLower(strings.TrimSuffix(host, "."))
 	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
 		return true
 	}
 	if ip := net.ParseIP(h); ip != nil {
-		return HereIP != nil && HereIP(ip)
+		return own(ip)
 	}
 	last := h[strings.LastIndex(h, ".")+1:]
 	if rest, ok := strings.CutPrefix(last, "0x"); ok {
@@ -100,11 +105,18 @@ func (r *Refusal) Error() string { return "the destination is not allowed: " + r
 // second lookup can answer differently between the check and the connection.
 // written judges a host as written (WrittenHere, or the gate's own stricter rule).
 func NotHere(ctx context.Context, network, addr string, lookup Lookup, written func(host string) bool) ([]string, *Refusal) {
+	return NotAt(ctx, network, addr, lookup, written, HereIP)
+}
+
+// NotAt is NotHere for any place: own judges an answer (nil: there is no way
+// to tell, and everything is refused), written a host as it is written, and
+// lookup resolves a name where the connection will be made.
+func NotAt(ctx context.Context, network, addr string, lookup Lookup, written func(host string) bool, own func(net.IP) bool) ([]string, *Refusal) {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil || !strings.HasPrefix(network, "tcp") && !strings.HasPrefix(network, "udp") {
 		return nil, &Refusal{Why: WhySocket, Host: addr}
 	}
-	if HereIP == nil {
+	if own == nil {
 		return nil, &Refusal{Why: WhyUnresolved, Host: host, Err: errors.New("no way to tell this computer's addresses")}
 	}
 	switch {
@@ -125,7 +137,7 @@ func NotHere(ctx context.Context, network, addr string, lookup Lookup, written f
 		return nil, &Refusal{Why: WhyUnresolved, Host: host, Err: err}
 	}
 	for _, ip := range ips {
-		if HereIP(ip) {
+		if own(ip) {
 			return nil, &Refusal{Why: WhyHere, Host: host}
 		}
 	}
@@ -185,29 +197,34 @@ func ownDenied(r *Refusal) error {
 		"the proxy cannot tell whether %q is this computer, so it does not connect", r.Host)
 }
 
-// GuardOwnAddresses returns d, the dialer Open gave for v, so that it connects
-// only to a destination that is not this computer, as far as the route can
-// tell:
+// GuardRoute returns d, the dialer Open gave for v, so that it connects only
+// to a destination that is neither this computer nor, where the route has a
+// far end of its own, that far end itself, as far as the route can tell:
 //   - a route that reaches destinations from this computer's own network (a
 //     system VPN, a tailnet for a name outside it) is checked in full, by the
-//     addresses a name resolves to;
+//     addresses a name resolves to (HereIP holds every address SelfIP does);
 //   - a route that an outer proxy dials for (a socks or proxy VPN) is checked
-//     as written when that proxy is on this computer, since what it does with a
-//     destination is its own: no lookup is made here;
+//     as written, since what it does with a name is its own: against this
+//     computer when that proxy is on it, against the far end (SelfIP) when not;
 //   - a route that runs its own network (WireGuard, the SSL and IPsec kinds)
-//     is returned as it is: there an address of this computer is the far side's.
+//     is checked against its far end (GuardFar), by what its own lookup
+//     answers: there an address of this computer is the far side's.
 //
-// lookup is the route's own way to resolve a name (a tailnet's); nil is the
-// system's. A tailnet without one (the dialer of a session, whose own process
-// checks) is returned as it is. The one destination let through is the VPN's
-// check address as an address and port, written as an address.
-func GuardOwnAddresses(v *store.Vpn, d Dialer, lookup Lookup) Dialer {
+// lookup is the route's own way to resolve a name (a tailnet's, a stack's); nil
+// is the system's. A tailnet or a stack without one (the dialer of a session,
+// whose own process checks) is returned as it is. The one destination let
+// through is the VPN's check address as an address and port, written as an
+// address: the person saved it.
+func GuardRoute(v *store.Vpn, d Dialer, lookup Lookup) Dialer {
 	switch Kinds[v.Kind].Dials {
 	case DialsFar:
-		return d
+		if lookup == nil {
+			return d
+		}
+		return GuardFar(d, lookup, v.Check)
 	case DialsProxy:
 		if !proxyIsHere(v) {
-			return d
+			return GuardFar(d, nil, v.Check)
 		}
 		return guard(v, d, nil, true)
 	case DialsTailnet:
@@ -219,6 +236,37 @@ func GuardOwnAddresses(v *store.Vpn, d Dialer, lookup Lookup) Dialer {
 		lookup = SystemLookup
 	}
 	return guard(v, d, lookup, false)
+}
+
+// GuardFar returns d so that it never connects a client to the far end's own
+// addresses (SelfIP). lookup resolves a name where d connects (an SSH server's,
+// a stack's); the name is looked up once, every answer judged, and only the
+// judged addresses are dialled, never the name. With lookup nil the far end
+// resolves names itself, so a destination is judged as written only. saved,
+// an address and port the person saved for the route, is let through.
+func GuardFar(d Dialer, lookup Lookup, saved string) Dialer {
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if sameAddress(addr, saved) {
+			return d(ctx, network, addr)
+		}
+		if lookup == nil {
+			host, _, err := net.SplitHostPort(addr)
+			switch {
+			case err != nil || !strings.HasPrefix(network, "tcp"):
+				return nil, farDenied(&Refusal{Why: WhySocket, Host: addr})
+			case strings.Contains(host, "%"):
+				return nil, farDenied(&Refusal{Why: WhyZone, Host: host})
+			case WrittenSelf(host):
+				return nil, farDenied(&Refusal{Why: WhyHere, Host: host})
+			}
+			return d(ctx, network, addr)
+		}
+		addrs, ref := NotAt(ctx, network, addr, lookup, WrittenSelf, SelfIP)
+		if ref != nil {
+			return nil, farDenied(ref)
+		}
+		return DialShared(ctx, d, network, addrs)
+	}
 }
 
 // guard is the dialer: asWritten judges the destination without a lookup.

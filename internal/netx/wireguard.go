@@ -228,7 +228,10 @@ func (c *WGConfig) UAPI() (string, error) {
 	return sb.String(), nil
 }
 
-type wgCloser struct{ dev *device.Device }
+type wgCloser struct {
+	dev *device.Device
+	stackLookup
+}
 
 func (w wgCloser) Close() error { w.dev.Close(); return nil }
 
@@ -297,7 +300,7 @@ func StartWG(c *WGConfig) (Dialer, io.Closer, error) {
 	}
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		return tnet.DialContext(ctx, network, addr)
-	}, wgCloser{dev}, nil
+	}, wgCloser{dev, stackLookup{tnet}}, nil
 }
 
 func openWireGuard(v *store.Vpn) (Dialer, io.Closer, error) {

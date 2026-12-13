@@ -179,6 +179,7 @@ var auditKeepFields = map[string]bool{
 	"source": true, "sql": true, "sql_sha256": true, "src": true, "ssh_command": true, "ssh_gate": true,
 	"started": true, "started_from": true, "sudo": true, "switched": true, "topic": true, "ts": true,
 	"type": true, "until": true, "updated": true, "via": true, "whole_group": true, "write": true,
+	"error_code": true, "left_out": true, // proxy.refused: the refusal's code, how many of it were not written since the last
 }
 
 // auditKeyBug is told of a key a record has that is in neither list above: a

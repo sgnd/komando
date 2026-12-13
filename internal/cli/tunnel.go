@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -489,7 +490,7 @@ func tunnelServeCmd() *cobra.Command {
 				return fail(err)
 			}
 			ctx := cmd.Context()
-			cm := &connMgr{cl: cl, ctx: ctx, st: st, h: h}
+			cm := &connMgr{cl: cl, ctx: ctx, st: st, h: h, route: cmp.Or(t.Host, t.Via, t.ID)}
 			if vpn != nil {
 				if netx.RestartUnguarded(ctx, vpn) {
 					logger.Printf("the session of VPN %s was started by an older komando, whose proxy does not check where a connection goes: it was stopped, and a new one starts now", vpn.Name)
@@ -606,6 +607,9 @@ type connMgr struct {
 	h       *store.Host
 	c       *sshx.Client
 	vpnDial netx.Dialer // set when the path is only a VPN
+
+	route    string       // the route's name in the audit log
+	refusals refusalAudit // the proxy's refusals, written down
 }
 
 func (m *connMgr) get() (*sshx.Client, error) {
@@ -763,9 +767,14 @@ func socks5Auth(conn net.Conn, cm *connMgr, logger *log.Logger, user, pass strin
 		return
 	}
 	addr := net.JoinHostPort(host, strconv.Itoa(int(binary.BigEndian.Uint16(pb))))
-	rc, err := cm.dial(addr)
+	rc, err := cm.dialClient(addr)
 	if err != nil {
-		logger.Printf("socks dial %q: %v", addr, err)
+		if oe := proxyRefusal(err); oe != nil {
+			logger.Printf("socks: refused: %s", oe.Message) // the message does not repeat what a page asked for
+			cm.refusals.note(cm, oe.Code)
+		} else {
+			logger.Printf("socks dial %q: %v", addr, err)
+		}
 		conn.Write([]byte{5, socksFailure(err), 0, 1, 0, 0, 0, 0, 0, 0})
 		return
 	}
