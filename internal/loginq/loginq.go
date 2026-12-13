@@ -1,0 +1,105 @@
+// Package loginq is the question a login puts to a person: a VPN server
+// asking for a one-time code, a SSH server for a password, a portal for a
+// realm. Whoever shows the question (the terminal, an app's sheet) gets it
+// as one Question and gives back one answer line. The package imports
+// nothing of komando, so every client and every caller can use it.
+package loginq
+
+import (
+	"strconv"
+	"strings"
+)
+
+// Kind is what a question asks for. It comes from the protocol's state
+// only, never from the words the server sends.
+type Kind string
+
+const (
+	Password Kind = "password" // a password
+	Code     Kind = "code"     // a one-time code, a token, an answer to a challenge
+	Text     Kind = "text"     // a user name or another free field
+	Choice   Kind = "choice"   // one of Options
+	Notice   Kind = "notice"   // a text to accept (the answer is Accept or Decline)
+)
+
+// The answers to a Notice.
+const (
+	Accept  = "accept"
+	Decline = "decline"
+)
+
+// Question is one question. Text holds the server's words as they came and
+// Label komando's own; whoever shows a Question cleans the server's words
+// (Clean) and shows them as the server's, apart from the label.
+type Question struct {
+	Kind    Kind     `json:"kind"`
+	Text    string   `json:"text,omitempty"`    // the server's words (a label, a challenge, a notice); "" when komando asks in its own words
+	Label   string   `json:"label,omitempty"`   // komando's fixed words only ("Password for ana", "One-time code"); never server text
+	Hidden  bool     `json:"hidden,omitempty"`  // the answer is typed hidden; from the field's type or the protocol's flag, never from the server's words
+	Options []string `json:"options,omitempty"` // a choice's options, as sent
+	Server  string   `json:"server,omitempty"`  // the host that asks (a portal's, then a gateway's; an OpenVPN remote; an IPsec peer)
+}
+
+// Ask puts a Question to a person and returns the answer, one line. It owns
+// its time limits. An error ends the login; it is returned unchanged.
+type Ask func(Question) (string, error)
+
+// The most of a server's words that is shown: a question and a notice.
+const (
+	MaxQuestionText = 200
+	MaxNoticeText   = 2000
+	MaxOptions      = 50
+)
+
+// Clean is q with the server's words made fit to show: each text passes
+// through clean (the caller's cleaner of control and direction characters)
+// and is cut to MaxQuestionText (MaxNoticeText for a notice) characters,
+// and a choice has at most MaxOptions options. Label is komando's and stays.
+func Clean(q Question, clean func(string) string) Question {
+	limit := MaxQuestionText
+	if q.Kind == Notice {
+		limit = MaxNoticeText
+	}
+	q.Text = cut(clean(q.Text), limit)
+	q.Server = cut(clean(q.Server), MaxQuestionText)
+	if len(q.Options) > MaxOptions {
+		q.Options = q.Options[:MaxOptions]
+	}
+	if q.Options != nil {
+		opts := make([]string, len(q.Options))
+		for i, o := range q.Options {
+			opts[i] = cut(clean(o), MaxQuestionText)
+		}
+		q.Options = opts
+	}
+	return q
+}
+
+func cut(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
+}
+
+// Pick finds the option a person meant: its number in the list, its name,
+// or its name in other upper and lower case when only one option has it.
+func Pick(options []string, v string) (string, bool) {
+	v = strings.TrimSpace(v)
+	if n, err := strconv.Atoi(v); err == nil && n >= 1 && n <= len(options) {
+		return options[n-1], true
+	}
+	var folded []string
+	for _, o := range options {
+		if o == v {
+			return o, true
+		}
+		if strings.EqualFold(o, v) {
+			folded = append(folded, o)
+		}
+	}
+	if len(folded) == 1 {
+		return folded[0], true
+	}
+	return "", false
+}
