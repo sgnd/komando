@@ -592,10 +592,17 @@ broadcast, an IPv6 address that carries one of those (`::ffff:127.0.0.1`), and
 the connection would be made; one answer of that kind refuses the name, and the
 proxy connects to the address it judged, never to the name again. It refuses with
 `FAR_OWN_ADDRESS_DENIED`, the client gets "connection not allowed", and the words
-do not repeat the destination. Private addresses of the far network (`10.x`,
-`192.168.x`) are what a route is for and stay allowed. To reach a service on a
-server's own loopback, save a forward: `komando host ssh tunnel start web-1 -L
-8080:127.0.0.1:8080`.
+do not repeat the destination. On a tunnel over an SSH server the server's other
+addresses count as its own too: its LAN and public addresses, a bridge such as
+`172.17.0.1`, and their broadcast addresses, so a service bound to every address
+behind the server's firewall stays closed to a client. The proxy reads them from
+the server (`ip -o addr show`, else `ifconfig -a`) on the first client's
+connection, and again after 10 minutes or a new connection to the server. Other
+private addresses of the far network (`10.x`, `192.168.x`) are what a route is
+for and stay allowed. A site saved through the server (`komando site web add
+NAME URL --via web-1`) is reached at its address and port, also on the server's
+own address. To reach a service on a server's own loopback, save a forward:
+`komando host ssh tunnel start web-1 -L 8080:127.0.0.1:8080`.
 
 Which routes are checked:
 
@@ -604,16 +611,15 @@ Which routes are checked:
 | `system` VPN | every destination, by the addresses a name resolves to | (the far end is this computer: the left column) |
 | `tailscale` VPN | every destination, by the addresses a name resolves to: the tailnet's own DNS first, then this computer's resolver for a name the tailnet cannot answer. A session that an older komando started has no check: a tunnel that asks for it stops that session and starts a new one | (the left column holds them) |
 | `socks` or `proxy` VPN whose address is on this computer | the destination as written (no lookup): an address of this computer, `localhost`, a zone. What the local proxy does with any other name is its own | (the left column holds them) |
-| `socks` or `proxy` VPN elsewhere | not checked: an address of this computer is the far side's | the destination as written (no lookup): the outer proxy resolves names itself |
-| WireGuard, OpenVPN, IPsec, L2TP, IKEv2, AnyConnect, GlobalProtect, Fortinet, Pulse, F5 | not checked: they connect inside their own network | every destination, by what the VPN's own DNS answers |
-| a tunnel over an SSH server (`-D`) | not checked: the server connects, not this computer | every destination, by what the server answers (`getent ahosts`, its own resolver). A server without `getent` cannot resolve a name for the proxy: a name is refused there, an address still works |
+| `socks` or `proxy` VPN elsewhere | not checked: an address of this computer is the far side's | only as written (no lookup): an address, `localhost`, a number in another form. The outer proxy resolves a name itself, so a name it resolves to its own loopback is not seen here |
+| WireGuard, OpenVPN, IPsec, L2TP, IKEv2, AnyConnect, GlobalProtect, Fortinet, Pulse, F5 | not checked: they connect inside their own network | every destination, by what the VPN's own DNS answers. A session that an older komando started does not check it: a `-D` tunnel that asks for it stops that session and starts a new one |
+| a tunnel over an SSH server (`-D`) | not checked: the server connects, not this computer | every destination, by what the server answers (`getent ahosts`, its own resolver), and the server's own other addresses. Where the server runs no command for komando, every name is refused and only the addresses above are judged ([Tunnels](tunnels.md#limits)) |
 
 A name that does not resolve is not refused: the client gets "host unreachable". A
-forward (`-L`) over a `system` or `tailscale` VPN is checked against this computer
-the same way, and one over a VPN with its own stack against its far end (a VPN's
-network has no one server whose loopback a forward could mean). A forward over an
-SSH server goes to its target as written: the person saved it. The one destination let through on a VPN is its `--check`
-address, written as an address and a port. Each refusal is in the audit log
+forward (`-L`) goes to its target as the person saved it: over a `system` or
+`tailscale` VPN it is checked against this computer the same way, never against
+the far end. The one destination let through on a VPN is its `--check` address,
+written as an address and a port. Each refusal is in the audit log
 (event `proxy.refused`, with the route and the code, never the destination), at
 most once a minute per code.
 

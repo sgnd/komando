@@ -197,34 +197,31 @@ func ownDenied(r *Refusal) error {
 		"the proxy cannot tell whether %q is this computer, so it does not connect", r.Host)
 }
 
-// GuardRoute returns d, the dialer Open gave for v, so that it connects only
-// to a destination that is neither this computer nor, where the route has a
-// far end of its own, that far end itself, as far as the route can tell:
+// GuardTarget returns d, the dialer Open gave for v, so that it connects only
+// to a destination that is not this computer, as far as the route can tell. It
+// is the dialer for what the person saved (a forward's target, komando's own
+// connections to a server or a conn); a client of a route's proxy gets
+// GuardRoute, which judges the far end too.
 //   - a route that reaches destinations from this computer's own network (a
 //     system VPN, a tailnet for a name outside it) is checked in full, by the
-//     addresses a name resolves to (HereIP holds every address SelfIP does);
+//     addresses a name resolves to;
 //   - a route that an outer proxy dials for (a socks or proxy VPN) is checked
-//     as written, since what it does with a name is its own: against this
-//     computer when that proxy is on it, against the far end (SelfIP) when not;
+//     as written when that proxy is on this computer, since what it does with a
+//     destination is its own: no lookup is made here;
 //   - a route that runs its own network (WireGuard, the SSL and IPsec kinds)
-//     is checked against its far end (GuardFar), by what its own lookup
-//     answers: there an address of this computer is the far side's.
+//     is returned as it is: there an address of this computer is the far side's.
 //
-// lookup is the route's own way to resolve a name (a tailnet's, a stack's); nil
-// is the system's. A tailnet or a stack without one (the dialer of a session,
-// whose own process checks) is returned as it is. The one destination let
-// through is the VPN's check address as an address and port, written as an
-// address: the person saved it.
-func GuardRoute(v *store.Vpn, d Dialer, lookup Lookup) Dialer {
+// lookup is the route's own way to resolve a name (a tailnet's); nil is the
+// system's. A tailnet without one (the dialer of a session, whose own process
+// checks) is returned as it is. The one destination let through is the VPN's
+// check address as an address and port, written as an address.
+func GuardTarget(v *store.Vpn, d Dialer, lookup Lookup) Dialer {
 	switch Kinds[v.Kind].Dials {
 	case DialsFar:
-		if lookup == nil {
-			return d
-		}
-		return GuardFar(d, lookup, v.Check)
+		return d
 	case DialsProxy:
 		if !proxyIsHere(v) {
-			return GuardFar(d, nil, v.Check)
+			return d
 		}
 		return guard(v, d, nil, true)
 	case DialsTailnet:
@@ -238,35 +235,100 @@ func GuardRoute(v *store.Vpn, d Dialer, lookup Lookup) Dialer {
 	return guard(v, d, lookup, false)
 }
 
+// GuardRoute is GuardTarget for a client of a route's proxy (a page in a
+// browser tab): where the route has a far end of its own, the far end's own
+// addresses are refused too (GuardFar).
+//   - a route that runs its own network: by what its own lookup answers; a
+//     stack without one (the dialer of a session, whose own process judges) is
+//     returned as it is;
+//   - a socks or proxy VPN on another computer: as written, since that proxy
+//     resolves names itself.
+//
+// Every other route's far end is this computer: GuardTarget judges it, and
+// HereIP holds every address SelfIP does.
+func GuardRoute(v *store.Vpn, d Dialer, lookup Lookup) Dialer {
+	saved := func(addr string) bool { return sameAddress(addr, v.Check) }
+	switch Kinds[v.Kind].Dials {
+	case DialsFar:
+		if lookup == nil {
+			return d
+		}
+		return GuardFar(d, Far{Lookup: lookup, Saved: saved})
+	case DialsProxy:
+		if !proxyIsHere(v) {
+			return GuardFar(d, Far{Saved: saved})
+		}
+	}
+	return GuardTarget(v, d, lookup)
+}
+
+// Far is how GuardFar judges a far end.
+type Far struct {
+	// Lookup resolves a name where the dial connects (an SSH server's, a
+	// stack's); nil: the far end resolves names itself, and a destination is
+	// judged as written only.
+	Lookup Lookup
+	// Own says whether an address is one of the far end's own others (its
+	// interfaces: a LAN, a public address, a bridge), beside SelfIP; nil: not
+	// known, and only SelfIP is judged.
+	Own func(net.IP) bool
+	// Saved says whether a destination (host:port as asked) is one the person
+	// saved for the route; it is let through as it is.
+	Saved func(addr string) bool
+}
+
 // GuardFar returns d so that it never connects a client to the far end's own
-// addresses (SelfIP). lookup resolves a name where d connects (an SSH server's,
-// a stack's); the name is looked up once, every answer judged, and only the
-// judged addresses are dialled, never the name. With lookup nil the far end
-// resolves names itself, so a destination is judged as written only. saved,
-// an address and port the person saved for the route, is let through.
-func GuardFar(d Dialer, lookup Lookup, saved string) Dialer {
+// addresses. A name is looked up once, every answer judged, and only the
+// judged addresses are dialled, never the name.
+func GuardFar(d Dialer, f Far) Dialer {
+	own := SelfIP
+	if f.Own != nil {
+		own = func(ip net.IP) bool {
+			v4 := CarriedIPv4(ip)
+			return SelfIP(ip) || f.Own(ip) || v4 != nil && f.Own(v4)
+		}
+	}
+	written := func(host string) bool { return writtenAs(host, own) }
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
-		if sameAddress(addr, saved) {
+		if f.Saved != nil && f.Saved(addr) {
 			return d(ctx, network, addr)
 		}
-		if lookup == nil {
+		if f.Lookup == nil {
 			host, _, err := net.SplitHostPort(addr)
 			switch {
 			case err != nil || !strings.HasPrefix(network, "tcp"):
 				return nil, farDenied(&Refusal{Why: WhySocket, Host: addr})
 			case strings.Contains(host, "%"):
 				return nil, farDenied(&Refusal{Why: WhyZone, Host: host})
-			case WrittenSelf(host):
+			case written(host):
 				return nil, farDenied(&Refusal{Why: WhyHere, Host: host})
 			}
 			return d(ctx, network, addr)
 		}
-		addrs, ref := NotAt(ctx, network, addr, lookup, WrittenSelf, SelfIP)
+		addrs, ref := NotAt(ctx, network, addr, f.Lookup, written, own)
 		if ref != nil {
 			return nil, farDenied(ref)
 		}
 		return DialShared(ctx, d, network, addrs)
 	}
+}
+
+// SameDestination: dest and saved name the same host and port: an address by
+// its value (an IPv4-mapped one as IPv4), a name by its letters, whatever
+// their case and a final dot.
+func SameDestination(dest, saved string) bool {
+	if sameAddress(dest, saved) {
+		return true
+	}
+	dh, dp, err1 := net.SplitHostPort(dest)
+	sh, sp, err2 := net.SplitHostPort(saved)
+	if err1 != nil || err2 != nil || net.ParseIP(dh) != nil || net.ParseIP(sh) != nil {
+		return false
+	}
+	pa, e1 := strconv.Atoi(dp)
+	pb, e2 := strconv.Atoi(sp)
+	norm := func(h string) string { return strings.ToLower(strings.TrimSuffix(h, ".")) }
+	return e1 == nil && e2 == nil && pa == pb && dh != "" && norm(dh) == norm(sh)
 }
 
 // guard is the dialer: asWritten judges the destination without a lookup.
@@ -364,23 +426,43 @@ func sameAddress(dest, saved string) bool {
 }
 
 // GuardVersion is the version of the proxy guard a session's process runs; a
-// session records it (store.VpnSession.Guard) when it starts.
-const GuardVersion = 1
+// session records it (store.VpnSession.Guard) when it starts. 2: the proxy
+// judges the far end for a client, and takes a forward's login (the session's
+// user name plus ForwardLogin) for what the person saved.
+const GuardVersion = 2
 
-// RestartUnguarded stops the background session of v when its kind connects from
-// this computer (a tailnet) and the session was started by a komando with no
-// guard in its proxy, so that Open starts a new one that has it. A proxy that
-// asks for a session through such a one would otherwise keep it alive for as long
-// as it is used. It reports whether it stopped one.
-func RestartUnguarded(ctx context.Context, v *store.Vpn) bool {
-	if Kinds[v.Kind].Dials != DialsTailnet {
+// ForwardLogin ends the SOCKS user name of a session's proxy for a dial of
+// something the person saved (a forward's target, komando's own connection),
+// judged as GuardTarget judges it; the plain user name is a client's
+// (GuardRoute). Only a holder of the session's login chooses: a page cannot.
+const ForwardLogin = "+forward"
+
+// RestartUnguarded stops the background session of v when its proxy lacks a
+// guard the caller needs, so that Open starts a new one that has it: a tailnet's
+// session from a komando with no guard at all (version 0), which connects from
+// this computer; and, for a client of a route's proxy (client), a session of a
+// kind with its own network from a komando that does not judge the far end
+// (before version 2). A proxy that asks for a session through such a one would
+// otherwise keep it alive for as long as it is used. It reports whether it
+// stopped one.
+func RestartUnguarded(ctx context.Context, v *store.Vpn, client bool) bool {
+	need := 0
+	switch Kinds[v.Kind].Dials {
+	case DialsTailnet:
+		need = 1
+	case DialsFar:
+		if client {
+			need = 2
+		}
+	}
+	if need == 0 {
 		return false
 	}
 	st, err := store.Load()
 	if err != nil {
 		return false
 	}
-	unguarded := func(x *store.VpnSession) bool { return x.Guard < GuardVersion }
+	unguarded := func(x *store.VpnSession) bool { return x.Guard < need }
 	s := st.Sessions[v.Name]
 	if s == nil || !unguarded(s) || !SessionAlive(s) {
 		return false

@@ -10,16 +10,19 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/sgnd/komando/internal/cli/kit/term"
+	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/openvpn"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/sslvpn"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
@@ -34,16 +37,22 @@ var (
 )
 
 // guardedRoute is d, the dialer of VPN v, as the proxy of a route may use it:
-// it connects only to a destination that is neither this computer nor the far
-// end's own (netx.GuardRoute). A route whose network knows names of its own (a
-// tailnet, a stack of its own) resolves them with its own lookup, which its
-// closer offers.
-func guardedRoute(v *store.Vpn, d netx.Dialer, closer io.Closer) netx.Dialer {
+// target for what the person saved (a forward's target: netx.GuardTarget,
+// never this computer), client for a client of the proxy (netx.GuardRoute,
+// never this computer nor the far end's own). A route whose network knows
+// names of its own (a tailnet, a stack of its own) resolves them with its own
+// lookup, which its closer offers; a session's closer offers the dialer its
+// own proxy judges as a client's (netx.ClientDialer).
+func guardedRoute(v *store.Vpn, d netx.Dialer, closer io.Closer) (target, client netx.Dialer) {
 	var lookup netx.Lookup
 	if r, ok := closer.(netx.Resolver); ok {
 		lookup = r.LookupIPs
 	}
-	return netx.GuardRoute(v, d, lookup)
+	cd := d
+	if c, ok := closer.(netx.ClientDialer); ok {
+		cd = c.ClientDialer()
+	}
+	return netx.GuardTarget(v, d, lookup), netx.GuardRoute(v, cd, lookup)
 }
 
 // socksFailure is the reply code (RFC 1928) for a destination the proxy did not
@@ -60,23 +69,141 @@ func socksFailure(err error) byte {
 	return 5
 }
 
-// dialClient connects a client of the proxy to addr. A VPN route's dialer
-// judges for itself (guardedRoute). An SSH route's never reaches the server's
-// own addresses: a name is resolved on the server (sshx.Client.LookupIPs),
-// every answer judged, the judged address dialled (netx.GuardFar). A forward
-// the person saves (-L) goes to its target as it is (connMgr.dial).
+// proxySide is what a route's proxy judges a client by, beside connMgr's way
+// to the far end.
+type proxySide struct {
+	route     string       // the route's name in the audit log
+	vpnClient netx.Dialer  // a VPN route's dialer for a client (guardedRoute)
+	far       farEnd       // an SSH route's server
+	refusals  refusalAudit // the proxy's refusals, written down
+}
+
+// dialClient connects a client of the proxy to addr. A VPN route's client
+// dialer judges for itself (guardedRoute). An SSH route's never reaches the
+// server's own addresses: a name is resolved on the server
+// (sshx.Client.LookupIPs), every answer judged against the server's own
+// addresses (netx.SelfIP and those it learned, farEnd.own), the judged address
+// dialled (netx.GuardFar). A site saved through the server is let through. A
+// forward the person saves (-L) goes to its target through connMgr.dial.
 func (m *connMgr) dialClient(addr string) (net.Conn, error) {
-	if m.vpnDial != nil {
-		return m.dial(addr)
-	}
 	ctx, cancel := context.WithTimeout(m.ctx, sshOpts(m.cl, m.st).ConnectTimeout)
 	defer cancel()
+	switch {
+	case m.proxy.vpnClient != nil:
+		return m.proxy.vpnClient(ctx, "tcp", addr)
+	case m.vpnDial != nil:
+		return nil, errors.New("the route has no dialer for a client") // a bug: guardedRoute gives both
+	}
 	c, err := m.get()
 	if err != nil {
 		return nil, err
 	}
+	f := &m.proxy.far
 	through := func(_ context.Context, _, a string) (net.Conn, error) { return m.dial(a) }
-	return netx.GuardFar(through, c.LookupIPs, "")(ctx, "tcp", addr)
+	return netx.GuardFar(through, netx.Far{Lookup: f.lookup(ctx, c), Own: f.own(ctx, c), Saved: f.saved})(ctx, "tcp", addr)
+}
+
+// farEnd is what a tunnel's proxy knows of its server: the sites the person
+// saved through it, the server's own addresses, and its recent answers.
+type farEnd struct {
+	sites []string // host:port of the sites saved with the server as their way (sitesThrough)
+
+	once    sync.Once
+	answers netx.Answers
+	slots   chan struct{}
+
+	mu    sync.Mutex // held while the server's addresses are learned
+	addrs []net.IP
+	of    *sshx.Client // the connection they were learned on
+	at    time.Time
+}
+
+var (
+	// farLookupLimit bounds one command on the server (a lookup, the
+	// addresses), from the moment it holds a slot
+	farLookupLimit = 5 * time.Second
+	// farOwnEvery is how long the server's addresses are taken as learned;
+	// a new connection to the server learns them again at once
+	farOwnEvery = 10 * time.Minute
+)
+
+func (f *farEnd) init() {
+	f.once.Do(func() {
+		f.answers.TTL, f.answers.Max = 30*time.Second, 256
+		f.slots = make(chan struct{}, 4) // sshd lets a connection hold ten sessions (MaxSessions)
+	})
+}
+
+func (f *farEnd) saved(addr string) bool {
+	return slices.ContainsFunc(f.sites, func(s string) bool { return netx.SameDestination(addr, s) })
+}
+
+// lookup resolves a name on the server of c: an answer of the last 30 seconds,
+// or one lookup that every dial of the same name shares. ctx, the dial's,
+// bounds the wait for one of the route's four slots; the lookup itself then
+// has farLookupLimit (NotAt's own limit would count the wait).
+func (f *farEnd) lookup(ctx context.Context, c *sshx.Client) netx.Lookup {
+	f.init()
+	return func(_ context.Context, host string) ([]net.IP, error) {
+		return f.answers.Lookup(ctx, host, func() ([]net.IP, error) {
+			select {
+			case f.slots <- struct{}{}:
+				defer func() { <-f.slots }()
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+			lctx, cancel := context.WithTimeout(ctx, farLookupLimit)
+			defer cancel()
+			return c.LookupIPs(lctx, host)
+		})
+	}
+}
+
+// own says whether an address is one of the server's own (its interfaces and
+// their broadcast addresses), learned on the first client's dial over a
+// connection and again after farOwnEvery. A server whose addresses cannot be
+// read (no exec, neither ip nor ifconfig) gives nil: only netx.SelfIP is
+// judged there, and it is tried again after farOwnEvery.
+func (f *farEnd) own(ctx context.Context, c *sshx.Client) func(net.IP) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.of != c || time.Since(f.at) > farOwnEvery {
+		lctx, cancel := context.WithTimeout(ctx, farLookupLimit)
+		addrs, err := c.OwnAddresses(lctx)
+		cancel()
+		if ctx.Err() == nil { // a dial that gave up learned nothing
+			if err != nil {
+				addrs = nil
+			}
+			f.addrs, f.of, f.at = addrs, c, time.Now()
+		}
+	}
+	addrs := f.addrs
+	if len(addrs) == 0 {
+		return nil
+	}
+	return func(ip net.IP) bool { return slices.ContainsFunc(addrs, ip.Equal) }
+}
+
+// sitesThrough are the addresses (host:port) of the sites saved with server h
+// as the last step of their way (--via): the person saved them, so a client of
+// the proxy reaches them, also on the server's own addresses.
+func sitesThrough(st *store.State, h *store.Host) []string {
+	var out []string
+	for _, c := range st.Conns {
+		if c.Kind != "web" || c.Via == "" || h == nil {
+			continue
+		}
+		steps := strings.Split(c.Via, ",")
+		if !strings.EqualFold(strings.TrimSpace(steps[len(steps)-1]), h.Name) {
+			continue
+		}
+		if t, err := driver.Parse(c.URL); err == nil {
+			out = append(out, t.Address)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // refuseClient answers a client whose destination the proxy did not connect
@@ -85,7 +212,7 @@ func (m *connMgr) dialClient(addr string) (net.Conn, error) {
 func refuseClient(conn net.Conn, cm *connMgr, logger *log.Logger, addr string, err error) {
 	if oe := proxyRefusal(err); oe != nil {
 		logger.Printf("socks: refused: %s", oe.Message)
-		cm.refusals.note(cm, oe.Code)
+		cm.proxy.refusals.note(cm, oe.Code)
 	} else {
 		logger.Printf("socks dial %q: %v", addr, err)
 	}
@@ -135,7 +262,7 @@ func (r *refusalAudit) note(m *connMgr, code string) {
 // refusalNoted writes one refusal down, with how many of the same code were
 // left out since the last record; tests count the calls.
 var refusalNoted = func(m *connMgr, code string, left int) {
-	auditEvent(m.cl, m.st, "proxy.refused", []string{m.route}, "", false, map[string]any{"error_code": code, "left_out": left})
+	auditEvent(m.cl, m.st, "proxy.refused", []string{m.proxy.route}, "", false, map[string]any{"error_code": code, "left_out": left})
 }
 
 // vpnServeCmd is the background process of a WireGuard session: it holds
@@ -215,7 +342,8 @@ func vpnServeCmd() *cobra.Command {
 					ln.Close()
 				}()
 			}
-			cm := &connMgr{cl: cl, ctx: ctx, st: st, vpnDial: guardedRoute(v, d, closer), route: v.Name}
+			target, client := guardedRoute(v, d, closer)
+			cm := &connMgr{cl: cl, ctx: ctx, st: st, vpnDial: target, proxy: proxySide{route: v.Name, vpnClient: client}}
 			logger := log.New(cl.out.W, "", log.LstdFlags)
 			// only a client that logged in keeps the session from going
 			// idle, for as long as its connection stays open

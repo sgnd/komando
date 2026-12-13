@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
@@ -68,7 +71,7 @@ func TestGuardFar(t *testing.T) {
 	r.answers["two.example.com"] = [][]net.IP{ips("203.0.113.7", "127.0.0.1")}
 	r.answers["app.example.com"] = [][]net.IP{ips("203.0.113.7", "2001:db8::7")}
 	r.answers["flip.example.com"] = [][]net.IP{ips("203.0.113.9"), ips("127.0.0.1")}
-	d := GuardFar(r.dial, r.lookup, "127.0.0.1:8443")
+	d := GuardFar(r.dial, Far{Lookup: r.lookup, Saved: func(a string) bool { return a == "127.0.0.1:8443" }})
 
 	for _, addr := range []string{
 		"127.0.0.1:80", "[::1]:80", "[::ffff:127.0.0.1]:80", "0.0.0.0:80", "127.1:80", "0x7f000001:80",
@@ -108,7 +111,7 @@ func TestGuardFar(t *testing.T) {
 		return nil, fmt.Errorf("%w: exit 127", ErrNoFarLookup)
 	}
 	r.dialed = nil
-	if err := r.ask(GuardFar(r.dial, none, ""), "app.example.com:80"); !farRefused(err) {
+	if err := r.ask(GuardFar(r.dial, Far{Lookup: none}), "app.example.com:80"); !farRefused(err) {
 		t.Errorf("no lookup at the far end: %v", err)
 	}
 	var dns *net.DNSError
@@ -121,7 +124,7 @@ func TestGuardFar(t *testing.T) {
 
 	// without a lookup (an outer proxy resolves): as written only
 	r.dialed, r.lookups = nil, map[string]int{}
-	w := GuardFar(r.dial, nil, "")
+	w := GuardFar(r.dial, Far{})
 	if err := r.ask(w, "127.0.0.1:80"); !farRefused(err) {
 		t.Errorf("as written, 127.0.0.1: %v", err)
 	}
@@ -172,6 +175,182 @@ func TestGuardRouteFarEnd(t *testing.T) {
 		// an address of this computer is the far side's there
 		if err := r.ask(d, "lan.example.com:80"); err != nil {
 			t.Errorf("%s: %v", kind, err)
+		}
+	}
+}
+
+// The far end's own other addresses (Far.Own), in every form that carries
+// them, are refused as written and by a name's answers; the person's saved
+// destination is let through; without them, only SelfIP is judged.
+func TestGuardFarOwnAddresses(t *testing.T) {
+	r := newRig()
+	r.answers["panel.example.com"] = [][]net.IP{ips("172.17.0.1")}
+	own := func(ip net.IP) bool { return ip.Equal(net.ParseIP("10.0.0.5")) || ip.Equal(net.ParseIP("172.17.0.1")) }
+	d := GuardFar(r.dial, Far{Lookup: r.lookup, Own: own, Saved: func(a string) bool { return SameDestination(a, "10.0.0.5:3000") }})
+	for _, addr := range []string{"10.0.0.5:80", "[::ffff:10.0.0.5]:80", "[64:ff9b::a00:5]:80", "172.17.0.1:2375", "panel.example.com:80", "127.0.0.1:80"} {
+		r.dialed = nil
+		if err := r.ask(d, addr); !farRefused(err) || len(r.dialed) != 0 {
+			t.Errorf("%s: %v, dialled %v", addr, err, r.dialed)
+		}
+	}
+	r.dialed = nil
+	for _, addr := range []string{"10.0.0.6:80", "10.0.0.5:3000"} {
+		if err := r.ask(d, addr); err != nil {
+			t.Errorf("%s: %v", addr, err)
+		}
+	}
+	if err := r.ask(GuardFar(r.dial, Far{Lookup: r.lookup}), "10.0.0.5:80"); err != nil {
+		t.Errorf("the far end's addresses not known: %v", err)
+	}
+}
+
+// A forward's dialer (GuardTarget) of a kind with its own network goes where
+// the person saved; a client's (GuardRoute) is judged.
+func TestGuardTargetLeavesTheFarEndToThePerson(t *testing.T) {
+	fakeHere(t)
+	r := newRig()
+	look := func(ctx context.Context, h string) ([]net.IP, error) { return r.lookup(ctx, h) }
+	v := &store.Vpn{Kind: "wireguard"}
+	for _, addr := range []string{"169.254.10.5:80", "127.0.0.1:8080"} {
+		if err := r.ask(GuardTarget(v, r.dial, look), addr); err != nil {
+			t.Errorf("a forward to %s: %v", addr, err)
+		}
+		if err := r.ask(GuardRoute(v, r.dial, look), addr); !farRefused(err) {
+			t.Errorf("a client to %s: %v", addr, err)
+		}
+	}
+}
+
+func TestSameDestination(t *testing.T) {
+	for _, c := range []struct {
+		dest, saved string
+		same        bool
+	}{
+		{"10.0.0.5:80", "10.0.0.5:80", true},
+		{"[::ffff:10.0.0.5]:80", "10.0.0.5:80", true},
+		{"Panel.Example.com.:80", "panel.example.com:80", true},
+		{"panel.example.com:81", "panel.example.com:80", false},
+		{"panel.example.com:80", "10.0.0.5:80", false},
+		{"10.0.0.5:80", "panel.example.com:80", false},
+		{"other.example.com:80", "panel.example.com:80", false},
+		{":80", ":80", false},
+	} {
+		if got := SameDestination(c.dest, c.saved); got != c.same {
+			t.Errorf("%s vs %s: %v", c.dest, c.saved, got)
+		}
+	}
+}
+
+// Answers keeps an answer for its time and no longer, never an error, shares
+// one lookup among callers at once, and keeps at most Max names.
+func TestAnswers(t *testing.T) {
+	now := time.Unix(1000, 0)
+	a := &Answers{TTL: 30 * time.Second, Max: 2, now: func() time.Time { return now }}
+	calls := 0
+	look := func(ip string, err error) func() ([]net.IP, error) {
+		return func() ([]net.IP, error) { calls++; return ips(ip), err }
+	}
+	ctx := context.Background()
+	got, _ := a.Lookup(ctx, "a.example", look("203.0.113.1", nil))
+	got2, _ := a.Lookup(ctx, "A.example.", look("203.0.113.2", nil))
+	if calls != 1 || !got2[0].Equal(got[0]) {
+		t.Errorf("a fresh answer: %d lookups, %v", calls, got2)
+	}
+	now = now.Add(31 * time.Second)
+	if got, _ := a.Lookup(ctx, "a.example", look("127.0.0.1", nil)); calls != 2 || !got[0].Equal(net.ParseIP("127.0.0.1")) {
+		t.Errorf("an old answer was used: %v", got)
+	}
+	_, _ = a.Lookup(ctx, "b.example", look("", errors.New("down")))
+	_, _ = a.Lookup(ctx, "b.example", look("203.0.113.3", nil))
+	if calls != 4 {
+		t.Errorf("an error was kept: %d lookups", calls)
+	}
+	_, _ = a.Lookup(ctx, "c.example", look("203.0.113.4", nil))
+	if len(a.kept) > 2 {
+		t.Errorf("%d names kept, at most 2", len(a.kept))
+	}
+
+	shared := &Answers{TTL: time.Minute, Max: 8}
+	release := make(chan struct{})
+	var n sync.WaitGroup
+	var mu sync.Mutex
+	count := 0
+	for range 5 {
+		n.Add(1)
+		go func() {
+			defer n.Done()
+			_, _ = shared.Lookup(ctx, "s.example", func() ([]net.IP, error) {
+				mu.Lock()
+				count++
+				mu.Unlock()
+				<-release
+				return ips("203.0.113.9"), nil
+			})
+		}()
+	}
+	time.Sleep(50 * time.Millisecond)
+	close(release)
+	n.Wait()
+	if count != 1 {
+		t.Errorf("five lookups at once of one name: %d made", count)
+	}
+}
+
+// A session's dialer logs in with the forward's login when the session takes
+// it (guard 2), and its closer gives a client's dialer with the plain login; a
+// session an older komando started is logged in to as it always was.
+func TestSessionDialerLogins(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	users := make(chan string, 8)
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				defer c.Close()
+				b := make([]byte, 2)
+				if _, err := io.ReadFull(c, b); err != nil {
+					return
+				}
+				if _, err := io.ReadFull(c, make([]byte, b[1])); err != nil {
+					return
+				}
+				c.Write([]byte{5, 2})
+				h := make([]byte, 2)
+				if _, err := io.ReadFull(c, h); err != nil {
+					return
+				}
+				u := make([]byte, h[1])
+				io.ReadFull(c, u)
+				users <- string(u)
+				c.Write([]byte{1, 1}) // refused: only the name is wanted
+			}(c)
+		}
+	}()
+	for _, c := range []struct {
+		guard          int
+		forward, plain string
+	}{{GuardVersion, "u" + ForwardLogin, "u"}, {1, "u", "u"}} {
+		s := &store.VpnSession{Vpn: "office", Socks: ln.Addr().String(), SocksUser: "u", SocksPass: "p", Guard: c.guard}
+		d, closer, err := sessionDialer(store.Preview(), &store.Vpn{Name: "office", Kind: "openvpn"}, s, 2*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = d(context.Background(), "tcp", "10.0.0.5:80")
+		cd, ok := closer.(ClientDialer)
+		if !ok {
+			t.Fatal("a session's closer offers no client dialer")
+		}
+		_, _ = cd.ClientDialer()(context.Background(), "tcp", "10.0.0.5:80")
+		closer.Close()
+		if f, p := <-users, <-users; f != c.forward || p != c.plain {
+			t.Errorf("guard %d: logged in as %q and %q, want %q and %q", c.guard, f, p, c.forward, c.plain)
 		}
 	}
 }

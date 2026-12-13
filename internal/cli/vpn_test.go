@@ -137,7 +137,8 @@ func TestSocksHandshakeDeadline(t *testing.T) {
 	t.Run("open stream stays", func(t *testing.T) {
 		far, near := net.Pipe()
 		go func() { io.Copy(far, far) }() // the target echoes
-		cm := &connMgr{cl: tcl, ctx: context.Background(), st: &store.State{}, vpnDial: func(context.Context, string, string) (net.Conn, error) { return near, nil }}
+		to := func(context.Context, string, string) (net.Conn, error) { return near, nil }
+		cm := &connMgr{cl: tcl, ctx: context.Background(), st: &store.State{}, vpnDial: to, proxy: proxySide{vpnClient: to}}
 		client, server := net.Pipe()
 		defer client.Close()
 		go func() { socks5Auth(server, cm, logger, "", "", nil); server.Close() }()

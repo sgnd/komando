@@ -471,7 +471,7 @@ func TestRestartUnguarded(t *testing.T) {
 	gone := func(name string) bool { st, _ := store.Load(); return st.Sessions[name] == nil }
 
 	old, _ := start("tn-old", 0)
-	if !RestartUnguarded(context.Background(), &store.Vpn{Name: "tn-old", Kind: "tailscale"}) || !gone("tn-old") {
+	if !RestartUnguarded(context.Background(), &store.Vpn{Name: "tn-old", Kind: "tailscale"}, false) || !gone("tn-old") {
 		t.Fatal("an unstamped tailnet session was kept")
 	}
 	waitDone := make(chan struct{})
@@ -482,15 +482,29 @@ func TestRestartUnguarded(t *testing.T) {
 		t.Error("its process was not stopped")
 	}
 	cur, _ := start("tn-new", GuardVersion)
-	if RestartUnguarded(context.Background(), &store.Vpn{Name: "tn-new", Kind: "tailscale"}) || gone("tn-new") || !alive(cur) {
+	if RestartUnguarded(context.Background(), &store.Vpn{Name: "tn-new", Kind: "tailscale"}, true) || gone("tn-new") || !alive(cur) {
 		t.Error("a session with the guard was stopped")
 	}
 	other, _ := start("wg-old", 0)
-	if RestartUnguarded(context.Background(), &store.Vpn{Name: "wg-old", Kind: "wireguard"}) || gone("wg-old") || !alive(other) {
+	if RestartUnguarded(context.Background(), &store.Vpn{Name: "wg-old", Kind: "wireguard"}, false) || gone("wg-old") || !alive(other) {
 		t.Error("a kind that connects inside its own network was stopped")
 	}
-	if RestartUnguarded(context.Background(), &store.Vpn{Name: "nobody", Kind: "tailscale"}) {
+	if RestartUnguarded(context.Background(), &store.Vpn{Name: "nobody", Kind: "tailscale"}, true) {
 		t.Error("no session, and one was stopped")
+	}
+	// a tailnet session of the first guard needs nothing more
+	tn1, _ := start("tn-1", 1)
+	if RestartUnguarded(context.Background(), &store.Vpn{Name: "tn-1", Kind: "tailscale"}, true) || !alive(tn1) {
+		t.Error("a tailnet session with the first guard was stopped")
+	}
+	// a session of a kind with its own network from before the far-end guard:
+	// a forward keeps it, a client of a route's proxy restarts it
+	ovpn, _ := start("ovpn-1", 1)
+	if RestartUnguarded(context.Background(), &store.Vpn{Name: "ovpn-1", Kind: "openvpn"}, false) || !alive(ovpn) {
+		t.Error("a forward stopped a session that judges a forward as it should")
+	}
+	if !RestartUnguarded(context.Background(), &store.Vpn{Name: "ovpn-1", Kind: "openvpn"}, true) || !gone("ovpn-1") {
+		t.Error("a client of a route's proxy kept a session that does not judge the far end")
 	}
 }
 
@@ -579,7 +593,7 @@ func TestRestartUnguardedWithAnUnreadableStore(t *testing.T) {
 	}
 	t.Setenv("KOMANDO_HOME", f)
 	t.Setenv("KOMANDO_KEYCHAIN", "off")
-	if RestartUnguarded(context.Background(), &store.Vpn{Name: "tn", Kind: "tailscale"}) {
+	if RestartUnguarded(context.Background(), &store.Vpn{Name: "tn", Kind: "tailscale"}, true) {
 		t.Error("stopped a session with no store")
 	}
 }
