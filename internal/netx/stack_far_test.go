@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"net"
 	"net/netip"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -101,6 +102,13 @@ func dnsAnswer(q []byte) []byte {
 	_ = b.StartQuestions()
 	_ = b.Question(qs[0])
 	_ = b.StartAnswers()
+	if strings.HasPrefix(qs[0].Name.String(), "nx.") {
+		b = dnsmessage.NewBuilder(nil, dnsmessage.Header{ID: h.ID, Response: true, RCode: dnsmessage.RCodeNameError})
+		_ = b.StartQuestions()
+		_ = b.Question(qs[0])
+		raw, _ := b.Finish()
+		return raw
+	}
 	if qs[0].Type == dnsmessage.TypeA {
 		_ = b.AResource(dnsmessage.ResourceHeader{Name: qs[0].Name, Class: dnsmessage.ClassINET, TTL: 60}, dnsmessage.AResource{A: [4]byte{127, 0, 0, 1}})
 	}
@@ -144,6 +152,11 @@ func TestStackFarEndLoopback(t *testing.T) {
 	got, err := stackLookup{f.tnet}.LookupIPs(ctx, "panel.example.com")
 	if err != nil || len(got) != 1 || !got[0].Equal(net.IPv4(127, 0, 0, 1)) {
 		t.Fatalf("the stack's lookup: %v %v, want 127.0.0.1 from the far side's DNS", got, err)
+	}
+
+	// a name the far side's DNS does not know is an error, never an empty answer
+	if got, err := (stackLookup{f.tnet}).LookupIPs(ctx, "nx.example.com"); err == nil {
+		t.Errorf("a name that is not there: %v, no error", got)
 	}
 
 	raw := func(ctx context.Context, network, addr string) (net.Conn, error) {

@@ -86,11 +86,6 @@ func groupIP(ip net.IP) bool {
 	return ip.IsMulticast() || len(ip) == net.IPv6len && [12]byte(ip[:12]) == [12]byte{}
 }
 
-// WrittenSelf says whether a host as it is written is the far end itself, with
-// no lookup: localhost and its subdomains, an address SelfIP judges, or a name
-// that ends in a number (a number in another form, 127.1 or 0x7f000001).
-func WrittenSelf(host string) bool { return writtenAs(host, SelfIP) }
-
 // ErrNoFarLookup is what a far end's lookup says when that far end has no way
 // to resolve a name for the proxy (an SSH server without getent): the name is
 // refused, never dialled as it is.

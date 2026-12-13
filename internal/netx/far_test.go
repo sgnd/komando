@@ -287,6 +287,16 @@ func TestAnswers(t *testing.T) {
 	if len(a.kept) > 2 {
 		t.Errorf("%d names kept, at most 2", len(a.kept))
 	}
+	// another name's lookup keeps what is kept: up to Max names at once
+	k := &Answers{TTL: time.Minute, Max: 2, now: func() time.Time { return now }}
+	calls = 0
+	_, _ = k.Lookup(ctx, "x.example", look("203.0.113.5", nil))
+	_, _ = k.Lookup(ctx, "y.example", look("203.0.113.6", nil))
+	_, _ = k.Lookup(ctx, "x.example", look("203.0.113.5", nil))
+	_, _ = k.Lookup(ctx, "y.example", look("203.0.113.6", nil))
+	if calls != 2 || len(k.kept) != 2 {
+		t.Errorf("two names under a Max of 2: %d lookups, %d kept; want 2 and 2", calls, len(k.kept))
+	}
 
 	shared := &Answers{TTL: time.Minute, Max: 8}
 	release := make(chan struct{})

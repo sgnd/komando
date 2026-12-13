@@ -185,7 +185,7 @@ func (f *farEnd) lookup(ctx context.Context, c *sshx.Client) netx.Lookup {
 // own says whether an address is one of the server's own (its interfaces and
 // their broadcast addresses), learned on the first client's dial over a
 // connection and again after farOwnEvery. A server whose addresses cannot be
-// read gives nil: only netx.SelfIP is judged there, the tunnel's log says so
+// read matches nothing: only netx.SelfIP is judged there, the tunnel's log says so
 // once, and it is tried again after farOwnEvery (no exec, neither ip nor
 // ifconfig) or farOwnRetry (the server was slow to answer). Output past its
 // cap keeps the addresses before it, and the log says so.
@@ -207,16 +207,10 @@ func (f *farEnd) own(ctx context.Context, c *sshx.Client) func(net.IP) bool {
 			case cut:
 				f.logf("the server listed more addresses than the proxy reads: the first %d are judged as the server's", len(addrs))
 			}
-			if err != nil {
-				addrs = nil
-			}
-			f.addrs, f.of, f.next = addrs, c, time.Now().Add(wait)
+			f.addrs, f.of, f.next = addrs, c, time.Now().Add(wait) // none after an error
 		}
 	}
 	addrs := f.addrs
-	if len(addrs) == 0 {
-		return nil
-	}
 	return func(ip net.IP) bool { return slices.ContainsFunc(addrs, ip.Equal) }
 }
 

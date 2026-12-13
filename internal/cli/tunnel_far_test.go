@@ -581,3 +581,37 @@ func TestTunnelProxySaysWhenTheServersAddressesAreUnknown(t *testing.T) {
 		t.Errorf("without the tools, asked %q; want once each way", g.learned)
 	}
 }
+
+// The proxy's dial for a client fails, never panics, when the route has no
+// client dialer or the server cannot be reached; a dial that gave up before
+// the server's addresses were read leaves them to be read by the next one.
+func TestTunnelProxyDialClientEdges(t *testing.T) {
+	only := &connMgr{cl: tcl, ctx: context.Background(), st: &store.State{}, vpnDial: func(context.Context, string, string) (net.Conn, error) { return nil, nil }}
+	if _, err := only.dialClient("10.0.0.5:80"); err == nil {
+		t.Error("a VPN route without a client dialer connected")
+	}
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := ln.Addr().String()
+	ln.Close()
+	host, port, _ := net.SplitHostPort(gone)
+	p, _ := strconv.Atoi(port)
+	down := &connMgr{cl: tcl, ctx: context.Background(), st: &store.State{}, h: &store.Host{Name: "web-1", Address: host, Port: p, User: "t"}}
+	if _, err := down.dialClient("10.0.0.5:80"); err == nil {
+		t.Error("a server that does not answer gave a connection")
+	}
+
+	f, cm := startFarSSHD(t)
+	f.ipOut = "2: eth0    inet 10.0.0.5/24 scope global eth0\n"
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	cm.ctx = ended
+	_ = farAsk(cm, "10.0.0.5:80")
+	cm.ctx = context.Background()
+	if err := farAsk(cm, "10.0.0.5:80"); farCode(err) != netx.FarOwnAddressDenied {
+		t.Errorf("after a dial that gave up, the server's LAN address: %v", err)
+	}
+}

@@ -72,10 +72,8 @@ func (c *Client) OwnAddresses(ctx context.Context) (ips []net.IP, cut bool, err 
 			return nil, false, ctx.Err()
 		}
 		if err == nil {
-			if over { // the last line may be cut in two: it is not read
-				if i := bytes.LastIndexByte(out, '\n'); i >= 0 {
-					out = out[:i]
-				}
+			if over { // the last line may be cut in two: it is not read, nor a single one
+				out = out[:max(bytes.LastIndexByte(out, '\n'), 0)]
 			}
 			if ips := interfaceAddresses(out); len(ips) > 0 {
 				return ips, over, nil

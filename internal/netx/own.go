@@ -45,7 +45,8 @@ func WrittenHere(host string) bool {
 	return writtenAs(host, func(ip net.IP) bool { return HereIP != nil && HereIP(ip) })
 }
 
-// writtenAs is WrittenHere and WrittenSelf: own judges an address.
+// writtenAs is WrittenHere, and GuardFar's judgement as written: own judges
+// an address.
 func writtenAs(host string, own func(net.IP) bool) bool {
 	h := strings.ToLower(strings.TrimSuffix(host, "."))
 	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
