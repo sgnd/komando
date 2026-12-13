@@ -255,3 +255,81 @@ func noControls(s string) string {
 		return r
 	}, s)
 }
+
+// A Side with nobody answering ends a question with an error once the
+// question went out; a Side whose events pipe is gone ends it before it
+// reads an answer.
+func TestSideAskerWithNoAnswersPipeOrNoEventsPipe(t *testing.T) {
+	lines := &lineWriter{}
+	if _, err := NewSide(lines, nil).Asker()(Question{Kind: Code}); err == nil || !strings.Contains(err.Error(), "nobody answers") {
+		t.Errorf("no answers pipe: %v", err)
+	}
+	if l := lines.all(); len(l) != 1 || !strings.Contains(l[0], `"t":"ask"`) {
+		t.Errorf("the question was not sent first: %q", l)
+	}
+	if got, err := NewSide(nil, strings.NewReader("482913\n")).Asker()(Question{Kind: Code}); err == nil {
+		t.Errorf("no events pipe: the answer %q was read", got)
+	}
+}
+
+// A nil Side does nothing and sends nothing.
+func TestNilSide(t *testing.T) {
+	var s *Side
+	s.LoginDone()
+	s.Close()
+	if s.Needs(Code) || s.Ready("127.0.0.1:1") || s.Failed() {
+		t.Error("a nil Side said it sent an event")
+	}
+}
+
+// The end of the login stops the wait of the last answer, and a wait of an
+// older answer is never told.
+func TestSideLoginDoneStopsTheWait(t *testing.T) {
+	saved := WaitAfter
+	WaitAfter = 30 * time.Millisecond
+	t.Cleanup(func() { WaitAfter = saved })
+	lines := &lineWriter{}
+	side := NewSide(lines, strings.NewReader("1\n"))
+	if _, err := side.Asker()(Question{Kind: Code}); err != nil {
+		t.Fatal(err)
+	}
+	old := side.gen
+	side.LoginDone()
+	time.Sleep(5 * WaitAfter)
+	side.waited(old)
+	if l := lines.all(); len(l) != 1 {
+		t.Errorf("a wait was told after the login ended: %q", l)
+	}
+}
+
+// Failed ends the login and tells the start.
+func TestSideFailed(t *testing.T) {
+	lines := &lineWriter{}
+	side := NewSide(lines, nil)
+	if !side.Failed() || !side.over {
+		t.Fatal("failed was not sent or the login is not over")
+	}
+	if l := lines.all(); len(l) != 1 || l[0] != `{"t":"error"}` {
+		t.Errorf("lines %q", l)
+	}
+}
+
+// An answer that serve never reads does not hold the start for ever.
+func TestSendAnswerGivesUp(t *testing.T) {
+	t.Parallel()
+	r, w := io.Pipe()
+	defer r.Close()
+	if err := SendAnswer(w, "1"); err == nil || !strings.Contains(err.Error(), "did not take") {
+		t.Errorf("got %v", err)
+	}
+}
+
+// A NEEDS_LOGIN line with a kind not on the list gives no kind.
+func TestNeedsLoginTakesOnlyAKnownKind(t *testing.T) {
+	if k := NeedsLogin("NEEDS_LOGIN weird\n"); k != "" {
+		t.Errorf("got %q", k)
+	}
+	if k := NeedsLogin("NEEDS_LOGIN choice\n"); k != Choice {
+		t.Errorf("got %q", k)
+	}
+}

@@ -7,6 +7,15 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-14
+
+### Highlights
+
+- **A VPN server's questions reach you at `vpn KIND start`, for komando's own OpenVPN, IPsec and SSL VPN clients.** OpenVPN's challenges, an IPsec server's question after the password and the SSL VPNs' second steps are asked at the terminal, each under a line that names the server and marked as its words, so a server cannot word a question as komando's own.
+- **AnyConnect asks which group when the server offers more than one**, and `--auth-group` saves the group so a script connects without a question. Before, komando took the first group without a word.
+- **The desktop app on macOS can show a GlobalProtect browser sign-in itself** (`vpn globalprotect start --sign-in-to-app`).
+- **Scripts and AI agents.** One error code is added (`VPN_LOGIN_FAILED`), `VPN_LOGIN_REQUIRED` says why in `details.reason` and `details.asks`, `komando version -o json` lists `features`, and `vpn anyconnect show` gives `auth_group`; none is removed or renamed, and the output contract stays 3. Update with `komando update`; [the install page](docs/features/install.md#update-to-v0310) says what changed.
+
 ### Added
 
 - **`vpn globalprotect start --sign-in-to-app`, for the desktop app on macOS: the app shows the browser sign-in itself.** The app passes a socketpair as descriptor 3; komando sends each sign-in page on it and takes back the address the sign-in ended on. A question of the sign-in (a password, a code) stops the start, so the app never asks for a secret; the channel's end, a wrong or late answer cancel it (`VPN_LOGIN_FAILED`, new; its details give a `reason`: `closed`, `timeout`, `not_taken`, `bad_answer`, `stopped` or `wrong_user`). It is refused for an AI agent, at a terminal, off macOS and for a VPN that signs in through openconnect. Nothing changes without the flag.
@@ -14,6 +23,8 @@ its highlights; the sections below them give the details. Versions follow
 - **`komando version -o json` lists `features`** (`sign_in_to_app`, on macOS).
 - **The audit's record of a VPN start says how its sign-in was shown** (`sign_in`: `app`, `window`, `paste` or `none`).
 - **komando's own OpenVPN and IPsec clients ask a person the server's questions at `vpn KIND start`.** OpenVPN's `static-challenge` and its dynamic challenge (`CRV1`), and an IPsec server's XAUTH question after the password (a one-time code, an answer, the next code of a token), are shown at the terminal and the answer goes to the server; nothing of it is logged, audited or kept, and the saved password is not sent again for a challenge. A script or an agent that meets such a question stops with `VPN_LOGIN_REQUIRED`, `details.reason` `prompt` and `details.asks` the kind of question (`password`, `code`, `text`, `choice`, `notice`). On Windows such a question is not asked yet, and the stop says to type the code joined to the password where the server takes it.
+- **AnyConnect asks which group to sign in to when the server offers more than one, and `--auth-group` saves it.** A person chooses at `vpn anyconnect start`; `vpn anyconnect add` and `edit` take `--auth-group` (the group's value, or its name as the list shows it), `show` says it as `auth_group`, `export` and `import` carry it, and `--unset auth-group` clears it. With nobody to choose and no saved group the start stops with `VPN_LOGIN_REQUIRED` (`details.asks` `choice`). A saved group the server does not offer ends the login, also when the server offers one group only.
+- **An SSL VPN whose server asks something nobody is there to answer says what it asked**: a script's start stops with `VPN_LOGIN_REQUIRED`, `details.reason` `prompt` and `details.asks` the kind, and a GlobalProtect browser sign-in with nobody there says `details.asks` `browser`. Before, the stop gave no reason.
 
 ### Changed
 
@@ -21,6 +32,17 @@ its highlights; the sections below them give the details. Versions follow
 - **A GlobalProtect VPN saved with a user takes only a sign-in for that user.** In komando's own window, by a pasted address and through the app alike, the user the sign-in names must be the saved one (`CORP\ana`, `ana@corp.example` and `ANA` are `ana`); another user stops the start with `VPN_LOGIN_FAILED`. Before, a sign-in as anyone was taken. A VPN saved without a user is not affected.
 - **A VPN server's question at the terminal names the server and shows its words as the server's.** The question's text is under a line such as `vpn.corp.example asks, in its own words:`, each of its lines marked `  | `, and the last line is komando's own label (`One-time code or answer:`, `Password for ana at vpn.corp.example:`); a choice says which server offers it, and a sign-in notice which server shows it. Before, the server's text was the prompt itself, so a server could word a question as komando's own (`Vault passphrase:`). An answer to a password question is always typed hidden.
 - **An AnyConnect field asked after the password has the kind of its field**: a password field is a `password` question and a text field a `text` question (before, both were a `code`).
+- **A server's words at the terminal cannot pass as komando's.** Runs of spaces are one space, zero-width and other invisible characters are dropped, and komando wraps a long line itself by screen columns (wide characters count two), so every row keeps the server's mark; text past the limit ends in `...`. A choice whose options look the same on screen is refused.
+- **The time a person takes to answer an OpenVPN challenge is not counted against the connection.** Each connection of komando's own OpenVPN client has its own limit (at least 60 seconds, or the `connect_timeout` setting when longer), and `vpn KIND start` waits 15 seconds more than that limit for the VPN's background session, starting again after each answer. Before, the time to answer a challenge ran on the login's one limit, and a slow answer ended the login.
+
+### Fixed
+
+- **AnyConnect no longer takes the first group of the sign-in form without a word.** It asks, or uses the saved `--auth-group`.
+- **An OpenVPN profile saved with a user and no saved password says it needs a person** (`mfa` and `needs_login` are true), as the other kinds do. Before, `show` and `status` said false while the start asked for the password anyway.
+
+### Known issues
+
+- **On Windows on an Intel processor with AMX, an unexpected fault inside komando can end the program with a Go runtime message** (`fatal error: exception dispatched below goroutine stack bottom`). It is a fault in Go's Windows runtime ([Go issue 81238](https://github.com/golang/go/issues/81238)), not in komando; normal use does not take such a fault. It will be fixed when Go ships the fix.
 
 ## [0.30.2] - 2026-12-13
 
@@ -6230,7 +6252,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.30.2...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/sgnd/komando/compare/v0.30.2...v0.31.0
 [0.30.2]: https://github.com/sgnd/komando/compare/v0.30.1...v0.30.2
 [0.30.1]: https://github.com/sgnd/komando/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/sgnd/komando/compare/v0.29.0...v0.30.0

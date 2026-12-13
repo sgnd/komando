@@ -548,9 +548,79 @@ func TestWrapWords(t *testing.T) {
 		{"aaa bbb ccc", []string{"aaa", "bbb", "ccc"}},
 		{"aaaaaaa b", []string{"aaaa", "aaa", "b"}},
 		{"ab cd", []string{"ab", "cd"}},
+		{"ab aaaaa", []string{"ab", "aaaa", "a"}},
+		{"aaaaaaaa", []string{"aaaa", "aaaa"}},
 	} {
 		if got := wrapWords(tc.in, 4); !slices.Equal(got, tc.want) {
 			t.Errorf("wrapWords(%q, 4) = %q, want %q", tc.in, got, tc.want)
 		}
+	}
+}
+
+// A notice or a choice whose answer cannot be read ends the question with
+// that error, not with a declined notice or a choice asked again.
+func TestTerminalAskReadErrorEndsTheQuestion(t *testing.T) {
+	for _, q := range []loginq.Question{{Kind: loginq.Notice, Text: "Terms"}, {Kind: loginq.Choice, Options: []string{"a", "b"}}} {
+		stubTerminalRead(t)
+		if got, err := terminalAsk(tcl, q); err == nil || !strings.Contains(err.Error(), "no more answers") {
+			t.Errorf("%s: %q %v", q.Kind, got, err)
+		}
+	}
+}
+
+// sslLogin hands the login what the start has: with nobody there and no
+// app, no question and no browser; at a terminal the terminal's questions
+// and the browser window.
+func TestSSLLoginHandsTheLoginWhatTheStartHas(t *testing.T) {
+	saved := sslVPNLogin
+	t.Cleanup(func() { sslVPNLogin = saved })
+	var ask loginq.Ask
+	var browser func(context.Context, sslvpn.BrowserPage) (string, error)
+	sslVPNLogin = func(_ context.Context, _ *store.Vpn, a loginq.Ask, b func(context.Context, sslvpn.BrowserPage) (string, error), _ io.Writer) (string, error) {
+		ask, browser = a, b
+		return "cookie", nil
+	}
+	v := &store.Vpn{Name: "corp", Kind: "anyconnect", Portal: "vpn.example"}
+	if c, err := sslLogin(tcl, context.Background(), v, false); err != nil || c != "cookie" || ask != nil || browser != nil {
+		t.Errorf("nobody there: %q %v, a question %v, a browser %v", c, err, ask != nil, browser != nil)
+	}
+	if c, err := sslLogin(tcl, context.Background(), v, true); err != nil || c != "cookie" || ask == nil || browser == nil {
+		t.Fatalf("at a terminal: %q %v, a question %v, a browser %v", c, err, ask != nil, browser != nil)
+	}
+	reads := stubTerminalRead(t, "123456")
+	if a, err := ask(loginq.Question{Kind: loginq.Code}); err != nil || a != "123456" || len(*reads) != 1 {
+		t.Errorf("the terminal was not asked: %q %v", a, err)
+	}
+	if loginAsker(tcl, v, false) != nil {
+		t.Error("nobody there and no app: a question function was given")
+	}
+}
+
+// The person is told once the server holds the answer.
+func TestWaitingNoticeTellsThePerson(t *testing.T) {
+	var errw strings.Builder
+	saved := tcl.out.Err
+	tcl.out.Err = &errw
+	defer func() { tcl.out.Err = saved }()
+	waitingNotice(tcl)()
+	if !strings.Contains(errw.String(), "approve it there") {
+		t.Errorf("told %q", errw.String())
+	}
+}
+
+// Without --sign-in-to-app no channel is opened; with it and no channel
+// passed, the start stops before anything else.
+func TestUseSignInApp(t *testing.T) {
+	v := &store.Vpn{Name: "corp", Kind: "globalprotect"}
+	done, err := useSignInApp(tcl, v, false)
+	if err != nil || tcl.signIn != nil {
+		t.Errorf("without the flag: %v", err)
+	}
+	done()
+	saved := signInAppFD
+	signInAppFD = 1 << 20 // never passed
+	defer func() { signInAppFD = saved }()
+	if _, err := useSignInApp(tcl, v, true); toErr(err) == nil || toErr(err).Code != "USAGE" || tcl.signIn != nil {
+		t.Errorf("no channel passed: %v", err)
 	}
 }
