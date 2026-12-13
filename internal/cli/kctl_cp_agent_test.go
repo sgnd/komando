@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -93,5 +94,11 @@ func TestPodCopyAsADownload(t *testing.T) {
 	}
 	if _, err := cb.Write([]byte("6789")); err == nil || !cb.over || cb.Len() != 5 {
 		t.Errorf("past the limit: %v over=%v len=%d", err, cb.over, cb.Len())
+	}
+	// the way the pod's stream arrives: io.Copy, which takes a ReadFrom
+	// before Write when the writer has one
+	cb = &capBuffer{max: 8}
+	if _, err := io.Copy(cb, strings.NewReader(strings.Repeat("x", 64))); err == nil || !cb.over || cb.Len() > 8 {
+		t.Errorf("io.Copy past the limit: %v over=%v len=%d", err, cb.over, cb.Len())
 	}
 }
