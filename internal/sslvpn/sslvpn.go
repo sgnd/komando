@@ -144,6 +144,12 @@ func httpClient(o Options, host string) (*http.Client, error) {
 		if req.URL.Scheme != "https" {
 			return errors.New("the portal redirects to plain http")
 		}
+		// a 307 or 308 sends the body again: a login form, a password or an
+		// answer goes only to the host it was meant for
+		if r := req.Response; r != nil && (r.StatusCode == http.StatusTemporaryRedirect || r.StatusCode == http.StatusPermanentRedirect) &&
+			req.GetBody != nil && !strings.EqualFold(req.URL.Host, via[len(via)-1].URL.Host) {
+			return fmt.Errorf("the portal redirects the login to another host (%s), which does not get it", req.URL.Hostname())
+		}
 		return transport.KeepScheme(req, via)
 	}
 	return c, nil

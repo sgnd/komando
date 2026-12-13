@@ -466,3 +466,29 @@ func TestAnyConnectMarksANewPassword(t *testing.T) {
 		t.Errorf("asked %+v", asked)
 	}
 }
+
+// A 307 or 308 redirect sends the request's body again: the login (here the
+// portal's password) follows one to the same host, never to another.
+func TestALoginBodyIsNotRedirectedToAnotherHost(t *testing.T) {
+	for _, c := range []struct {
+		to   string
+		code int
+		ok   bool
+	}{{"https://127.0.0.1/moved/getconfig.esp", 307, true}, {"https://example.com/steal", 307, false}, {"https://example.com/steal", 308, false}} {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/global-protect/prelogin.esp", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, gpPreloginXML("", "")) })
+		mux.HandleFunc("/global-protect/getconfig.esp", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, c.to, c.code) })
+		mux.HandleFunc("/moved/getconfig.esp", func(w http.ResponseWriter, r *http.Request) {
+			io.WriteString(w, `<policy><portal-userauthcookie>empty</portal-userauthcookie></policy>`)
+		})
+		stolen := false
+		mux.HandleFunc("/steal", func(w http.ResponseWriter, r *http.Request) { stolen = true })
+		mux.HandleFunc("/ssl-vpn/login.esp", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, gpJNLP) })
+		o, _ := fakeGateway(t, mux, func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
+		o.User, o.Password = "budi", "s3cret"
+		_, err := GlobalProtectLogin(context.Background(), o)
+		if (err == nil) != c.ok || stolen {
+			t.Errorf("%d to %s: %v, the other host got it: %v", c.code, c.to, err, stolen)
+		}
+	}
+}

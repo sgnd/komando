@@ -141,11 +141,22 @@ func serveWait(st *store.State) time.Duration {
 	return netx.ConnectLimit(serveConnectTimeout(st)) + 15*time.Second
 }
 
+// ownClientWait is how long a start waits for an own client's session
+// server (OpenVPN, IPsec): serveWait, and when a person answers its login
+// (asking), openvpn.PushWait more, as the server may hold the login for a
+// push approval on their phone.
+func ownClientWait(st *store.State, asking bool) time.Duration {
+	if !asking {
+		return serveWait(st)
+	}
+	return serveWait(st) + openvpn.PushWait
+}
+
 // startSession connects v in the background and records the session.
 // interactive means a person is at the terminal for the login (and MFA).
 func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, interactive bool) (*store.VpnSession, error) {
-	// a person through the app (cl.signIn) passes this gate to the browser
-	// sign-in, and only to it: any question of the sign-in stops it
+	// a person through the app (cl.signIn) passes this gate: the app shows
+	// the browser sign-in and answers the server's questions
 	if v.MFA && !interactive && cl.signIn == nil {
 		return nil, loginRequiredBecause(v, "no_terminal")
 	}
@@ -261,8 +272,7 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 		case cl.signIn != nil:
 			relay.Waiting = cl.signIn.waiting
 		}
-		// the server may hold the login for a push approval (openvpn.PushWait)
-		pid, addr, err := spawnServeAsking(ctx, v.Name, logFile, serveWait(st)+openvpn.PushWait, typed, s, relay)
+		pid, addr, err := spawnServeAsking(ctx, v.Name, logFile, ownClientWait(st, relay.Ask != nil), typed, s, relay)
 		if err != nil {
 			return nil, serveFailure(v, err)
 		}

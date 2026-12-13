@@ -2,11 +2,15 @@ package netx
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/sgnd/komando/internal/loginq"
+	"github.com/sgnd/komando/internal/openvpn"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sslvpn"
 	"github.com/sgnd/komando/internal/store"
@@ -40,4 +44,19 @@ func toOutErr(err error) *out.Error {
 		return e
 	}
 	return nil
+}
+
+// An OpenVPN connection waits PushWait more only when a person answers its
+// login; with nobody, its limit is ConnectLimit as before.
+func TestAnOpenVPNConnectionWaitsForAPushOnlyWithAPerson(t *testing.T) {
+	saved := Ask
+	t.Cleanup(func() { Ask = saved })
+	Ask = nil
+	if _, limit := ovpnApproves(context.Background(), 15*time.Second); limit != ConnectLimit(15*time.Second) {
+		t.Errorf("nobody: %v", limit)
+	}
+	Ask = func(loginq.Question) (string, error) { return "", nil }
+	if _, limit := ovpnApproves(context.Background(), 15*time.Second); limit != ConnectLimit(15*time.Second)+openvpn.PushWait {
+		t.Errorf("a person: %v", limit)
+	}
 }

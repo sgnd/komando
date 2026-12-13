@@ -478,9 +478,11 @@ opening a window or asking at a terminal. It is taken by `anyconnect`,
   approves the login on a phone. It comes once per answer.
 - A request that carries an answer may be held up to 120 seconds and is
   never sent again, also when it times out or its connection breaks: a
-  second send would be a second push on the phone. OpenVPN waits up to 120
+  second send would be a second push on the phone. When a person answers
+  the login (through the app or at the terminal), OpenVPN waits up to 120
   seconds for the server's options after the login (the server's own
-  `hand-window` may end it sooner).
+  `hand-window` may end it sooner); with nobody to approve a push, the
+  limits stay as they were.
 - The limits end the start with `VPN_LOGIN_FAILED`. Its details give the
   `reason` as a fixed word, so an app never reads the text: `closed` (the
   channel's end), `timeout` (no answer to a page in 10 minutes or to a

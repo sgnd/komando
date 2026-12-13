@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/sgnd/komando/internal/loginq"
+	"github.com/sgnd/komando/internal/openvpn"
 	"github.com/sgnd/komando/internal/sslvpn"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
@@ -461,4 +462,17 @@ func TestTheAppIsNotAskedANewPassword(t *testing.T) {
 		t.Errorf("%+v", e)
 	}
 	quiet(t, app, r)
+}
+
+// A start waits for an own client's session server openvpn.PushWait longer
+// only when a person answers its login (at the terminal or through the
+// app): with nobody, a push could not be approved.
+func TestOwnClientWaitGrowsOnlyWithAPerson(t *testing.T) {
+	st := &store.State{}
+	if got := ownClientWait(st, false); got != serveWait(st) {
+		t.Errorf("nobody: %v", got)
+	}
+	if got := ownClientWait(st, true); got != serveWait(st)+openvpn.PushWait {
+		t.Errorf("a person: %v", got)
+	}
 }
