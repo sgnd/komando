@@ -270,22 +270,31 @@ func Parse(text string) (*Config, error) {
 	if c.TLSAuth != nil && c.KeyDirection < 0 {
 		c.KeyDirection = -1 // both directions use the same key
 	}
+	if err := c.finish(); err != nil {
+		return nil, err
+	}
+	return c.withWarnings(), nil
+}
+
+// finish checks the ciphers and the digest of a parsed profile and settles
+// what one directive means given the others.
+func (c *Config) finish() error {
 	if len(c.Ciphers) == 0 {
 		c.Ciphers = []string{"AES-256-GCM", "AES-128-GCM", "CHACHA20-POLY1305"}
 	}
 	for _, x := range c.Ciphers {
 		if !supportedCipher(x) {
-			return nil, fmt.Errorf("cipher %s is not supported (AES-128/256-GCM, CHACHA20-POLY1305, AES-128/256-CBC)", x)
+			return fmt.Errorf("cipher %s is not supported (AES-128/256-GCM, CHACHA20-POLY1305, AES-128/256-CBC)", x)
 		}
 	}
 	if _, ok := digests[c.Auth]; !ok && c.Auth != "NONE" {
-		return nil, fmt.Errorf("auth %s is not supported (SHA1, SHA256, SHA384, SHA512)", c.Auth)
+		return fmt.Errorf("auth %s is not supported (SHA1, SHA256, SHA384, SHA512)", c.Auth)
 	}
 	if c.StaticChallenge != "" && !c.AuthUserPass {
 		c.StaticChallenge = "" // there is no password to send the answer with
 		c.Warnings = append(c.Warnings, "static-challenge is ignored: the profile has no auth-user-pass to send the answer with")
 	}
-	return c.withWarnings(), nil
+	return nil
 }
 
 func (c *Config) setBlock(name, body string) error {

@@ -487,19 +487,12 @@ func vpnServerOf(v *store.Vpn) string {
 // the start and the answers come back on descriptor 4. nil when there is no
 // relay.
 func serveRelaySide(relay, ask bool) *loginq.Side {
-	if !relay {
+	if !relay || !loginq.Supported {
 		return nil // descriptors 3 and 4 may be anything else; they are touched only when the start says they are the pipes
 	}
-	w, answers := loginq.ChildEnds(ask)
-	if w == nil {
-		return nil
-	}
-	var side *loginq.Side
-	if answers != nil {
-		side = loginq.NewSide(w, answers)
+	side := loginq.NewSide(loginq.ChildEnds(ask))
+	if ask {
 		netx.Ask = side.Asker()
-	} else {
-		side = loginq.NewSide(w, nil)
 	}
 	return side
 }

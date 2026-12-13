@@ -155,11 +155,7 @@ func AnyConnectLogin(ctx context.Context, o Options) (string, error) {
 			case in.Type == "password" || in.Type == "text":
 				// a field after the password is the second factor: the type of the
 				// field says whether it is hidden, never the words of its label
-				kind := loginq.Text // komando cannot tell a code in a text field from any other answer
-				if in.Type == "password" {
-					kind = loginq.Password
-				}
-				if v, err = o.ask(loginq.Question{Kind: kind, Text: cmp.Or(in.Label, in.Name), Hidden: in.Type == "password"}); err != nil {
+				if v, err = o.ask(loginq.Question{Kind: fieldKind(in.Type), Text: cmp.Or(in.Label, in.Name), Hidden: in.Type == "password"}); err != nil {
 					return "", err
 				}
 			}
@@ -377,4 +373,14 @@ func (t *acTun) keepalive() {
 		}
 		t.frame(cstpDPDReq, nil)
 	}
+}
+
+// fieldKind is the kind of question a form field asks, from its type: komando
+// cannot tell a code in a text field, or in a second password field, from any
+// other answer, and does not pretend to.
+func fieldKind(typ string) loginq.Kind {
+	if typ == "password" {
+		return loginq.Password
+	}
+	return loginq.Text
 }
