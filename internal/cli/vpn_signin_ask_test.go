@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"os"
@@ -491,5 +492,96 @@ func TestOwnClientWaitGrowsOnlyWithAPerson(t *testing.T) {
 	}
 	if got := ownClientWait(st, true); got != serveWait(st)+openvpn.PushWait {
 		t.Errorf("a person: %v", got)
+	}
+}
+
+// An own client's start through the app: the app is asked the password
+// before the session server starts; the server gets it, with the app as
+// the asker of its questions and the app's waiting; a password the app does
+// not give ends the start before any server starts.
+func TestAnOwnClientsStartThroughTheApp(t *testing.T) {
+	invHome(t)
+	saved := spawnOwnClient
+	t.Cleanup(func() { spawnOwnClient = saved })
+	spawned, gotPw := 0, ""
+	var gotRelay *serveRelay
+	spawnOwnClient = func(_ context.Context, _, _ string, _ time.Duration, pw string, _ *store.VpnSession, relay *serveRelay) (int, string, error) {
+		spawned++
+		gotPw, gotRelay = pw, relay
+		return 0, "", errors.New("stand-in: no session server here")
+	}
+	defer func() { tcl.signIn = nil }()
+	v := &store.Vpn{Name: "corp", Kind: "openvpn", User: "ana", MFA: true}
+
+	w, app, r := standInApp(t)
+	tcl.signIn = w.app
+	go func() { readMsg(t, r); _, _ = io.WriteString(app, "pw-0f-ana\n") }()
+	if _, err := startSession(tcl, context.Background(), &store.State{}, v, false); err == nil {
+		t.Fatal("the stand-in server's failure was not returned")
+	}
+	if spawned != 1 || gotPw != "pw-0f-ana" || gotRelay == nil || gotRelay.Ask == nil || gotRelay.Waiting == nil {
+		t.Fatalf("spawned %d, password %q, relay %+v", spawned, gotPw, gotRelay)
+	}
+	gotRelay.Waiting() // the app's: after its answer, the app is told
+	if m := readMsg(t, r); m["type"] != "waiting" {
+		t.Errorf("the relay's waiting reached the app as %v", m)
+	}
+
+	w2, app2, r2 := standInApp(t)
+	tcl.signIn = w2.app
+	go func() { _, _ = r2.ReadString('\n'); app2.Close() }()
+	_, err := startSession(tcl, context.Background(), &store.State{}, v, false)
+	wantReason(t, err, "closed")
+	if spawned != 1 {
+		t.Errorf("a session server started after the app closed: %d", spawned)
+	}
+}
+
+// Whether an own client's start asks a password: with none saved, when the
+// VPN has a user or asks a second factor (MFA), also without a user; never
+// with a saved one, and not for a VPN with neither.
+func TestOwnClientPasswordIsAskedWhenTheLoginWantsOne(t *testing.T) {
+	w, app, r := standInApp(t)
+	tcl.signIn = w.app
+	defer func() { tcl.signIn = nil }()
+	go func() {
+		for {
+			if _, err := r.ReadString('\n'); err != nil {
+				return
+			}
+			_, _ = io.WriteString(app, "pw\n")
+		}
+	}()
+	for _, c := range []struct {
+		v     store.Vpn
+		asked bool
+	}{
+		{store.Vpn{User: "ana"}, true}, {store.Vpn{MFA: true}, true}, {store.Vpn{User: "ana", MFA: true}, true},
+		{store.Vpn{}, false}, {store.Vpn{User: "ana", KeyRef: "credential:x"}, false}, {store.Vpn{MFA: true, KeyRef: "credential:x"}, false},
+	} {
+		c.v.Name, c.v.Kind = "corp", "openvpn"
+		got, err := ownClientPassword(tcl, &c.v, false, "vpn.corp.example")
+		if err != nil || (got == "pw") != c.asked {
+			t.Errorf("%+v: %q %v", c.v, got, err)
+		}
+	}
+}
+
+// A start without the app records no questions, and its sign-in as none.
+func TestAStartWithoutTheAppAuditsNoQuestions(t *testing.T) {
+	invHome(t)
+	tcl.signIn = nil
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	auditVpnUp(tcl, st, &store.Vpn{Name: "corp", Kind: "openvpn"}, true, nil)
+	recs := auditRecords(t)
+	if len(recs) == 0 {
+		t.Fatal("no record")
+	}
+	rec := recs[len(recs)-1]
+	if _, ok := rec["questions"]; ok || rec["sign_in"] != "none" {
+		t.Errorf("audit %v", rec)
 	}
 }

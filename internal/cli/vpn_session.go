@@ -141,6 +141,10 @@ func serveWait(st *store.State) time.Duration {
 	return netx.ConnectLimit(serveConnectTimeout(st)) + 15*time.Second
 }
 
+// spawnOwnClient starts an own client's session server (tests replace it,
+// to see what a start hands it without starting one).
+var spawnOwnClient = spawnServeAsking
+
 // ownClientWait is how long a start waits for an own client's session
 // server (OpenVPN, IPsec): serveWait, and when a person answers its login
 // (asking), openvpn.PushWait more, as the server may hold the login for a
@@ -272,7 +276,7 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 		case cl.signIn != nil:
 			relay.Waiting = cl.signIn.waiting
 		}
-		pid, addr, err := spawnServeAsking(ctx, v.Name, logFile, ownClientWait(st, relay.Ask != nil), typed, s, relay)
+		pid, addr, err := spawnOwnClient(ctx, v.Name, logFile, ownClientWait(st, relay.Ask != nil), typed, s, relay)
 		if err != nil {
 			return nil, serveFailure(v, err)
 		}
