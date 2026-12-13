@@ -191,7 +191,10 @@ step.`,
 					return out.Errf(out.ExitUsage, "OVPN_UNSUPPORTED", "change the profile, or report the option you need at "+releaseSite+"/issues", "%s: %v", config, err)
 				}
 				if p.AuthUserPass && user == "" {
-					return out.Usage("%s logs in with a user name and password (auth-user-pass): add --user, and --credential (or --mfa to type it at `vpn openvpn start`)", config)
+					return out.Usage("%s logs in with a user name and password (auth-user-pass): add --user (and --credential, or leave it out to type the password at `vpn openvpn start`)", config)
+				}
+				if v.User != "" && v.KeyRef == "" {
+					v.MFA = true // a person types the password at start, as for the other kinds
 				}
 				ovpnWarn = p.Warnings
 				v.ConfigRef = "credential:" + name + "-config"

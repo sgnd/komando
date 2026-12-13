@@ -219,3 +219,31 @@ func TestVpnEditCANeedsAPerson(t *testing.T) {
 		t.Errorf("no --yes, no window: %d", *windows)
 	}
 }
+
+// An OpenVPN profile with a user and no saved password is a VPN a person
+// connects, as the docs say and the other kinds do: it is saved with mfa on.
+// With a saved password it is not, unless --mfa is given.
+func TestOpenVPNWithAUserAndNoPasswordIsSavedAsMFA(t *testing.T) {
+	secretHome(t)
+	saveSecrets(t, "db-pass")
+	profile := filepath.Join(t.TempDir(), "office.ovpn")
+	if err := os.WriteFile(profile, []byte(testProfile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	add := func(name string, extra ...string) {
+		t.Helper()
+		mustRun(t, append([]string{"vpn", "openvpn", "add", name, "--config", profile, "--check", "10.8.0.1:22", "--user", "alice"}, extra...)...)
+	}
+	add("typed")
+	add("saved", "--credential", "db-pass")
+	add("both", "--credential", "db-pass", "--mfa")
+	st, err := loadState()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]bool{"typed": true, "saved": false, "both": true} {
+		if v := st.Vpns[name]; v == nil || v.MFA != want {
+			t.Errorf("%s: mfa %v, want %v", name, v != nil && v.MFA, want)
+		}
+	}
+}
