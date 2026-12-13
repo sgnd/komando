@@ -361,6 +361,11 @@ the page.
 - A gateway that does not take the portal's login has a sign-in of its
   own. komando says so and shows it in the same window; whether you type
   your password again there is up to your company's sign-in.
+- A VPN saved with a user (`--user`) takes only a sign-in for that user,
+  in komando's own window, by a pasted address and through the app alike:
+  `CORP\ana`, `ana@corp.example` and `ANA` are `ana`; with `--user` holding
+  an `@` or a `\` the whole name must match. Another user stops the start
+  with `VPN_LOGIN_FAILED`. A VPN saved without a user compares nothing.
 - To sign in only once, give a gateway's own address as `--portal`
   (`komando vpn globalprotect edit corp --portal gw1.example.com`): komando then
   skips the portal.
@@ -380,6 +385,36 @@ the page.
   printed address in your own browser and paste the result. An address on `127.0.0.1` is on
   the computer you are connected to: forward its port first
   (`ssh -L PORT:127.0.0.1:PORT` to it).
+
+### A sign-in shown by the desktop app
+
+`komando vpn globalprotect start NAME --sign-in-to-app` is for the desktop
+app on macOS, not for a terminal: the app shows the browser sign-in in its
+own window instead of komando opening one. Nothing changes without it.
+
+- The app passes one end of a stream socketpair as descriptor 3. komando
+  writes each sign-in page on it as one JSON line (`sign_in`, `vpn`,
+  `step`, an https `url` or a form as `html`, `answer_prefix`) and reads
+  back one line: the address the sign-in ended on. Nothing else travels on
+  it, and stdin is not read.
+- A portal and then a gateway are steps 1 and 2 of one sign-in; a third is
+  refused.
+- Anything else the sign-in asks (a password, a code, a choice) stops the
+  start with `VPN_LOGIN_REQUIRED`, `reason: prompt` in its details: the
+  app never asks for a secret. The app then connects in its terminal tab.
+- The channel's end, a line before the page, an answer that is not a
+  GlobalProtect login, an app that does not take the page in 10 seconds,
+  or no answer in 10 minutes stop it with `VPN_LOGIN_FAILED`. Its details
+  give the `reason` as a fixed word, so an app never reads the text:
+  `closed`, `timeout`, `not_taken`, `bad_answer`, `stopped` (the command
+  was stopped) or `wrong_user` (below).
+- It is refused for an AI agent (`VPN_LOGIN_REQUIRED`, `reason: agent`), at
+  a terminal, on Windows and Linux, and for a VPN that signs in through
+  `openconnect` (USAGE). komando's own programs never get the descriptor.
+- Whether a komando has it: `features` of `komando version -o json` lists
+  `sign_in_to_app` (on macOS only).
+- The audit's record of a start says how its sign-in was shown: `sign_in`
+  is `app`, `window` (komando's own), `paste` or `none`.
 
 ## L2TP/IPsec, IPsec and IKEv2 details
 

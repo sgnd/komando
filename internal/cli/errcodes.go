@@ -302,6 +302,7 @@ var errorCodes = []errorCode{
 	{"VPN_EXISTS", 8, "… … already exists", "use `komando …` or pass --overwrite to replace it"},
 	{"VPN_IN_USE", 8, "VPN … is on the --via path of …", "change their --via first: `komando host ssh edit TARGET --via OTHER`"},
 	{"VPN_KEY_IN_USE", 8, "VPN …: its WireGuard key is in use by komando process … (VPN …, komando home …)", "one WireGuard key runs in one session at a time: stop the other with `…`, or give this VPN a key of its own with `komando vpn wireguard add … --config FILE`"},
+	{"VPN_LOGIN_FAILED", 1, "VPN …: the sign-in failed: it was for another user than …", "sign in as …, or change the VPN's user with `komando vpn … edit … --user NAME`"},
 	{"VPN_LOGIN_REQUIRED", 4, "VPN … is not connected and needs a person to log in", "ask a person to run `komando vpn … start …` (it needs their login); then run it again"},
 	{"VPN_STOP_FAILED", 1, "could not disconnect …: …", "run `komando vpn … stop …` again; if it still fails, end process … yourself"},
 	{"WEAK_PASSPHRASE", 2, "…; nothing was changed", "run it again with another passphrase"},

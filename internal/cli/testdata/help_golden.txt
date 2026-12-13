@@ -17146,7 +17146,8 @@ Examples:
   komando vpn globalprotect start office
 
 Flags:
-  -h, --help[=true|false]   help for start
+  -h, --help[=true|false]             help for start
+      --sign-in-to-app[=true|false]   for the desktop app: show the browser sign-in in the app that started komando, over the channel it passes (macOS)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing

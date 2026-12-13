@@ -175,7 +175,7 @@ var auditKeepFields = map[string]bool{
 	"remote_commands": true, "remote_sha256": true, "removed": true, "removed_entries": true, "renamed": true,
 	"replaced": true, "reset": true, "revoked": true, "risk": true, "rows_affected": true, "rule": true,
 	"runs": true, "runs_on": true, "safety_key": true, "secret": true, "secret_value_in_input": true,
-	"secrets": true, "session": true, "sha256": true, "shell": true, "shell_access": true, "snippet": true,
+	"secrets": true, "session": true, "sha256": true, "shell": true, "shell_access": true, "sign_in": true, "snippet": true,
 	"source": true, "sql": true, "sql_sha256": true, "src": true, "ssh_command": true, "ssh_gate": true,
 	"started": true, "started_from": true, "sudo": true, "switched": true, "topic": true, "ts": true,
 	"type": true, "until": true, "updated": true, "via": true, "whole_group": true, "write": true,

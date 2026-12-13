@@ -123,33 +123,13 @@ func installHint(bin string) string {
 	return "install the " + pkg + " package (apt, dnf, ...)"
 }
 
-// vpnUpPlan is what vpn up --dry-run prints. A VPN that needs a person,
-// with nobody at the terminal, would not connect: VPN_LOGIN_REQUIRED goes
-// to meta.would_be_blocked.
-func vpnUpPlan(cl *call, v *store.Vpn) map[string]any {
-	res := map[string]any{"vpn": v.Name, "kind": v.Kind, "would_connect": true}
-	if (netx.Kinds[v.Kind].Session || v.Kind == "wireguard") && needsPersonLogin(v) && !cl.interactive() {
-		res["would_connect"] = false
-		cl.out.WouldBlock(toErr(netx.LoginRequired(v)))
-	}
-	return res
-}
-
-// needsPersonLogin: connecting v needs a person to log in, so startSession
-// refuses it with VPN_LOGIN_REQUIRED when nobody is at the terminal.
-func needsPersonLogin(v *store.Vpn) bool {
-	if v.MFA {
-		return true
-	}
-	ownClient := v.Kind == "openvpn" || oneOf(v.Kind, "l2tp", "ipsec", "ikev2")
-	return ownClient && v.KeyRef == "" && v.User != ""
-}
-
 // startSession connects v in the background and records the session.
 // interactive means a person is at the terminal for the login (and MFA).
 func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, interactive bool) (*store.VpnSession, error) {
-	if v.MFA && !interactive {
-		return nil, netx.LoginRequired(v)
+	// a person through the app (cl.signIn) passes this gate to the browser
+	// sign-in, and only to it: any question of the sign-in stops it
+	if v.MFA && !interactive && cl.signIn == nil {
+		return nil, loginRequiredBecause(v, "no_terminal")
 	}
 	if err := clientMissing(v); err != nil {
 		return nil, err
@@ -299,11 +279,12 @@ func saveSession(cl *call, v *store.Vpn, s *store.VpnSession) error {
 // auditVpnUp records a vpn up, or a session a command started, with how
 // it ended: a session that started but failed its --check is a failure.
 func auditVpnUp(cl *call, st *store.State, v *store.Vpn, interactive bool, err error) {
-	rec := map[string]any{"kind": v.Kind, "interactive": interactive}
+	rec := map[string]any{"kind": v.Kind, "interactive": interactive, "sign_in": cmp.Or(cl.signInWay, "none")}
 	if err != nil {
 		rec["error"] = toErr(err).Code
 	}
 	audit(cl, st, "vpn.up", []string{v.Name}, "", err == nil, rec)
+	cl.signInWay = "" // the next command's start says its own
 }
 
 // background starts a process detached from this one, logging to logFile,
@@ -455,8 +436,29 @@ func sessionView(s *store.VpnSession) store.VpnSession {
 	return v
 }
 
+// routeClashes takes this computer's routes before a VPN that changes them
+// (a system VPN with a service) connects; the function it returns says
+// which routes the VPN took over, nil for any other VPN or when the routes
+// cannot be read.
+func routeClashes(v *store.Vpn) func() []string {
+	if v.Kind != "system" || v.Service == "" {
+		return func() []string { return nil }
+	}
+	before, _ := netx.Routes()
+	return func() []string {
+		if before == nil {
+			return nil
+		}
+		after, err := netx.Routes()
+		if err != nil {
+			return nil
+		}
+		return netx.Clashes(before, after)
+	}
+}
+
 func vpnUpCmd() *cobra.Command {
-	return &cobra.Command{
+	return withSignInToApp(&cobra.Command{
 		Use:   "up NAME",
 		Short: "Connect a VPN now and keep it up",
 		Args:  cobra.ExactArgs(1),
@@ -469,32 +471,27 @@ func vpnUpCmd() *cobra.Command {
 			if !ok {
 				return out.NotFound("vpn", args[0])
 			}
+			viaApp, err := signInToAppAsked(cl, cmd, v)
+			if err != nil {
+				return err
+			}
 			if s := netx.LiveSession(cmd.Context(), v); s != nil {
 				cl.out.Print("vpn.up", map[string]any{"vpn": v.Name, "already_up": true, "session": sessionView(s)}, nil)
 				return nil
 			}
 			if cl.dryRun() {
-				cl.out.Print("vpn.up", vpnUpPlan(cl, v), nil)
+				cl.out.Print("vpn.up", vpnUpPlan(cl, v, viaApp), nil)
 				return nil
 			}
+			done, err := useSignInApp(cl, v, viaApp)
+			if err != nil {
+				return err
+			}
+			defer done()
 			// VPNs that change this computer's routes get a before/after
 			// comparison, so two networks that claim the same addresses are
 			// reported instead of silently breaking one of them
-			osLevel := v.Kind == "system" && v.Service != ""
-			var before []netx.Route
-			if osLevel {
-				before, _ = netx.Routes()
-			}
-			clashes := func() []string {
-				if !osLevel || before == nil {
-					return nil
-				}
-				after, err := netx.Routes()
-				if err != nil {
-					return nil
-				}
-				return netx.Clashes(before, after)
-			}
+			clashes := routeClashes(v)
 			if !netx.Kinds[v.Kind].Session && v.Kind != "wireguard" { // wireguard may keep a session to skip handshakes
 				if v.Kind == "system" && v.Service != "" {
 					if err := systemVPN(cl, v, true); err != nil {
@@ -550,7 +547,7 @@ func vpnUpCmd() *cobra.Command {
 			cl.out.Print("vpn.up", res, nil)
 			return nil
 		}),
-	}
+	})
 }
 
 func vpnDownCmd() *cobra.Command {

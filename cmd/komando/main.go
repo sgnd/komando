@@ -18,6 +18,12 @@ import (
 	"os"
 
 	"github.com/sgnd/komando/internal/cli"
+	"github.com/sgnd/komando/internal/netx"
 )
 
-func main() { os.Exit(cli.Execute()) }
+func main() {
+	// before komando opens anything or starts a child: with --sign-in-to-app,
+	// note whether the app passed its channel and keep it from every child
+	netx.PrepareAppChannel(os.Args[1:], netx.AppChannelFD)
+	os.Exit(cli.Execute())
+}
