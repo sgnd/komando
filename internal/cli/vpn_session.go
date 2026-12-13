@@ -18,7 +18,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/out"
@@ -122,28 +121,6 @@ func installHint(bin string) string {
 		return "install it with `brew install " + pkg + "`"
 	}
 	return "install the " + pkg + " package (apt, dnf, ...)"
-}
-
-// vpnUpPlan is what vpn up --dry-run prints. A VPN that needs a person,
-// with nobody at the terminal, would not connect: VPN_LOGIN_REQUIRED goes
-// to meta.would_be_blocked.
-func vpnUpPlan(cl *call, v *store.Vpn, viaApp bool) map[string]any {
-	res := map[string]any{"vpn": v.Name, "kind": v.Kind, "would_connect": true}
-	if (netx.Kinds[v.Kind].Session || v.Kind == "wireguard") && needsPersonLogin(v) && !cl.interactive() && !viaApp {
-		res["would_connect"] = false
-		cl.out.WouldBlock(toErr(loginRequiredBecause(v, "no_terminal")))
-	}
-	return res
-}
-
-// needsPersonLogin: connecting v needs a person to log in, so startSession
-// refuses it with VPN_LOGIN_REQUIRED when nobody is at the terminal.
-func needsPersonLogin(v *store.Vpn) bool {
-	if v.MFA {
-		return true
-	}
-	ownClient := v.Kind == "openvpn" || oneOf(v.Kind, "l2tp", "ipsec", "ikev2")
-	return ownClient && v.KeyRef == "" && v.User != ""
 }
 
 // startSession connects v in the background and records the session.
@@ -459,7 +436,7 @@ func sessionView(s *store.VpnSession) store.VpnSession {
 }
 
 func vpnUpCmd() *cobra.Command {
-	c := &cobra.Command{
+	return withSignInToApp(&cobra.Command{
 		Use:   "up NAME",
 		Short: "Connect a VPN now and keep it up",
 		Args:  cobra.ExactArgs(1),
@@ -472,11 +449,9 @@ func vpnUpCmd() *cobra.Command {
 			if !ok {
 				return out.NotFound("vpn", args[0])
 			}
-			viaApp, _ := cmd.Flags().GetBool("sign-in-to-app")
-			if viaApp {
-				if err := signInAppAllowed(cl, v); err != nil {
-					return err
-				}
+			viaApp, err := signInToAppAsked(cl, cmd, v)
+			if err != nil {
+				return err
 			}
 			if s := netx.LiveSession(cmd.Context(), v); s != nil {
 				cl.out.Print("vpn.up", map[string]any{"vpn": v.Name, "already_up": true, "session": sessionView(s)}, nil)
@@ -486,15 +461,11 @@ func vpnUpCmd() *cobra.Command {
 				cl.out.Print("vpn.up", vpnUpPlan(cl, v, viaApp), nil)
 				return nil
 			}
-			if viaApp {
-				app, err := openSignInApp(v)
-				if err != nil {
-					return err
-				}
-				defer app.close()
-				cl.signIn = app
-				defer func() { cl.signIn = nil }()
+			done, err := useSignInApp(cl, v, viaApp)
+			if err != nil {
+				return err
 			}
+			defer done()
 			// VPNs that change this computer's routes get a before/after
 			// comparison, so two networks that claim the same addresses are
 			// reported instead of silently breaking one of them
@@ -568,9 +539,7 @@ func vpnUpCmd() *cobra.Command {
 			cl.out.Print("vpn.up", res, nil)
 			return nil
 		}),
-	}
-	c.Flags().Bool("sign-in-to-app", false, capability.SignInToAppOpt.Help)
-	return c
+	})
 }
 
 func vpnDownCmd() *cobra.Command {

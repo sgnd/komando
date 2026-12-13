@@ -399,7 +399,7 @@ own window instead of komando opening one. Nothing changes without it.
   app never asks for a secret. The app then connects in its terminal tab.
 - The channel's end, a line before the page, an answer that is not a
   GlobalProtect login, an app that does not take the page in 10 seconds,
-  or no answer in 10 minutes stop it with `VPN_LOGIN_CANCELLED`.
+  or no answer in 10 minutes stop it with `VPN_SIGN_IN_FAILED`.
 - It is refused for an AI agent (`VPN_LOGIN_REQUIRED`, `reason: agent`), at
   a terminal, on Windows and Linux, and for a VPN that signs in through
   `openconnect` (USAGE). komando's own programs never get the descriptor.

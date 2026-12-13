@@ -18,7 +18,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/spf13/cobra"
+
 	"github.com/sgnd/komando/internal/browserx"
+	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/out"
@@ -300,6 +303,36 @@ func signInAppAllowed(cl *call, v *store.Vpn) error {
 	return nil
 }
 
+// withSignInToApp gives vpn start its --sign-in-to-app flag (the table
+// offers it for globalprotect).
+func withSignInToApp(c *cobra.Command) *cobra.Command {
+	c.Flags().Bool("sign-in-to-app", false, capability.SignInToAppOpt.Help)
+	return c
+}
+
+// signInToAppAsked reads --sign-in-to-app of a start and checks that it
+// may be used for v, before anything else, also in a dry run.
+func signInToAppAsked(cl *call, cmd *cobra.Command, v *store.Vpn) (bool, error) {
+	if on, _ := cmd.Flags().GetBool("sign-in-to-app"); !on {
+		return false, nil
+	}
+	return true, signInAppAllowed(cl, v)
+}
+
+// useSignInApp opens the app's channel for this command's start when
+// viaApp, and makes the call a person through the app; done ends both.
+func useSignInApp(cl *call, v *store.Vpn, viaApp bool) (func(), error) {
+	if !viaApp {
+		return func() {}, nil
+	}
+	app, err := openSignInApp(v)
+	if err != nil {
+		return func() {}, err
+	}
+	cl.signIn = app
+	return func() { cl.signIn = nil; app.close() }, nil
+}
+
 // openSignInApp takes the app's channel for v's sign-in.
 func openSignInApp(v *store.Vpn) (*signInApp, error) {
 	c, err := netx.AppChannel(signInAppFD)
@@ -313,7 +346,7 @@ func openSignInApp(v *store.Vpn) (*signInApp, error) {
 func (a *signInApp) close() { _ = a.conn.Close() }
 
 // page hands p to the app and returns the address the sign-in ended on.
-// Every failure of the channel cancels the sign-in (VPN_LOGIN_CANCELLED):
+// Every failure of the channel cancels the sign-in (VPN_SIGN_IN_FAILED):
 // a line sent before the page, the app not taking the page in time, the
 // channel's end (also in the middle of a line), no answer in time, and an
 // answer that is not a GlobalProtect login. Nothing is tried again.
@@ -408,7 +441,7 @@ func (a *signInApp) answer() (string, string) {
 }
 
 func (a *signInApp) cancelled(why string) error {
-	return out.Errf(out.ExitConnect, "VPN_LOGIN_CANCELLED", "start it again from the app, or run `komando vpn globalprotect start "+a.vpn+"` at a terminal",
+	return out.Errf(out.ExitError, "VPN_SIGN_IN_FAILED", "start it again from the app, or run `komando vpn globalprotect start "+a.vpn+"` at a terminal",
 		"VPN %s: the sign-in was cancelled: %s", a.vpn, why)
 }
 

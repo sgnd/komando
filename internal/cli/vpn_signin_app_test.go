@@ -51,16 +51,17 @@ func standInApp(t *testing.T) (*signInWindow, net.Conn, *bufio.Reader) {
 	return &signInWindow{cl: tcl, app: a}, app, bufio.NewReader(app)
 }
 
-// readPage reads one page the app was handed.
+// readPage reads one page the app was handed; it runs in the stand-in
+// app's goroutine, so it reports a failure with Errorf.
 func readPage(t *testing.T, r *bufio.Reader) signInPage {
-	t.Helper()
 	line, err := r.ReadString('\n')
 	if err != nil {
-		t.Fatalf("no page: %v", err)
+		t.Errorf("no page: %v", err)
+		return signInPage{}
 	}
 	var p signInPage
 	if err := json.Unmarshal([]byte(line), &p); err != nil {
-		t.Fatalf("page %q: %v", line, err)
+		t.Errorf("page %q: %v", line, err)
 	}
 	return p
 }
@@ -137,7 +138,7 @@ func TestSignInToAppRefusesABadAnswer(t *testing.T) {
 			if got != "" {
 				t.Errorf("answer taken: %q", got)
 			}
-			wantSignInCode(t, err, "VPN_LOGIN_CANCELLED", c.why)
+			wantSignInCode(t, err, "VPN_SIGN_IN_FAILED", c.why)
 		})
 	}
 }
@@ -149,7 +150,7 @@ func TestSignInToAppRefusesALineBeforeThePage(t *testing.T) {
 	_, _ = app.Write([]byte(okAnswer + "\n"))
 	time.Sleep(50 * time.Millisecond)
 	_, err := w.show(context.Background(), sslvpn.BrowserPage{URL: "https://portal.example/saml"})
-	wantSignInCode(t, err, "VPN_LOGIN_CANCELLED", "before the sign-in page")
+	wantSignInCode(t, err, "VPN_SIGN_IN_FAILED", "before the sign-in page")
 	_ = app.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 	if line, err := r.ReadString('\n'); err == nil {
 		t.Errorf("a page was sent: %q", line)
@@ -165,11 +166,11 @@ func TestSignInToAppTimesOutAndCancelsWhenTheAppStopsReading(t *testing.T) {
 	w, _, r := standInApp(t)
 	go readPage(t, r) // takes the page, never answers
 	_, err := w.show(context.Background(), sslvpn.BrowserPage{URL: "https://portal.example/saml"})
-	wantSignInCode(t, err, "VPN_LOGIN_CANCELLED", "not finished within")
+	wantSignInCode(t, err, "VPN_SIGN_IN_FAILED", "not finished within")
 
 	w, _, _ = standInApp(t) // never reads: a page larger than the socket's buffer stays unsent
 	_, err = w.show(context.Background(), sslvpn.BrowserPage{HTML: strings.Repeat("x", 16<<20)})
-	wantSignInCode(t, err, "VPN_LOGIN_CANCELLED", "did not take the sign-in page")
+	wantSignInCode(t, err, "VPN_SIGN_IN_FAILED", "did not take the sign-in page")
 }
 
 // --sign-in-to-app is refused before anything is sent or connected: for an

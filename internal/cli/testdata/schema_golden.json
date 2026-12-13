@@ -21880,16 +21880,16 @@
         "hint": "one WireGuard key runs in one session at a time: stop the other with `…`, or give this VPN a key of its own with `komando vpn wireguard add … --config FILE`"
       },
       {
-        "code": "VPN_LOGIN_CANCELLED",
-        "exit": 4,
-        "example": "VPN …: the sign-in was cancelled: …",
-        "hint": "start it again from the app, or run `komando vpn globalprotect start …` at a terminal"
-      },
-      {
         "code": "VPN_LOGIN_REQUIRED",
         "exit": 4,
         "example": "VPN … is not connected and needs a person to log in",
         "hint": "ask a person to run `komando vpn … start …` (it needs their login); then run it again"
+      },
+      {
+        "code": "VPN_SIGN_IN_FAILED",
+        "exit": 1,
+        "example": "VPN …: the sign-in was cancelled: …",
+        "hint": "start it again from the app, or run `komando vpn globalprotect start …` at a terminal"
       },
       {
         "code": "VPN_STOP_FAILED",

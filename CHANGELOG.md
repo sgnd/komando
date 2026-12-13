@@ -9,7 +9,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Added
 
-- **`vpn globalprotect start --sign-in-to-app`, for the desktop app on macOS: the app shows the browser sign-in itself.** The app passes a socketpair as descriptor 3; komando sends each sign-in page on it and takes back the address the sign-in ended on. A question of the sign-in (a password, a code) stops the start, so the app never asks for a secret; the channel's end, a wrong or late answer cancel it (`VPN_LOGIN_CANCELLED`, new). It is refused for an AI agent, at a terminal, off macOS and for a VPN that signs in through openconnect. Nothing changes without the flag.
+- **`vpn globalprotect start --sign-in-to-app`, for the desktop app on macOS: the app shows the browser sign-in itself.** The app passes a socketpair as descriptor 3; komando sends each sign-in page on it and takes back the address the sign-in ended on. A question of the sign-in (a password, a code) stops the start, so the app never asks for a secret; the channel's end, a wrong or late answer cancel it (`VPN_SIGN_IN_FAILED`, new). It is refused for an AI agent, at a terminal, off macOS and for a VPN that signs in through openconnect. Nothing changes without the flag.
 - **`VPN_LOGIN_REQUIRED` says why in its details** (`reason`: `no_terminal`, `agent`, `prompt`).
 - **`komando version -o json` lists `features`** (`sign_in_to_app`).
 - **`vpn KIND status` says `needs_login` for each VPN**: whether connecting it needs a person to log in (MFA or a browser sign-in, or a user with no saved password), as the start decides. A VPN that is down and needs one says how to connect it in `detail`. Before, only `mfa` said it, and a VPN with a user and no saved password looked as if it connected by itself.
