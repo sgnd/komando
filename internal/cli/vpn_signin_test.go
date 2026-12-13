@@ -13,6 +13,7 @@ import (
 	"testing"
 	"testing/iotest"
 
+	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/sslvpn"
 	"github.com/sgnd/komando/internal/store"
@@ -440,8 +441,57 @@ func TestTerminalAskChoiceAnswersTheServersOption(t *testing.T) {
 		t.Errorf("got %q %v, shown %q", got, err, shown)
 	}
 	q.Options = []string{"Users\x1b", "Users"}
-	if got, _, err := askWith(t, "1\n", q); err == nil || !strings.Contains(err.Error(), "the same once cleaned") {
+	if got, _, err := askWith(t, "1\n", q); err == nil || !strings.Contains(err.Error(), "look the same once shown") {
 		t.Errorf("two choices alike: %q %v", got, err)
+	}
+	// two options that differ only past what one line shows look the same
+	long := strings.Repeat("g", 100)
+	q.Options = []string{long + "1", long + "2"}
+	if got, _, err := askWith(t, "1\n", q); err == nil || !strings.Contains(err.Error(), "look the same once shown") {
+		t.Errorf("two choices alike on screen: %q %v", got, err)
+	}
+}
+
+// Fullwidth characters take two columns: a line of them is wrapped by its
+// width on screen, so no piece is wider than 76 columns and every row the
+// terminal shows carries the server's mark.
+func TestTerminalAskWrapsWideCharactersByColumns(t *testing.T) {
+	text := strings.Repeat("\uff21", 38) + " Vault passphrase:"
+	reads := stubTerminalRead(t, "1")
+	if _, err := terminalAsk(tcl, loginq.Question{Kind: loginq.Code, Text: text, Server: "evil.example"}); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split((*reads)[0].shown, "\n")
+	for _, l := range lines[1 : len(lines)-1] {
+		if !strings.HasPrefix(l, "  | ") || term.DisplayWidth(l) > 80 {
+			t.Errorf("a line of the server's words is %q (%d columns)", l, term.DisplayWidth(l))
+		}
+	}
+	if len(lines) != 4 || lines[2] != "  | Vault passphrase:" {
+		t.Errorf("shown %q", lines)
+	}
+}
+
+// Text past the limit is cut with "..." to say so, and the breaks komando
+// adds to wrap it do not count toward the limit; invisible format
+// characters are dropped.
+func TestTerminalAskSaysTheTextWasCut(t *testing.T) {
+	text := strings.Repeat("abcd ", 39) + "wxyz" + "\u200b\u2060\ufeff\u00ad" + strings.Repeat("q", 40)
+	reads := stubTerminalRead(t, "1")
+	if _, err := terminalAsk(tcl, loginq.Question{Kind: loginq.Text, Text: text}); err != nil {
+		t.Fatal(err)
+	}
+	shown := (*reads)[0].shown
+	for _, r := range []rune{0x200b, 0x2060, 0xfeff, 0xad} {
+		if strings.ContainsRune(shown, r) {
+			t.Errorf("U+%04X is shown", r)
+		}
+	}
+	lines := strings.Split(shown, "\n")
+	body := strings.Join(lines[1:len(lines)-1], " ")
+	body = strings.ReplaceAll(body, "  | ", "")
+	if !strings.HasSuffix(body, "...") || strings.Count(body, "abcd") != 39 || !strings.Contains(body, "wxyz") {
+		t.Errorf("shown %q", shown)
 	}
 }
 
@@ -465,7 +515,7 @@ func TestTerminalAskKeepsEveryLineOfTheServerMarked(t *testing.T) {
 	}
 	lines := strings.Split((*reads)[0].shown, "\n")
 	for _, l := range lines[1 : len(lines)-1] {
-		if !strings.HasPrefix(l, "  | ") || len([]rune(l)) > 80 {
+		if !strings.HasPrefix(l, "  | ") || term.DisplayWidth(l) > 80 {
 			t.Errorf("a line of the server's words is %q (%d characters)", l, len([]rune(l)))
 		}
 	}

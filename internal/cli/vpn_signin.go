@@ -315,7 +315,7 @@ func terminalAsk(cl *call, q loginq.Question) (string, error) {
 	q = loginq.Clean(q, shownWords)
 	// the text keeps its lines (a notice has several), each cleaned; every
 	// line is shown marked as the server's, so none reads as komando's
-	q.Text = loginq.Cut(loginq.Question{Kind: q.Kind, Text: cleanLines(raw.Text)}).Text
+	q.Text = serverText(raw.Text, loginq.TextLimit(q.Kind))
 	q.Hidden = q.Hidden || q.Kind == loginq.Password
 	switch q.Kind {
 	case loginq.Choice:
@@ -353,63 +353,84 @@ func terminalLabel(q loginq.Question) string {
 	return serverWords(asker(q)+" asks", q.Text) + "\n" + label
 }
 
-// serverLineWidth is the most characters of a server's words on one line
-// of a question: with its mark ("  | ") a line fits an 80-column terminal,
-// so the terminal never wraps it and no word of the server's starts a line
-// without the mark.
+// serverLineWidth is the most terminal columns of a server's words on one
+// line of a question: with its mark ("  | ") a line fits an 80-column
+// terminal, so the terminal never wraps it and no word of the server's
+// starts a line without the mark. Wide characters (CJK) count two.
 const serverLineWidth = 76
 
-// shownWords is one line of a server's words made fit to show: control and
-// direction characters dropped, and each run of spaces made one space, so
-// padding cannot push words to where a terminal wraps them to the start of
-// a line.
+// shownWords is one line of a server's words made fit to show: control,
+// direction and invisible format characters dropped, and each run of
+// spaces made one space, so padding cannot push words to where a terminal
+// wraps them to the start of a line.
 func shownWords(s string) string {
-	return strings.Join(strings.Fields(term.CleanText(strings.ReplaceAll(s, "\t", " "))), " ")
+	s = strings.Map(func(r rune) rune {
+		if out.InvisibleFormat(r) {
+			return -1
+		}
+		return r
+	}, term.CleanText(strings.ReplaceAll(s, "\t", " ")))
+	return strings.Join(strings.Fields(s), " ")
 }
 
-// cleanLines is s with each of its lines made fit to show (shownWords) and
-// wrapped at serverLineWidth: komando breaks a long line, so every piece
-// is shown with the server's mark.
-func cleanLines(s string) string {
-	var lines []string
-	for _, l := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
-		lines = append(lines, wrapWords(shownWords(l), serverLineWidth)...)
+// serverText is a question's text as shown: each line made fit to show
+// (shownWords), cut to limit characters with "..." when it was longer (the
+// breaks komando adds are not counted), then wrapped at serverLineWidth:
+// komando breaks a long line, so every piece is shown with the server's
+// mark.
+func serverText(s string, limit int) string {
+	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+	for i, l := range lines {
+		lines[i] = shownWords(l)
 	}
-	return strings.Join(lines, "\n")
+	text := strings.Join(lines, "\n")
+	if r := []rune(text); len(r) > limit {
+		text = string(r[:limit]) + "..."
+	}
+	var shown []string
+	for _, l := range strings.Split(text, "\n") {
+		shown = append(shown, wrapWords(l, serverLineWidth)...)
+	}
+	return strings.Join(shown, "\n")
 }
 
-// wrapWords breaks a line of words into lines of at most width characters,
-// between words; a word longer than width is cut into pieces of width.
+// wrapWords breaks a line of words into lines of at most width terminal
+// columns, between words; a word wider than width is cut into pieces.
 func wrapWords(line string, width int) []string {
-	var out []string
-	cur := []rune{}
+	var lines []string
+	cur, used := "", 0
 	for _, w := range strings.Fields(line) {
-		r := []rune(w)
-		for len(r) > width {
-			if len(cur) > 0 {
-				out, cur = append(out, string(cur)), cur[:0]
+		for term.DisplayWidth(w) > width {
+			if cur != "" {
+				lines, cur, used = append(lines, cur), "", 0
 			}
-			out, r = append(out, string(r[:width])), r[width:]
+			head := cutColumns(w, width)
+			lines, w = append(lines, head), w[len(head):]
 		}
+		ww := term.DisplayWidth(w)
 		switch {
-		case len(cur) == 0:
-			cur = append(cur, r...)
-		case len(cur)+1+len(r) <= width:
-			cur = append(append(cur, ' '), r...)
+		case cur == "":
+			cur, used = w, ww
+		case used+1+ww <= width:
+			cur, used = cur+" "+w, used+1+ww
 		default:
-			out, cur = append(out, string(cur)), append([]rune{}, r...)
+			lines, cur, used = append(lines, cur), w, ww
 		}
 	}
-	if len(cur) > 0 || len(out) == 0 {
-		out = append(out, string(cur))
+	if cur != "" || len(lines) == 0 {
+		lines = append(lines, cur)
 	}
-	return out
+	return lines
 }
 
-// cutWords is s cut to n characters, with "..." when it was longer.
-func cutWords(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n-3]) + "..."
+// cutColumns is the longest start of s that takes at most n columns, and at
+// least its first character.
+func cutColumns(s string, n int) string {
+	used := 0
+	for i, r := range s {
+		if used += term.DisplayWidth(string(r)); used > n && i > 0 {
+			return s[:i]
+		}
 	}
 	return s
 }
@@ -433,16 +454,19 @@ func serverWords(lead, text string) string {
 // terminalChoice asks for one of q's options (cleaned and cut) and returns
 // the server's own option it stands for (raw, as the server sent them).
 func terminalChoice(cl *call, q loginq.Question, raw []string) (string, error) {
+	// each option on one line; two that look the same there cannot be told
+	// apart by the person, so the list is refused
+	shown := make([]string, len(q.Options))
 	for i, o := range q.Options {
-		if slices.Contains(q.Options[:i], o) {
-			return "", &sslvpn.LoginError{Msg: "two of the VPN's choices are the same once cleaned, so komando cannot tell which is meant"}
+		if shown[i] = term.TruncateWidth(o, serverLineWidth-6); slices.Contains(shown[:i], shown[i]) {
+			return "", &sslvpn.LoginError{Msg: "two of the VPN's choices look the same once shown, so komando cannot tell which is meant"}
 		}
 	}
 	label := cmp.Or(q.Label, loginq.KindLabel(q.Kind))
 	var list strings.Builder
 	fmt.Fprintf(&list, "%s offers more than one %s:\n", asker(q), strings.ToLower(label))
-	for i, o := range q.Options {
-		fmt.Fprintf(&list, "  %d  %s\n", i+1, cutWords(o, serverLineWidth-6))
+	for i, o := range shown {
+		fmt.Fprintf(&list, "  %d  %s\n", i+1, o)
 	}
 	question := label + " (number or name)"
 	prompt := list.String() + question

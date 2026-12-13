@@ -100,7 +100,6 @@ func writeFor(ctx context.Context) store.Write {
 	return WriteFor(ctx)
 }
 
-// LoginRequired is the error for a VPN that needs a human to log in.
 // ConnectLimit is how long one connection of komando's own VPN clients
 // (OpenVPN, IPsec, an SSL VPN's tunnel) may take with timeout set: at
 // least 60 seconds, which a push approval needs. The time a person takes
@@ -109,6 +108,7 @@ func ConnectLimit(timeout time.Duration) time.Duration {
 	return max(timeout, 60*time.Second)
 }
 
+// LoginRequired is the error for a VPN that needs a human to log in.
 func LoginRequired(v *store.Vpn) error {
 	return out.Errf(out.ExitConnect, "VPN_LOGIN_REQUIRED", "ask a person to run `komando vpn "+v.Kind+" start "+v.Name+"` (it needs their login); then run it again",
 		"VPN %s is not connected and needs a person to log in", v.Name)

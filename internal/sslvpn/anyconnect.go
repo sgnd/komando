@@ -69,16 +69,14 @@ type acSelect struct {
 // acGroupList is the name of the select that lists the groups to sign in to.
 const acGroupList = "group_list"
 
-// acChoose picks the option of a form's list: the only one; for the group
-// list, the saved group (o.Group, by its value or its text); otherwise the
-// one a person chooses. With nobody to ask it is ErrNeedsPerson, of kind
-// Choice: komando never takes the first group silently.
+// acChoose picks the option of a form's list: for the group list with a
+// saved group (o.Group), that group, also when the list has one option
+// only; otherwise the only option, or the one a person chooses. With nobody
+// to ask it is ErrNeedsPerson, of kind Choice: komando never takes the
+// first group silently.
 func acChoose(o Options, s acSelect) (string, error) {
-	switch len(s.Options) {
-	case 0:
+	if len(s.Options) == 0 {
 		return "", nil
-	case 1:
-		return s.Options[0].Value, nil
 	}
 	names := make([]string, len(s.Options))
 	for i, opt := range s.Options {
@@ -86,12 +84,10 @@ func acChoose(o Options, s acSelect) (string, error) {
 	}
 	group := strings.EqualFold(s.Name, acGroupList)
 	if group && o.Group != "" {
-		for i, opt := range s.Options {
-			if opt.Value == o.Group || names[i] == o.Group {
-				return opt.Value, nil
-			}
-		}
-		return "", &LoginError{Msg: fmt.Sprintf("the VPN does not offer the saved group %q (it offers %s); change it with --auth-group", o.Group, strings.Join(names, ", "))}
+		return acSavedGroup(o.Group, s, names)
+	}
+	if len(s.Options) == 1 {
+		return s.Options[0].Value, nil
 	}
 	q := loginq.Question{Kind: loginq.Choice, Text: s.Label, Options: names}
 	if group {
@@ -107,6 +103,33 @@ func acChoose(o Options, s acSelect) (string, error) {
 		}
 	}
 	return "", &LoginError{Msg: fmt.Sprintf("%q is not one of the VPN's choices (%s)", strings.TrimSpace(v), strings.Join(names, ", "))}
+}
+
+// acSavedGroup finds the saved group in the group list: by an option's
+// value first, then by the text a person reads, which must name one option
+// only (a server cannot put an option whose text is the saved value ahead
+// of the real one). A saved group the list does not hold ends the login;
+// the message does not repeat the server's words.
+func acSavedGroup(saved string, s acSelect, names []string) (string, error) {
+	for _, opt := range s.Options {
+		if opt.Value == saved {
+			return opt.Value, nil
+		}
+	}
+	found := -1
+	for i, n := range names {
+		if n != saved {
+			continue
+		}
+		if found >= 0 {
+			return "", &LoginError{Msg: "the VPN lists the saved group (--auth-group) under more than one value, so komando cannot tell which is meant; save the group's value instead"}
+		}
+		found = i
+	}
+	if found < 0 {
+		return "", &LoginError{Msg: "the VPN does not offer the saved group (--auth-group); clear it with --unset auth-group and choose a group at `komando vpn anyconnect start`"}
+	}
+	return s.Options[found].Value, nil
 }
 
 // acLists is the answer to each list of a form (acChoose), as the fields

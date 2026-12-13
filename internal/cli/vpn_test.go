@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -486,10 +487,29 @@ func TestVpnAuthGroup(t *testing.T) {
 	wantCode(t, "USAGE", "vpn", "anyconnect", "edit", "corp", "--auth-group", "")
 	wantCode(t, "USAGE", "vpn", "anyconnect", "edit", "corp", "--auth-group", "-x")
 	wantCode(t, "USAGE", "vpn", "anyconnect", "edit", "corp", "--auth-group", "a\nb")
+	for _, hidden := range []string{"\u200b", "\u2060", "\ufeff", "\u00ad", "\u202e"} {
+		wantCode(t, "USAGE", "vpn", "anyconnect", "edit", "corp", "--auth-group", "st"+hidden+"aff")
+	}
 	mustRun(t, "vpn", "anyconnect", "edit", "corp", "--unset", "auth-group")
 	if g := group(); g != "" {
 		t.Errorf("--unset: %q", g)
 	}
+	// export carries the group, and import brings it back
+	mustRun(t, "vpn", "anyconnect", "edit", "corp", "--auth-group", "staff")
+	f := filepath.Join(t.TempDir(), "backup.json")
+	mustRun(t, "export", "--to", f)
+	if b, _ := os.ReadFile(f); !strings.Contains(string(b), `"auth_group": "staff"`) {
+		t.Errorf("export file: %s", b)
+	}
+	invHome(t)
+	mustRun(t, "import", "komando", f)
+	if g := group(); g != "staff" {
+		t.Errorf("import: %q", g)
+	}
+	// a protected VPN: changing its group needs a person's yes, as any
+	// other change of its login
+	mustRun(t, "vpn", "anyconnect", "add", "prot", "--portal", "vpn.example.com", "--protected")
+	wantCode(t, "PROTECTED_TARGET", "vpn", "anyconnect", "edit", "prot", "--auth-group", "staff")
 	mustRun(t, "vpn", "globalprotect", "add", "gp", "--portal", "vpn.example.com")
 	wantCode(t, "USAGE", "vpn", "globalprotect", "edit", "gp", "--auth-group", "staff")
 	wantCode(t, "USAGE", "vpn", "globalprotect", "add", "gp2", "--portal", "vpn.example.com", "--auth-group", "staff")

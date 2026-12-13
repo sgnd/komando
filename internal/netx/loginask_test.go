@@ -94,9 +94,9 @@ func TestSSLQuestionWithNobodyThereSaysWhatTheServerAsked(t *testing.T) {
 // reason prompt, asks browser, never a plain stop.
 func TestSSLBrowserSignInWithNobodyThereSaysSo(t *testing.T) {
 	v := &store.Vpn{Name: "corp", Kind: "globalprotect"}
-	err := sslErr(v, &sslvpn.NeedsPersonError{Kind: sslvpn.SignIn})
+	err := sslErr(v, &sslvpn.NeedsPersonError{Kind: loginq.Browser})
 	var oe *out.Error
-	if AskedFor(err) != sslvpn.SignIn || !errors.As(err, &oe) || oe.Code != "VPN_LOGIN_REQUIRED" {
+	if AskedFor(err) != loginq.Browser || !errors.As(err, &oe) || oe.Code != "VPN_LOGIN_REQUIRED" {
 		t.Fatalf("got %v", err)
 	}
 	if d, ok := oe.Details.(map[string]string); !ok || d["reason"] != "prompt" || d["asks"] != "browser" {

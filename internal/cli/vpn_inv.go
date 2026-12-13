@@ -455,10 +455,14 @@ func bindVpnIDFlags(f *pflag.FlagSet, localID, remoteID, authGroup, ca *string) 
 }
 
 // vpnAuthGroup checks the group a VPN signs in to (--auth-group): a name as
-// the server lists it, on one line, not a flag.
+// the server lists it, on one line, not a flag, with no character that
+// hides or reorders text.
 func vpnAuthGroup(g string) (string, error) {
 	g = strings.TrimSpace(g)
-	if strings.HasPrefix(g, "-") || len(g) > 200 || strings.ContainsFunc(g, unicode.IsControl) {
+	hides := func(r rune) bool {
+		return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) || out.InvisibleFormat(r)
+	}
+	if strings.HasPrefix(g, "-") || len(g) > 200 || strings.ContainsFunc(g, hides) {
 		return "", out.Usage("--auth-group takes the group's name as the VPN lists it (one line, at most 200 characters)")
 	}
 	return g, nil

@@ -291,7 +291,31 @@ func TestAnyConnectGroupChoice(t *testing.T) {
 	t.Run("a saved group not offered", func(t *testing.T) {
 		sent, err := login(t, acTwoGroups, "staff", func(o *Options) { o.Group = "gone" })
 		var le *LoginError
-		if !errors.As(err, &le) || !strings.Contains(le.Msg, `"gone"`) || !strings.Contains(le.Msg, "Staff VPN, Admins") || sent != "" {
+		if !errors.As(err, &le) || !strings.Contains(le.Msg, "--auth-group") || strings.Contains(le.Msg, "Staff VPN") || sent != "" {
+			t.Errorf("sent %q: %v", sent, err)
+		}
+	})
+	// the saved group is checked also when the server offers one group only:
+	// another one is never taken in its place
+	t.Run("one group, not the saved one", func(t *testing.T) {
+		sent, err := login(t, `<option value="guest">Guests</option>`, "guest", func(o *Options) { o.Group = "staff" })
+		var le *LoginError
+		if !errors.As(err, &le) || sent != "" {
+			t.Errorf("sent %q: %v", sent, err)
+		}
+	})
+	// a value matches before a text: an option whose text is the saved value
+	// put ahead of the real one does not win
+	t.Run("value before text", func(t *testing.T) {
+		sent, err := login(t, `<option value="evil">admin</option><option value="admin">Admins</option>`, "admin", func(o *Options) { o.Group = "admin" })
+		if err != nil || sent != "admin" {
+			t.Errorf("sent %q: %v", sent, err)
+		}
+	})
+	t.Run("a text that names two options", func(t *testing.T) {
+		sent, err := login(t, `<option value="a">Staff</option><option value="b">Staff</option>`, "a", func(o *Options) { o.Group = "Staff" })
+		var le *LoginError
+		if !errors.As(err, &le) || sent != "" {
 			t.Errorf("sent %q: %v", sent, err)
 		}
 	})
@@ -308,7 +332,7 @@ func TestAnyConnectGroupChoice(t *testing.T) {
 func TestGlobalProtectBrowserSignInWithNobodyThere(t *testing.T) {
 	_, err := gpBrowserLogin(context.Background(), Options{}, gpPrelogin{})
 	var np *NeedsPersonError
-	if !errors.As(err, &np) || np.Kind != SignIn || !errors.Is(err, ErrNeedsPerson) {
+	if !errors.As(err, &np) || np.Kind != loginq.Browser || !errors.Is(err, ErrNeedsPerson) {
 		t.Errorf("got %v", err)
 	}
 }

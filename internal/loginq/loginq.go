@@ -20,6 +20,10 @@ const (
 	Text     Kind = "text"     // a user name or another free field
 	Choice   Kind = "choice"   // one of Options
 	Notice   Kind = "notice"   // a text to accept (the answer is Accept or Decline)
+	// Browser is not a question: a browser sign-in nobody is there to do.
+	// It only names why a login stopped; nothing asks it, so it is not in
+	// Kinds.
+	Browser Kind = "browser"
 )
 
 // The answers to a Notice.
@@ -86,11 +90,7 @@ func Clean(q Question, clean func(string) string) Question {
 // option to MaxQuestionText, and at most MaxOptions options. The slice of
 // options is a new one: q's caller keeps its own.
 func Cut(q Question) Question {
-	limit := MaxQuestionText
-	if q.Kind == Notice {
-		limit = MaxNoticeText
-	}
-	q.Text = cut(q.Text, limit)
+	q.Text = cut(q.Text, TextLimit(q.Kind))
 	q.Server = cut(q.Server, MaxQuestionText)
 	if q.Options != nil {
 		opts := make([]string, min(len(q.Options), MaxOptions))
@@ -100,6 +100,14 @@ func Cut(q Question) Question {
 		q.Options = opts
 	}
 	return q
+}
+
+// TextLimit is the most of a server's words a question of kind k shows.
+func TextLimit(k Kind) int {
+	if k == Notice {
+		return MaxNoticeText
+	}
+	return MaxQuestionText
 }
 
 func cut(s string, n int) string {

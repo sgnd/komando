@@ -365,12 +365,15 @@ A server that offers more than one group to sign in to (the group list of
 the Cisco client) is asked: `komando vpn anyconnect start NAME` shows the
 groups and you choose one. komando never takes the first group silently.
 To connect from a script or an agent, save the group with
-`--auth-group NAME` on `vpn anyconnect add` or `edit` (the group's name as
-the list shows it, or its value); `vpn anyconnect show` says it as
-`auth_group`, and `--unset auth-group` clears it. Without a saved group, a
-start with nobody to choose stops with `VPN_LOGIN_REQUIRED`
-(`details.reason` is `prompt`, `details.asks` is `choice`). A saved group
-the server no longer offers ends the login and names the groups it offers.
+`--auth-group NAME` on `vpn anyconnect add` or `edit` (the group's value,
+or its name as the list shows it: a value is matched first, and a name
+must name one group only); `vpn anyconnect show` says it as `auth_group`,
+and `--unset auth-group` clears it. Without a saved group, a start with
+nobody to choose stops with `VPN_LOGIN_REQUIRED` (`details.reason` is
+`prompt`, `details.asks` is `choice`). A saved group the server does not
+offer ends the login, also when the server offers one group only: komando
+never signs in to another group in its place. Clear the saved group and
+choose again at `komando vpn anyconnect start`.
 
 `fortinet`, `globalprotect`, `f5` and `pulse` also have their own clients in
 komando. `globalprotect` has been tried against a real Prisma Access portal
