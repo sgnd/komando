@@ -80,21 +80,26 @@ const maxPodCopy = 512 << 20
 // the message: the pod decides how much it writes.
 const podErrMax = 64 << 10
 
-// capBuffer is a bytes.Buffer that takes at most max bytes: past that it
-// stops the copy (the writer's error ends the stream) and says so.
+// capBuffer takes at most max bytes: past that it stops the copy (the
+// writer's error ends the stream) and says so. It holds its bytes.Buffer as a
+// field, not embedded: an embedded one would give it the buffer's ReadFrom,
+// which io.Copy takes before Write, and the cap would never hold.
 type capBuffer struct {
-	bytes.Buffer
+	buf  bytes.Buffer
 	max  int
 	over bool
 }
 
 func (b *capBuffer) Write(p []byte) (int, error) {
-	if b.Len()+len(p) > b.max {
+	if b.buf.Len()+len(p) > b.max {
 		b.over = true
 		return 0, errors.New("too large")
 	}
-	return b.Buffer.Write(p)
+	return b.buf.Write(p)
 }
+
+func (b *capBuffer) Bytes() []byte { return b.buf.Bytes() }
+func (b *capBuffer) Len() int      { return b.buf.Len() }
 
 // untarTo writes the tar stream (made by tar in the container, so the
 // container picks every name in it) under dst; base is the copied name, so

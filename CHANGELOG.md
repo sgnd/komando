@@ -18,6 +18,9 @@ its highlights; the sections below them give the details. Versions follow
 - **A question of a sign-in through the app no longer stops the start**: the app is asked it (above). Before, `vpn globalprotect start --sign-in-to-app` stopped at a question with `VPN_LOGIN_REQUIRED`, `reason` `prompt`. A server that asks for a new password or a token's new PIN still stops it, with `reason` `password_change`: Pulse when its server says the password expired, AnyConnect when its form asks for a new password or PIN.
 - **komando's own OpenVPN client waits up to 120 seconds for the server's options after its login when a person answers that login** (through the app or at the terminal), while the server holds them for a push approval; the login is sent once. Before, the whole first connection ended at 60 seconds, so an approval given later failed. With nobody to approve a push (a script, an agent), the limits stay as they were.
 - **A GlobalProtect gateway's question and sign-in page name the gateway**, not the portal, as the host the answer goes to.
+### Fixed
+
+- **`cluster kubernetes raw NAME -- cp POD:PATH DST` keeps to its size limit.** The copy from a pod is held in memory up to 512 MiB; the limit was not applied to the pod's stream, so a larger file was read in whole. Now it stops with `FILE_TOO_LARGE`.
 
 ## [0.31.0] - 2026-12-14
 
