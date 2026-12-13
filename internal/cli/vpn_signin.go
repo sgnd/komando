@@ -514,10 +514,12 @@ type signInApp struct {
 	ctx  context.Context // the command's: Ctrl-C ends a wait for an answer
 	hide func(string)    // hides an answer typed hidden in this command's output
 
-	mu     sync.Mutex   // one writer: a page or a question here, a waiting message from a timer
-	steps  loginq.Steps // the server steps and the questions of each
-	waitOK bool         // an answer was the last thing taken: one waiting message may follow
-	asked  []string     // the kinds of the questions the app answered, in order (the audit)
+	steps loginq.Steps // the server steps and the questions of each; only the asking goroutine uses it
+
+	mu       sync.Mutex // one writer: a page or a question here, a waiting message from a timer
+	waitOK   bool       // an answer was the last thing taken: one waiting message may follow
+	waitHost string     // the host that holds that answer
+	asked    []string   // the kinds of the questions the app answered, in order (the audit)
 }
 
 // appAnswerWait is how long the app may take to answer one question (tests
@@ -704,7 +706,7 @@ func (a *signInApp) ask(q loginq.Question) (string, error) {
 		a.hide(answer) // a server that repeats it in an error never gets it printed
 	}
 	a.mu.Lock()
-	a.waitOK = true
+	a.waitOK, a.waitHost = true, shown.Server
 	a.asked = append(a.asked, string(q.Kind))
 	a.mu.Unlock()
 	return answer, nil
@@ -727,8 +729,9 @@ func (a *signInApp) send(msg any) bool {
 }
 
 // waiting tells the app, once per answer, that the server holds it
-// (loginq.AppWaiting). A waiting that comes after the next question or page
-// went out is dropped.
+// (loginq.AppWaiting). It runs on a timer's goroutine, so it reads only what
+// a.mu guards. A waiting that comes after the next question or page went out
+// is dropped.
 func (a *signInApp) waiting() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -736,7 +739,7 @@ func (a *signInApp) waiting() {
 		return
 	}
 	a.waitOK = false
-	b, _ := json.Marshal(loginq.AppWaiting{Type: "waiting", VPN: a.vpn, Server: a.steps.Server()})
+	b, _ := json.Marshal(loginq.AppWaiting{Type: "waiting", VPN: a.vpn, Server: a.waitHost})
 	_ = a.conn.SetWriteDeadline(time.Now().Add(signInWriteWait))
 	_, _ = a.conn.Write(append(b, '\n')) // an app that is gone shows at the next read
 }

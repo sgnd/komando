@@ -87,9 +87,6 @@ func (s *Steps) Round() (int, bool) {
 	return s.round, s.round <= AppRounds
 }
 
-// Server is the host of the current step.
-func (s *Steps) Server() string { return s.server }
-
 // AppShown is q as the app is shown it: the kind's label when q has none of
 // komando's, hidden at least as its kind needs, and the server's words
 // passed through clean (one line of them made fit to show; a notice keeps

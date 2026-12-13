@@ -261,7 +261,9 @@ func TestTheAppAnswersTheRelaysQuestions(t *testing.T) {
 	rp.events <- loginq.Event{Type: loginq.EventAsk, Question: &q}
 	rp.events <- loginq.Event{Type: loginq.EventWait}
 	rp.events <- loginq.Event{Type: loginq.EventReady, Addr: "127.0.0.1:1080"}
+	seen := make(chan struct{})
 	go func() {
+		defer close(seen)
 		if m := readMsg(t, r); m["kind"] != "code" || m["text"] != "Enter the code" || m["hidden"] != true {
 			t.Errorf("question %v", m)
 		}
@@ -277,12 +279,13 @@ func TestTheAppAnswersTheRelaysQuestions(t *testing.T) {
 	if line, _ := bufio.NewReader(ar).ReadString('\n'); line != "482913\n" {
 		t.Errorf("serve got %q", line)
 	}
+	<-seen
 
-	w, app, r = standInApp(t)
+	w2, app2, r2 := standInApp(t)
 	rp.events = make(chan loginq.Event, 1)
 	rp.events <- loginq.Event{Type: loginq.EventAsk, Question: &q}
-	go func() { r.ReadString('\n'); app.Close() }()
-	_, _, err = awaitRelay(context.Background(), "corp", 5*time.Second, rp, &serveRelay{Ask: w.app.ask, Waiting: w.app.waiting})
+	go func() { r2.ReadString('\n'); app2.Close() }()
+	_, _, err = awaitRelay(context.Background(), "corp", 5*time.Second, rp, &serveRelay{Ask: w2.app.ask, Waiting: w2.app.waiting})
 	wantReason(t, err, "closed")
 }
 
@@ -406,4 +409,44 @@ func TestAppModeStopsAtALockedVault(t *testing.T) {
 		t.Errorf("a locked vault: %+v, %d logins", e, logins)
 	}
 	quiet(t, app, r)
+}
+
+// waiting runs on a timer's goroutine while the login asks its next
+// questions, also of a new server step: it reads only what is locked, so a
+// run with -race finds nothing, and the waiting it sends names the host
+// that holds the answer.
+func TestWaitingRacesNoQuestion(t *testing.T) {
+	w, app, r := standInApp(t)
+	a := w.app
+	done := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-done:
+				return
+			default:
+				a.waiting()
+			}
+		}
+	}()
+	go func() { // the app answers questions and skips waitings, until the channel ends
+		for {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				return
+			}
+			if strings.Contains(line, `"type":"question"`) {
+				_, _ = io.WriteString(app, "1\n")
+			}
+		}
+	}()
+	for _, host := range []string{"portal.example", "portal.example", "gw.example", "gw.example"} {
+		if _, err := a.ask(loginq.Question{Kind: loginq.Code, Server: host}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	close(done)
+	if a.waitHost != "gw.example" {
+		t.Errorf("waiting names %q", a.waitHost)
+	}
 }
