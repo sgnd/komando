@@ -550,3 +550,29 @@ func TestKeyCurrentChecksTheKeyAndNotThePolicy(t *testing.T) {
 		t.Errorf("KeyCurrent after a rekey: %v", err)
 	}
 }
+
+// Steps counts the steps of this process (a View, an Update, and the key-only step),
+// PolicyScans the ones that scanned the policy rows: a benchmark and a test keep one
+// command's passes to the ones it needs.
+func TestStepsAndPolicyScansCountTheStepsOfThisProcess(t *testing.T) {
+	_, d, _ := policyStore(t)
+	steps, scans := Steps(), PolicyScans()
+	if err := d.View(ctx, func(*Tx) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if Steps()-steps != 1 || PolicyScans()-scans != 1 {
+		t.Errorf("a View: %d steps, %d scans, want 1 and 1", Steps()-steps, PolicyScans()-scans)
+	}
+	if err := d.Update(ctx, func(tx *Tx) error { return tx.AppendAudit([]byte("counted")) }); err != nil {
+		t.Fatal(err)
+	}
+	if Steps()-steps != 2 || PolicyScans()-scans != 2 {
+		t.Errorf("a View and an Update: %d steps, %d scans, want 2 and 2", Steps()-steps, PolicyScans()-scans)
+	}
+	if err := d.KeyCurrent(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if Steps()-steps != 3 || PolicyScans()-scans != 2 {
+		t.Errorf("and KeyCurrent: %d steps, %d scans, want 3 and 2", Steps()-steps, PolicyScans()-scans)
+	}
+}
