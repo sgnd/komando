@@ -438,10 +438,17 @@ type versionData struct {
 	Version string         `json:"version"`
 	Home    string         `json:"home"`
 	Newest  *versionNewest `json:"newest,omitempty"`
+	// Features are what an app may use of this komando beyond its commands
+	// and fields: sign_in_to_app, a VPN sign-in shown by the app
+	// (vpn globalprotect start --sign-in-to-app, macOS)
+	Features []string `json:"features"`
 }
 
+// versionFeatures are the features this komando has.
+var versionFeatures = []string{"sign_in_to_app"}
+
 func versionAnswer(cl *call) versionData {
-	d := versionData{Version: version.Version, Home: store.Home()}
+	d := versionData{Version: version.Version, Home: store.Home(), Features: versionFeatures}
 	if c, ok := readNewest(cl); ok {
 		d.Newest = &versionNewest{Tag: c.Tag, Newer: newestIsNewer(c.Tag), CheckedAt: c.CheckedAt}
 	}

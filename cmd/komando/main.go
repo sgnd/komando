@@ -18,6 +18,12 @@ import (
 	"os"
 
 	"github.com/sgnd/komando/internal/cli"
+	"github.com/sgnd/komando/internal/netx"
 )
 
-func main() { os.Exit(cli.Execute()) }
+func main() {
+	// before anything can start a child: an app's sign-in channel must not
+	// reach a session server, openconnect or a hook
+	netx.KeepFromChildren(netx.AppChannelFD)
+	os.Exit(cli.Execute())
+}

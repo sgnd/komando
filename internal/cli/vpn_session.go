@@ -18,6 +18,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/out"
@@ -126,11 +127,11 @@ func installHint(bin string) string {
 // vpnUpPlan is what vpn up --dry-run prints. A VPN that needs a person,
 // with nobody at the terminal, would not connect: VPN_LOGIN_REQUIRED goes
 // to meta.would_be_blocked.
-func vpnUpPlan(cl *call, v *store.Vpn) map[string]any {
+func vpnUpPlan(cl *call, v *store.Vpn, viaApp bool) map[string]any {
 	res := map[string]any{"vpn": v.Name, "kind": v.Kind, "would_connect": true}
-	if (netx.Kinds[v.Kind].Session || v.Kind == "wireguard") && needsPersonLogin(v) && !cl.interactive() {
+	if (netx.Kinds[v.Kind].Session || v.Kind == "wireguard") && needsPersonLogin(v) && !cl.interactive() && !viaApp {
 		res["would_connect"] = false
-		cl.out.WouldBlock(toErr(netx.LoginRequired(v)))
+		cl.out.WouldBlock(toErr(loginRequiredBecause(v, "no_terminal")))
 	}
 	return res
 }
@@ -148,8 +149,10 @@ func needsPersonLogin(v *store.Vpn) bool {
 // startSession connects v in the background and records the session.
 // interactive means a person is at the terminal for the login (and MFA).
 func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, interactive bool) (*store.VpnSession, error) {
-	if v.MFA && !interactive {
-		return nil, netx.LoginRequired(v)
+	// a person through the app (cl.signIn) passes this gate to the browser
+	// sign-in, and only to it: any question of the sign-in stops it
+	if v.MFA && !interactive && cl.signIn == nil {
+		return nil, loginRequiredBecause(v, "no_terminal")
 	}
 	if err := clientMissing(v); err != nil {
 		return nil, err
@@ -456,7 +459,7 @@ func sessionView(s *store.VpnSession) store.VpnSession {
 }
 
 func vpnUpCmd() *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:   "up NAME",
 		Short: "Connect a VPN now and keep it up",
 		Args:  cobra.ExactArgs(1),
@@ -469,13 +472,28 @@ func vpnUpCmd() *cobra.Command {
 			if !ok {
 				return out.NotFound("vpn", args[0])
 			}
+			viaApp, _ := cmd.Flags().GetBool("sign-in-to-app")
+			if viaApp {
+				if err := signInAppAllowed(cl, v); err != nil {
+					return err
+				}
+			}
 			if s := netx.LiveSession(cmd.Context(), v); s != nil {
 				cl.out.Print("vpn.up", map[string]any{"vpn": v.Name, "already_up": true, "session": sessionView(s)}, nil)
 				return nil
 			}
 			if cl.dryRun() {
-				cl.out.Print("vpn.up", vpnUpPlan(cl, v), nil)
+				cl.out.Print("vpn.up", vpnUpPlan(cl, v, viaApp), nil)
 				return nil
+			}
+			if viaApp {
+				app, err := openSignInApp(v)
+				if err != nil {
+					return err
+				}
+				defer app.close()
+				cl.signIn = app
+				defer func() { cl.signIn = nil }()
 			}
 			// VPNs that change this computer's routes get a before/after
 			// comparison, so two networks that claim the same addresses are
@@ -551,6 +569,8 @@ func vpnUpCmd() *cobra.Command {
 			return nil
 		}),
 	}
+	c.Flags().Bool("sign-in-to-app", false, capability.SignInToAppOpt.Help)
+	return c
 }
 
 func vpnDownCmd() *cobra.Command {

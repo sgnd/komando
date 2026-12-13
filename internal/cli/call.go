@@ -44,7 +44,10 @@ type call struct {
 	io       engine.Call
 	args     []string // the command line: the program, then its words
 	terminal bool     // a person can answer at the terminal (engine.Call.Terminal)
-	stdin    io.Reader
+	// signIn is the desktop app's channel of this command's VPN sign-in
+	// (--sign-in-to-app): a person through the app, or nil
+	signIn *signInApp
+	stdin  io.Reader
 
 	g     atomic.Pointer[gate] // the running command's gate: never nil (newCall), replaced whole (startGate)
 	sess  *engine.Session      // made once (newCall), reset in place (begin)
