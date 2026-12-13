@@ -13,16 +13,32 @@ its highlights; the sections below them give the details. Versions follow
 - **`VPN_LOGIN_REQUIRED` says why in its details** (`reason`: `no_terminal`, `agent`, `prompt`).
 - **`komando version -o json` lists `features`** (`sign_in_to_app`, on macOS).
 - **The audit's record of a VPN start says how its sign-in was shown** (`sign_in`: `app`, `window`, `paste` or `none`).
-- **`vpn KIND status` says `needs_login` for each VPN**: whether connecting it needs a person to log in (MFA or a browser sign-in, or a user with no saved password), as the start decides. A VPN that is down and needs one says how to connect it in `detail`. Before, only `mfa` said it, and a VPN with a user and no saved password looked as if it connected by itself.
 
 ### Changed
 
 - **A GlobalProtect VPN saved with a user takes only a sign-in for that user.** In komando's own window, by a pasted address and through the app alike, the user the sign-in names must be the saved one (`CORP\ana`, `ana@corp.example` and `ANA` are `ana`); another user stops the start with `VPN_LOGIN_FAILED`. Before, a sign-in as anyone was taken. A VPN saved without a user is not affected.
 
+## [0.30.2] - 2026-12-13
+
+### Highlights
+
+- **A GlobalProtect browser sign-in always gives you a page to start from.** A portal that starts the sign-in with a form, on a computer with no Chrome, Edge, Brave or Chromium, left you with nothing; komando now shows the form once on an address on `127.0.0.1`, opens it and prints it.
+- **Over SSH, or on Linux with no display, a sign-in opens no window you cannot see.** komando prints the address to open in your own browser and waits for the pasted result.
+- **`vpn KIND status` says which VPNs need a person to log in** (`needs_login`).
+- **Scripts and AI agents.** One JSON field is added (`needs_login`); none is removed or renamed, and the output contract stays 3. Update with `komando update`; [the install page](docs/features/install.md#update-to-v0302) says what changed.
+
+### Added
+
+- **`vpn KIND status` says `needs_login` for each VPN**: whether connecting it needs a person to log in (MFA or a browser sign-in, or a user with no saved password), as the start decides. A VPN that is down and needs one says how to connect it in `detail`. Before, only `mfa` said it, and a VPN with a user and no saved password looked as if it connected by itself.
+
 ### Fixed
 
 - **A GlobalProtect sign-in that the portal starts with a form no longer leaves you without a page.** With no Chrome, Edge, Brave or Chromium on the computer, komando wrote the form to a file, said the sign-in opened in your browser, opened nothing and printed no address. It now shows the form once on an address on `127.0.0.1`, as a page with an origin of its own that reaches no other service's cookies there, opens it and prints it (`komando: sign in at ...`).
 - **Over SSH, or on Linux with no display, a browser sign-in opens no window and starts no browser on a screen you do not see.** komando prints the address to open in your own browser and waits for the pasted result, as it does without a Chrome-family browser, and names the port forward for an address on `127.0.0.1`.
+
+### Known issues
+
+- **On Windows on an Intel processor with AMX, an unexpected fault inside komando can end the program with a Go runtime message** (`fatal error: exception dispatched below goroutine stack bottom`). It is a fault in Go's Windows runtime ([Go issue 81238](https://github.com/golang/go/issues/81238)), not in komando; normal use does not take such a fault. It will be fixed when Go ships the fix.
 
 ## [0.30.1] - 2026-12-13
 
@@ -6210,7 +6226,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.30.1...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.30.2...HEAD
+[0.30.2]: https://github.com/sgnd/komando/compare/v0.30.1...v0.30.2
 [0.30.1]: https://github.com/sgnd/komando/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/sgnd/komando/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/sgnd/komando/compare/v0.28.0...v0.29.0
