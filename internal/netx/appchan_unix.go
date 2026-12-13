@@ -6,6 +6,9 @@ import (
 	"errors"
 	"net"
 	"os"
+	"strconv"
+	"strings"
+	"sync"
 	"syscall"
 
 	"golang.org/x/sys/unix"
@@ -15,22 +18,69 @@ import (
 // socketpair on, for a sign-in it shows (--sign-in-to-app).
 const AppChannelFD = 3
 
-// KeepFromChildren sets close-on-exec on fd (the app channel's descriptor)
-// before anything can start a child. An inherited descriptor
-// does not carry it, and Go's fork and exec hand every such descriptor to
-// a child: a session server, openconnect or a hook would hold the channel,
-// could write to the app and would keep it from seeing komando end. A
-// descriptor that is not open is left as it is.
-func KeepFromChildren(fd int) { syscall.CloseOnExec(fd) }
+// passed are the descriptors the program that started komando passed open
+// for an app channel: PrepareAppChannel saw them open before komando
+// opened anything. AppChannel takes no other.
+var passed = struct {
+	sync.Mutex
+	fds map[int]bool
+}{fds: map[int]bool{}}
+
+// PrepareAppChannel runs first in main. Only when args ask for an app
+// channel (--sign-in-to-app before any --) it records whether fd was open
+// at start, then sets close-on-exec on it: an inherited descriptor does
+// not carry it, and Go's fork and exec hand every such descriptor to a
+// child, so a session server, openconnect or a hook would hold the
+// channel, could write to the app and would keep it from seeing komando
+// end. Without the flag nothing is touched: a program that komando runs
+// for the person (credential run -- gpg --passphrase-fd 3) still gets
+// the fd 3 it was given.
+func PrepareAppChannel(args []string, fd int) {
+	if !AsksAppChannel(args) {
+		return
+	}
+	if _, err := unix.FcntlInt(uintptr(fd), unix.F_GETFD, 0); err == nil {
+		passed.Lock()
+		passed.fds[fd] = true
+		passed.Unlock()
+	}
+	syscall.CloseOnExec(fd)
+}
+
+// AsksAppChannel: args hold --sign-in-to-app (or =true and the other true
+// spellings) before any --, where a program's own arguments start.
+func AsksAppChannel(args []string) bool {
+	for _, a := range args {
+		if a == "--" {
+			return false
+		}
+		if a == "--sign-in-to-app" {
+			return true
+		}
+		if v, ok := strings.CutPrefix(a, "--sign-in-to-app="); ok {
+			on, err := strconv.ParseBool(v)
+			return err == nil && on
+		}
+	}
+	return false
+}
 
 // ErrNotAppChannel is a descriptor that is not one end of a stream
-// socketpair: closed, a pipe, a file, a terminal or a datagram socket.
-var ErrNotAppChannel = errors.New("not one end of a stream socketpair")
+// socketpair the program that started komando passed: not passed open at
+// start, closed, a pipe, a file, a terminal or a datagram socket.
+var ErrNotAppChannel = errors.New("not one end of a stream socketpair passed by the program that started komando")
 
-// AppChannel takes fd as the app's channel: it must be a stream socket.
-// The connection is a pollable copy of it (so deadlines work), made
-// close-on-exec; fd itself is closed.
+// AppChannel takes fd as the app's channel: it must have been passed open
+// (PrepareAppChannel) and be a stream socket. The connection is a pollable
+// copy of it (so deadlines work), made close-on-exec; fd itself is closed.
 func AppChannel(fd int) (net.Conn, error) {
+	passed.Lock()
+	ok := passed.fds[fd]
+	delete(passed.fds, fd) // taken once
+	passed.Unlock()
+	if !ok {
+		return nil, ErrNotAppChannel
+	}
 	var st unix.Stat_t
 	if err := unix.Fstat(fd, &st); err != nil || st.Mode&unix.S_IFMT != unix.S_IFSOCK {
 		return nil, ErrNotAppChannel

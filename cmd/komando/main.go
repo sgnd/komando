@@ -22,8 +22,8 @@ import (
 )
 
 func main() {
-	// before anything can start a child: an app's sign-in channel must not
-	// reach a session server, openconnect or a hook
-	netx.KeepFromChildren(netx.AppChannelFD)
+	// before komando opens anything or starts a child: with --sign-in-to-app,
+	// note whether the app passed its channel and keep it from every child
+	netx.PrepareAppChannel(os.Args[1:], netx.AppChannelFD)
 	os.Exit(cli.Execute())
 }

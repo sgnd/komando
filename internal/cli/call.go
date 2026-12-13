@@ -47,7 +47,10 @@ type call struct {
 	// signIn is the desktop app's channel of this command's VPN sign-in
 	// (--sign-in-to-app): a person through the app, or nil
 	signIn *signInApp
-	stdin  io.Reader
+	// signInWay is how this command's VPN sign-in was shown (app, window or
+	// paste), for the audit; "" when none was
+	signInWay string
+	stdin     io.Reader
 
 	g     atomic.Pointer[gate] // the running command's gate: never nil (newCall), replaced whole (startGate)
 	sess  *engine.Session      // made once (newCall), reset in place (begin)

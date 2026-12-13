@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/sgnd/komando/internal/engine"
+	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/sslvpn"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -43,6 +45,7 @@ func standInApp(t *testing.T) (*signInWindow, net.Conn, *bufio.Reader) {
 	saved := signInAppFD
 	signInAppFD = fds[0]
 	defer func() { signInAppFD = saved }()
+	netx.PrepareAppChannel([]string{"--sign-in-to-app"}, fds[0]) // as main does: the app passed it
 	a, err := openSignInApp(&store.Vpn{Name: "corp", Kind: "globalprotect"})
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +141,7 @@ func TestSignInToAppRefusesABadAnswer(t *testing.T) {
 			if got != "" {
 				t.Errorf("answer taken: %q", got)
 			}
-			wantSignInCode(t, err, "VPN_SIGN_IN_FAILED", c.why)
+			wantSignInCode(t, err, "VPN_LOGIN_FAILED", c.why)
 		})
 	}
 }
@@ -150,7 +153,7 @@ func TestSignInToAppRefusesALineBeforeThePage(t *testing.T) {
 	_, _ = app.Write([]byte(okAnswer + "\n"))
 	time.Sleep(50 * time.Millisecond)
 	_, err := w.show(context.Background(), sslvpn.BrowserPage{URL: "https://portal.example/saml"})
-	wantSignInCode(t, err, "VPN_SIGN_IN_FAILED", "before the sign-in page")
+	wantSignInCode(t, err, "VPN_LOGIN_FAILED", "before the sign-in page")
 	_ = app.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 	if line, err := r.ReadString('\n'); err == nil {
 		t.Errorf("a page was sent: %q", line)
@@ -166,11 +169,11 @@ func TestSignInToAppTimesOutAndCancelsWhenTheAppStopsReading(t *testing.T) {
 	w, _, r := standInApp(t)
 	go readPage(t, r) // takes the page, never answers
 	_, err := w.show(context.Background(), sslvpn.BrowserPage{URL: "https://portal.example/saml"})
-	wantSignInCode(t, err, "VPN_SIGN_IN_FAILED", "not finished within")
+	wantSignInCode(t, err, "VPN_LOGIN_FAILED", "not finished within")
 
 	w, _, _ = standInApp(t) // never reads: a page larger than the socket's buffer stays unsent
 	_, err = w.show(context.Background(), sslvpn.BrowserPage{HTML: strings.Repeat("x", 16<<20)})
-	wantSignInCode(t, err, "VPN_SIGN_IN_FAILED", "did not take the sign-in page")
+	wantSignInCode(t, err, "VPN_LOGIN_FAILED", "did not take the sign-in page")
 }
 
 // --sign-in-to-app is refused before anything is sent or connected: for an
@@ -206,6 +209,10 @@ func TestSignInToAppRefusals(t *testing.T) {
 	wantSignInCode(t, signInAppAllowed(tcl, &store.Vpn{Name: "oc", Kind: "globalprotect", User: "ana"}), "USAGE", "openconnect")
 	tcl.terminal = true
 	wantSignInCode(t, signInAppAllowed(tcl, builtin), "USAGE", "not for a terminal")
+	tcl.terminal = false
+	for _, kind := range []string{"anyconnect", "wireguard", "openvpn"} {
+		wantSignInCode(t, signInAppAllowed(tcl, &store.Vpn{Name: "x", Kind: kind}), "USAGE", "for GlobalProtect VPNs")
+	}
 }
 
 func detailsJSON(t *testing.T, v any) []byte {
@@ -248,5 +255,143 @@ func TestSignInToAppPassesTheMFAGate(t *testing.T) {
 	_, err = startSession(tcl, context.Background(), st, v, false)
 	if e := toErr(err); e != nil && e.Code == "VPN_LOGIN_REQUIRED" {
 		t.Errorf("with the app the gate still stops: %v", err)
+	}
+}
+
+// appEndFor makes a socketpair, passes komando's end as main would, and
+// gives the app's end.
+func appEndFor(t *testing.T) (net.Conn, *bufio.Reader) {
+	t.Helper()
+	fds, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := os.NewFile(uintptr(fds[1]), "app")
+	app, err := net.FileConn(f)
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { app.Close(); unix.Close(fds[0]) })
+	saved := signInAppFD
+	signInAppFD = fds[0]
+	t.Cleanup(func() { signInAppFD = saved })
+	netx.PrepareAppChannel([]string{"--sign-in-to-app"}, fds[0])
+	return app, bufio.NewReader(app)
+}
+
+// The whole start: vpn globalprotect start --sign-in-to-app hands the
+// login's browser page to the app over the socket and gives the login the
+// app's answer; a question of the login ends the run with
+// VPN_LOGIN_REQUIRED, reason prompt, without the server's text and with no
+// page sent. The audit says the sign-in was the app's. For an agent the
+// flag stops the run before the dry run's plan.
+func TestSignInToAppThroughVpnStart(t *testing.T) {
+	invHome(t)
+	savedGOOS, savedLogin := signInAppGOOS, sslVPNLogin
+	signInAppGOOS = "darwin"
+	defer func() { signInAppGOOS, sslVPNLogin = savedGOOS, savedLogin }()
+	mustRun(t, "vpn", "globalprotect", "add", "corp", "--portal", "vpn.corp.example", "--mfa")
+
+	app, r := appEndFor(t)
+	var gotAnswer string
+	sslVPNLogin = func(ctx context.Context, v *store.Vpn, prompt func(string, bool) (string, error),
+		browser func(context.Context, sslvpn.BrowserPage) (string, error), _ io.Writer) (string, error) {
+		back, err := browser(ctx, sslvpn.BrowserPage{URL: "https://idp.example/saml"})
+		gotAnswer = back
+		if err != nil {
+			return "", err
+		}
+		return "", &sslvpn.LoginError{Msg: "stand-in portal: the login ends here"}
+	}
+	go func() {
+		if p := readPage(t, r); p.URL != "https://idp.example/saml" || p.VPN != "corp" {
+			t.Errorf("page %+v", p)
+		}
+		_, _ = app.Write([]byte(okAnswer + "\n"))
+	}()
+	_, e := invRun(t, "vpn", "globalprotect", "start", "corp", "--sign-in-to-app")
+	if gotAnswer != okAnswer || e == nil {
+		t.Fatalf("answer %q, error %+v", gotAnswer, e)
+	}
+	var rec map[string]any
+	for _, r := range auditRecords(t) {
+		if r["command"] == "vpn.globalprotect.start" {
+			rec = r
+		}
+	}
+	if rec == nil || rec["sign_in"] != "app" || strings.Contains(string(detailsJSON(t, rec)), "cas-as=1") {
+		t.Errorf("audit %v", rec)
+	}
+
+	app, r = appEndFor(t)
+	sslVPNLogin = func(ctx context.Context, v *store.Vpn, prompt func(string, bool) (string, error),
+		_ func(context.Context, sslvpn.BrowserPage) (string, error), _ io.Writer) (string, error) {
+		return prompt("Password for corp-secret-realm:", true)
+	}
+	_, e = invRun(t, "vpn", "globalprotect", "start", "corp", "--sign-in-to-app")
+	if e == nil || e.Code != "VPN_LOGIN_REQUIRED" || strings.Contains(e.Message, "corp-secret-realm") ||
+		!strings.Contains(string(detailsJSON(t, e.Details)), `"reason":"prompt"`) {
+		t.Errorf("a question: %+v", e)
+	}
+	_ = app.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
+	if line, err := r.ReadString('\n'); err == nil {
+		t.Errorf("a page was sent for a question: %q", line)
+	}
+
+	t.Setenv("KOMANDO_AGENT", "test")
+	_, e = invRun(t, "vpn", "globalprotect", "start", "corp", "--sign-in-to-app", "--dry-run")
+	if e == nil || e.Code != "VPN_LOGIN_REQUIRED" || !strings.Contains(string(detailsJSON(t, e.Details)), `"reason":"agent"`) {
+		t.Errorf("an agent's dry run: %+v", e)
+	}
+}
+
+// version -o json lists sign_in_to_app only where it works (macOS).
+func TestVersionFeaturesOnlyWhereTheyWork(t *testing.T) {
+	saved := signInAppGOOS
+	defer func() { signInAppGOOS = saved }()
+	for goos, want := range map[string]int{"darwin": 1, "linux": 0, "windows": 0} {
+		signInAppGOOS = goos
+		if got := versionFeatures(); len(got) != want || got == nil {
+			t.Errorf("%s: %v", goos, got)
+		}
+	}
+}
+
+// The user a sign-in names must be the VPN's saved user, by the same rule
+// on every way of signing in; a VPN saved without a user compares nothing.
+func TestSignInChecksTheSavedUser(t *testing.T) {
+	for _, c := range []struct {
+		saved, signed string
+		same          bool
+	}{
+		{"ana", "ana", true}, {"ana", "ANA", true}, {"ana", "CORP\\ana", true}, {"ana", "ana@corp.example", true},
+		{"ana", "budi", false}, {"ana", "", false}, {"ana", "corp\\budi", false},
+		{"ana@corp.example", "ana@corp.example", true}, {"ana@corp.example", "ana@other.example", false},
+		{"ana@corp.example", "ana", false}, {"CORP\\ana", "corp\\ana", true}, {"CORP\\ana", "ana", false},
+	} {
+		if got := sameVPNUser(c.saved, c.signed); got != c.same {
+			t.Errorf("saved %q, signed %q: %v", c.saved, c.signed, got)
+		}
+	}
+	other := "globalprotectcallback:cas-as=1&un=budi@corp.id&token=a+b" // budi signed in
+	// through the app
+	w, app, r := standInApp(t)
+	w.v = &store.Vpn{Name: "corp", Kind: "globalprotect", User: "ana"}
+	go func() { readPage(t, r); _, _ = app.Write([]byte(other + "\n")) }()
+	_, err := w.show(context.Background(), sslvpn.BrowserPage{URL: "https://portal.example/saml"})
+	wantSignInCode(t, err, "VPN_LOGIN_FAILED", "another user than ana")
+	// by a pasted address
+	t.Setenv("SSH_CONNECTION", "10.0.0.9 50000 10.0.0.5 22")
+	pw := &signInWindow{cl: tcl, v: w.v, goos: "linux", find: func() string { return "" }, open: func(context.Context, string) bool { return false }}
+	_, _, err = signInWith(t, pw, sslvpn.BrowserPage{URL: "https://portal.example/saml"}, other)
+	wantSignInCode(t, err, "VPN_LOGIN_FAILED", "another user than ana")
+	pw.v = &store.Vpn{Name: "corp", Kind: "globalprotect", User: "budi"}
+	if got, _, err := signInWith(t, pw, sslvpn.BrowserPage{URL: "https://portal.example/saml"}, other); err != nil || got != other {
+		t.Errorf("the saved user: %q, %v", got, err)
+	}
+	pw.v = &store.Vpn{Name: "corp", Kind: "globalprotect"} // no saved user: nothing compared
+	if got, _, err := signInWith(t, pw, sslvpn.BrowserPage{URL: "https://portal.example/saml"}, other); err != nil || got != other {
+		t.Errorf("no saved user: %q, %v", got, err)
 	}
 }

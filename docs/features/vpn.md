@@ -361,6 +361,11 @@ the page.
 - A gateway that does not take the portal's login has a sign-in of its
   own. komando says so and shows it in the same window; whether you type
   your password again there is up to your company's sign-in.
+- A VPN saved with a user (`--user`) takes only a sign-in for that user,
+  in komando's own window, by a pasted address and through the app alike:
+  `CORP\ana`, `ana@corp.example` and `ANA` are `ana`; with `--user` holding
+  an `@` or a `\` the whole name must match. Another user stops the start
+  with `VPN_LOGIN_FAILED`. A VPN saved without a user compares nothing.
 - To sign in only once, give a gateway's own address as `--portal`
   (`komando vpn globalprotect edit corp --portal gw1.example.com`): komando then
   skips the portal.
@@ -399,12 +404,14 @@ own window instead of komando opening one. Nothing changes without it.
   app never asks for a secret. The app then connects in its terminal tab.
 - The channel's end, a line before the page, an answer that is not a
   GlobalProtect login, an app that does not take the page in 10 seconds,
-  or no answer in 10 minutes stop it with `VPN_SIGN_IN_FAILED`.
+  or no answer in 10 minutes stop it with `VPN_LOGIN_FAILED`.
 - It is refused for an AI agent (`VPN_LOGIN_REQUIRED`, `reason: agent`), at
   a terminal, on Windows and Linux, and for a VPN that signs in through
   `openconnect` (USAGE). komando's own programs never get the descriptor.
 - Whether a komando has it: `features` of `komando version -o json` lists
-  `sign_in_to_app`.
+  `sign_in_to_app` (on macOS only).
+- The audit's record of a start says how its sign-in was shown: `sign_in`
+  is `app`, `window` (komando's own), `paste` or `none`.
 
 ## L2TP/IPsec, IPsec and IKEv2 details
 

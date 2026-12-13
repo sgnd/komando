@@ -279,11 +279,12 @@ func saveSession(cl *call, v *store.Vpn, s *store.VpnSession) error {
 // auditVpnUp records a vpn up, or a session a command started, with how
 // it ended: a session that started but failed its --check is a failure.
 func auditVpnUp(cl *call, st *store.State, v *store.Vpn, interactive bool, err error) {
-	rec := map[string]any{"kind": v.Kind, "interactive": interactive}
+	rec := map[string]any{"kind": v.Kind, "interactive": interactive, "sign_in": cmp.Or(cl.signInWay, "none")}
 	if err != nil {
 		rec["error"] = toErr(err).Code
 	}
 	audit(cl, st, "vpn.up", []string{v.Name}, "", err == nil, rec)
+	cl.signInWay = "" // the next command's start says its own
 }
 
 // background starts a process detached from this one, logging to logFile,

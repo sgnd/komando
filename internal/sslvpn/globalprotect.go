@@ -306,6 +306,16 @@ func gpBrowserLogin(ctx context.Context, o Options, pre gpPrelogin) (gpCred, err
 	return parseGPCallback(back)
 }
 
+// GPCallbackUser is the user a GlobalProtect sign-in's last address names
+// (un= or saml-username), "" when it names none or is no login.
+func GPCallbackUser(s string) string {
+	c, err := parseGPCallback(s)
+	if err != nil {
+		return ""
+	}
+	return c.User
+}
+
 // GPCallbackOK reports whether s is the address a browser sign-in ends on,
 // with a login in it. A sign-in page may name the bare prefix in a script
 // before the sign-in ends; that is not it.

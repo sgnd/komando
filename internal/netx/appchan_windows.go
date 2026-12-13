@@ -10,12 +10,12 @@ import (
 // refused there before this is reached).
 const AppChannelFD = 3
 
-// KeepFromChildren does nothing on Windows: a handle is
-// inherited only when it is listed for the child.
-func KeepFromChildren(int) {}
+// PrepareAppChannel does nothing on Windows: a handle is inherited only
+// when it is listed for the child.
+func PrepareAppChannel([]string, int) {}
 
 // ErrNotAppChannel: no app channel on Windows.
-var ErrNotAppChannel = errors.New("not one end of a stream socketpair")
+var ErrNotAppChannel = errors.New("not one end of a stream socketpair passed by the program that started komando")
 
 // AppChannel is not available on Windows.
 func AppChannel(int) (net.Conn, error) { return nil, ErrNotAppChannel }

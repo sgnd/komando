@@ -35,22 +35,28 @@ func sslLogin(cl *call, ctx context.Context, v *store.Vpn, interactive bool) (st
 	if !interactive && cl.signIn != nil {
 		// a person through the app (--sign-in-to-app): the browser page goes
 		// to the app; any question the sign-in asks stops it (appPromptStops)
-		w := &signInWindow{cl: cl, app: cl.signIn}
-		return netx.SSLVPNLogin(ctx, v, appPromptStops(v), w.show, cl.out.Err)
+		w := &signInWindow{cl: cl, v: v, app: cl.signIn}
+		return sslVPNLogin(ctx, v, appPromptStops(v), w.show, cl.out.Err)
 	}
 	if !interactive {
-		return netx.SSLVPNLogin(ctx, v, nil, nil, nil)
+		return sslVPNLogin(ctx, v, nil, nil, nil)
 	}
 	w := newSignInWindow(cl)
+	w.v = v
 	defer w.close()
-	return netx.SSLVPNLogin(ctx, v, func(label string, secret bool) (string, error) { return loginPrompt(cl, label, secret) }, w.show, cl.out.Err)
+	return sslVPNLogin(ctx, v, func(label string, secret bool) (string, error) { return loginPrompt(cl, label, secret) }, w.show, cl.out.Err)
 }
+
+// sslVPNLogin is the login of a built-in SSL VPN (tests replace it, to see
+// what a start hands it).
+var sslVPNLogin = netx.SSLVPNLogin
 
 // signInWindow is the browser window of one VPN login. A login may sign
 // in twice (the portal, then a gateway); the same window shows both, so
 // the second passes on the first one's session without typing again.
 type signInWindow struct {
-	cl   *call // the call it works for
+	cl   *call      // the call it works for
+	v    *store.Vpn // the VPN it signs in to (its saved user, if any)
 	b    *browserx.Browser
 	find func() string                              // a Chromium-family browser, "" for none (tests replace it)
 	open func(ctx context.Context, url string) bool // the person's own browser; true when one was started
@@ -83,13 +89,45 @@ var signInWait = 10 * time.Minute
 func (w *signInWindow) show(ctx context.Context, p sslvpn.BrowserPage) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, signInWait)
 	defer cancel()
+	var back string
+	var err error
 	if w.app != nil {
-		return w.app.page(ctx, p)
+		back, err = w.app.page(ctx, p)
+		w.cl.signInWay = "app"
+	} else if exe := w.find(); exe != "" && w.screenSeen() {
+		back, err = w.inOwnWindow(ctx, exe, p)
+		w.cl.signInWay = "window"
+	} else {
+		back, err = w.byPaste(ctx, p)
+		w.cl.signInWay = "paste"
 	}
-	if exe := w.find(); exe != "" && w.screenSeen() {
-		return w.inOwnWindow(ctx, exe, p)
+	if err == nil && w.v != nil && w.v.User != "" && !sameVPNUser(w.v.User, sslvpn.GPCallbackUser(back)) {
+		return "", out.Errf(out.ExitError, "VPN_LOGIN_FAILED", "sign in as "+w.v.User+", or change the VPN's user with `komando vpn "+w.v.Kind+" edit "+w.v.Name+" --user NAME`",
+			"VPN %s: the sign-in failed: it was for another user than %s", w.v.Name, w.v.User)
 	}
-	return w.byPaste(ctx, p)
+	return back, err
+}
+
+// sameVPNUser: the user a sign-in names is the VPN's saved user, ignoring
+// case. When the saved user holds an @ or a \ the whole names are
+// compared; otherwise the signed-in name is cut to its bare name (after
+// the last \, before the first @), so CORP\ana, ana@corp.example and ana
+// are all ana. A sign-in that names no user is not the saved one.
+func sameVPNUser(saved, signed string) bool {
+	saved, signed = strings.ToLower(saved), strings.ToLower(signed)
+	if signed == "" {
+		return false
+	}
+	if strings.ContainsAny(saved, "@\\") {
+		return saved == signed
+	}
+	if i := strings.LastIndex(signed, "\\"); i >= 0 {
+		signed = signed[i+1:]
+	}
+	if i := strings.Index(signed, "@"); i >= 0 {
+		signed = signed[:i]
+	}
+	return saved == signed
 }
 
 // inOwnWindow is the sign-in in a browser window komando opened, which
@@ -290,6 +328,9 @@ func signInAppAllowed(cl *call, v *store.Vpn) error {
 	switch {
 	case cl.isAgent():
 		return loginRequiredBecause(v, "agent")
+	case v.Kind != "globalprotect":
+		return out.Errf(out.ExitUsage, "USAGE", "run `komando vpn "+v.Kind+" start "+v.Name+"` without it",
+			"--sign-in-to-app is for GlobalProtect VPNs, and %s is a %s VPN", v.Name, v.Kind)
 	case signInAppGOOS != "darwin":
 		return out.Errf(out.ExitUsage, "USAGE", "run `komando vpn "+v.Kind+" start "+v.Name+"` without it",
 			"--sign-in-to-app is for the desktop app on macOS")
@@ -346,7 +387,7 @@ func openSignInApp(v *store.Vpn) (*signInApp, error) {
 func (a *signInApp) close() { _ = a.conn.Close() }
 
 // page hands p to the app and returns the address the sign-in ended on.
-// Every failure of the channel cancels the sign-in (VPN_SIGN_IN_FAILED):
+// Every failure of the channel cancels the sign-in (VPN_LOGIN_FAILED):
 // a line sent before the page, the app not taking the page in time, the
 // channel's end (also in the middle of a line), no answer in time, and an
 // answer that is not a GlobalProtect login. Nothing is tried again.
@@ -441,8 +482,8 @@ func (a *signInApp) answer() (string, string) {
 }
 
 func (a *signInApp) cancelled(why string) error {
-	return out.Errf(out.ExitError, "VPN_SIGN_IN_FAILED", "start it again from the app, or run `komando vpn globalprotect start "+a.vpn+"` at a terminal",
-		"VPN %s: the sign-in was cancelled: %s", a.vpn, why)
+	return out.Errf(out.ExitError, "VPN_LOGIN_FAILED", "start it again from the app, or run `komando vpn globalprotect start "+a.vpn+"` at a terminal",
+		"VPN %s: the sign-in failed: %s", a.vpn, why)
 }
 
 // appPromptStops is the question function of a sign-in through the app:

@@ -444,11 +444,17 @@ type versionData struct {
 	Features []string `json:"features"`
 }
 
-// versionFeatures are the features this komando has.
-var versionFeatures = []string{"sign_in_to_app"}
+// versionFeatures are the features this komando has here: the sign-in an
+// app shows works only on macOS.
+func versionFeatures() []string {
+	if signInAppGOOS == "darwin" {
+		return []string{"sign_in_to_app"}
+	}
+	return []string{}
+}
 
 func versionAnswer(cl *call) versionData {
-	d := versionData{Version: version.Version, Home: store.Home(), Features: versionFeatures}
+	d := versionData{Version: version.Version, Home: store.Home(), Features: versionFeatures()}
 	if c, ok := readNewest(cl); ok {
 		d.Newest = &versionNewest{Tag: c.Tag, Newer: newestIsNewer(c.Tag), CheckedAt: c.CheckedAt}
 	}
