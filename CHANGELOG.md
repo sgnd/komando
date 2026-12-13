@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **`cluster kubernetes raw NAME -- cp POD:PATH DST` keeps to its size limit.** The copy from a pod is held in memory up to 512 MiB; the limit was not applied to the pod's stream, so a larger file was read in whole. Now it stops with `FILE_TOO_LARGE`.
+
 ## [0.31.0] - 2026-12-14
 
 ### Highlights
