@@ -416,6 +416,15 @@ func checkStoreWritable(cmd *cobra.Command) error {
 	if err == nil || errors.As(err, &oe) {
 		return err
 	}
+	if errors.Is(err, vault.ErrLocked) {
+		// the store is sealed with the vault's passphrase: its absence is
+		// not a permission to fix. details.reason says so without the text
+		// (an app that started komando reads it)
+		e := out.Errf(out.ExitError, "AUDIT_UNAVAILABLE", toErr(vault.ErrLocked).Hint,
+			"the store, which keeps the audit log, cannot be written: %v; nothing was run", err)
+		e.Details = map[string]string{"reason": "vault_locked"}
+		return e
+	}
 	return out.Errf(out.ExitError, "AUDIT_UNAVAILABLE", "fix the file or folder permissions (`komando doctor` checks them)",
 		"the store, which keeps the audit log, cannot be written: %v; nothing was run", err)
 }

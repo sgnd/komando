@@ -292,6 +292,7 @@ func gpBrowserLogin(ctx context.Context, o Options, pre gpPrelogin) (gpCred, err
 	default:
 		return gpCred{}, &LoginError{Msg: "the VPN asks for a kind of browser sign-in komando does not know"}
 	}
+	page.Server = o.askingHost()
 	back, err := o.Browser(ctx, page)
 	if err != nil {
 		return gpCred{}, err
@@ -468,6 +469,7 @@ func (p gpPortal) gateways(region string) []string {
 // answers from its list and logs in there. A host that is no portal is
 // logged in to as a gateway.
 func GlobalProtectLogin(ctx context.Context, o Options) (GPSession, error) {
+	o = o.withHeld()
 	u, err := portalURL(o.Portal)
 	if err != nil {
 		return GPSession{}, err
@@ -560,6 +562,7 @@ func (c gpCred) what() string {
 // or when the gateway refuses both and has a browser sign-in of its own,
 // the person logs in to the gateway itself.
 func gpGatewayLogin(ctx context.Context, o Options, gw *url.URL, cred, alt gpCred) (GPSession, error) {
+	o.asker = gw.Hostname() // the gateway asks its questions itself
 	hc, err := httpClient(o, gw.Hostname())
 	if err != nil {
 		return GPSession{}, err

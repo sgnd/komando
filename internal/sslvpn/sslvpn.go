@@ -61,18 +61,31 @@ type Options struct {
 	Browser func(ctx context.Context, p BrowserPage) (string, error)
 	// Notice tells the person what the login is doing (nil: nobody to tell).
 	Notice func(string)
+	// Waiting tells the person the server holds the request that carries
+	// their answer (an approval on their phone, for instance); nil: nobody
+	// to tell. See HeldAnswerLimit.
+	Waiting func()
 	// Dial reaches the portal (nil: directly).
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
 	// Insecure skips certificate checks only when the profile asked for it.
 	CA []byte
+
+	held  *heldAnswer // the login's answer that goes out next (withHeld)
+	asker string      // the host that asks now, when not the portal (a gateway)
 }
 
 // BrowserPage is where a browser sign-in starts: an address to open, or a
-// page (a form that posts itself to the sign-in service) to show.
-type BrowserPage struct{ URL, HTML string }
+// page (a form that posts itself to the sign-in service) to show. Server
+// is the VPN's host the sign-in is for (the portal's, or a gateway's).
+type BrowserPage struct{ URL, HTML, Server string }
 
 // LoginError is a login the server refused or that needs a person.
-type LoginError struct{ Msg string }
+// Expired: the server says the password has expired and asks for a new
+// one, which komando does not answer.
+type LoginError struct {
+	Msg     string
+	Expired bool
+}
 
 func (e *LoginError) Error() string { return e.Msg }
 
@@ -120,7 +133,9 @@ func httpClient(o Options, host string) (*http.Client, error) {
 		tr.Proxy = transport.Proxy() // a company proxy: HTTPS_PROXY and NO_PROXY
 	}
 	jar, _ := cookiejar.New(nil)
-	c := transport.Client(tr, 60*time.Second)
+	// each request has its limit (limitRT): the one that carries a
+	// person's answer may be held for a push approval
+	c := transport.Client(&limitRT{rt: tr, held: o.held}, 0)
 	c.Jar = jar
 	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) > 10 { // a portal's login may take ten redirects

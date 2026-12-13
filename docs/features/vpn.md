@@ -446,33 +446,80 @@ the page.
 
 ### A sign-in shown by the desktop app
 
-`komando vpn globalprotect start NAME --sign-in-to-app` is for the desktop
-app on macOS, not for a terminal: the app shows the browser sign-in in its
-own window instead of komando opening one. Nothing changes without it.
+`komando vpn KIND start NAME --sign-in-to-app` is for the desktop app on
+macOS, not for a terminal: the app shows the sign-in in its own window and
+asks the VPN server's questions in its own sheet, instead of komando
+opening a window or asking at a terminal. It is taken by `anyconnect`,
+`fortinet`, `f5`, `globalprotect`, `pulse`, `openvpn`, `ipsec`, `l2tp` and
+`ikev2`. Nothing changes without it.
 
 - The app passes one end of a stream socketpair as descriptor 3. komando
-  writes each sign-in page on it as one JSON line (`sign_in`, `vpn`,
-  `step`, an https `url` or a form as `html`, `answer_prefix`) and reads
-  back one line: the address the sign-in ended on. Nothing else travels on
-  it, and stdin is not read.
-- A portal and then a gateway are steps 1 and 2 of one sign-in; a third is
-  refused.
-- Anything else the sign-in asks (a password, a code, a choice) stops the
-  start with `VPN_LOGIN_REQUIRED`, `reason: prompt` in its details: the
-  app never asks for a secret. The app then connects in its terminal tab.
-- The channel's end, a line before the page, an answer that is not a
-  GlobalProtect login, an app that does not take the page in 10 seconds,
-  or no answer in 10 minutes stop it with `VPN_LOGIN_FAILED`. Its details
-  give the `reason` as a fixed word, so an app never reads the text:
-  `closed`, `timeout`, `not_taken`, `bad_answer`, `stopped` (the command
-  was stopped) or `wrong_user` (below).
+  writes one JSON line per message on it, and reads one line back for a
+  page or a question. stdin is not read. komando's own secrets (a saved
+  password, the vault's passphrase, a session cookie) never travel on it:
+  a saved password goes to the server from komando, and the app is asked
+  only what is left.
+- A **page** (`"type":"page"`, GlobalProtect's browser sign-in): `vpn`,
+  `step`, `server` (the VPN's host it is for), an https `url` or a form as
+  `html`, `answer_prefix`. The line back is the address the sign-in ended
+  on. A portal and then a gateway are steps 1 and 2; a third is refused.
+- A **question** (`"type":"question"`): `vpn`, `step` and `round` (the
+  server step, 1 the portal or the VPN's one server and 2 a gateway, and
+  the question within it), `kind` (`password`, `code`, `text`, `choice` or
+  `notice`), `server` (the host the answer goes to), `text` (the server's
+  words, cleaned of control and direction characters, about 200 characters,
+  2000 for a notice), `label` (komando's own words), `hidden` and, for a
+  choice, `options`. komando sets the kind, `hidden`, the label and the
+  server, never from the server's words; a password is always hidden. The
+  line back is the answer (at most 4 KiB), one of the `options` as sent for
+  a choice, `accept` or `decline` for a notice.
+- **Waiting** (`"type":"waiting"`, with `vpn` and `server`): the server
+  has held the last answer for 3 seconds, as it does while the person
+  approves the login on a phone. It comes once per answer.
+- A request that carries an answer may be held up to 120 seconds and is
+  never sent again, also when it times out or its connection breaks: a
+  second send would be a second push on the phone. OpenVPN waits up to 120
+  seconds for the server's options after the login (the server's own
+  `hand-window` may end it sooner).
+- The limits end the start with `VPN_LOGIN_FAILED`. Its details give the
+  `reason` as a fixed word, so an app never reads the text: `closed` (the
+  channel's end), `timeout` (no answer to a page in 10 minutes or to a
+  question in 5, or a held answer past 120 seconds), `not_taken` (the app
+  did not take a message in 10 seconds), `bad_answer` (a line before its
+  page or question, an answer too long or with a control character, not a
+  GlobalProtect login, not one of the options, more than 8 questions in a
+  step or a question from a third server), `bad_server_choice` (a kind
+  komando does not show, or options that look the same once cleaned),
+  `declined` (a declined notice), `stopped` (the command was stopped) or
+  `wrong_user` (below). Nothing is asked or sent again.
+- A server that asks for a new password (an expired one) stops the start
+  with `VPN_LOGIN_REQUIRED`, `reason: password_change`: change it at a
+  terminal, then the saved one with `komando credential password edit`.
+- A locked vault stops the start before anything is sent, with
+  `AUDIT_UNAVAILABLE`, `reason: vault_locked` (the store, which keeps the
+  audit log, shares the vault's key). The app never asks for the vault's
+  passphrase.
+- A question of `vpn serve` after the VPN is up (a reconnect) has no app to
+  go to: it ends the session, and the next command behind the VPN stops
+  with `VPN_LOGIN_REQUIRED`.
 - It is refused for an AI agent (`VPN_LOGIN_REQUIRED`, `reason: agent`), at
-  a terminal, on Windows and Linux, and for a VPN that signs in through
-  `openconnect` (USAGE). komando's own programs never get the descriptor.
+  a terminal, on Windows and Linux, for a kind whose login asks nothing
+  (WireGuard, Tailscale, the proxies, `system`), and for an SSL VPN that
+  signs in through `openconnect`, which asks its questions at a terminal
+  (USAGE): a GlobalProtect VPN saved with a user, or a `fortinet`, `f5` or
+  `pulse` VPN, when openconnect is installed and
+  `KOMANDO_EXPERIMENTAL_VPN` does not name the kind. Connect those in a
+  terminal, or choose komando's own client with
+  `KOMANDO_EXPERIMENTAL_VPN=KIND`. komando's own programs never get the
+  descriptor.
 - Whether a komando has it: `features` of `komando version -o json` lists
-  `sign_in_to_app` (on macOS only).
+  `sign_in_to_app` (the page) and `sign_in_to_app_questions` (the
+  questions), on macOS only.
 - The audit's record of a start says how its sign-in was shown: `sign_in`
-  is `app`, `window` (komando's own), `paste` or `none`.
+  is `app`, `window` (komando's own), `paste` or `none`. Through the app it
+  also lists `questions`: the kinds asked, in order. Never a text, an
+  option or an answer; an answer typed hidden is hidden in every error
+  text of the command.
 
 ## L2TP/IPsec, IPsec and IKEv2 details
 

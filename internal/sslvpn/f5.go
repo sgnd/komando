@@ -27,6 +27,7 @@ import (
 
 // F5Login logs in and returns "MRHSession|resource|Z".
 func F5Login(ctx context.Context, o Options) (string, error) {
+	o = o.withHeld()
 	u, err := portalURL(o.Portal)
 	if err != nil {
 		return "", err

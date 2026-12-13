@@ -50,7 +50,9 @@ func openOpenVPN(ctx context.Context, v *store.Vpn, timeout time.Duration) (Dial
 	// each connection has the time limit; the time a person takes to answer
 	// a challenge between two connections is not counted against it
 	connect := func(ctx context.Context, cfg *openvpn.Config, login openvpn.Login, dial func(context.Context, string, string) (net.Conn, error)) (*openvpn.Client, error) {
-		cctx, cancel := context.WithTimeout(ctx, ConnectLimit(timeout))
+		// a server may hold the login's result for a push approval
+		// (openvpn.PushWait) after the connection is made
+		cctx, cancel := context.WithTimeout(ctx, ConnectLimit(timeout)+openvpn.PushWait)
 		defer cancel()
 		return openvpn.Connect(cctx, cfg, login, dial)
 	}

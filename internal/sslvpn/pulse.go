@@ -14,8 +14,10 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/sgnd/komando/internal/loginq"
 )
@@ -101,6 +103,28 @@ const (
 	pulseClientVersion = "Pulse-Secure/22.2.1.1295 (komando)"
 	pulseMaxMsg        = 1 << 20
 )
+
+// readHeld reads the server's next login message. When the last message
+// carried a person's answer the server may hold it (heldAnswer): the read
+// then waits up to HeldAnswerLimit, and nothing is sent again.
+func (s *pulseSession) readHeld() (iftMsg, error) {
+	held, stop := s.o.held.take()
+	if held {
+		_ = s.f.c.SetReadDeadline(time.Now().Add(HeldAnswerLimit))
+	}
+	m, err := s.f.read()
+	stop()
+	if held {
+		_ = s.f.c.SetReadDeadline(time.Time{})
+	}
+	if err != nil {
+		if held && errors.Is(err, os.ErrDeadlineExceeded) {
+			return iftMsg{}, ErrAnswerHeld
+		}
+		return iftMsg{}, fmt.Errorf("connection to the VPN lost: %w", err)
+	}
+	return m, nil
+}
 
 // iftConn reads and writes IF-T messages on the upgraded connection.
 type iftConn struct {
@@ -360,9 +384,9 @@ func (s *pulseSession) login() error {
 	}
 	first := true
 	for round := 0; round < 32; round++ {
-		m, err := s.f.read()
+		m, err := s.readHeld()
 		if err != nil {
-			return fmt.Errorf("connection to the VPN lost: %w", err)
+			return err
 		}
 		switch {
 		case m.vendor == pulseVendorJNP && m.typ == jnpFatal:
@@ -529,7 +553,7 @@ func (s *pulseSession) innerAnswer(b []byte, labels map[uint32]string) ([]byte, 
 		case j2PassRetry:
 			return nil, &LoginError{Msg: "the VPN refused the login (wrong user name or password)"}
 		case j2PassChange:
-			return nil, &LoginError{Msg: "the VPN says the password has expired; change it in the Pulse portal first"}
+			return nil, &LoginError{Msg: "the VPN says the password has expired; change it in the Pulse portal first", Expired: true}
 		case j2PassFail:
 			msg := "the VPN refused the login"
 			if t := e.data[1:]; len(t) >= 2 && t[0] == 1 && int(t[1]) >= 2 && int(t[1]) <= len(t) {
@@ -601,6 +625,7 @@ func pulseFatal(b []byte) error {
 // PulseLogin logs in (asking o.Ask for what a person must answer) and
 // returns the DSID session cookie.
 func PulseLogin(ctx context.Context, o Options) (string, error) {
+	o = o.withHeld()
 	s, err := pulseOpen(ctx, o, "")
 	if err != nil {
 		return "", err

@@ -12,12 +12,15 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/sgnd/komando/internal/cli/kit/term"
+	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/netx"
+	"github.com/sgnd/komando/internal/openvpn"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
@@ -246,22 +249,20 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 		}
 	case v.Kind == "openvpn", oneOf(v.Kind, "l2tp", "ipsec", "ikev2"):
 		// komando's own OpenVPN or IPsec client in a `komando vpn serve` process
-		typed := ""
-		if v.KeyRef == "" && (v.MFA || v.User != "") {
-			if !interactive {
-				return nil, netx.LoginRequired(v)
-			}
-			var err error
-			typed, err = loginSecret(cl, fmt.Sprintf("Password for %s on VPN %s (with the PIN or one-time code, if it wants one): ", cmp.Or(v.User, "you"), v.Name))
-			if err != nil {
-				return nil, err
-			}
+		server := vpnServerOf(v)
+		typed, err := ownClientPassword(cl, v, interactive, server)
+		if err != nil {
+			return nil, err
 		}
-		relay := &serveRelay{Ask: loginAsker(cl, v, interactive), Server: vpnServerOf(v)}
-		if interactive {
+		relay := &serveRelay{Ask: loginAsker(cl, interactive), Server: server}
+		switch {
+		case interactive:
 			relay.Waiting = waitingNotice(cl)
+		case cl.signIn != nil:
+			relay.Waiting = cl.signIn.waiting
 		}
-		pid, addr, err := spawnServeAsking(ctx, v.Name, logFile, serveWait(st), typed, s, relay)
+		// the server may hold the login for a push approval (openvpn.PushWait)
+		pid, addr, err := spawnServeAsking(ctx, v.Name, logFile, serveWait(st)+openvpn.PushWait, typed, s, relay)
 		if err != nil {
 			return nil, serveFailure(v, err)
 		}
@@ -276,6 +277,24 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 		return nil, err
 	}
 	return s, nil
+}
+
+// ownClientPassword is the password a person gives for v's own client
+// (OpenVPN, IPsec) when none is saved and the login wants one: typed at
+// the terminal, or answered in the app's sheet (server names the VPN's
+// saved address). "" when the login wants none or one is saved. With
+// nobody to ask it is VPN_LOGIN_REQUIRED.
+func ownClientPassword(cl *call, v *store.Vpn, interactive bool, server string) (string, error) {
+	if v.KeyRef != "" || !v.MFA && v.User == "" {
+		return "", nil
+	}
+	switch {
+	case interactive:
+		return loginSecret(cl, fmt.Sprintf("Password for %s on VPN %s (with the PIN or one-time code, if it wants one): ", cmp.Or(v.User, "you"), v.Name))
+	case cl.signIn != nil:
+		return cl.signIn.ask(loginq.Question{Kind: loginq.Password, Label: "Password for " + cmp.Or(v.User, "you"), Hidden: true, Server: server})
+	}
+	return "", netx.LoginRequired(v)
 }
 
 // saveSession records a session that just started, with when its process
@@ -297,7 +316,15 @@ func saveSession(cl *call, v *store.Vpn, s *store.VpnSession) error {
 // auditVpnUp records a vpn up, or a session a command started, with how
 // it ended: a session that started but failed its --check is a failure.
 func auditVpnUp(cl *call, st *store.State, v *store.Vpn, interactive bool, err error) {
-	rec := map[string]any{"kind": v.Kind, "interactive": interactive, "sign_in": cmp.Or(cl.signInWay, "none")}
+	rec := map[string]any{"kind": v.Kind, "interactive": interactive}
+	way := cl.signInWay
+	if cl.signIn != nil && len(cl.signIn.asked) > 0 {
+		// the kinds of the questions the app answered, never a text, an
+		// option or an answer
+		rec["questions"] = slices.Clone(cl.signIn.asked)
+		way = cmp.Or(way, "app")
+	}
+	rec["sign_in"] = cmp.Or(way, "none")
 	if err != nil {
 		rec["error"] = toErr(err).Code
 	}
@@ -439,7 +466,7 @@ func vpnUpCmd() *cobra.Command {
 				cl.out.Print("vpn.up", vpnUpPlan(cl, v, viaApp), nil)
 				return nil
 			}
-			done, err := useSignInApp(cl, v, viaApp)
+			done, err := useSignInApp(cl, cmd.Context(), v, viaApp)
 			if err != nil {
 				return err
 			}

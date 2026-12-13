@@ -104,7 +104,7 @@ func TestSignInToAppHandsThePagesAndTakesTheAnswers(t *testing.T) {
 			t.Fatalf("step %d: %q, %v", i+1, got, err)
 		}
 		sent := <-done
-		want := signInPage{SignIn: "vpn", VPN: "corp", Step: i + 1, URL: p.URL, HTML: p.HTML, AnswerPrefix: sslvpn.GPCallback}
+		want := signInPage{Type: "page", SignIn: "vpn", VPN: "corp", Step: i + 1, URL: p.URL, HTML: p.HTML, AnswerPrefix: sslvpn.GPCallback}
 		if sent != want {
 			t.Errorf("step %d: sent %+v, want %+v", i+1, sent, want)
 		}
@@ -222,8 +222,25 @@ func TestSignInToAppRefusals(t *testing.T) {
 	tcl.terminal = true
 	wantSignInCode(t, signInAppAllowed(tcl, builtin), "USAGE", "not for a terminal")
 	tcl.terminal = false
-	for _, kind := range []string{"anyconnect", "wireguard", "openvpn"} {
-		wantSignInCode(t, signInAppAllowed(tcl, &store.Vpn{Name: "x", Kind: kind}), "USAGE", "for GlobalProtect VPNs")
+	for _, kind := range []string{"wireguard", "tailscale", "socks", "proxy", "system"} {
+		wantSignInCode(t, signInAppAllowed(tcl, &store.Vpn{Name: "x", Kind: kind}), "USAGE", "whose login asks a person")
+	}
+	for _, kind := range []string{"openvpn", "l2tp", "ipsec", "ikev2", "anyconnect"} {
+		if err := signInAppAllowed(tcl, &store.Vpn{Name: "x", Kind: kind, User: "ana"}); err != nil {
+			t.Errorf("%s: %v", kind, err)
+		}
+	}
+	// an SSL VPN openconnect carries (it is installed and the experimental
+	// switch does not name the kind) asks at a terminal: the hint names the
+	// switch that chooses komando's own client
+	err = signInAppAllowed(tcl, &store.Vpn{Name: "forti", Kind: "fortinet"})
+	wantSignInCode(t, err, "USAGE", "openconnect")
+	if e := toErr(err); e == nil || !strings.Contains(e.Hint, "KOMANDO_EXPERIMENTAL_VPN=fortinet") {
+		t.Errorf("the hint: %+v", e)
+	}
+	t.Setenv("KOMANDO_EXPERIMENTAL_VPN", "fortinet")
+	if err := signInAppAllowed(tcl, &store.Vpn{Name: "forti", Kind: "fortinet"}); err != nil {
+		t.Errorf("fortinet on komando's own client: %v", err)
 	}
 }
 
@@ -234,21 +251,6 @@ func detailsJSON(t *testing.T, v any) []byte {
 		t.Fatal(err)
 	}
 	return b
-}
-
-// A question of the sign-in through the app (a password, a code, a choice)
-// stops it with VPN_LOGIN_REQUIRED, reason prompt, without the server's
-// text and without asking the app anything.
-func TestSignInToAppStopsAtAPrompt(t *testing.T) {
-	v := &store.Vpn{Name: "corp", Kind: "globalprotect"}
-	for _, secret := range []bool{true, false} {
-		got, err := appPromptStops(v)(loginq.Question{Kind: loginq.Password, Text: "Password for corp-secret-realm:", Hidden: secret})
-		e := toErr(err)
-		if got != "" || e == nil || e.Code != "VPN_LOGIN_REQUIRED" || strings.Contains(e.Message, "corp-secret-realm") ||
-			!strings.Contains(string(detailsJSON(t, e.Details)), `"reason":"prompt"`) || !strings.Contains(string(detailsJSON(t, e.Details)), `"asks":"password"`) {
-			t.Errorf("secret %v: %q, %+v", secret, got, e)
-		}
-	}
 }
 
 // An MFA VPN with nobody at a terminal stops at the gate (reason
@@ -294,10 +296,9 @@ func appEndFor(t *testing.T) (net.Conn, *bufio.Reader) {
 
 // The whole start: vpn globalprotect start --sign-in-to-app hands the
 // login's browser page to the app over the socket and gives the login the
-// app's answer; a question of the login ends the run with
-// VPN_LOGIN_REQUIRED, reason prompt, without the server's text and with no
-// page sent. The audit says the sign-in was the app's. For an agent the
-// flag stops the run before the dry run's plan.
+// app's answer. The audit says the sign-in was the app's. For an agent the
+// flag stops the run before the dry run's plan. (Questions through the
+// whole start: TestAppAnswersThroughVpnStart.)
 func TestSignInToAppThroughVpnStart(t *testing.T) {
 	invHome(t)
 	savedGOOS, savedLogin := signInAppGOOS, sslVPNLogin
@@ -307,7 +308,7 @@ func TestSignInToAppThroughVpnStart(t *testing.T) {
 
 	app, r := appEndFor(t)
 	var gotAnswer string
-	sslVPNLogin = func(ctx context.Context, v *store.Vpn, _ loginq.Ask,
+	sslVPNLogin = func(ctx context.Context, v *store.Vpn, _ loginq.Ask, _ func(),
 		browser func(context.Context, sslvpn.BrowserPage) (string, error), _ io.Writer) (string, error) {
 		back, err := browser(ctx, sslvpn.BrowserPage{URL: "https://idp.example/saml"})
 		gotAnswer = back
@@ -336,21 +337,6 @@ func TestSignInToAppThroughVpnStart(t *testing.T) {
 		t.Errorf("audit %v", rec)
 	}
 
-	app, r = appEndFor(t)
-	sslVPNLogin = func(ctx context.Context, v *store.Vpn, ask loginq.Ask,
-		_ func(context.Context, sslvpn.BrowserPage) (string, error), _ io.Writer) (string, error) {
-		return ask(loginq.Question{Kind: loginq.Password, Text: "Password for corp-secret-realm:", Hidden: true, Server: "vpn.corp.example"})
-	}
-	_, e = invRun(t, "vpn", "globalprotect", "start", "corp", "--sign-in-to-app")
-	if e == nil || e.Code != "VPN_LOGIN_REQUIRED" || strings.Contains(e.Message, "corp-secret-realm") ||
-		!strings.Contains(string(detailsJSON(t, e.Details)), `"reason":"prompt"`) || !strings.Contains(string(detailsJSON(t, e.Details)), `"asks":"password"`) {
-		t.Errorf("a question: %+v", e)
-	}
-	_ = app.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
-	if line, err := r.ReadString('\n'); err == nil {
-		t.Errorf("a page was sent for a question: %q", line)
-	}
-
 	t.Setenv("KOMANDO_AGENT", "test")
 	_, e = invRun(t, "vpn", "globalprotect", "start", "corp", "--sign-in-to-app", "--dry-run")
 	if e == nil || e.Code != "VPN_LOGIN_REQUIRED" || !strings.Contains(string(detailsJSON(t, e.Details)), `"reason":"agent"`) {
@@ -358,13 +344,14 @@ func TestSignInToAppThroughVpnStart(t *testing.T) {
 	}
 }
 
-// version -o json lists sign_in_to_app only where it works (macOS).
+// version -o json lists sign_in_to_app and sign_in_to_app_questions only
+// where they work (macOS).
 func TestVersionFeaturesOnlyWhereTheyWork(t *testing.T) {
 	saved := signInAppGOOS
 	defer func() { signInAppGOOS = saved }()
-	for goos, want := range map[string]int{"darwin": 1, "linux": 0, "windows": 0} {
+	for goos, want := range map[string]string{"darwin": "sign_in_to_app sign_in_to_app_questions", "linux": "", "windows": ""} {
 		signInAppGOOS = goos
-		if got := versionFeatures(); len(got) != want || got == nil {
+		if got := versionFeatures(); strings.Join(got, " ") != want || got == nil {
 			t.Errorf("%s: %v", goos, got)
 		}
 	}

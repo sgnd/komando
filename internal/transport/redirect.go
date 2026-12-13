@@ -101,11 +101,17 @@ func (d downgradeRefuser) CloseIdleConnections() {
 	}
 }
 
-// HTTPTransport is the *http.Transport under rt (RefuseDowngrade's, or rt
-// itself), for a caller that adds a CA or reads its settings.
+// HTTPTransport is the *http.Transport under rt (RefuseDowngrade's, a
+// wrapper's that says what it wraps with Unwrap, or rt itself), for a
+// caller that adds a CA or reads its settings.
 func HTTPTransport(rt http.RoundTripper) (*http.Transport, bool) {
-	if d, ok := rt.(downgradeRefuser); ok {
-		rt = d.rt
+	for range 4 { // a wrapper in a wrapper, a few deep at most
+		switch w := rt.(type) {
+		case downgradeRefuser:
+			rt = w.rt
+		case interface{ Unwrap() http.RoundTripper }:
+			rt = w.Unwrap()
+		}
 	}
 	tr, ok := rt.(*http.Transport)
 	return tr, ok

@@ -164,6 +164,7 @@ func xmlEscape(s string) string {
 // AnyConnectLogin logs in (asking o.Prompt for what a person must answer)
 // and returns the session cookie the tunnel needs.
 func AnyConnectLogin(ctx context.Context, o Options) (string, error) {
+	o = o.withHeld()
 	u, err := portalURL(o.Portal)
 	if err != nil {
 		return "", err

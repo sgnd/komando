@@ -59,10 +59,11 @@ func sslOptions(v *store.Vpn, password string, ask loginq.Ask) sslvpn.Options {
 
 // SSLVPNLogin logs in at the terminal and returns the session cookie.
 // browser shows a sign-in page to the person (GlobalProtect with SAML);
-// nil, like a nil ask, means nobody is there. notices gets what the
-// browser sign-in tells the person (the stderr of the command that logs
-// in); nil writes them nowhere.
-func SSLVPNLogin(ctx context.Context, v *store.Vpn, ask loginq.Ask,
+// nil, like a nil ask, means nobody is there. waiting tells the person the
+// server holds their last answer (nil: nobody to tell). notices gets what
+// the browser sign-in tells the person (the stderr of the command that
+// logs in); nil writes them nowhere.
+func SSLVPNLogin(ctx context.Context, v *store.Vpn, ask loginq.Ask, waiting func(),
 	browser func(context.Context, sslvpn.BrowserPage) (string, error), notices io.Writer) (string, error) {
 	password := ""
 	if v.KeyRef != "" {
@@ -77,6 +78,7 @@ func SSLVPNLogin(ctx context.Context, v *store.Vpn, ask loginq.Ask,
 		}
 	}
 	o := sslOptions(v, password, ask)
+	o.Waiting = waiting
 	if o.Browser = browser; browser != nil {
 		o.Notice = signInNotice(notices)
 	}
@@ -126,7 +128,7 @@ func openSSLVPN(ctx context.Context, v *store.Vpn, timeout time.Duration) (Diale
 			return nil, nil, LoginRequired(v)
 		}
 		var err error
-		if cookie, err = SSLVPNLogin(ctx, v, nil, nil, nil); err != nil {
+		if cookie, err = SSLVPNLogin(ctx, v, nil, nil, nil, nil); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -166,6 +168,9 @@ func sslErr(v *store.Vpn, err error) error {
 	}
 	if errors.Is(err, sslvpn.ErrNeedsPerson) {
 		return LoginRequired(v)
+	}
+	if errors.Is(err, sslvpn.ErrAnswerHeld) {
+		return LoginFailed(v, "timeout", sslvpn.ErrAnswerHeld.Error(), "start it again and approve the sign-in sooner: `komando vpn "+v.Kind+" start "+v.Name+"`")
 	}
 	// a login question's own error (Ctrl-C, an answer pasted with more
 	// than one line): the VPN is not down, say what it is

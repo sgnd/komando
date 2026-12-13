@@ -6,17 +6,16 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -36,18 +35,26 @@ import (
 // (interactive) the login may ask them: a code, or a browser sign-in.
 func sslLogin(cl *call, ctx context.Context, v *store.Vpn, interactive bool) (string, error) {
 	if !interactive && cl.signIn != nil {
-		// a person through the app (--sign-in-to-app): the browser page goes
-		// to the app; any question the sign-in asks stops it (appPromptStops)
+		// a person through the app (--sign-in-to-app): the browser page and
+		// the server's questions go to the app (signInApp.ask)
 		w := &signInWindow{cl: cl, v: v, app: cl.signIn}
-		return sslVPNLogin(ctx, v, loginAsker(cl, v, interactive), w.show, cl.out.Err)
+		cookie, err := sslVPNLogin(ctx, v, loginAsker(cl, interactive), cl.signIn.waiting, w.show, cl.out.Err)
+		var le *sslvpn.LoginError
+		if errors.As(err, &le) && le.Expired {
+			// a new password is not asked through the app: the saved one
+			// would go stale behind the person's back
+			return "", appStops(v, "password_change", "VPN "+v.Name+"'s password has expired, and the app does not change it",
+				"change it at a terminal with `komando vpn "+v.Kind+" start "+v.Name+"`, then the saved one with `komando credential password edit`")
+		}
+		return cookie, err
 	}
 	if !interactive {
-		return sslVPNLogin(ctx, v, nil, nil, nil)
+		return sslVPNLogin(ctx, v, nil, nil, nil, nil)
 	}
 	w := newSignInWindow(cl)
 	w.v = v
 	defer w.close()
-	return sslVPNLogin(ctx, v, loginAsker(cl, v, interactive), w.show, cl.out.Err)
+	return sslVPNLogin(ctx, v, loginAsker(cl, interactive), waitingNotice(cl), w.show, cl.out.Err)
 }
 
 // sslVPNLogin is the login of a built-in SSL VPN (tests replace it, to see
@@ -289,16 +296,15 @@ func isSignInFormURL(u string) bool {
 }
 
 // loginAsker is who answers a login's questions in this call: the person at
-// the terminal, the app that started komando (--sign-in-to-app; it is not
-// asked yet, so a question stops the start), or nobody (nil). It is the one
-// place that says, so every login of a VPN (the SSL kinds in this process,
-// the own clients in serve) asks the same one.
-func loginAsker(cl *call, v *store.Vpn, interactive bool) loginq.Ask {
+// the terminal, the app that started komando (--sign-in-to-app), or nobody
+// (nil). It is the one place that says, so every login of a VPN (the SSL
+// kinds in this process, the own clients in serve) asks the same one.
+func loginAsker(cl *call, interactive bool) loginq.Ask {
 	switch {
 	case interactive:
 		return func(q loginq.Question) (string, error) { return terminalAsk(cl, q) }
 	case cl.signIn != nil:
-		return appPromptStops(v)
+		return cl.signIn.ask
 	}
 	return nil
 }
@@ -494,24 +500,38 @@ func waitingNotice(cl *call) func() {
 
 // signInApp is the channel of a VPN sign-in handed to the desktop app that
 // started komando (--sign-in-to-app): one end of a stream socketpair on fd
-// 3. komando writes each sign-in page as one JSON line and reads the
-// address the sign-in ended on as one line back. Nothing else travels on
-// it: never a password, a code or any other secret, and stdin is not read.
+// 3. komando writes one JSON line per message (a sign-in page, a question
+// of the VPN's server, "the server holds the answer") and reads one line
+// back for a page or a question. komando's own secrets (a saved password,
+// the vault's passphrase, a session cookie) never travel on it, and stdin
+// is not read.
 type signInApp struct {
 	conn net.Conn
 	r    *bufio.Reader
 	vpn  string
-	step int // the pages sent so far: the portal's, then a gateway's
+	kind string
+	ctx  context.Context // the command's: Ctrl-C ends a wait for an answer
+	hide func(string)    // hides an answer typed hidden in this command's output
+
+	mu     sync.Mutex // one writer: a page or a question here, a waiting message from a timer
+	step   int        // the server step: 1 the portal or the VPN's server, 2 a gateway
+	server string     // the host of the step
+	paged  bool       // the step had its browser page
+	round  int        // the questions of the step so far
+	waitOK bool       // an answer was the last thing taken: one waiting message may follow
+	asked  []string   // the kinds of the questions the app answered, in order (the audit)
 }
 
 // signInPage is one page komando hands to the app.
 type signInPage struct {
+	Type         string `json:"type"`    // "page"
 	SignIn       string `json:"sign_in"` // what signs in: "vpn"
 	VPN          string `json:"vpn"`
 	Step         int    `json:"step"`
-	URL          string `json:"url,omitempty"`  // an https address to load, or
-	HTML         string `json:"html,omitempty"` // a page to load with no base address (a portal's SAML form)
-	AnswerPrefix string `json:"answer_prefix"`  // the address the sign-in ends on starts with it
+	Server       string `json:"server,omitempty"` // the VPN's host the sign-in is for
+	URL          string `json:"url,omitempty"`    // an https address to load, or
+	HTML         string `json:"html,omitempty"`   // a page to load with no base address (a portal's SAML form)
+	AnswerPrefix string `json:"answer_prefix"`    // the address the sign-in ends on starts with it
 }
 
 // signInAppFD is the descriptor of the app's channel, signInAppGOOS the
@@ -530,21 +550,22 @@ var signInWriteWait = 10 * time.Second
 // signInAppAllowed says why --sign-in-to-app cannot be used for v, before
 // anything is sent or connected (also in a dry run): an AI agent's caller
 // (the same check as every agent stop; the boundary is the person, who
-// sees a sign-in they did not start), a system without the app, a
-// GlobalProtect VPN that signs in through openconnect (it asks its
-// questions at a terminal), and a person at a terminal.
+// sees a sign-in they did not start), a kind whose login asks nothing, a
+// system without the app, an SSL VPN that signs in through openconnect (it
+// asks its questions at a terminal, as text komando does not read), and a
+// person at a terminal.
 func signInAppAllowed(cl *call, v *store.Vpn) error {
 	switch {
 	case cl.isAgent():
 		return loginRequiredBecause(v, "agent")
-	case v.Kind != "globalprotect":
+	case !slices.Contains(capability.SignInToAppKinds, v.Kind):
 		return out.Errf(out.ExitUsage, "USAGE", "run `komando vpn "+v.Kind+" start "+v.Name+"` without it",
-			"--sign-in-to-app is for GlobalProtect VPNs, and %s is a %s VPN", v.Name, v.Kind)
+			"--sign-in-to-app is for VPNs whose login asks a person (%s), and %s is a %s VPN", strings.Join(capability.SignInToAppKinds, ", "), v.Name, v.Kind)
 	case signInAppGOOS != "darwin":
 		return out.Errf(out.ExitUsage, "USAGE", "run `komando vpn "+v.Kind+" start "+v.Name+"` without it",
 			"--sign-in-to-app is for the desktop app on macOS")
-	case !netx.BuiltinSSLFor(v):
-		return out.Errf(out.ExitUsage, "USAGE", "run `komando vpn "+v.Kind+" start "+v.Name+"` at a terminal",
+	case netx.Kinds[v.Kind].Protocol != "" && !netx.BuiltinSSLFor(v):
+		return out.Errf(out.ExitUsage, "USAGE", "connect it in a terminal: `komando vpn "+v.Kind+" start "+v.Name+"`; KOMANDO_EXPERIMENTAL_VPN="+v.Kind+" chooses komando's own client, for the terminal and the app alike",
 			"VPN %s signs in through openconnect, which asks its questions at a terminal, so the app cannot show its sign-in", v.Name)
 	case cl.terminal:
 		return out.Errf(out.ExitUsage, "USAGE", "at a terminal, run `komando vpn "+v.Kind+" start "+v.Name+"` without it",
@@ -571,7 +592,7 @@ func signInToAppAsked(cl *call, cmd *cobra.Command, v *store.Vpn) (bool, error) 
 
 // useSignInApp opens the app's channel for this command's start when
 // viaApp, and makes the call a person through the app; done ends both.
-func useSignInApp(cl *call, v *store.Vpn, viaApp bool) (func(), error) {
+func useSignInApp(cl *call, ctx context.Context, v *store.Vpn, viaApp bool) (func(), error) {
 	if !viaApp {
 		return func() {}, nil
 	}
@@ -579,6 +600,7 @@ func useSignInApp(cl *call, v *store.Vpn, viaApp bool) (func(), error) {
 	if err != nil {
 		return func() {}, err
 	}
+	app.ctx, app.hide = ctx, func(s string) { cl.out.HideMoreInErrors(s) }
 	cl.signIn = app
 	return func() { cl.signIn = nil; app.close() }, nil
 }
@@ -590,7 +612,7 @@ func openSignInApp(v *store.Vpn) (*signInApp, error) {
 		return nil, out.Errf(out.ExitUsage, "USAGE", "the desktop app passes one end of a stream socketpair as descriptor 3",
 			"--sign-in-to-app needs the app's channel: descriptor %d is %s", signInAppFD, err)
 	}
-	return &signInApp{conn: c, r: bufio.NewReaderSize(c, 4096), vpn: v.Name}, nil
+	return &signInApp{conn: c, r: bufio.NewReaderSize(c, 4096), vpn: v.Name, kind: v.Kind, ctx: context.Background(), hide: func(string) {}}, nil
 }
 
 func (a *signInApp) close() { _ = a.conn.Close() }
@@ -601,8 +623,9 @@ func (a *signInApp) close() { _ = a.conn.Close() }
 // channel's end (also in the middle of a line), no answer in time, and an
 // answer that is not a GlobalProtect login. Nothing is tried again.
 func (a *signInApp) page(ctx context.Context, p sslvpn.BrowserPage) (string, error) {
-	a.step++
-	if a.step > 2 {
+	server := shownWords(p.Server)
+	step, ok := a.stepOf(server, true)
+	if !ok {
 		return "", &sslvpn.LoginError{Msg: "the VPN asked for a third sign-in"}
 	}
 	if p.URL != "" && !strings.HasPrefix(p.URL, "https://") {
@@ -611,9 +634,7 @@ func (a *signInApp) page(ctx context.Context, p sslvpn.BrowserPage) (string, err
 	if f := a.early(); f.why != "" {
 		return "", a.cancelled(f)
 	}
-	b, _ := json.Marshal(signInPage{SignIn: "vpn", VPN: a.vpn, Step: a.step, URL: p.URL, HTML: p.HTML, AnswerPrefix: sslvpn.GPCallback})
-	_ = a.conn.SetWriteDeadline(time.Now().Add(signInWriteWait))
-	if _, err := a.conn.Write(append(b, '\n')); err != nil {
+	if !a.send(signInPage{Type: "page", SignIn: "vpn", VPN: a.vpn, Step: step, Server: server, URL: p.URL, HTML: p.HTML, AnswerPrefix: sslvpn.GPCallback}) {
 		return "", a.cancelled(signInFault{"the app did not take the sign-in page", "not_taken"})
 	}
 	if dl, ok := ctx.Deadline(); ok {
@@ -652,37 +673,13 @@ func (a *signInApp) early() signInFault {
 	return signInFault{}
 }
 
-// answer reads one line: the address the sign-in ended on. The line ends
-// with a line feed (a part followed by the channel's end is not taken), is
-// at most signInAnswerMax long, holds no control character, and is a
-// GlobalProtect login. The reason it is not taken is "" when it is.
+// answer reads one line: the address the sign-in ended on (readLine, at
+// most signInAnswerMax long), a GlobalProtect login. The reason it is not
+// taken is "" when it is.
 func (a *signInApp) answer() (string, signInFault) {
-	var b []byte
-	for {
-		chunk, err := a.r.ReadSlice('\n')
-		b = append(b, chunk...)
-		if len(b) > signInAnswerMax+2 {
-			return "", signInFault{"the app's answer is too long", "bad_answer"}
-		}
-		if err == nil {
-			break
-		}
-		if errors.Is(err, bufio.ErrBufferFull) {
-			continue
-		}
-		if errors.Is(err, io.EOF) {
-			return "", signInFault{"the app closed the sign-in", "closed"}
-		}
-		if errors.Is(err, os.ErrDeadlineExceeded) {
-			return "", signInFault{"the sign-in was not finished within " + humanAge(signInWait), "timeout"}
-		}
-		return "", signInFault{"the app's channel failed", "closed"}
-	}
-	line := strings.TrimSuffix(strings.TrimSuffix(string(b), "\n"), "\r")
-	for _, r := range line {
-		if r < 0x20 || r == 0x7f {
-			return "", signInFault{"the app's answer holds a control character", "bad_answer"}
-		}
+	line, f := a.readLine(signInAnswerMax, "the sign-in was not finished within "+humanAge(signInWait))
+	if f.why != "" {
+		return "", f
 	}
 	if !strings.HasPrefix(line, sslvpn.GPCallback) || !sslvpn.GPCallbackOK(line) {
 		return "", signInFault{"the app's answer is not a GlobalProtect login", "bad_answer"}
@@ -693,42 +690,35 @@ func (a *signInApp) answer() (string, signInFault) {
 // signInFault is why a sign-in through the app failed: the text, and the
 // reason an app reads instead (a fixed word, VPN_LOGIN_FAILED's details).
 // The reasons: closed (the app closed the sign-in or the channel ended,
-// also in the middle of a line), timeout (no answer in signInWait),
-// not_taken (the app did not take a page in signInWriteWait), bad_answer
-// (a line before the page, too long, a control character, not a
-// GlobalProtect login), stopped (the command was stopped), and wrong_user
+// also in the middle of a line), timeout (no answer in time), not_taken
+// (the app did not take a message in signInWriteWait), bad_answer (a line
+// before its page or question, too long, a control character, not a
+// GlobalProtect login, not one of a choice's options, a question too
+// many), bad_server_choice (the server asked what komando cannot show
+// the app as one clear question), declined (the person declined a
+// notice), stopped (the command was stopped), and wrong_user
 // (signInWindow.show: the sign-in was for another user than the saved one).
 type signInFault struct{ why, reason string }
 
 func (a *signInApp) cancelled(f signInFault) error {
-	e := out.Errf(out.ExitError, "VPN_LOGIN_FAILED", "start it again from the app, or run `komando vpn globalprotect start "+a.vpn+"` at a terminal",
-		"VPN %s: the sign-in failed: %s", a.vpn, f.why)
-	e.Details = map[string]string{"reason": f.reason}
-	return e
+	return netx.LoginFailed(&store.Vpn{Name: a.vpn, Kind: a.kind}, f.reason, f.why,
+		"start it again from the app, or run `komando vpn "+a.kind+" start "+a.vpn+"` at a terminal")
 }
 
-// appPromptStops is the question function of a sign-in through the app:
-// it never asks the app for a secret, so a password, a code, a choice or
-// a notice stops the start (the app then connects in its terminal tab).
-// The question's text is not repeated: it comes from the server.
-func appPromptStops(v *store.Vpn) loginq.Ask {
-	return func(q loginq.Question) (string, error) {
-		what := "a question"
-		if q.Hidden {
-			what = "a password or a code"
-		}
-		e := toErr(loginRequiredBecause(v, "prompt"))
-		e.Details = map[string]string{"reason": "prompt", "asks": string(q.Kind)}
-		e.Message = "VPN " + v.Name + " asks " + what + " during its sign-in, which the app does not ask"
-		e.Hint = "connect it at a terminal: `komando vpn " + v.Kind + " start " + v.Name + "`"
-		return "", e
-	}
+// appStops is VPN_LOGIN_REQUIRED of a start through the app that the app
+// cannot finish (a password to change), with reason in its details: the
+// person goes on at a terminal.
+func appStops(v *store.Vpn, reason, msg, hint string) error {
+	e := toErr(loginRequiredBecause(v, reason))
+	e.Message, e.Hint = msg, hint
+	return e
 }
 
 // loginRequiredBecause is VPN_LOGIN_REQUIRED with its reason in the
 // details, so an app can tell the cases apart without reading the text:
-// prompt (a question stopped a sign-in through the app), agent (an AI
-// agent's caller), no_terminal (nobody at a terminal and no app).
+// agent (an AI agent's caller), no_terminal (nobody at a terminal and no
+// app), password_change (the server asks for a new password, which the
+// app does not change).
 func loginRequiredBecause(v *store.Vpn, reason string) error {
 	e := toErr(netx.LoginRequired(v))
 	e.Details = map[string]string{"reason": reason}

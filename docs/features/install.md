@@ -128,7 +128,8 @@ A newer version is out: v0.30.2 (this is v0.26.0). Update with: komando update
   daily request for it. To check now, `komando update --dry-run` asks and
   changes nothing. Its `features` list says what an app may use of this
   komando beyond its commands and fields: `sign_in_to_app` is the VPN
-  sign-in an app shows itself ([VPN](vpn.md#a-sign-in-shown-by-the-desktop-app)).
+  sign-in an app shows itself, `sign_in_to_app_questions` the VPN server's
+  questions it answers ([VPN](vpn.md#a-sign-in-shown-by-the-desktop-app)).
 - The line names a version and `komando update`, nothing else. komando
   never downloads or runs anything for it, and shows only a text that is a
   release tag (`v1.2.3`, or a pre-release such as `v1.2.3-rc.1`, shown only
