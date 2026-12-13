@@ -10,6 +10,7 @@ its highlights; the sections below them give the details. Versions follow
 ### Changed
 
 - **A route's proxy (`tunnel start -D`, a VPN's own session) no longer connects a client to the far end's own addresses** (`FAR_OWN_ADDRESS_DENIED`, new); a forward you save (`-L`) still reaches them.
+
 ### Fixed
 
 - **`cluster kubernetes raw NAME -- cp POD:PATH DST` keeps to its size limit.** The copy from a pod is held in memory up to 512 MiB; the limit was not applied to the pod's stream, so a larger file was read in whole. Now it stops with `FILE_TOO_LARGE`.
