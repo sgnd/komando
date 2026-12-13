@@ -370,10 +370,14 @@ the page.
   into the terminal. komando prints the address it opened
   (`komando: sign in at ...`). A portal that starts the sign-in with a form
   rather than an address gets one on `127.0.0.1`, which shows that form
-  once.
-- Over SSH, or on Linux with no display, komando opens no window: the
-  window would be on a screen you do not see. Open the printed address in
-  your own browser and paste the result. An address on `127.0.0.1` is on
+  once, as a page with an origin of its own (it cannot reach another
+  service's cookies on `127.0.0.1`). The form holds no password. While
+  your browser opens it, another user of this computer can see the
+  address in the list of running programs and open it first. You then
+  see "already opened": run the command again.
+- Over SSH, or on Linux with no display, komando opens no window and
+  starts no browser: either would be on a screen you do not see. Open the
+  printed address in your own browser and paste the result. An address on `127.0.0.1` is on
   the computer you are connected to: forward its port first
   (`ssh -L PORT:127.0.0.1:PORT` to it).
 

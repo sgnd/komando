@@ -54,7 +54,7 @@ func TestSignInFormIsServedAndItsAddressPrinted(t *testing.T) {
 	const form = `<form method="post" action="https://idp.example/sso"><input name="SAMLRequest" value="x"></form>`
 	var opened, body string
 	var status int
-	w := &signInWindow{cl: tcl, find: func() string { return "" }, open: func(_ context.Context, u string) bool {
+	w := &signInWindow{cl: tcl, goos: runtime.GOOS, find: func() string { return "" }, open: func(_ context.Context, u string) bool {
 		opened = u
 		status, body = get(t, u, "")
 		return true
@@ -93,9 +93,19 @@ func TestSignInFormServedOnceToItsOwnAddress(t *testing.T) {
 	if resp, err := http.Post(f.url, "text/plain", nil); err != nil || resp.StatusCode != http.StatusNotFound {
 		t.Errorf("POST: %v %v", resp, err)
 	}
-	code, body := get(t, f.url, "")
-	if code != http.StatusOK || body != "<p>form</p>" {
-		t.Fatalf("first GET: %d %q", code, body)
+	resp, err := http.Get(f.url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || string(b) != "<p>form</p>" {
+		t.Fatalf("first GET: %d %q", resp.StatusCode, b)
+	}
+	// the portal's page gets an opaque origin: no allow-same-origin, so its
+	// script reaches no cookie of another service on 127.0.0.1
+	if csp := resp.Header.Get("Content-Security-Policy"); csp != "sandbox allow-scripts allow-forms allow-top-navigation" {
+		t.Errorf("Content-Security-Policy %q", csp)
 	}
 	if code, _ := get(t, f.url, ""); code != http.StatusGone {
 		t.Errorf("second GET: %d", code)
@@ -131,7 +141,7 @@ func TestIsSignInFormURL(t *testing.T) {
 func TestSignInOverSSHOpensNothingHere(t *testing.T) {
 	t.Setenv("SSH_CONNECTION", "10.0.0.9 50000 10.0.0.5 22")
 	for _, page := range []sslvpn.BrowserPage{{URL: "https://portal.example/saml"}, {HTML: "<form></form>"}} {
-		w := &signInWindow{cl: tcl, find: func() string { return "/no/such/chrome" }, open: func(context.Context, string) bool {
+		w := &signInWindow{cl: tcl, goos: runtime.GOOS, find: func() string { return "/no/such/chrome" }, open: func(context.Context, string) bool {
 			t.Error("a browser was opened on this computer")
 			return true
 		}}
@@ -139,7 +149,7 @@ func TestSignInOverSSHOpensNothingHere(t *testing.T) {
 		if err != nil || got != "globalprotectcallback:ok" {
 			t.Fatalf("%+v: %q, %v", page, got, err)
 		}
-		if strings.Contains(printed, "opens in your browser") || !strings.Contains(printed, "open the address below") {
+		if strings.Contains(printed, "opens in your browser") || !strings.Contains(printed, "in your own browser, on the computer you are working at") {
 			t.Errorf("%+v printed:\n%s", page, printed)
 		}
 		if hasForward := strings.Contains(printed, "ssh -L"); hasForward != (page.URL == "") {
@@ -190,6 +200,32 @@ func TestVpnStatusSaysWhoNeedsALogin(t *testing.T) {
 		}
 		if mentions := strings.Contains(r.Detail, "komando vpn "+r.Kind+" start "+r.Name); mentions != want {
 			t.Errorf("%s: detail %q", r.Name, r.Detail)
+		}
+	}
+}
+
+// On Linux with no display (and no SSH) nothing is opened: no xdg-open,
+// no claim that the sign-in opened; the address and, for a served form,
+// the port forward are given instead.
+func TestSignInWithNoDisplayOpensNothing(t *testing.T) {
+	t.Setenv("SSH_CONNECTION", "")
+	t.Setenv("SSH_TTY", "")
+	t.Setenv("DISPLAY", "")
+	t.Setenv("WAYLAND_DISPLAY", "")
+	for _, page := range []sslvpn.BrowserPage{{URL: "https://portal.example/saml"}, {HTML: "<form></form>"}} {
+		w := &signInWindow{cl: tcl, goos: "linux", find: func() string { return "/no/such/chrome" }, open: func(context.Context, string) bool {
+			t.Error("a browser was opened on a computer with no display")
+			return true
+		}}
+		_, printed, err := signInWith(t, w, page, "globalprotectcallback:ok")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(printed, "opens in your browser") || !strings.Contains(printed, "has no display") {
+			t.Errorf("%+v printed:\n%s", page, printed)
+		}
+		if hasForward := strings.Contains(printed, "ssh -L"); hasForward != (page.URL == "") {
+			t.Errorf("%+v: port forward named %v", page, hasForward)
 		}
 	}
 }

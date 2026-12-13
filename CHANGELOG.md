@@ -13,8 +13,8 @@ its highlights; the sections below them give the details. Versions follow
 
 ### Fixed
 
-- **A GlobalProtect sign-in that the portal starts with a form no longer leaves you without a page.** With no Chrome, Edge, Brave or Chromium on the computer, komando wrote the form to a file, said the sign-in opened in your browser, opened nothing and printed no address. It now shows the form once on an address on `127.0.0.1`, opens it and prints it (`komando: sign in at ...`).
-- **Over SSH, or on Linux with no display, a browser sign-in opens no window on a screen you do not see.** komando prints the address to open in your own browser and waits for the pasted result, as it does without a Chrome-family browser, and names the port forward for an address on `127.0.0.1`.
+- **A GlobalProtect sign-in that the portal starts with a form no longer leaves you without a page.** With no Chrome, Edge, Brave or Chromium on the computer, komando wrote the form to a file, said the sign-in opened in your browser, opened nothing and printed no address. It now shows the form once on an address on `127.0.0.1`, as a page with an origin of its own that reaches no other service's cookies there, opens it and prints it (`komando: sign in at ...`).
+- **Over SSH, or on Linux with no display, a browser sign-in opens no window and starts no browser on a screen you do not see.** komando prints the address to open in your own browser and waits for the pasted result, as it does without a Chrome-family browser, and names the port forward for an address on `127.0.0.1`.
 
 ## [0.30.1] - 2026-12-13
 

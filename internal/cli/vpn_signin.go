@@ -41,12 +41,13 @@ type signInWindow struct {
 	b    *browserx.Browser
 	find func() string                              // a Chromium-family browser, "" for none (tests replace it)
 	open func(ctx context.Context, url string) bool // the person's own browser; true when one was started
+	goos string                                     // the system, for the display check (tests replace it)
 	// paste reads the address the sign-in ended on, hidden (it carries the login)
 	paste func(label string) (string, error)
 }
 
 func newSignInWindow(cl *call) *signInWindow {
-	return &signInWindow{cl: cl, find: browserx.Find, open: openBrowserStarted,
+	return &signInWindow{cl: cl, goos: runtime.GOOS, find: browserx.Find, open: openBrowserStarted,
 		paste: func(label string) (string, error) { return loginSecret(cl, label) }}
 }
 
@@ -113,14 +114,20 @@ func (w *signInWindow) byPaste(ctx context.Context, p sslvpn.BrowserPage) (strin
 		defer f.close()
 		target = f.url
 	}
-	opened := !w.remote() && w.open(ctx, target)
-	msg := "komando: open the address below in a browser on this computer to sign in."
-	if opened {
+	// open nothing on a screen the person does not see (over SSH, or no display)
+	opened := w.screenSeen() && w.open(ctx, target)
+	var msg string
+	switch {
+	case opened:
 		msg = "komando: the sign-in opens in your browser."
+	case w.remote():
+		msg = "komando: open the address below in your own browser, on the computer you are working at."
+	default:
+		msg = "komando: this computer has no display: open the address below in a browser on one that has."
 	}
-	if w.remote() && p.URL == "" {
-		msg += "\n  You are connected over SSH and the address is on this computer: forward its port first\n" +
-			"  (ssh -L PORT:127.0.0.1:PORT to here, PORT as in the address), then open it on yours."
+	if !opened && p.URL == "" {
+		msg += "\n  The address is on this computer: forward its port first\n" +
+			"  (ssh -L PORT:127.0.0.1:PORT to this computer, PORT as in the address), then open it."
 	}
 	fmt.Fprintln(w.cl.out.Err, msg+"\n"+
 		"  komando can read the result by itself only from a Chrome, Edge, Brave or\n"+
@@ -143,7 +150,7 @@ func (w *signInWindow) screenSeen() bool {
 	if w.remote() {
 		return false
 	}
-	switch runtime.GOOS {
+	switch w.goos {
 	case "darwin", "windows":
 		return true
 	}
@@ -157,6 +164,11 @@ type signInForm struct {
 	srv *http.Server
 	url string
 }
+
+// signInFormCSP makes the served form's page an opaque origin (no
+// allow-same-origin), keeping what a sign-in form needs: its script (an
+// auto-submit), the form, and leaving the page for the provider's.
+const signInFormCSP = "sandbox allow-scripts allow-forms allow-top-navigation"
 
 // signInFormPath is where a served sign-in form's path starts.
 const signInFormPath = "/sign-in/"
@@ -175,7 +187,7 @@ func serveSignInForm(html string) (*signInForm, error) {
 		// the Host check keeps out a page of another site that a name of its
 		// own points at 127.0.0.1 (DNS rebinding)
 		if r.Host != host || r.URL.Path != path || r.Method != http.MethodGet {
-			http.NotFound(w, r)
+			http.Error(w, "Nothing here. Open the sign-in address komando printed.", http.StatusNotFound)
 			return
 		}
 		if !used.CompareAndSwap(false, true) {
@@ -187,6 +199,11 @@ func serveSignInForm(html string) (*signInForm, error) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
+		// an origin of its own that is no one's (opaque): the portal's page
+		// may run its script and send its form, but cannot read or set the
+		// cookies of another service on 127.0.0.1, and its requests do not
+		// count as that service's own site
+		w.Header().Set("Content-Security-Policy", signInFormCSP)
 		_, _ = io.WriteString(w, html)
 	})
 	f := &signInForm{srv: &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}, url: "http://" + host + path}
