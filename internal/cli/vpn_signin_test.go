@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -49,12 +50,15 @@ func get(t *testing.T, url, host string) (int, string) {
 // opened, so the person (and an app reading the "sign in at" line) has a
 // page to start from. Before, nothing was opened and no address printed.
 func TestSignInFormIsServedAndItsAddressPrinted(t *testing.T) {
+	// a screen the person sees, on every system the test runs on (a CI
+	// runner has no display, and then nothing is opened: another test)
 	t.Setenv("SSH_CONNECTION", "")
 	t.Setenv("SSH_TTY", "")
+	t.Setenv("DISPLAY", ":0")
 	const form = `<form method="post" action="https://idp.example/sso"><input name="SAMLRequest" value="x"></form>`
 	var opened, body string
 	var status int
-	w := &signInWindow{cl: tcl, goos: runtime.GOOS, find: func() string { return "" }, open: func(_ context.Context, u string) bool {
+	w := &signInWindow{cl: tcl, goos: "linux", find: func() string { return "" }, open: func(_ context.Context, u string) bool {
 		opened = u
 		status, body = get(t, u, "")
 		return true
@@ -139,9 +143,12 @@ func TestIsSignInFormURL(t *testing.T) {
 // komando's own (a Chrome-family browser is there) nor the person's: the
 // address is printed, and for a served form the port forward is named.
 func TestSignInOverSSHOpensNothingHere(t *testing.T) {
+	// a display is there too: over SSH it is still not the person's screen
 	t.Setenv("SSH_CONNECTION", "10.0.0.9 50000 10.0.0.5 22")
+	t.Setenv("SSH_TTY", "")
+	t.Setenv("DISPLAY", ":0")
 	for _, page := range []sslvpn.BrowserPage{{URL: "https://portal.example/saml"}, {HTML: "<form></form>"}} {
-		w := &signInWindow{cl: tcl, goos: runtime.GOOS, find: func() string { return "/no/such/chrome" }, open: func(context.Context, string) bool {
+		w := &signInWindow{cl: tcl, goos: "linux", find: func() string { return "/no/such/chrome" }, open: func(context.Context, string) bool {
 			t.Error("a browser was opened on this computer")
 			return true
 		}}
@@ -247,5 +254,26 @@ func TestSignInWhenTheOpenerFailsSaysOpenItHere(t *testing.T) {
 			strings.Contains(printed, "no display") || strings.Contains(printed, "ssh -L") || strings.Contains(printed, "opens in your browser") {
 			t.Errorf("%+v printed:\n%s", page, printed)
 		}
+	}
+}
+
+// With a Chrome-family browser and a screen the person sees, the sign-in
+// goes to komando's own window and never to the person's browser or a
+// paste: here the browser cannot start, and that failure is the answer.
+func TestSignInWithABrowserAndAScreenUsesTheOwnWindow(t *testing.T) {
+	t.Setenv("SSH_CONNECTION", "")
+	t.Setenv("SSH_TTY", "")
+	t.Setenv("DISPLAY", ":0")
+	w := &signInWindow{cl: tcl, goos: "linux", find: func() string { return filepath.Join(t.TempDir(), "no-such-chrome") },
+		open: func(context.Context, string) bool {
+			t.Error("the person's browser was opened although komando's own window was possible")
+			return true
+		}}
+	got, printed, err := signInWith(t, w, sslvpn.BrowserPage{URL: "https://portal.example/saml"}, "globalprotectcallback:ok")
+	if err == nil || got != "" {
+		t.Fatalf("own window with no browser to start: %q, %v", got, err)
+	}
+	if !strings.Contains(printed, "a browser window opens for the sign-in") || strings.Contains(printed, "Address from the last page") {
+		t.Errorf("printed:\n%s", printed)
 	}
 }
