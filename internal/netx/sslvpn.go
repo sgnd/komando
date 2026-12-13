@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sslvpn"
 	"github.com/sgnd/komando/internal/store"
@@ -52,16 +53,16 @@ func BuiltinSSLFor(v *store.Vpn) bool {
 	return BuiltinSSL(v.Kind) || v.Kind == "globalprotect" && v.User == ""
 }
 
-func sslOptions(v *store.Vpn, password string, prompt func(string, bool) (string, error)) sslvpn.Options {
-	return sslvpn.Options{Portal: v.Portal, User: v.User, Password: password, Prompt: prompt}
+func sslOptions(v *store.Vpn, password string, ask loginq.Ask) sslvpn.Options {
+	return sslvpn.Options{Portal: v.Portal, User: v.User, Password: password, Ask: ask}
 }
 
 // SSLVPNLogin logs in at the terminal and returns the session cookie.
 // browser shows a sign-in page to the person (GlobalProtect with SAML);
-// nil, like a nil prompt, means nobody is there. notices gets what the
+// nil, like a nil ask, means nobody is there. notices gets what the
 // browser sign-in tells the person (the stderr of the command that logs
 // in); nil writes them nowhere.
-func SSLVPNLogin(ctx context.Context, v *store.Vpn, prompt func(label string, secret bool) (string, error),
+func SSLVPNLogin(ctx context.Context, v *store.Vpn, ask loginq.Ask,
 	browser func(context.Context, sslvpn.BrowserPage) (string, error), notices io.Writer) (string, error) {
 	password := ""
 	if v.KeyRef != "" {
@@ -69,13 +70,13 @@ func SSLVPNLogin(ctx context.Context, v *store.Vpn, prompt func(label string, se
 		if password, err = secret(v, v.KeyRef); err != nil {
 			return "", err
 		}
-	} else if prompt != nil && v.Kind != "globalprotect" { // GlobalProtect asks only when the portal wants a password
+	} else if ask != nil && v.Kind != "globalprotect" { // GlobalProtect asks only when the portal wants a password
 		var err error
-		if password, err = prompt("Password for "+v.User, true); err != nil {
+		if password, err = ask(loginq.Question{Kind: loginq.Password, Label: "Password for " + v.User, Hidden: true, Server: sslvpn.PortalHost(v.Portal)}); err != nil {
 			return "", err
 		}
 	}
-	o := sslOptions(v, password, prompt)
+	o := sslOptions(v, password, ask)
 	if o.Browser = browser; browser != nil {
 		o.Notice = signInNotice(notices)
 	}

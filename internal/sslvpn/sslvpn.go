@@ -27,6 +27,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/transport"
 )
 
@@ -47,9 +48,10 @@ type Options struct {
 	Portal   string // host, host:port or https URL
 	User     string
 	Password string
-	// Prompt asks a person for another answer (a one-time code, a
-	// group); nil means nobody is there, so such a login fails.
-	Prompt func(label string, secret bool) (string, error)
+	// Ask asks a person for another answer (a one-time code, a realm, a
+	// notice to accept); nil means nobody is there, so such a login fails
+	// with ErrNeedsPerson.
+	Ask loginq.Ask
 	// Browser shows a sign-in page to a person and returns the address the
 	// sign-in ends on (GlobalProtect: globalprotectcallback:...); nil means
 	// nobody is there, so a browser login fails.

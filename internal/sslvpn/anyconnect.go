@@ -20,6 +20,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/sgnd/komando/internal/loginq"
 )
 
 // AnyConnect speaks the Cisco AnyConnect protocol (as ocserv and Cisco ASA
@@ -151,10 +153,9 @@ func AnyConnectLogin(ctx context.Context, o Options) (string, error) {
 			case in.Type == "password" && !usedPassword:
 				v, usedPassword = o.Password, true
 			case in.Type == "password" || in.Type == "text":
-				if o.Prompt == nil {
-					return "", ErrNeedsPerson
-				}
-				if v, err = o.Prompt(cmp.Or(in.Label, in.Name), in.Type == "password"); err != nil {
+				// a field after the password is the second factor: the type of the
+				// field says whether it is hidden, never the words of its label
+				if v, err = o.ask(loginq.Question{Kind: loginq.Code, Text: cmp.Or(in.Label, in.Name), Hidden: in.Type == "password"}); err != nil {
 					return "", err
 				}
 			}

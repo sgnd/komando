@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/sgnd/komando/internal/browserx"
 	"github.com/sgnd/komando/internal/cli/kit/term"
+	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/sslvpn"
 	"github.com/sgnd/komando/internal/store"
@@ -30,7 +32,7 @@ func sslLogin(cl *call, ctx context.Context, v *store.Vpn, interactive bool) (st
 	}
 	w := newSignInWindow(cl)
 	defer w.close()
-	return netx.SSLVPNLogin(ctx, v, func(label string, secret bool) (string, error) { return loginPrompt(cl, label, secret) }, w.show, cl.out.Err)
+	return netx.SSLVPNLogin(ctx, v, loginAsker(cl, interactive), w.show, cl.out.Err)
 }
 
 // signInWindow is the browser window of one VPN login. A login may sign
@@ -226,4 +228,67 @@ func isSignInFormURL(u string) bool {
 	h, _, err := net.SplitHostPort(p.Host)
 	return err == nil && h == "127.0.0.1" && strings.HasPrefix(p.Path, signInFormPath) &&
 		len(p.Path) == len(signInFormPath)+32 && strings.Trim(p.Path[len(signInFormPath):], "0123456789abcdef") == ""
+}
+
+// loginAsker is who answers a login's questions in this call: the person at
+// the terminal, or nil when nobody is there. It is the one place that says,
+// so every login of a VPN (the SSL kinds in this process, the own clients in
+// serve) asks the same one.
+func loginAsker(cl *call, interactive bool) loginq.Ask {
+	if !interactive {
+		return nil
+	}
+	return func(q loginq.Question) (string, error) { return terminalAsk(cl, q) }
+}
+
+// terminalAsk shows a question at the terminal in the words a login question
+// has always had: the server's text when it gave one, else komando's own, the
+// last line ending in ": ". A choice is a numbered list asked for its number
+// or name, up to three times; a notice is asked [y/N]. It is the one place
+// that turns a Question into the text of a terminal prompt.
+func terminalAsk(cl *call, q loginq.Question) (string, error) {
+	switch q.Kind {
+	case loginq.Choice:
+		return terminalChoice(cl, q)
+	case loginq.Notice:
+		v, err := loginPrompt(cl, strings.TrimSpace(q.Text)+"\nAccept the sign-in notice? [y/N]", false)
+		if err != nil {
+			return "", err
+		}
+		if a := strings.ToLower(strings.TrimSpace(v)); a == "y" || a == "yes" {
+			return loginq.Accept, nil
+		}
+		return loginq.Decline, nil
+	}
+	return loginPrompt(cl, cmp.Or(q.Text, q.Label), q.Hidden)
+}
+
+func terminalChoice(cl *call, q loginq.Question) (string, error) {
+	var list strings.Builder
+	fmt.Fprintf(&list, "The VPN offers more than one %s:\n", strings.ToLower(q.Label))
+	for i, o := range q.Options {
+		fmt.Fprintf(&list, "  %d  %s\n", i+1, o)
+	}
+	question := q.Label + " (number or name)"
+	label := list.String() + question
+	var v string
+	for range 3 {
+		var err error
+		if v, err = loginPrompt(cl, label, false); err != nil {
+			return "", err
+		}
+		if c, ok := loginq.Pick(q.Options, v); ok {
+			return c, nil
+		}
+		label = "Not one of the choices.\n" + question
+	}
+	return "", &sslvpn.LoginError{Msg: fmt.Sprintf("%q is not one of the VPN's choices (%s)", strings.TrimSpace(v), strings.Join(q.Options, ", "))}
+}
+
+// waitingNotice is what a person is told when the VPN's server keeps the last
+// answer: a push approval looks like this from the client.
+func waitingNotice(cl *call) func() {
+	return func() {
+		sayLine(cl, "komando: waiting for the VPN's server; if it sent an approval to your phone, approve it there.")
+	}
 }

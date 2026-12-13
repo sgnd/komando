@@ -1,0 +1,32 @@
+package sslvpn
+
+import (
+	"net"
+	"net/url"
+	"strings"
+
+	"github.com/sgnd/komando/internal/loginq"
+)
+
+// ask puts q to the person, naming the portal as the one that asks. With
+// nobody to ask it is ErrNeedsPerson.
+func (o Options) ask(q loginq.Question) (string, error) {
+	if o.Ask == nil {
+		return "", ErrNeedsPerson
+	}
+	q.Server = PortalHost(o.Portal)
+	return o.Ask(q)
+}
+
+// PortalHost is the host of a portal given as host, host:port or an https URL.
+func PortalHost(portal string) string {
+	if strings.Contains(portal, "://") {
+		if u, err := url.Parse(portal); err == nil {
+			return u.Hostname()
+		}
+	}
+	if h, _, err := net.SplitHostPort(portal); err == nil {
+		return h
+	}
+	return portal
+}

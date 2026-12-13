@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"io"
 	"net/http"
@@ -9,7 +10,9 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"testing/iotest"
 
+	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/sslvpn"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -275,5 +278,80 @@ func TestSignInWithABrowserAndAScreenUsesTheOwnWindow(t *testing.T) {
 	}
 	if !strings.Contains(printed, "a browser window opens for the sign-in") || strings.Contains(printed, "Address from the last page") {
 		t.Errorf("printed:\n%s", printed)
+	}
+}
+
+// The terminal shows a question in the words a login question has always
+// had: the server's text when it gave one, else komando's own.
+func TestTerminalAskTextsAreTheLoginQuestionsOfToday(t *testing.T) {
+	for _, tc := range []struct {
+		q    loginq.Question
+		want string
+	}{
+		{loginq.Question{Kind: loginq.Code, Text: "Enter the code"}, "Enter the code: "},
+		{loginq.Question{Kind: loginq.Code, Label: "One-time code"}, "One-time code: "},
+		{loginq.Question{Kind: loginq.Code, Text: "From the server", Label: "ours"}, "From the server: "},
+		{loginq.Question{Kind: loginq.Password, Label: "Password for ana", Hidden: true}, "Password for ana: "},
+	} {
+		if got := loginQuestion(cmp.Or(tc.q.Text, tc.q.Label)); got != tc.want {
+			t.Errorf("%+v is shown as %q, want %q", tc.q, got, tc.want)
+		}
+	}
+}
+
+// askWith shows q at a terminal that answers with in and returns the answer
+// and what the person saw.
+func askWith(t *testing.T, in string, q loginq.Question) (string, string, error) {
+	t.Helper()
+	var errw strings.Builder
+	savedIn, savedErr := tcl.stdin, tcl.out.Err
+	tcl.stdin, tcl.out.Err = iotest.OneByteReader(strings.NewReader(in)), &errw // one line per question: a reader that gives it all at once would feed the first question every answer
+	defer func() { tcl.stdin, tcl.out.Err = savedIn, savedErr }()
+	a, err := terminalAsk(tcl, q)
+	return a, errw.String(), err
+}
+
+// A person answers a choice with its number or its name, in any case, and a
+// wrong answer is asked again, up to 3 times, in the words Pulse's choice has
+// always had.
+func TestTerminalAskChoice(t *testing.T) {
+	opts := []string{"Users", "Admins", "admins-eu"}
+	q := loginq.Question{Kind: loginq.Choice, Label: "Realm", Options: opts}
+	list := "The VPN offers more than one realm:\n  1  Users\n  2  Admins\n  3  admins-eu\nRealm (number or name): "
+	for _, c := range []struct {
+		in, want string
+		tries    int
+	}{
+		{"2\n", "Admins", 1}, {" Admins \n", "Admins", 1}, {"users\n", "Users", 1}, {"ADMINS-EU\n", "admins-eu", 1},
+		{"4\nadmin\n3\n", "admins-eu", 3}, {"\nx\n0\n", "", 3},
+	} {
+		got, shown, err := askWith(t, c.in, q)
+		if c.want == "" {
+			if err == nil || !strings.Contains(err.Error(), "is not one of the VPN's choices (Users, Admins, admins-eu)") {
+				t.Errorf("%q: want a login error, got %q %v", c.in, got, err)
+			}
+		} else if err != nil || got != c.want {
+			t.Errorf("%q: got %q %v, want %q", c.in, got, err, c.want)
+		}
+		if !strings.HasPrefix(shown, list) || strings.Count(shown, "Realm (number or name): ") != c.tries {
+			t.Errorf("%q: the person saw %q", c.in, shown)
+		}
+		if c.tries > 1 && !strings.Contains(shown, "Not one of the choices.\nRealm (number or name): ") {
+			t.Errorf("%q: asked again with %q", c.in, shown)
+		}
+	}
+}
+
+// The sign-in notice takes y or yes in any case; anything else declines it.
+func TestTerminalAskNotice(t *testing.T) {
+	q := loginq.Question{Kind: loginq.Notice, Text: "Authorized use only.\n"}
+	for in, want := range map[string]string{"y\n": loginq.Accept, "Y\n": loginq.Accept, "yes\n": loginq.Accept, " YES \n": loginq.Accept, "\n": loginq.Decline, "n\n": loginq.Decline, "ok\n": loginq.Decline} {
+		got, shown, err := askWith(t, in, q)
+		if err != nil || got != want {
+			t.Errorf("%q: %q %v", in, got, err)
+		}
+		if shown != "Authorized use only.\nAccept the sign-in notice? [y/N] " {
+			t.Errorf("%q: the person saw %q", in, shown)
+		}
 	}
 }
