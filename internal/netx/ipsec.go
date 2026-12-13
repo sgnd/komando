@@ -59,7 +59,7 @@ func openIPsec(ctx context.Context, v *store.Vpn, timeout time.Duration) (Dialer
 	if err != nil {
 		return nil, nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, max(timeout, 60*time.Second))
+	ctx, cancel := context.WithTimeout(ctx, ConnectLimit(timeout))
 	defer cancel()
 	switch v.Kind {
 	case "l2tp":

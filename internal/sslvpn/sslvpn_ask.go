@@ -8,6 +8,10 @@ import (
 	"github.com/sgnd/komando/internal/loginq"
 )
 
+// SignIn is the kind of a NeedsPersonError for a browser sign-in nobody is
+// there to do. It is not a question: nothing is asked in the terminal.
+const SignIn loginq.Kind = "browser"
+
 // NeedsPersonError is ErrNeedsPerson with the kind of question nobody could
 // answer: the caller's stop says it, in its own words.
 type NeedsPersonError struct{ Kind loginq.Kind }

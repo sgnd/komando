@@ -312,7 +312,7 @@ func loginAsker(cl *call, v *store.Vpn, interactive bool) loginq.Ask {
 // place that turns a Question into the text of a terminal prompt.
 func terminalAsk(cl *call, q loginq.Question) (string, error) {
 	raw := q
-	q = loginq.Clean(q, term.CleanText)
+	q = loginq.Clean(q, shownWords)
 	// the text keeps its lines (a notice has several), each cleaned; every
 	// line is shown marked as the server's, so none reads as komando's
 	q.Text = loginq.Cut(loginq.Question{Kind: q.Kind, Text: cleanLines(raw.Text)}).Text
@@ -353,14 +353,65 @@ func terminalLabel(q loginq.Question) string {
 	return serverWords(asker(q)+" asks", q.Text) + "\n" + label
 }
 
-// cleanLines is s with each of its lines cleaned of control and direction
-// characters.
+// serverLineWidth is the most characters of a server's words on one line
+// of a question: with its mark ("  | ") a line fits an 80-column terminal,
+// so the terminal never wraps it and no word of the server's starts a line
+// without the mark.
+const serverLineWidth = 76
+
+// shownWords is one line of a server's words made fit to show: control and
+// direction characters dropped, and each run of spaces made one space, so
+// padding cannot push words to where a terminal wraps them to the start of
+// a line.
+func shownWords(s string) string {
+	return strings.Join(strings.Fields(term.CleanText(strings.ReplaceAll(s, "\t", " "))), " ")
+}
+
+// cleanLines is s with each of its lines made fit to show (shownWords) and
+// wrapped at serverLineWidth: komando breaks a long line, so every piece
+// is shown with the server's mark.
 func cleanLines(s string) string {
-	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
-	for i, l := range lines {
-		lines[i] = term.CleanText(l)
+	var lines []string
+	for _, l := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
+		lines = append(lines, wrapWords(shownWords(l), serverLineWidth)...)
 	}
 	return strings.Join(lines, "\n")
+}
+
+// wrapWords breaks a line of words into lines of at most width characters,
+// between words; a word longer than width is cut into pieces of width.
+func wrapWords(line string, width int) []string {
+	var out []string
+	cur := []rune{}
+	for _, w := range strings.Fields(line) {
+		r := []rune(w)
+		for len(r) > width {
+			if len(cur) > 0 {
+				out, cur = append(out, string(cur)), cur[:0]
+			}
+			out, r = append(out, string(r[:width])), r[width:]
+		}
+		switch {
+		case len(cur) == 0:
+			cur = append(cur, r...)
+		case len(cur)+1+len(r) <= width:
+			cur = append(append(cur, ' '), r...)
+		default:
+			out, cur = append(out, string(cur)), append([]rune{}, r...)
+		}
+	}
+	if len(cur) > 0 || len(out) == 0 {
+		out = append(out, string(cur))
+	}
+	return out
+}
+
+// cutWords is s cut to n characters, with "..." when it was longer.
+func cutWords(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n-3]) + "..."
+	}
+	return s
 }
 
 // asker names who asks: the server's host, or the VPN's server.
@@ -391,7 +442,7 @@ func terminalChoice(cl *call, q loginq.Question, raw []string) (string, error) {
 	var list strings.Builder
 	fmt.Fprintf(&list, "%s offers more than one %s:\n", asker(q), strings.ToLower(label))
 	for i, o := range q.Options {
-		fmt.Fprintf(&list, "  %d  %s\n", i+1, o)
+		fmt.Fprintf(&list, "  %d  %s\n", i+1, cutWords(o, serverLineWidth-6))
 	}
 	question := label + " (number or name)"
 	prompt := list.String() + question

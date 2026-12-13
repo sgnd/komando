@@ -273,7 +273,7 @@ func gpAsk(ctx context.Context, o Options, pre gpPrelogin) (gpCred, error) {
 // from the address it ends on.
 func gpBrowserLogin(ctx context.Context, o Options, pre gpPrelogin) (gpCred, error) {
 	if o.Browser == nil {
-		return gpCred{}, ErrNeedsPerson
+		return gpCred{}, &NeedsPersonError{Kind: SignIn}
 	}
 	raw, err := base64.StdEncoding.DecodeString(pre.Request)
 	if err != nil {

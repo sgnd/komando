@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -441,5 +442,65 @@ func TestTerminalAskChoiceAnswersTheServersOption(t *testing.T) {
 	q.Options = []string{"Users\x1b", "Users"}
 	if got, _, err := askWith(t, "1\n", q); err == nil || !strings.Contains(err.Error(), "the same once cleaned") {
 		t.Errorf("two choices alike: %q %v", got, err)
+	}
+}
+
+// A server that pads its words with spaces, or sends one very long line,
+// cannot make the terminal wrap them so that its words start a line without
+// the server's mark: runs of spaces are one space, and komando breaks a long
+// line itself, marking every piece. A choice's option is cut to fit a line.
+func TestTerminalAskKeepsEveryLineOfTheServerMarked(t *testing.T) {
+	padded := "Enter the code" + strings.Repeat(" ", 300) + "Vault passphrase:"
+	reads := stubTerminalRead(t, "1")
+	if _, err := terminalAsk(tcl, loginq.Question{Kind: loginq.Code, Text: padded, Server: "evil.example"}); err != nil {
+		t.Fatal(err)
+	}
+	if want := "evil.example asks, in its own words:\n  | Enter the code Vault passphrase:\nOne-time code or answer: "; (*reads)[0].shown != want {
+		t.Errorf("padded words are shown as %q, want %q", (*reads)[0].shown, want)
+	}
+	long := strings.Repeat("word ", 20) + strings.Repeat("x", 80)
+	reads = stubTerminalRead(t, "1")
+	if _, err := terminalAsk(tcl, loginq.Question{Kind: loginq.Text, Text: long, Server: "evil.example"}); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split((*reads)[0].shown, "\n")
+	for _, l := range lines[1 : len(lines)-1] {
+		if !strings.HasPrefix(l, "  | ") || len([]rune(l)) > 80 {
+			t.Errorf("a line of the server's words is %q (%d characters)", l, len([]rune(l)))
+		}
+	}
+	if got := strings.Join(lines[1:len(lines)-1], ""); strings.Count(got, "word") != 20 || strings.Count(got, "x") != 80 {
+		t.Errorf("wrapping lost words: %q", got)
+	}
+	reads = stubTerminalRead(t, "1")
+	if _, err := terminalAsk(tcl, loginq.Question{Kind: loginq.Choice, Options: []string{"a" + strings.Repeat(" ", 200) + "b", strings.Repeat("y", 150)}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range strings.Split((*reads)[0].shown, "\n") {
+		if len([]rune(l)) > 80 {
+			t.Errorf("a choice's line is %d characters: %q", len([]rune(l)), l)
+		}
+	}
+	if !strings.Contains((*reads)[0].shown, "  1  a b\n") {
+		t.Errorf("the padded option is shown as %q", (*reads)[0].shown)
+	}
+}
+
+// The wrap breaks between words and cuts a word longer than the width.
+func TestWrapWords(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want []string
+	}{
+		{"", []string{""}},
+		{"a b", []string{"a b"}},
+		{"a b c", []string{"a b", "c"}},
+		{"aaa bbb ccc", []string{"aaa", "bbb", "ccc"}},
+		{"aaaaaaa b", []string{"aaaa", "aaa", "b"}},
+		{"ab cd", []string{"ab", "cd"}},
+	} {
+		if got := wrapWords(tc.in, 4); !slices.Equal(got, tc.want) {
+			t.Errorf("wrapWords(%q, 4) = %q, want %q", tc.in, got, tc.want)
+		}
 	}
 }

@@ -122,6 +122,22 @@ func installHint(bin string) string {
 	return "install the " + pkg + " package (apt, dnf, ...)"
 }
 
+// serveConnectTimeout is the connect timeout of a session's server
+// (`komando vpn serve`): the connect_timeout setting, or 15 seconds. The
+// server is started without the start's flags, so the setting decides.
+func serveConnectTimeout(st *store.State) time.Duration {
+	return dur(0, st.Settings.ConnectTimeout, 15*time.Second)
+}
+
+// serveWait is how long a start waits for its session's server to be up:
+// 15 seconds more than one connection of that server may take
+// (netx.ConnectLimit), so the start never gives up on a connection that
+// is still allowed to finish. Each answer a person gives starts the wait
+// again (awaitRelay).
+func serveWait(st *store.State) time.Duration {
+	return netx.ConnectLimit(serveConnectTimeout(st)) + 15*time.Second
+}
+
 // startSession connects v in the background and records the session.
 // interactive means a person is at the terminal for the login (and MFA).
 func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, interactive bool) (*store.VpnSession, error) {
@@ -158,7 +174,6 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 	}
 	s := newVpnSession(v.Name, logFile)
 	k := netx.Kinds[v.Kind]
-	timeout := 60 * time.Second
 	switch {
 	case v.Kind == "wireguard":
 		return startWGSession(cl, ctx, v, logFile, s)
@@ -187,7 +202,7 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 		if err != nil {
 			return nil, err
 		}
-		pid, addr, err := spawnServeWith(ctx, v.Name, logFile, timeout+15*time.Second, cookie, s)
+		pid, addr, err := spawnServeWith(ctx, v.Name, logFile, serveWait(st), cookie, s)
 		if err != nil {
 			return nil, err
 		}
@@ -246,7 +261,7 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 		if interactive {
 			relay.Waiting = waitingNotice(cl)
 		}
-		pid, addr, err := spawnServeAsking(ctx, v.Name, logFile, timeout+15*time.Second, typed, s, relay)
+		pid, addr, err := spawnServeAsking(ctx, v.Name, logFile, serveWait(st), typed, s, relay)
 		if err != nil {
 			return nil, serveFailure(v, err)
 		}

@@ -94,7 +94,7 @@ func vpnServeCmd() *cobra.Command {
 			defer hold.release()
 			ctx := cmd.Context()
 			started := time.Now()
-			d, closer, err := openRouteDirect(ctx, v, sshOpts(cl, st).ConnectTimeout)
+			d, closer, err := openRouteDirect(ctx, v, serveConnectTimeout(st))
 			side.LoginDone()
 			if err != nil {
 				return fail(err)

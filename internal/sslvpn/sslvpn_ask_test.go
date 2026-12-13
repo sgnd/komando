@@ -47,7 +47,9 @@ func multiSteps() []multiStep {
 	}
 	return []multiStep{
 		{name: "anyconnect", login: AnyConnectLogin,
-			asked: []loginq.Question{code("First code:", "", true), code("Second code:", "", false)},
+			// a field's type says the kind: a code in a password field is asked
+			// as a password, one in a text field as text (fieldKind)
+			asked: []loginq.Question{{Kind: loginq.Password, Text: "First code:", Hidden: true}, {Kind: loginq.Text, Text: "Second code:"}},
 			mux: func(codes []string, posts *int) *http.ServeMux {
 				mux := http.NewServeMux()
 				stage := 0
@@ -176,7 +178,7 @@ func TestMultiStepQuestions(t *testing.T) {
 				t.Fatalf("login: %q %v", cookie, err)
 			}
 			if len(asked) != 2 || asked[0].Kind != k.asked[0].Kind || asked[0].Text != k.asked[0].Text || asked[0].Label != k.asked[0].Label || asked[0].Hidden != k.asked[0].Hidden ||
-				asked[1].Text != k.asked[1].Text || asked[1].Label != k.asked[1].Label || asked[1].Hidden != k.asked[1].Hidden {
+				asked[1].Kind != k.asked[1].Kind || asked[1].Text != k.asked[1].Text || asked[1].Label != k.asked[1].Label || asked[1].Hidden != k.asked[1].Hidden {
 				t.Errorf("asked %+v, want %+v", asked, k.asked)
 			}
 		})
@@ -204,12 +206,22 @@ func TestMultiStepQuestions(t *testing.T) {
 			o.User, o.Password = "e2e", "s3cret"
 			_, err := k.login(context.Background(), o)
 			var np *NeedsPersonError
-			if !errors.Is(err, ErrNeedsPerson) || !errors.As(err, &np) || np.Kind != loginq.Code {
+			if !errors.Is(err, ErrNeedsPerson) || !errors.As(err, &np) || np.Kind != k.asked[0].Kind {
 				t.Fatalf("nobody to ask: %v", err)
 			}
 			if posts != 1 {
 				t.Errorf("the server got %d logins, one is the password's", posts)
 			}
 		})
+	}
+}
+
+// With nobody there, a GlobalProtect portal that signs in through a browser
+// stops saying a browser sign-in was needed.
+func TestGlobalProtectBrowserSignInWithNobodyThere(t *testing.T) {
+	_, err := gpBrowserLogin(context.Background(), Options{}, gpPrelogin{})
+	var np *NeedsPersonError
+	if !errors.As(err, &np) || np.Kind != SignIn || !errors.Is(err, ErrNeedsPerson) {
+		t.Errorf("got %v", err)
 	}
 }
