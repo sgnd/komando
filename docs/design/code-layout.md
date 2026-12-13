@@ -97,7 +97,7 @@ or a listed one is gone.
 | `internal/ipsec` | komando's own IKEv1 and IKEv2 clients |
 | `internal/kube` | the Kubernetes API over HTTPS, without client-go |
 | `internal/l2tp` | komando's own L2TP client |
-| `internal/loginq` | the question a login puts to a person (a Question and the Ask that answers it), shared by the VPN clients and every caller that shows it, and the pipes between a VPN's session server and the start that began it (its questions, the answers, up or failed); imports nothing of komando |
+| `internal/loginq` | the question a login puts to a person (a Question and the Ask that answers it), shared by the VPN clients and every caller that shows it, and the pipes between a VPN's session server and the start that began it (its questions, the answers, up or failed), and the question messages of a sign-in through the desktop app with their checks; imports nothing of komando |
 | `internal/layout` | test only: the package and file names on this page |
 | `internal/netx` | the networks komando reaches targets through (VPNs, proxies) |
 | `internal/openvpn` | komando's own OpenVPN client |
