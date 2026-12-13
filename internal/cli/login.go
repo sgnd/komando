@@ -125,14 +125,20 @@ NEEDS_PERSON and asks you to run it. A profile with keys in
 
 // openBrowser opens url with the operating system's own opener. When there
 // is none (a server), the person opens the printed address themselves.
-func openBrowser(ctx context.Context, url string) {
-	if !strings.HasPrefix(url, "https://") { // only a web page, never a file or an app
-		return
+func openBrowser(ctx context.Context, url string) { openBrowserStarted(ctx, url) }
+
+// openBrowserStarted is openBrowser, true when an opener was started. It
+// opens only a web page (https) or a sign-in form komando serves itself on
+// 127.0.0.1, never a file or an app.
+func openBrowserStarted(ctx context.Context, url string) bool {
+	if !strings.HasPrefix(url, "https://") && !isSignInFormURL(url) {
+		return false
 	}
 	argv := browserOpener(runtime.GOOS, url)
-	if _, err := exec.LookPath(argv[0]); err == nil {
-		_ = exec.CommandContext(ctx, argv[0], argv[1:]...).Start()
+	if _, err := exec.LookPath(argv[0]); err != nil {
+		return false
 	}
+	return exec.CommandContext(ctx, argv[0], argv[1:]...).Start() == nil
 }
 
 // browserOpener is the command that opens url in the person's own browser
