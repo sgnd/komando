@@ -61,12 +61,15 @@ func TestAppChannelIsClosedInAChildOnlyWithTheFlag(t *testing.T) {
 // The flag is read only before --, and only when it is true.
 func TestAsksAppChannel(t *testing.T) {
 	for args, want := range map[string]bool{
-		"vpn globalprotect start corp --sign-in-to-app":       true,
-		"vpn globalprotect start --sign-in-to-app=true corp":  true,
-		"vpn globalprotect start --sign-in-to-app=1 corp":     true,
-		"vpn globalprotect start --sign-in-to-app=false corp": false,
-		"vpn globalprotect start corp":                        false,
-		"credential run -- prog --sign-in-to-app":             false,
+		"vpn globalprotect start corp --sign-in-to-app":                        true,
+		"vpn globalprotect start --sign-in-to-app=true corp":                   true,
+		"vpn globalprotect start --sign-in-to-app=1 corp":                      true,
+		"vpn globalprotect start --sign-in-to-app=false corp":                  false,
+		"vpn globalprotect start corp":                                         false,
+		"credential run -- prog --sign-in-to-app":                              false,
+		"vpn globalprotect start corp --sign-in-to-app --sign-in-to-app=false": false,
+		"vpn globalprotect start corp --sign-in-to-app=false --sign-in-to-app": true,
+		"vpn globalprotect start corp --sign-in-to-app=maybe":                  false,
 	} {
 		if got := AsksAppChannel(strings.Fields(args)); got != want {
 			t.Errorf("%s: %v", args, got)

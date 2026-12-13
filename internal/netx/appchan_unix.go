@@ -48,21 +48,22 @@ func PrepareAppChannel(args []string, fd int) {
 }
 
 // AsksAppChannel: args hold --sign-in-to-app (or =true and the other true
-// spellings) before any --, where a program's own arguments start.
+// spellings) before any --, where a program's own arguments start. The
+// last copy of the flag decides, as it does for the command itself.
 func AsksAppChannel(args []string) bool {
+	on := false
 	for _, a := range args {
 		if a == "--" {
-			return false
+			break
 		}
 		if a == "--sign-in-to-app" {
-			return true
-		}
-		if v, ok := strings.CutPrefix(a, "--sign-in-to-app="); ok {
-			on, err := strconv.ParseBool(v)
-			return err == nil && on
+			on = true
+		} else if v, ok := strings.CutPrefix(a, "--sign-in-to-app="); ok {
+			b, err := strconv.ParseBool(v)
+			on = err == nil && b
 		}
 	}
-	return false
+	return on
 }
 
 // ErrNotAppChannel is a descriptor that is not one end of a stream

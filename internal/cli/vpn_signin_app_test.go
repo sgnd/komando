@@ -77,6 +77,14 @@ func wantSignInCode(t *testing.T, err error, code, in string) {
 	}
 }
 
+// wantReason: err's details give reason, the fixed word an app reads.
+func wantReason(t *testing.T, err error, reason string) {
+	t.Helper()
+	if e := toErr(err); e == nil || !strings.Contains(string(detailsJSON(t, e.Details)), `"reason":"`+reason+`"`) {
+		t.Errorf("want reason %s, got %v", reason, err)
+	}
+}
+
 // The page goes to the app as one JSON line (an address, or a portal's
 // form as html with no address), and the line the app answers is the
 // login. The portal and then a gateway are steps 1 and 2 of one sign-in;
@@ -116,17 +124,17 @@ func TestSignInToAppHandsThePagesAndTakesTheAnswers(t *testing.T) {
 // sign-in, and nothing of it is returned.
 func TestSignInToAppRefusesABadAnswer(t *testing.T) {
 	for name, c := range map[string]struct {
-		send  string
-		close bool
-		why   string
+		send        string
+		close       bool
+		why, reason string
 	}{
-		"another address":        {send: "https://idp.example/done\n", why: "not a GlobalProtect login"},
-		"the prefix alone":       {send: "globalprotectcallback:\n", why: "not a GlobalProtect login"},
-		"a control character":    {send: okAnswer + "\x07\n", why: "control character"},
-		"a paste mark":           {send: "\x1b[200~" + okAnswer + "\n", why: "control character"},
-		"too long":               {send: okAnswer + strings.Repeat("a", signInAnswerMax) + "\n", why: "too long"},
-		"part of a line, closed": {send: okAnswer, close: true, why: "closed the sign-in"},
-		"nothing, closed":        {close: true, why: "closed the sign-in"},
+		"another address":        {send: "https://idp.example/done\n", why: "not a GlobalProtect login", reason: "bad_answer"},
+		"the prefix alone":       {send: "globalprotectcallback:\n", why: "not a GlobalProtect login", reason: "bad_answer"},
+		"a control character":    {send: okAnswer + "\x07\n", why: "control character", reason: "bad_answer"},
+		"a paste mark":           {send: "\x1b[200~" + okAnswer + "\n", why: "control character", reason: "bad_answer"},
+		"too long":               {send: okAnswer + strings.Repeat("a", signInAnswerMax) + "\n", why: "too long", reason: "bad_answer"},
+		"part of a line, closed": {send: okAnswer, close: true, why: "closed the sign-in", reason: "closed"},
+		"nothing, closed":        {close: true, why: "closed the sign-in", reason: "closed"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w, app, r := standInApp(t)
@@ -142,6 +150,7 @@ func TestSignInToAppRefusesABadAnswer(t *testing.T) {
 				t.Errorf("answer taken: %q", got)
 			}
 			wantSignInCode(t, err, "VPN_LOGIN_FAILED", c.why)
+			wantReason(t, err, c.reason)
 		})
 	}
 }
@@ -154,6 +163,7 @@ func TestSignInToAppRefusesALineBeforeThePage(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	_, err := w.show(context.Background(), sslvpn.BrowserPage{URL: "https://portal.example/saml"})
 	wantSignInCode(t, err, "VPN_LOGIN_FAILED", "before the sign-in page")
+	wantReason(t, err, "bad_answer")
 	_ = app.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 	if line, err := r.ReadString('\n'); err == nil {
 		t.Errorf("a page was sent: %q", line)
@@ -170,10 +180,12 @@ func TestSignInToAppTimesOutAndCancelsWhenTheAppStopsReading(t *testing.T) {
 	go readPage(t, r) // takes the page, never answers
 	_, err := w.show(context.Background(), sslvpn.BrowserPage{URL: "https://portal.example/saml"})
 	wantSignInCode(t, err, "VPN_LOGIN_FAILED", "not finished within")
+	wantReason(t, err, "timeout")
 
 	w, _, _ = standInApp(t) // never reads: a page larger than the socket's buffer stays unsent
 	_, err = w.show(context.Background(), sslvpn.BrowserPage{HTML: strings.Repeat("x", 16<<20)})
 	wantSignInCode(t, err, "VPN_LOGIN_FAILED", "did not take the sign-in page")
+	wantReason(t, err, "not_taken")
 }
 
 // --sign-in-to-app is refused before anything is sent or connected: for an
@@ -381,6 +393,7 @@ func TestSignInChecksTheSavedUser(t *testing.T) {
 	go func() { readPage(t, r); _, _ = app.Write([]byte(other + "\n")) }()
 	_, err := w.show(context.Background(), sslvpn.BrowserPage{URL: "https://portal.example/saml"})
 	wantSignInCode(t, err, "VPN_LOGIN_FAILED", "another user than ana")
+	wantReason(t, err, "wrong_user")
 	// by a pasted address
 	t.Setenv("SSH_CONNECTION", "10.0.0.9 50000 10.0.0.5 22")
 	pw := &signInWindow{cl: tcl, v: w.v, goos: "linux", find: func() string { return "" }, open: func(context.Context, string) bool { return false }}

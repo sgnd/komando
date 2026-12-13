@@ -102,8 +102,10 @@ func (w *signInWindow) show(ctx context.Context, p sslvpn.BrowserPage) (string, 
 		w.cl.signInWay = "paste"
 	}
 	if err == nil && w.v != nil && w.v.User != "" && !sameVPNUser(w.v.User, sslvpn.GPCallbackUser(back)) {
-		return "", out.Errf(out.ExitError, "VPN_LOGIN_FAILED", "sign in as "+w.v.User+", or change the VPN's user with `komando vpn "+w.v.Kind+" edit "+w.v.Name+" --user NAME`",
+		e := out.Errf(out.ExitError, "VPN_LOGIN_FAILED", "sign in as "+w.v.User+", or change the VPN's user with `komando vpn "+w.v.Kind+" edit "+w.v.Name+" --user NAME`",
 			"VPN %s: the sign-in failed: it was for another user than %s", w.v.Name, w.v.User)
+		e.Details = map[string]string{"reason": "wrong_user"}
+		return "", e
 	}
 	return back, err
 }
@@ -399,25 +401,25 @@ func (a *signInApp) page(ctx context.Context, p sslvpn.BrowserPage) (string, err
 	if p.URL != "" && !strings.HasPrefix(p.URL, "https://") {
 		return "", &sslvpn.LoginError{Msg: "the VPN's sign-in page is not an https address"}
 	}
-	if why := a.early(); why != "" {
-		return "", a.cancelled(why)
+	if f := a.early(); f.why != "" {
+		return "", a.cancelled(f)
 	}
 	b, _ := json.Marshal(signInPage{SignIn: "vpn", VPN: a.vpn, Step: a.step, URL: p.URL, HTML: p.HTML, AnswerPrefix: sslvpn.GPCallback})
 	_ = a.conn.SetWriteDeadline(time.Now().Add(signInWriteWait))
 	if _, err := a.conn.Write(append(b, '\n')); err != nil {
-		return "", a.cancelled("the app did not take the sign-in page")
+		return "", a.cancelled(signInFault{"the app did not take the sign-in page", "not_taken"})
 	}
 	if dl, ok := ctx.Deadline(); ok {
 		_ = a.conn.SetReadDeadline(dl)
 	}
 	stop := context.AfterFunc(ctx, func() { _ = a.conn.SetReadDeadline(time.Now()) })
 	defer stop()
-	line, why := a.answer()
-	if why != "" {
+	line, f := a.answer()
+	if f.why != "" {
 		if errors.Is(ctx.Err(), context.Canceled) {
-			why = "the command was stopped" // Ctrl-C, not the sign-in's time
+			f = signInFault{"the command was stopped", "stopped"} // Ctrl-C, not the sign-in's time
 		}
-		return "", a.cancelled(why)
+		return "", a.cancelled(f)
 	}
 	return line, nil
 }
@@ -425,9 +427,9 @@ func (a *signInApp) page(ctx context.Context, p sslvpn.BrowserPage) (string, err
 // early says why the channel cannot take a page now: a line already sent
 // (it cannot belong to this page) or the channel's end. "" when it is
 // quiet.
-func (a *signInApp) early() string {
+func (a *signInApp) early() signInFault {
 	if a.r.Buffered() > 0 {
-		return "the app sent a line before the sign-in page"
+		return signInFault{"the app sent a line before the sign-in page", "bad_answer"}
 	}
 	// a deadline already past fails before the read is tried: give the
 	// read a moment, which a line already there needs none of
@@ -436,24 +438,24 @@ func (a *signInApp) early() string {
 	_ = a.conn.SetReadDeadline(time.Time{})
 	switch {
 	case err == nil:
-		return "the app sent a line before the sign-in page"
+		return signInFault{"the app sent a line before the sign-in page", "bad_answer"}
 	case errors.Is(err, io.EOF):
-		return "the app closed the sign-in"
+		return signInFault{"the app closed the sign-in", "closed"}
 	}
-	return ""
+	return signInFault{}
 }
 
 // answer reads one line: the address the sign-in ended on. The line ends
 // with a line feed (a part followed by the channel's end is not taken), is
 // at most signInAnswerMax long, holds no control character, and is a
 // GlobalProtect login. The reason it is not taken is "" when it is.
-func (a *signInApp) answer() (string, string) {
+func (a *signInApp) answer() (string, signInFault) {
 	var b []byte
 	for {
 		chunk, err := a.r.ReadSlice('\n')
 		b = append(b, chunk...)
 		if len(b) > signInAnswerMax+2 {
-			return "", "the app's answer is too long"
+			return "", signInFault{"the app's answer is too long", "bad_answer"}
 		}
 		if err == nil {
 			break
@@ -462,28 +464,40 @@ func (a *signInApp) answer() (string, string) {
 			continue
 		}
 		if errors.Is(err, io.EOF) {
-			return "", "the app closed the sign-in"
+			return "", signInFault{"the app closed the sign-in", "closed"}
 		}
 		if errors.Is(err, os.ErrDeadlineExceeded) {
-			return "", "the sign-in was not finished within " + humanAge(signInWait)
+			return "", signInFault{"the sign-in was not finished within " + humanAge(signInWait), "timeout"}
 		}
-		return "", "the app's channel failed"
+		return "", signInFault{"the app's channel failed", "closed"}
 	}
 	line := strings.TrimSuffix(strings.TrimSuffix(string(b), "\n"), "\r")
 	for _, r := range line {
 		if r < 0x20 || r == 0x7f {
-			return "", "the app's answer holds a control character"
+			return "", signInFault{"the app's answer holds a control character", "bad_answer"}
 		}
 	}
 	if !strings.HasPrefix(line, sslvpn.GPCallback) || !sslvpn.GPCallbackOK(line) {
-		return "", "the app's answer is not a GlobalProtect login"
+		return "", signInFault{"the app's answer is not a GlobalProtect login", "bad_answer"}
 	}
-	return line, ""
+	return line, signInFault{}
 }
 
-func (a *signInApp) cancelled(why string) error {
-	return out.Errf(out.ExitError, "VPN_LOGIN_FAILED", "start it again from the app, or run `komando vpn globalprotect start "+a.vpn+"` at a terminal",
-		"VPN %s: the sign-in failed: %s", a.vpn, why)
+// signInFault is why a sign-in through the app failed: the text, and the
+// reason an app reads instead (a fixed word, VPN_LOGIN_FAILED's details).
+// The reasons: closed (the app closed the sign-in or the channel ended,
+// also in the middle of a line), timeout (no answer in signInWait),
+// not_taken (the app did not take a page in signInWriteWait), bad_answer
+// (a line before the page, too long, a control character, not a
+// GlobalProtect login), stopped (the command was stopped), and wrong_user
+// (signInWindow.show: the sign-in was for another user than the saved one).
+type signInFault struct{ why, reason string }
+
+func (a *signInApp) cancelled(f signInFault) error {
+	e := out.Errf(out.ExitError, "VPN_LOGIN_FAILED", "start it again from the app, or run `komando vpn globalprotect start "+a.vpn+"` at a terminal",
+		"VPN %s: the sign-in failed: %s", a.vpn, f.why)
+	e.Details = map[string]string{"reason": f.reason}
+	return e
 }
 
 // appPromptStops is the question function of a sign-in through the app:
