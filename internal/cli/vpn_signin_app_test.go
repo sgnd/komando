@@ -162,7 +162,7 @@ func TestSignInToAppRefusesALineBeforeThePage(t *testing.T) {
 	_, _ = app.Write([]byte(okAnswer + "\n"))
 	time.Sleep(50 * time.Millisecond)
 	_, err := w.show(context.Background(), sslvpn.BrowserPage{URL: "https://portal.example/saml"})
-	wantSignInCode(t, err, "VPN_LOGIN_FAILED", "before the sign-in page")
+	wantSignInCode(t, err, "VPN_LOGIN_FAILED", "before komando asked")
 	wantReason(t, err, "bad_answer")
 	_ = app.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 	if line, err := r.ReadString('\n'); err == nil {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -513,14 +514,15 @@ type signInApp struct {
 	ctx  context.Context // the command's: Ctrl-C ends a wait for an answer
 	hide func(string)    // hides an answer typed hidden in this command's output
 
-	mu     sync.Mutex // one writer: a page or a question here, a waiting message from a timer
-	step   int        // the server step: 1 the portal or the VPN's server, 2 a gateway
-	server string     // the host of the step
-	paged  bool       // the step had its browser page
-	round  int        // the questions of the step so far
-	waitOK bool       // an answer was the last thing taken: one waiting message may follow
-	asked  []string   // the kinds of the questions the app answered, in order (the audit)
+	mu     sync.Mutex   // one writer: a page or a question here, a waiting message from a timer
+	steps  loginq.Steps // the server steps and the questions of each
+	waitOK bool         // an answer was the last thing taken: one waiting message may follow
+	asked  []string     // the kinds of the questions the app answered, in order (the audit)
 }
+
+// appAnswerWait is how long the app may take to answer one question (tests
+// shorten it).
+var appAnswerWait = 5 * time.Minute
 
 // signInPage is one page komando hands to the app.
 type signInPage struct {
@@ -624,40 +626,127 @@ func (a *signInApp) close() { _ = a.conn.Close() }
 // answer that is not a GlobalProtect login. Nothing is tried again.
 func (a *signInApp) page(ctx context.Context, p sslvpn.BrowserPage) (string, error) {
 	server := shownWords(p.Server)
-	step, ok := a.stepOf(server, true)
+	step, ok := a.steps.Of(server, true)
 	if !ok {
 		return "", &sslvpn.LoginError{Msg: "the VPN asked for a third sign-in"}
 	}
 	if p.URL != "" && !strings.HasPrefix(p.URL, "https://") {
 		return "", &sslvpn.LoginError{Msg: "the VPN's sign-in page is not an https address"}
 	}
-	if f := a.early(); f.why != "" {
+	if f := a.early(); f != nil {
 		return "", a.cancelled(f)
 	}
 	if !a.send(signInPage{Type: "page", SignIn: "vpn", VPN: a.vpn, Step: step, Server: server, URL: p.URL, HTML: p.HTML, AnswerPrefix: sslvpn.GPCallback}) {
-		return "", a.cancelled(signInFault{"the app did not take the sign-in page", "not_taken"})
+		return "", a.cancelled(&loginq.Fault{Why: "the app did not take the sign-in page", Reason: "not_taken"})
 	}
 	if dl, ok := ctx.Deadline(); ok {
 		_ = a.conn.SetReadDeadline(dl)
 	}
 	stop := context.AfterFunc(ctx, func() { _ = a.conn.SetReadDeadline(time.Now()) })
 	defer stop()
-	line, f := a.answer()
-	if f.why != "" {
+	line, f := loginq.ReadAppLine(a.r, signInAnswerMax, "the sign-in was not finished within "+humanAge(signInWait))
+	if f == nil && (!strings.HasPrefix(line, sslvpn.GPCallback) || !sslvpn.GPCallbackOK(line)) {
+		f = &loginq.Fault{Why: "the app's answer is not a GlobalProtect login", Reason: "bad_answer"}
+	}
+	if f != nil {
 		if errors.Is(ctx.Err(), context.Canceled) {
-			f = signInFault{"the command was stopped", "stopped"} // Ctrl-C, not the sign-in's time
+			f = &loginq.Fault{Why: "the command was stopped", Reason: "stopped"} // Ctrl-C, not the sign-in's time
 		}
 		return "", a.cancelled(f)
 	}
 	return line, nil
 }
 
-// early says why the channel cannot take a page now: a line already sent
-// (it cannot belong to this page) or the channel's end. "" when it is
-// quiet.
-func (a *signInApp) early() signInFault {
+// ask puts a question of the VPN's server to the app (loginq.AppQuestion)
+// and returns what the login takes for its answer (loginq.AppAnswer). Every
+// failure ends the login (VPN_LOGIN_FAILED, with its reason): a question
+// komando cannot show as one clear question, one past loginq.AppRounds or
+// from a third server, a line before the question, the app not taking it,
+// the channel's end, no answer in appAnswerWait, an answer too long or with
+// a control character, a choice not among the options sent, a declined
+// notice. Nothing is asked again.
+func (a *signInApp) ask(q loginq.Question) (string, error) {
+	shown := loginq.AppShown(q, shownWords)
+	if f := loginq.AppAskable(q, shown); f != nil {
+		return "", a.cancelled(f)
+	}
+	step, ok := a.steps.Of(shown.Server, false)
+	if !ok {
+		return "", a.cancelled(&loginq.Fault{Why: "the VPN asked from a third server", Reason: "bad_answer"})
+	}
+	round, ok := a.steps.Round()
+	if !ok {
+		return "", a.cancelled(&loginq.Fault{Why: "the VPN asked too many questions", Reason: "bad_answer"})
+	}
+	if f := a.early(); f != nil {
+		return "", a.cancelled(f)
+	}
+	if !a.send(loginq.AppQuestion{Type: "question", VPN: a.vpn, Step: step, Round: round, Kind: string(shown.Kind),
+		Server: shown.Server, Text: shown.Text, Label: shown.Label, Hidden: shown.Hidden, Options: shown.Options}) {
+		return "", a.cancelled(&loginq.Fault{Why: "the app did not take the question", Reason: "not_taken"})
+	}
+	_ = a.conn.SetReadDeadline(time.Now().Add(appAnswerWait))
+	stop := context.AfterFunc(a.ctx, func() { _ = a.conn.SetReadDeadline(time.Now()) })
+	line, f := loginq.ReadAppLine(a.r, loginq.AppAnswerMax, "no answer came within "+humanAge(appAnswerWait))
+	stop()
+	_ = a.conn.SetReadDeadline(time.Time{})
+	if f != nil && a.ctx.Err() != nil {
+		f = &loginq.Fault{Why: "the command was stopped", Reason: "stopped"}
+	}
+	answer := line
+	if f == nil {
+		answer, f = loginq.AppAnswer(q, shown, line)
+	}
+	if f != nil {
+		return "", a.cancelled(f)
+	}
+	if shown.Hidden {
+		a.hide(answer) // a server that repeats it in an error never gets it printed
+	}
+	a.mu.Lock()
+	a.waitOK = true
+	a.asked = append(a.asked, string(q.Kind))
+	a.mu.Unlock()
+	return answer, nil
+}
+
+// send writes one message line; false when the app did not take it in
+// signInWriteWait or the channel ended. A waiting message no longer
+// belongs once something else is sent.
+func (a *signInApp) send(msg any) bool {
+	b, err := json.Marshal(msg)
+	if err != nil {
+		return false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.waitOK = false
+	_ = a.conn.SetWriteDeadline(time.Now().Add(signInWriteWait))
+	_, err = a.conn.Write(append(b, '\n'))
+	return err == nil
+}
+
+// waiting tells the app, once per answer, that the server holds it
+// (loginq.AppWaiting). A waiting that comes after the next question or page
+// went out is dropped.
+func (a *signInApp) waiting() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.waitOK {
+		return
+	}
+	a.waitOK = false
+	b, _ := json.Marshal(loginq.AppWaiting{Type: "waiting", VPN: a.vpn, Server: a.steps.Server()})
+	_ = a.conn.SetWriteDeadline(time.Now().Add(signInWriteWait))
+	_, _ = a.conn.Write(append(b, '\n')) // an app that is gone shows at the next read
+}
+
+// early says why the channel cannot take a page or a question now: a line
+// already sent (it cannot belong to it) or the channel's end. nil when it
+// is quiet.
+func (a *signInApp) early() *loginq.Fault {
 	if a.r.Buffered() > 0 {
-		return signInFault{"the app sent a line before the sign-in page", "bad_answer"}
+		return &loginq.Fault{Why: "the app sent a line before komando asked", Reason: "bad_answer"}
 	}
 	// a deadline already past fails before the read is tried: give the
 	// read a moment, which a line already there needs none of
@@ -666,42 +755,24 @@ func (a *signInApp) early() signInFault {
 	_ = a.conn.SetReadDeadline(time.Time{})
 	switch {
 	case err == nil:
-		return signInFault{"the app sent a line before the sign-in page", "bad_answer"}
+		return &loginq.Fault{Why: "the app sent a line before komando asked", Reason: "bad_answer"}
 	case errors.Is(err, io.EOF):
-		return signInFault{"the app closed the sign-in", "closed"}
+		return &loginq.Fault{Why: "the app closed the sign-in", Reason: "closed"}
 	}
-	return signInFault{}
+	return nil
 }
 
-// answer reads one line: the address the sign-in ended on (readLine, at
-// most signInAnswerMax long), a GlobalProtect login. The reason it is not
-// taken is "" when it is.
-func (a *signInApp) answer() (string, signInFault) {
-	line, f := a.readLine(signInAnswerMax, "the sign-in was not finished within "+humanAge(signInWait))
-	if f.why != "" {
-		return "", f
-	}
-	if !strings.HasPrefix(line, sslvpn.GPCallback) || !sslvpn.GPCallbackOK(line) {
-		return "", signInFault{"the app's answer is not a GlobalProtect login", "bad_answer"}
-	}
-	return line, signInFault{}
-}
-
-// signInFault is why a sign-in through the app failed: the text, and the
-// reason an app reads instead (a fixed word, VPN_LOGIN_FAILED's details).
-// The reasons: closed (the app closed the sign-in or the channel ended,
-// also in the middle of a line), timeout (no answer in time), not_taken
-// (the app did not take a message in signInWriteWait), bad_answer (a line
-// before its page or question, too long, a control character, not a
-// GlobalProtect login, not one of a choice's options, a question too
-// many), bad_server_choice (the server asked what komando cannot show
-// the app as one clear question), declined (the person declined a
-// notice), stopped (the command was stopped), and wrong_user
-// (signInWindow.show: the sign-in was for another user than the saved one).
-type signInFault struct{ why, reason string }
-
-func (a *signInApp) cancelled(f signInFault) error {
-	return netx.LoginFailed(&store.Vpn{Name: a.vpn, Kind: a.kind}, f.reason, f.why,
+// cancelled is VPN_LOGIN_FAILED for f, with its reason, the fixed word an
+// app reads: closed (the channel's end, also in the middle of a line),
+// timeout (no answer in time), not_taken (the app did not take a message in
+// signInWriteWait), bad_answer (a line before its page or question, too
+// long, a control character, not a GlobalProtect login, not one of a
+// choice's options, a question too many), bad_server_choice (what komando
+// cannot show the app as one clear question), declined (a declined notice),
+// stopped (the command was stopped); wrong_user comes from
+// signInWindow.show.
+func (a *signInApp) cancelled(f *loginq.Fault) error {
+	return netx.LoginFailed(&store.Vpn{Name: a.vpn, Kind: a.kind}, f.Reason, f.Why,
 		"start it again from the app, or run `komando vpn "+a.kind+" start "+a.vpn+"` at a terminal")
 }
 

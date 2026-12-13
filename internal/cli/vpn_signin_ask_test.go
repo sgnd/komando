@@ -137,7 +137,7 @@ func TestAQuestionTheAppCannotAnswerEndsTheLogin(t *testing.T) {
 		{name: "a notice answered otherwise", q: loginq.Question{Kind: loginq.Notice}, line: "yes", reason: "bad_answer", sent: true},
 		{name: "not one of the options", q: loginq.Question{Kind: loginq.Choice, Options: []string{"a", "b"}}, line: "c", reason: "bad_answer", sent: true},
 		{name: "a control character", q: code, line: "48\x072913", reason: "bad_answer", sent: true},
-		{name: "too long", q: code, line: strings.Repeat("7", appAnswerMax+1), reason: "bad_answer", sent: true},
+		{name: "too long", q: code, line: strings.Repeat("7", loginq.AppAnswerMax+1), reason: "bad_answer", sent: true},
 		{name: "a line before the question", q: code, app: func(app net.Conn, r *bufio.Reader) {}, reason: "bad_answer"},
 		{name: "the app closes", q: code, app: func(app net.Conn, r *bufio.Reader) { r.ReadString('\n'); app.Close() }, reason: "closed", sent: true},
 		{name: "half a line, then the end", q: code, app: func(app net.Conn, r *bufio.Reader) { r.ReadString('\n'); io.WriteString(app, "4829"); app.Close() }, reason: "closed", sent: true},
@@ -186,14 +186,14 @@ func TestAQuestionTheAppCannotAnswerEndsTheLogin(t *testing.T) {
 	})
 }
 
-// One server step asks at most appRoundsPerStep questions; a new server is
+// One server step asks at most loginq.AppRounds questions; a new server is
 // the next step and starts its rounds again; a third server, a question
 // too many and a third page end the login. A page and then a question of a
 // gateway are two steps of one sign-in, on the same channel.
 func TestQuestionRoundsAndStepsAreLimited(t *testing.T) {
 	w, app, r := standInApp(t)
 	a := w.app
-	for i := range appRoundsPerStep {
+	for i := range loginq.AppRounds {
 		if _, m, err := askApp(t, a, app, r, loginq.Question{Kind: loginq.Code, Server: "portal.example"}, "1"); err != nil || m["round"] != float64(i+1) {
 			t.Fatalf("round %d: %v %v", i+1, m, err)
 		}
