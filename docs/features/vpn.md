@@ -407,7 +407,14 @@ komando test office
 ```
 
 - Without `--credential`, a person types the password at
-  `komando vpn KIND start NAME` (a password with a one-time code works too).
+  `komando vpn KIND start NAME` (a password with a one-time code works too,
+  as one joined string, where the server takes it that way).
+- An `ipsec` server (XAUTH) that asks a question after the password, such as
+  a one-time code, an answer or the next code of a token, asks it of a
+  person at `komando vpn ipsec start NAME`: the server's words are shown and
+  what is typed goes to the server, never to a log or to the audit. A script
+  or an agent that meets such a question stops with `VPN_LOGIN_REQUIRED`,
+  which says the server asked for a code or an answer.
 - `l2tp` logs in to PPP with MS-CHAPv2, and checks the server's proof
   that it knows your password too. With a shared pre-shared key anyone who
   knows that key can pretend to be the server, so a server that asks for a

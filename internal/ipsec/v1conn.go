@@ -126,9 +126,9 @@ func (c *v1Conn) replaceESP(k *ikeV1) {
 func (c *v1Conn) renew(ctx context.Context) error {
 	c.renewMu.Lock()
 	defer c.renewMu.Unlock()
-	if c.o.Prompt != nil && c.tun && c.o.User != "" {
+	if c.o.Ask != nil && c.tun && c.o.User != "" {
 		// a one-time code cannot be asked again in the background
-		c.o.Prompt = nil
+		c.o.Ask = nil
 	}
 	k, err := c.phase1(ctx, false)
 	if err != nil {
