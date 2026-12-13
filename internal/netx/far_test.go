@@ -85,13 +85,17 @@ func TestGuardFar(t *testing.T) {
 		}
 	}
 	r.dialed = nil
-	for _, addr := range []string{"10.0.0.5:22", "192.168.1.50:80", "127.0.0.1:8443", "app.example.com:80"} {
+	for _, addr := range []string{"10.0.0.5:22", "192.168.1.50:80", "app.example.com:80"} {
 		if err := r.ask(d, addr); err != nil {
 			t.Errorf("%s: %v", addr, err)
 		}
 	}
-	if want := "10.0.0.5:22 192.168.1.50:80 127.0.0.1:8443 203.0.113.7:80"; strings.Join(r.dialed, " ") != want {
-		t.Errorf("dialled %v, want %s (the saved check, the first answer by address)", r.dialed, want)
+	if want := "10.0.0.5:22 192.168.1.50:80 203.0.113.7:80"; strings.Join(r.dialed, " ") != want {
+		t.Errorf("dialled %v, want %s (the first answer by address)", r.dialed, want)
+	}
+	// a saved destination on the far end's loopback stays closed to a client
+	if err := r.ask(d, "127.0.0.1:8443"); !farRefused(err) {
+		t.Errorf("a saved 127.0.0.1:8443: %v", err)
 	}
 
 	r.dialed, r.lookups = nil, map[string]int{}
@@ -186,7 +190,21 @@ func TestGuardFarOwnAddresses(t *testing.T) {
 	r := newRig()
 	r.answers["panel.example.com"] = [][]net.IP{ips("172.17.0.1")}
 	own := func(ip net.IP) bool { return ip.Equal(net.ParseIP("10.0.0.5")) || ip.Equal(net.ParseIP("172.17.0.1")) }
-	d := GuardFar(r.dial, Far{Lookup: r.lookup, Own: own, Saved: func(a string) bool { return SameDestination(a, "10.0.0.5:3000") }})
+	r.answers["saved.example.com"] = [][]net.IP{ips("127.0.0.1")}
+	saved := []string{"10.0.0.5:3000", "127.0.0.1:3000", "saved.example.com:3000"}
+	d := GuardFar(r.dial, Far{Lookup: r.lookup, Own: own, Saved: func(a string) bool {
+		for _, s := range saved {
+			if SameDestination(a, s) {
+				return true
+			}
+		}
+		return false
+	}})
+	for _, addr := range []string{"127.0.0.1:3000", "saved.example.com:3000"} {
+		if err := r.ask(d, addr); !farRefused(err) {
+			t.Errorf("a saved destination on the far end's loopback, %s: %v", addr, err)
+		}
+	}
 	for _, addr := range []string{"10.0.0.5:80", "[::ffff:10.0.0.5]:80", "[64:ff9b::a00:5]:80", "172.17.0.1:2375", "panel.example.com:80", "127.0.0.1:80"} {
 		r.dialed = nil
 		if err := r.ask(d, addr); !farRefused(err) || len(r.dialed) != 0 {

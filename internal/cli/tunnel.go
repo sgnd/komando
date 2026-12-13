@@ -490,7 +490,7 @@ func tunnelServeCmd() *cobra.Command {
 				return fail(err)
 			}
 			ctx := cmd.Context()
-			cm := &connMgr{cl: cl, ctx: ctx, st: st, h: h, proxy: proxySide{route: cmp.Or(t.Host, t.Via, t.ID), far: farEnd{sites: sitesThrough(st, h)}}}
+			cm := &connMgr{cl: cl, ctx: ctx, st: st, h: h, proxy: proxySide{route: cmp.Or(t.Host, t.Via, t.ID), far: farEnd{sites: sitesThrough(st, h), log: logger}}}
 			if vpn != nil {
 				if netx.RestartUnguarded(ctx, vpn, spec.Kind == "dynamic") {
 					logger.Printf("the session of VPN %s was started by an older komando, whose proxy does not check every destination a client asks for: it was stopped, and a new one starts now", vpn.Name)

@@ -85,7 +85,8 @@ addresses (`172.17.0.1`), its link-local and cloud metadata addresses, `0.0.0.0`
 and a name that the server resolves to one of those (`FAR_OWN_ADDRESS_DENIED`;
 the app gets "connection not allowed"). It resolves a name on the server first
 (`getent ahosts`), keeps the answer 30 seconds, and connects to the address it
-judged. A site saved through the server (`--via`) is reached at its address. A
+judged. A site saved through the server (`--via`) is reached at its address,
+also the server's LAN or public one, never its loopback or metadata address. A
 service on the server's own loopback is reached with `-L`, which you write
 yourself: `-L 8080:localhost:80` above. [VPNs](vpn.md#what-a-routes-proxy-does-not-connect-to)
 lists every route's checks.
@@ -171,6 +172,14 @@ export NO_PROXY=.internal,10.0.0.0/8     # names and networks reached directly
   `authorized_keys`, `ForceCommand`) or to forwarding only. Give the app an
   address instead of a name, save a forward (`-L`) for the service, or use an
   account or key that may run commands.
+- The server's addresses are read in 5 seconds at most. A server slower than
+  that is asked again after a minute; until then an address of its own networks
+  is not recognised as the server's. Where `ip` and `ifconfig` are missing it is
+  asked again after 10 minutes. A server that lists more than 64 KiB of addresses
+  (a Kubernetes node in IPVS mode lists every service address) has the addresses
+  before that judged as its own; the interfaces come first, so its LAN address is
+  among them. Each case is one line in the tunnel's log
+  (`komando host ssh tunnel list` names the log file).
 - Many company proxies let only port 443 through.
 - WireGuard, L2TP/IPsec, IPsec and IKEv2 VPNs cannot go through a web proxy.
 - Over WinRM, a Windows server takes no tunnels ([Windows servers](windows.md)).

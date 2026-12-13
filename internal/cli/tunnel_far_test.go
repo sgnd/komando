@@ -34,6 +34,7 @@ type farSSHD struct {
 	noGetent bool                // the server has no getent (exit 127)
 	ipOut    string              // what `ip -o addr show` prints (none: exit 127)
 	ifconfig string              // what `ifconfig -a` prints (none: exit 127)
+	ipDelay  time.Duration       // how long `ip -o addr show` takes
 	looked   []string            // the lookups that ran (getent)
 	learned  []string            // the other commands that ran (the server's addresses)
 	dialed   []string            // the forwards asked for, host:port
@@ -106,6 +107,12 @@ func (f *farSSHD) serve(c net.Conn, cfg *ssh.ServerConfig) {
 				_ = r.Reply(true, nil)
 				var p struct{ Cmd string }
 				_ = ssh.Unmarshal(r.Payload, &p)
+				f.mu.Lock()
+				delay := f.ipDelay
+				f.mu.Unlock()
+				if p.Cmd == "ip -o addr show" {
+					time.Sleep(delay)
+				}
 				said, status := f.answer(p.Cmd)
 				_, _ = ch.Write([]byte(said))
 				_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ S uint32 }{status}))
@@ -384,6 +391,13 @@ func TestTunnelProxyRefusesTheServersOtherAddresses(t *testing.T) {
 	if err := farAsk(cm, "10.0.0.5:8081"); farCode(err) != netx.FarOwnAddressDenied {
 		t.Errorf("another port of a saved site's address: %v", err)
 	}
+	// a site on the server's loopback is no way there: a forward is
+	cm.proxy.far.sites = append(cm.proxy.far.sites, "127.0.0.1:3000", "169.254.169.254:80")
+	for _, addr := range []string{"127.0.0.1:3000", "169.254.169.254:80"} {
+		if err := farAsk(cm, addr); farCode(err) != netx.FarOwnAddressDenied {
+			t.Errorf("a saved site at %s: %v", addr, err)
+		}
+	}
 }
 
 // Where ip is missing, ifconfig is read (BusyBox and BSD spellings); where
@@ -522,5 +536,48 @@ func TestSessionProxyForwardLogin(t *testing.T) {
 	}
 	if strings.Join(got, " ") != "target client" {
 		t.Errorf("dials %v, want the forward's login to the target and the plain one to the client, another refused", got)
+	}
+}
+
+// A server whose addresses cannot be read leaves one line in the tunnel's
+// log; one that was too slow is asked again soon, one without the tools only
+// after farOwnEvery.
+func TestTunnelProxySaysWhenTheServersAddressesAreUnknown(t *testing.T) {
+	savedLimit, savedRetry := farLookupLimit, farOwnRetry
+	farLookupLimit, farOwnRetry = 200*time.Millisecond, 0
+	t.Cleanup(func() { farLookupLimit, farOwnRetry = savedLimit, savedRetry })
+
+	f, cm := startFarSSHD(t)
+	var logged bytes.Buffer
+	cm.proxy.far.log = log.New(&logged, "", 0)
+	f.mu.Lock()
+	f.ipOut, f.ipDelay = "2: eth0    inet 10.0.0.5/24 scope global eth0\n", time.Second
+	f.mu.Unlock()
+	if err := farAsk(cm, "10.0.0.5:80"); err != nil {
+		t.Errorf("a slow server, its LAN address: %v", err)
+	}
+	if !strings.Contains(logged.String(), "did not answer within 200ms") {
+		t.Errorf("the tunnel's log after a slow server: %q", logged.String())
+	}
+	f.mu.Lock()
+	f.ipDelay = 0
+	f.mu.Unlock()
+	if err := farAsk(cm, "10.0.0.5:80"); farCode(err) != netx.FarOwnAddressDenied {
+		t.Errorf("asked again soon after a slow answer: %v", err)
+	}
+
+	g, dm := startFarSSHD(t)
+	logged.Reset()
+	dm.proxy.far.log = log.New(&logged, "", 0)
+	for range 2 {
+		_ = farAsk(dm, "10.0.0.5:80")
+	}
+	if n := strings.Count(logged.String(), "neither ip nor ifconfig runs there"); n != 1 {
+		t.Errorf("the tunnel's log without the tools: %q", logged.String())
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if len(g.learned) != 2 {
+		t.Errorf("without the tools, asked %q; want once each way", g.learned)
 	}
 }

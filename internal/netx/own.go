@@ -245,7 +245,8 @@ func GuardTarget(v *store.Vpn, d Dialer, lookup Lookup) Dialer {
 //     resolves names itself.
 //
 // Every other route's far end is this computer: GuardTarget judges it, and
-// HereIP holds every address SelfIP does.
+// HereIP holds every address SelfIP does. The VPN's check address is a saved
+// destination (Far.Saved).
 func GuardRoute(v *store.Vpn, d Dialer, lookup Lookup) Dialer {
 	saved := func(addr string) bool { return sameAddress(addr, v.Check) }
 	switch Kinds[v.Kind].Dials {
@@ -273,7 +274,10 @@ type Far struct {
 	// known, and only SelfIP is judged.
 	Own func(net.IP) bool
 	// Saved says whether a destination (host:port as asked) is one the person
-	// saved for the route; it is let through as it is.
+	// saved for the route: it is judged against SelfIP only, not against Own.
+	// Its loopback, own link and metadata stay closed to a client: those are
+	// reached by a forward the person saves (-L), not by a saved address that
+	// an AI agent can add without a flag.
 	Saved func(addr string) bool
 }
 
@@ -289,9 +293,13 @@ func GuardFar(d Dialer, f Far) Dialer {
 		}
 	}
 	written := func(host string) bool { return writtenAs(host, own) }
+	var self Dialer
+	if f.Saved != nil {
+		self = GuardFar(d, Far{Lookup: f.Lookup})
+	}
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
-		if f.Saved != nil && f.Saved(addr) {
-			return d(ctx, network, addr)
+		if self != nil && f.Saved(addr) {
+			return self(ctx, network, addr)
 		}
 		if f.Lookup == nil {
 			host, _, err := net.SplitHostPort(addr)

@@ -127,19 +127,24 @@ type farEnd struct {
 	answers netx.Answers
 	slots   chan struct{}
 
+	log *log.Logger // the tunnel's log
+
 	mu    sync.Mutex // held while the server's addresses are learned
 	addrs []net.IP
 	of    *sshx.Client // the connection they were learned on
-	at    time.Time
+	next  time.Time    // when they are learned again
 }
 
 var (
 	// farLookupLimit bounds one command on the server (a lookup, the
 	// addresses), from the moment it holds a slot
 	farLookupLimit = 5 * time.Second
-	// farOwnEvery is how long the server's addresses are taken as learned;
-	// a new connection to the server learns them again at once
+	// farOwnEvery is how long the server's addresses are taken as learned,
+	// or as not to be had (no exec, no tool); a new connection to the server
+	// learns them again at once
 	farOwnEvery = 10 * time.Minute
+	// farOwnRetry is how soon a server that was too slow is asked again
+	farOwnRetry = time.Minute
 )
 
 func (f *farEnd) init() {
@@ -163,13 +168,16 @@ func (f *farEnd) lookup(ctx context.Context, c *sshx.Client) netx.Lookup {
 		return f.answers.Lookup(ctx, host, func() ([]net.IP, error) {
 			select {
 			case f.slots <- struct{}{}:
-				defer func() { <-f.slots }()
 			case <-ctx.Done():
 				return nil, ctx.Err()
 			}
+			// the slot is freed when the server has answered the session's
+			// opening, also after this dial gave up: four openings at most wait
+			var once sync.Once
+			free := func() { once.Do(func() { <-f.slots }) }
 			lctx, cancel := context.WithTimeout(ctx, farLookupLimit)
 			defer cancel()
-			return c.LookupIPs(lctx, host)
+			return c.LookupIPs(lctx, host, free)
 		})
 	}
 }
@@ -177,20 +185,32 @@ func (f *farEnd) lookup(ctx context.Context, c *sshx.Client) netx.Lookup {
 // own says whether an address is one of the server's own (its interfaces and
 // their broadcast addresses), learned on the first client's dial over a
 // connection and again after farOwnEvery. A server whose addresses cannot be
-// read (no exec, neither ip nor ifconfig) gives nil: only netx.SelfIP is
-// judged there, and it is tried again after farOwnEvery.
+// read gives nil: only netx.SelfIP is judged there, the tunnel's log says so
+// once, and it is tried again after farOwnEvery (no exec, neither ip nor
+// ifconfig) or farOwnRetry (the server was slow to answer). Output past its
+// cap keeps the addresses before it, and the log says so.
 func (f *farEnd) own(ctx context.Context, c *sshx.Client) func(net.IP) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.of != c || time.Since(f.at) > farOwnEvery {
+	if f.of != c || !time.Now().Before(f.next) {
 		lctx, cancel := context.WithTimeout(ctx, farLookupLimit)
-		addrs, err := c.OwnAddresses(lctx)
+		addrs, cut, err := c.OwnAddresses(lctx)
 		cancel()
 		if ctx.Err() == nil { // a dial that gave up learned nothing
+			wait := farOwnEvery
+			switch {
+			case errors.Is(err, context.DeadlineExceeded):
+				wait = farOwnRetry
+				f.logf("the proxy could not read the server's own addresses: it did not answer within %s; an address of its own networks is not recognised as the server's until it does (tried again in %s)", farLookupLimit, wait)
+			case err != nil:
+				f.logf("the proxy could not read the server's own addresses: neither ip nor ifconfig runs there; an address of its own networks is not recognised as the server's (tried again in %s)", wait)
+			case cut:
+				f.logf("the server listed more addresses than the proxy reads: the first %d are judged as the server's", len(addrs))
+			}
 			if err != nil {
 				addrs = nil
 			}
-			f.addrs, f.of, f.at = addrs, c, time.Now()
+			f.addrs, f.of, f.next = addrs, c, time.Now().Add(wait)
 		}
 	}
 	addrs := f.addrs
@@ -198,6 +218,13 @@ func (f *farEnd) own(ctx context.Context, c *sshx.Client) func(net.IP) bool {
 		return nil
 	}
 	return func(ip net.IP) bool { return slices.ContainsFunc(addrs, ip.Equal) }
+}
+
+// logf writes one line to the tunnel's log; without one, nothing.
+func (f *farEnd) logf(format string, a ...any) {
+	if f.log != nil {
+		f.log.Printf(format, a...)
+	}
 }
 
 // sitesThrough are the addresses (host:port) of the sites saved with server h

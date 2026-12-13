@@ -601,7 +601,7 @@ connection, and again after 10 minutes or a new connection to the server. Other
 private addresses of the far network (`10.x`, `192.168.x`) are what a route is
 for and stay allowed. A site saved through the server (`komando site web add
 NAME URL --via web-1`) is reached at its address and port, also on the server's
-own address. To reach a service on a server's own loopback, save a forward:
+LAN or public address; never on its loopback, link-local or metadata addresses. To reach a service on a server's own loopback, save a forward:
 `komando host ssh tunnel start web-1 -L 8080:127.0.0.1:8080`.
 
 Which routes are checked:
@@ -618,8 +618,10 @@ Which routes are checked:
 A name that does not resolve is not refused: the client gets "host unreachable". A
 forward (`-L`) goes to its target as the person saved it: over a `system` or
 `tailscale` VPN it is checked against this computer the same way, never against
-the far end. The one destination let through on a VPN is its `--check` address,
-written as an address and a port. Each refusal is in the audit log
+the far end. A session that komando 0.31 or older started does not check the far
+end at all, so a forward through it goes on as before and the session is kept;
+only a `-D` tunnel stops and starts it. A VPN's `--check` address, written as an address and a port, is let through
+for a client unless it is the far end's loopback, link-local or metadata address. Each refusal is in the audit log
 (event `proxy.refused`, with the route and the code, never the destination), at
 most once a minute per code.
 

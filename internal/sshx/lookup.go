@@ -31,17 +31,25 @@ const (
 // LookupIPs resolves host on the server as sshd does for a forward: `getent
 // ahosts` asks the C library's resolver (the hosts file, DNS and its search
 // domains). host must be a host name, so nothing but that one word reaches the
-// server's shell. A server without getent, or whose answer cannot be read,
-// gives netx.ErrNoFarLookup: the name is refused, not dialled.
-func (c *Client) LookupIPs(ctx context.Context, host string) ([]net.IP, error) {
+// server's shell. A server without getent, or whose answer cannot be read or
+// is longer than farOutputMax, gives netx.ErrNoFarLookup: the name is
+// refused, not dialled. opened, when set, is called once the server answered
+// the session's opening (or it failed), never before: a caller that bounds the
+// sessions being opened frees its slot there.
+func (c *Client) LookupIPs(ctx context.Context, host string, opened func()) ([]net.IP, error) {
 	if !farHostName(host) {
+		if opened != nil {
+			opened()
+		}
 		return nil, &net.DNSError{Err: "not a host name", Name: host, IsNotFound: true}
 	}
-	out, err := c.runCapped(ctx, "getent ahosts "+host)
+	out, cut, err := c.runCapped(ctx, "getent ahosts "+host, opened)
 	var exit *ssh.ExitError
 	switch {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
+	case cut:
+		return nil, fmt.Errorf("%w: the answer is longer than %d bytes", netx.ErrNoFarLookup, farOutputMax)
 	case errors.As(err, &exit) && exit.ExitStatus() == 2: // getent: the key is not found
 		return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
 	case err != nil:
@@ -52,24 +60,31 @@ func (c *Client) LookupIPs(ctx context.Context, host string) ([]net.IP, error) {
 
 // OwnAddresses are the server's own addresses: those of its interfaces and
 // their broadcast addresses, as `ip -o addr show` (Linux) or else `ifconfig
-// -a` (the BSDs, macOS, BusyBox) prints them. A server where neither runs or
-// prints an address gives an error.
-func (c *Client) OwnAddresses(ctx context.Context) ([]net.IP, error) {
+// -a` (the BSDs, macOS, BusyBox) prints them. Output past farOutputMax is not
+// read (a node with thousands of service addresses): the addresses before it
+// are kept, and cut says so. A server where neither runs or prints an address
+// gives an error; ctx's error when it ended first.
+func (c *Client) OwnAddresses(ctx context.Context) (ips []net.IP, cut bool, err error) {
 	var errs []error
 	for _, cmd := range []string{"ip -o addr show", "ifconfig -a"} {
-		out, err := c.runCapped(ctx, cmd)
+		out, over, err := c.runCapped(ctx, cmd, nil)
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return nil, false, ctx.Err()
 		}
 		if err == nil {
+			if over { // the last line may be cut in two: it is not read
+				if i := bytes.LastIndexByte(out, '\n'); i >= 0 {
+					out = out[:i]
+				}
+			}
 			if ips := interfaceAddresses(out); len(ips) > 0 {
-				return ips, nil
+				return ips, over, nil
 			}
 			err = errors.New("no address in its output")
 		}
 		errs = append(errs, fmt.Errorf("%s: %w", cmd, err))
 	}
-	return nil, errors.Join(errs...)
+	return nil, false, errors.Join(errs...)
 }
 
 // interfaceAddresses reads the address after each "inet", "inet6", "brd" or
@@ -99,37 +114,41 @@ func interfaceAddresses(b []byte) []net.IP {
 }
 
 // runCapped runs cmd on the server and returns what it printed, at most
-// farOutputMax bytes. The session is opened and run in a goroutine that ctx
-// stops: an end that does not answer the session's opening does not hold the
-// caller past ctx.
-func (c *Client) runCapped(ctx context.Context, cmd string) ([]byte, error) {
+// farOutputMax bytes; cut says it printed more, which is then not an error.
+// The session is opened and run in a goroutine that ctx stops: an end that
+// does not answer the session's opening does not hold the caller past ctx.
+// opened, when set, is called in that goroutine once the opening is answered
+// or failed, so a caller's bound on sessions being opened holds also for one
+// it gave up waiting for.
+func (c *Client) runCapped(ctx context.Context, cmd string, opened func()) (out []byte, cut bool, err error) {
 	type result struct {
 		out []byte
+		cut bool
 		err error
 	}
 	done := make(chan result, 1)
 	go func() {
 		s, err := c.NewSession()
+		if opened != nil {
+			opened()
+		}
 		if err != nil {
-			done <- result{nil, err}
+			done <- result{nil, false, err}
 			return
 		}
 		defer s.Close()
 		stop := context.AfterFunc(ctx, func() { s.Close() })
 		defer stop()
-		buf := capWriter{max: farOutputMax} // its error ends the copy
+		buf := capWriter{max: farOutputMax}
 		s.Stdout = &buf
 		err = s.Run(cmd)
-		if buf.over {
-			err = fmt.Errorf("it printed more than %d bytes", farOutputMax)
-		}
-		done <- result{buf.Bytes(), err}
+		done <- result{buf.Bytes(), buf.over, err}
 	}()
 	select {
 	case r := <-done:
-		return r.out, r.err
+		return r.out, r.cut, r.err
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return nil, false, ctx.Err()
 	}
 }
 
@@ -185,18 +204,23 @@ func farHostName(h string) bool {
 	return true
 }
 
-// capWriter keeps at most max bytes: past that it stops the copy (the
-// writer's error ends the stream) and says so.
+// capWriter keeps the first max bytes and reads the rest without keeping it,
+// so the command runs to its end and its exit status still comes; over says
+// some were not kept. It does not embed bytes.Buffer: io.Copy would take the
+// buffer's ReadFrom and pass the cap by.
 type capWriter struct {
-	bytes.Buffer
+	buf  bytes.Buffer
 	max  int
 	over bool
 }
 
 func (b *capWriter) Write(p []byte) (int, error) {
-	if b.Len()+len(p) > b.max {
+	if room := b.max - b.buf.Len(); len(p) > room {
 		b.over = true
-		return 0, errors.New("too large")
+		b.buf.Write(p[:max(room, 0)])
+		return len(p), nil
 	}
-	return b.Buffer.Write(p)
+	return b.buf.Write(p)
 }
+
+func (b *capWriter) Bytes() []byte { return b.buf.Bytes() }
