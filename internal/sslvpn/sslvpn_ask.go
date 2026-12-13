@@ -1,12 +1,13 @@
 package sslvpn
 
 import (
-	"crypto/tls"
-	"errors"
+	"io"
 	"net"
+	"net/http"
 	"net/netip"
 	"net/url"
 	"strings"
+	"sync/atomic"
 
 	"github.com/sgnd/komando/internal/loginq"
 )
@@ -80,15 +81,50 @@ func hostNameOK(h string) bool {
 	return true
 }
 
-// unreachable: err says nothing of the login went to the host: its name did
-// not resolve, the connection was not made, or its certificate did not
-// prove it is that host. A timeout, a broken connection or a held answer
-// is not that: the host may have the login already.
-func unreachable(err error) bool {
-	var dns *net.DNSError
-	var op *net.OpError
-	var cert *tls.CertificateVerificationError
-	return errors.As(err, &dns) || errors.As(err, &op) && op.Op == "dial" || errors.As(err, &cert)
+// reachRT marks reached when anything of a login reached the host: a
+// request's body began to go out, or an answer came back (a redirect, a
+// challenge, a refusal). A login that failed before either (a name that
+// did not resolve, a dial or a TLS handshake that failed or never ended, a
+// proxy that refused) sent the host nothing.
+type reachRT struct {
+	rt      http.RoundTripper
+	reached *atomic.Bool
+}
+
+func (t *reachRT) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Body != nil && req.Body != http.NoBody {
+		r := *req // a RoundTripper does not change the caller's request
+		r.Body = &readMark{ReadCloser: req.Body, reached: t.reached}
+		req = &r
+	}
+	resp, err := t.rt.RoundTrip(req)
+	if resp != nil {
+		t.reached.Store(true)
+	}
+	return resp, err
+}
+
+// Unwrap is the transport underneath (transport.HTTPTransport reads it).
+func (t *reachRT) Unwrap() http.RoundTripper { return t.rt }
+
+// CloseIdleConnections closes the idle connections of the transport
+// underneath, as http.Client.CloseIdleConnections expects of a transport.
+func (t *reachRT) CloseIdleConnections() {
+	if c, ok := t.rt.(interface{ CloseIdleConnections() }); ok {
+		c.CloseIdleConnections()
+	}
+}
+
+// readMark marks reached at the first read of a request's body: the
+// transport reads it only on a connection that is made.
+type readMark struct {
+	io.ReadCloser
+	reached *atomic.Bool
+}
+
+func (b *readMark) Read(p []byte) (int, error) {
+	b.reached.Store(true)
+	return b.ReadCloser.Read(p)
 }
 
 // SameUser: the user a sign-in names is the VPN's saved user, ignoring

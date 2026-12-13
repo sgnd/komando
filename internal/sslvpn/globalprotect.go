@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/sgnd/komando/internal/loginq"
 )
@@ -483,7 +484,7 @@ func GlobalProtectLogin(ctx context.Context, o Options) (GPSession, error) {
 		return GPSession{}, err
 	}
 	if !portal {
-		return gpGatewayLogin(ctx, o, u, gpCred{}, gpCred{})
+		return gpGatewayLogin(ctx, o, u, gpCred{}, gpCred{}, new(atomic.Bool))
 	}
 	cred, err := gpAsk(ctx, o, pre)
 	if err != nil {
@@ -524,7 +525,8 @@ func GlobalProtectLogin(ctx context.Context, o Options) (GPSession, error) {
 			last = fmt.Errorf("the portal names a gateway komando cannot use: %w", err)
 			continue
 		}
-		s, err := gpGatewayLogin(ctx, o, gu, cred, alt)
+		var reached atomic.Bool
+		s, err := gpGatewayLogin(ctx, o, gu, cred, alt, &reached)
 		if err == nil {
 			s.Gateway = gu.Host
 			if v := strings.TrimSpace(cfg.Version); gpVersionOK(v) {
@@ -539,10 +541,11 @@ func GlobalProtectLogin(ctx context.Context, o Options) (GPSession, error) {
 			s.Others = strings.Join(others, ",")
 			return s, nil
 		}
-		// only a gateway that cannot be reached is skipped: a refused login,
-		// a timed-out one or a held answer is not tried again on the next
-		// one (that could be a second push on the person's phone)
-		if ctx.Err() != nil || !unreachable(err) {
+		// only a gateway that nothing of the login reached is skipped,
+		// whatever its error: once a body went out or an answer came, the
+		// login is not tried again on the next one (that could be a second
+		// push on the person's phone)
+		if ctx.Err() != nil || reached.Load() {
 			return GPSession{}, err
 		}
 		last = err
@@ -567,12 +570,13 @@ func (c gpCred) what() string {
 // gateway refuses cred (alt is never a password). Without a usable cred,
 // or when the gateway refuses both and has a browser sign-in of its own,
 // the person logs in to the gateway itself.
-func gpGatewayLogin(ctx context.Context, o Options, gw *url.URL, cred, alt gpCred) (GPSession, error) {
+func gpGatewayLogin(ctx context.Context, o Options, gw *url.URL, cred, alt gpCred, reached *atomic.Bool) (GPSession, error) {
 	o.asker = gw.Hostname() // the gateway asks its questions itself
 	hc, err := httpClient(o, gw.Hostname())
 	if err != nil {
 		return GPSession{}, err
 	}
+	hc.Transport = &reachRT{rt: hc.Transport, reached: reached}
 	asked := false
 	if !cred.usable() {
 		pre, _, err := gpPreloginAt(ctx, hc, gw, "ssl-vpn")

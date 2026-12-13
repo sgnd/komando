@@ -382,52 +382,95 @@ func TestGlobalProtectSkipsAGatewayWithABadHost(t *testing.T) {
 	}
 }
 
-// A gateway that cannot be reached is skipped for the next one; a gateway
-// that was reached and then failed (here: no answer in time) ends the
-// login, so the portal's password never goes to a second gateway.
-func TestGlobalProtectSkipsOnlyAnUnreachableGateway(t *testing.T) {
+// A gateway that nothing of the login reached is skipped for the next
+// one, whatever the error: a dial refused, a dial that hangs until the
+// request's limit, a TLS handshake that never ends. Once anything went out
+// or came back (a redirect, a challenge, a late answer), the login ends
+// there, so the portal's password never goes to a second gateway (a second
+// push): also when a later request of that login could not reach the host.
+func TestGlobalProtectSkipsOnlyAGatewayNothingReached(t *testing.T) {
 	r, h, w := requestLimit, HeldAnswerLimit, loginq.WaitAfter
 	t.Cleanup(func() { requestLimit, HeldAnswerLimit, loginq.WaitAfter = r, h, w })
-	requestLimit = 300 * time.Millisecond
-	run := func(t *testing.T, gateways string) (GPSession, []string, error) {
+	requestLimit = 400 * time.Millisecond
+	type gw1 struct {
+		login func(w http.ResponseWriter, r *http.Request) // gateway 1's login.esp; nil: never reached
+		dial  func(ctx context.Context, n int) (net.Conn, error)
+	}
+	run := func(t *testing.T, g gw1) (GPSession, []string, error) {
 		mux := http.NewServeMux()
 		mux.HandleFunc("/global-protect/prelogin.esp", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, gpPreloginXML("", "")) })
 		mux.HandleFunc("/global-protect/getconfig.esp", func(w http.ResponseWriter, r *http.Request) {
-			io.WriteString(w, `<policy><portal-userauthcookie>empty</portal-userauthcookie><gateways><external><list>`+gateways+`</list></external></gateways></policy>`)
+			io.WriteString(w, `<policy><portal-userauthcookie>empty</portal-userauthcookie><gateways><external><list><entry name="example.com"/><entry name="127.0.0.1"/></list></external></gateways></policy>`)
 		})
 		var mu sync.Mutex
-		var hosts []string
+		var got []string // what each gateway's login.esp received, as host:passwd
 		mux.HandleFunc("/ssl-vpn/login.esp", func(w http.ResponseWriter, r *http.Request) {
+			r.ParseForm()
 			mu.Lock()
-			hosts = append(hosts, r.Host)
+			got = append(got, r.Host+":"+r.Form.Get("passwd"))
 			mu.Unlock()
-			if r.Host == "example.com" {
-				time.Sleep(time.Second) // reached, then no answer in time
+			if r.Host == "example.com" && g.login != nil {
+				g.login(w, r)
+				return
 			}
 			io.WriteString(w, gpJNLP)
 		})
 		o, _ := fakeGateway(t, mux, func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
-		dial := o.Dial
+		dial, dials := o.Dial, 0
 		o.Dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
-			if strings.HasPrefix(addr, "down.example.com:") {
-				return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connection refused")}
+			if strings.HasPrefix(addr, "nowhere.example.com:") {
+				return nil, &net.DNSError{Err: "no such host", Name: "nowhere.example.com", IsNotFound: true}
+			}
+			if strings.HasPrefix(addr, "example.com:") && g.dial != nil {
+				dials++
+				if c, err := g.dial(ctx, dials); c != nil || err != nil {
+					return c, err
+				}
 			}
 			return dial(ctx, network, addr)
 		}
 		o.User, o.Password = "budi", "s3cret"
+		o.Ask = func(loginq.Question) (string, error) { return "482913", nil }
 		s, err := GlobalProtectLogin(context.Background(), o)
-		time.Sleep(time.Second) // a late request to another gateway would show by now
+		time.Sleep(200 * time.Millisecond)
 		mu.Lock()
 		defer mu.Unlock()
-		return s, slices.Clone(hosts), err
+		return s, slices.Clone(got), err
 	}
-	s, hosts, err := run(t, `<entry name="down.example.com"/><entry name="127.0.0.1"/>`)
-	if err != nil || s.Gateway != "127.0.0.1" || strings.Join(hosts, " ") != "127.0.0.1" {
-		t.Errorf("an unreachable gateway first: %+v %v, gateways asked %v", s, err, hosts)
+	refused := func() (net.Conn, error) {
+		return nil, &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}
 	}
-	_, hosts, err = run(t, `<entry name="example.com"/><entry name="127.0.0.1"/>`)
-	if err == nil || strings.Join(hosts, " ") != "example.com" {
-		t.Errorf("a gateway that timed out: %v, gateways asked %v", err, hosts)
+	for _, c := range []struct {
+		name string
+		gw1  gw1
+		next bool // the second gateway signs in
+	}{
+		{"a dial refused", gw1{dial: func(context.Context, int) (net.Conn, error) { return refused() }}, true},
+		{"a dial that hangs until the limit", gw1{dial: func(ctx context.Context, _ int) (net.Conn, error) { <-ctx.Done(); return nil, ctx.Err() }}, true},
+		{"a TLS handshake that never ends", gw1{dial: func(context.Context, int) (net.Conn, error) { c, _ := net.Pipe(); return c, nil }}, true},
+		{"a redirect, then a host that does not resolve", gw1{login: func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "https://nowhere.example.com/ssl-vpn/login.esp", http.StatusFound)
+		}}, false},
+		{"a challenge, then the connection refused", gw1{
+			login: func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Connection", "close")
+				io.WriteString(w, `var respStatus = "Challenge"; var respMsg = "Enter the code"; inputStr = "abc";`)
+			},
+			dial: func(_ context.Context, n int) (net.Conn, error) {
+				if n > 1 {
+					return refused()
+				}
+				return nil, nil
+			}}, false},
+		{"no answer in time", gw1{login: func(http.ResponseWriter, *http.Request) { time.Sleep(time.Second) }}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, got, err := run(t, c.gw1)
+			second := slices.ContainsFunc(got, func(g string) bool { return strings.HasPrefix(g, "127.0.0.1:") })
+			if second != c.next || c.next && (err != nil || s.Gateway != "127.0.0.1") || !c.next && err == nil {
+				t.Errorf("login %+v %v; the gateways received %v", s, err, got)
+			}
+		})
 	}
 }
 
