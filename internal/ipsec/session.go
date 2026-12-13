@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/sgnd/komando/internal/loginq"
 )
 
 // Options are what a client needs to connect.
@@ -19,9 +21,11 @@ type Options struct {
 	ID       string // IKEv1: the group name (aggressive mode); IKEv2: our identity
 	RemoteID string // IKEv2: the server's identity (default: Server's host)
 	CA       []byte // IKEv2: the CA that signed the server certificate (PEM); empty: the system's
-	// Prompt asks a person for a one-time code (XAUTH); nil: nobody there.
-	Prompt func(label string, secret bool) (string, error)
-	Log    func(format string, args ...any)
+	// Ask asks a person for what the server's XAUTH login wants after the
+	// password (a one-time code, an answer, the next code); nil: nobody there,
+	// and such a question ends the login with a NeedsPersonError.
+	Ask loginq.Ask
+	Log func(format string, args ...any)
 	// Lifetime of the SAs komando proposes (0: 8h for IKE, 1h for ESP).
 	Lifetime time.Duration
 	// Debug logs every IKE message sent and received (sizes, types).
@@ -68,6 +72,13 @@ func legacyHint(o *Options, err error) error {
 
 // ErrNeedsPerson: the login asks for a one-time code and nobody is there.
 var ErrNeedsPerson = errors.New("the VPN login asks for a one-time code; a person runs `komando vpn KIND start NAME`")
+
+// NeedsPersonError is ErrNeedsPerson with the kind of question nobody could
+// answer: the caller's stop says it, in its own words.
+type NeedsPersonError struct{ Kind loginq.Kind }
+
+func (e *NeedsPersonError) Error() string        { return ErrNeedsPerson.Error() }
+func (e *NeedsPersonError) Is(target error) bool { return target == ErrNeedsPerson }
 
 // Session is an established IPsec connection: ESP SAs over UDP, kept up
 // (dead peer detection, rekeys) until closed.

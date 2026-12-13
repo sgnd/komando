@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/sgnd/komando/internal/loginq"
 )
 
 const gpJNLP = `<?xml version="1.0"?><jnlp><application-desc><argument>(null)</argument><argument>GPCOOKIE</argument>` +
@@ -238,9 +240,9 @@ func TestGlobalProtectPortalPassword(t *testing.T) {
 	if _, err := GlobalProtectLogin(context.Background(), o); !errors.Is(err, ErrNeedsPerson) {
 		t.Fatalf("no password and nobody to ask: %v", err)
 	}
-	o.Prompt = func(label string, secret bool) (string, error) {
-		if label != "Password for budi" || !secret {
-			t.Errorf("prompt %q %v", label, secret)
+	o.Ask = func(q loginq.Question) (string, error) {
+		if q.Kind != loginq.Password || q.Label != "Password for budi" || q.Text != "" || !q.Hidden || q.Server != "127.0.0.1" {
+			t.Errorf("asked %+v", q)
 		}
 		return "s3cret", nil
 	}
@@ -248,7 +250,7 @@ func TestGlobalProtectPortalPassword(t *testing.T) {
 	if err != nil || s.AuthCookie != "GPCOOKIE" || s.Gateway != "127.0.0.1" {
 		t.Fatalf("login: %+v %v", s, err)
 	}
-	o.Prompt, o.Password, sent = nil, "wrong", 0
+	o.Ask, o.Password, sent = nil, "wrong", 0
 	var le *LoginError
 	_, err = GlobalProtectLogin(context.Background(), o)
 	if !errors.As(err, &le) || le.Msg != "127.0.0.1 refused the login (512: Authentication failure: [31m Invalid username or password)" || sent != 1 {

@@ -305,6 +305,31 @@ certificates, a user name and password, or both.
   `--credential`, or `--mfa` to type the password (with a PIN or one-time
   code, for Pritunl) at `komando vpn KIND start`. Plain OpenVPN profiles exported
   from Pritunl work.
+- A server that asks for a code after the user name and password is answered
+  by a person at `komando vpn KIND start`, in the two ways OpenVPN has:
+  - a profile with `static-challenge "question" 0` (or `1`, the answer is
+    shown as it is typed) asks the question first, and the answer goes to
+    the server with the password;
+  - a server that refuses the login with a challenge (`CRV1`) is asked again
+    on a new connection: the question is shown, and the answer goes back
+    with the user name the server named, without the password. At most 8
+    questions are asked in one login; a challenge that asks for no answer is
+    a refused login.
+
+  The server's words are shown as the server's, and what you type is never
+  printed, logged, audited or kept. A script, an agent or an app that meets
+  such a question stops with `VPN_LOGIN_REQUIRED`, which says the server asks
+  for a code (`details.asks` is `code`). A profile with `static-challenge` but
+  no `auth-user-pass` ignores it and says so in `warnings`.
+- A push approval (Duo, Okta, an authenticator app) that the server holds
+  its answer for works as long as the server answers within about 60
+  seconds of the connection: komando's client waits 60 seconds for the login
+  to finish, which is also OpenVPN's own default for the server
+  (`hand-window`). Once the answer went out, komando does not send the login
+  again; it only repeats `PUSH_REQUEST` every 3 seconds until the options
+  arrive. After 3 seconds without an answer it tells you to approve on your
+  phone. komando does not speak `AUTH_PENDING`, so a server that needs longer
+  than 60 seconds ends the login.
 - Each session's local port needs a login only komando knows, so other users
   of your computer cannot use it.
 - komando reads the `.ovpn` and refuses anything it and OpenVPN could read
@@ -442,7 +467,18 @@ komando test office
 ```
 
 - Without `--credential`, a person types the password at
-  `komando vpn KIND start NAME` (a password with a one-time code works too).
+  `komando vpn KIND start NAME` (a password with a one-time code works too,
+  as one joined string, where the server takes it that way).
+- An `ipsec` server (XAUTH) that asks a question after the password, such as
+  a one-time code, an answer or the next code of a token, asks it of a
+  person at `komando vpn ipsec start NAME`: the server's words are shown and
+  what is typed goes to the server, never to a log or to the audit. A script
+  or an agent that meets such a question stops with `VPN_LOGIN_REQUIRED`,
+  which says the server asked for a code or an answer (`details.reason` is
+  `prompt`, `details.asks` the kind). On Windows a VPN's background session
+  cannot hand a question to the command that started it, so there such a
+  question is not asked, and the stop is the same: type the code joined to
+  the password, where the server takes it that way.
 - `l2tp` logs in to PPP with MS-CHAPv2, and checks the server's proof
   that it knows your password too. With a shared pre-shared key anyone who
   knows that key can pretend to be the server, so a server that asks for a

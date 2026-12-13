@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/sgnd/komando/internal/loginq"
 )
 
 // A fake Pulse Connect Secure server, written from the protocol: it builds
@@ -390,11 +392,11 @@ func (f *fakePulse) tunnel(x *fakeIFT) {
 func TestPulseLogin(t *testing.T) {
 	f, o := startFakePulse(t, fakePulseCfg{realms: []string{"Users", "Admins"}, gtc: true})
 	o.Password = "s3cret"
-	var asked []string
-	o.Prompt = func(label string, secret bool) (string, error) {
-		asked = append(asked, label)
-		if strings.HasSuffix(label, "Realm (number or name)") {
-			return "2", nil
+	var asked []loginq.Question
+	o.Ask = func(q loginq.Question) (string, error) {
+		asked = append(asked, q)
+		if q.Kind == loginq.Choice {
+			return "Admins", nil
 		}
 		return "123456", nil
 	}
@@ -405,66 +407,66 @@ func TestPulseLogin(t *testing.T) {
 	if f.get("realm") != "Admins" || f.get("user") != "ana" || f.get("password") != "s3cret" || f.get("code") != "123456" {
 		t.Errorf("server saw %v", f.got)
 	}
-	if len(asked) != 2 || asked[0] != "The VPN offers more than one realm:\n  1  Users\n  2  Admins\nRealm (number or name)" || asked[1] != "Enter SecurID PASSCODE" {
-		t.Errorf("asked %q", asked)
+	if len(asked) != 2 {
+		t.Fatalf("asked %+v", asked)
+	}
+	if c := asked[0]; c.Kind != loginq.Choice || c.Label != "Realm" || c.Text != "" || len(c.Options) != 2 || c.Options[1] != "Admins" || c.Server == "" {
+		t.Errorf("the realm was asked as %+v", c)
+	}
+	if c := asked[1]; c.Kind != loginq.Code || c.Text != "Enter SecurID PASSCODE" || c.Label != "One-time code" || c.Hidden {
+		t.Errorf("the code was asked as %+v", c)
 	}
 }
 
-// A person answers a choice with its number or its name, in any case, and
-// a wrong answer is asked again, up to 3 times.
+// The person answers a choice with one of its options, exactly; the one who
+// shows the question takes numbers and names (see the terminal's test). An
+// answer that is none of them ends the login.
 func TestPulseChoose(t *testing.T) {
 	opts := []string{"Users", "Admins", "admins-eu"}
-	cases := []struct {
-		answers []string
-		want    string
-		asked   int
-	}{
-		{[]string{"2"}, "Admins", 1},
-		{[]string{" Admins "}, "Admins", 1},
-		{[]string{"users"}, "Users", 1},
-		{[]string{"ADMINS-EU"}, "admins-eu", 1},
-		{[]string{"4", "admin", "3"}, "admins-eu", 3},
-		{[]string{"", "x", "0"}, "", 3},
+	var q loginq.Question
+	s := &pulseSession{o: Options{Portal: "vpn.example:443", Ask: func(x loginq.Question) (string, error) { q = x; return "Admins", nil }}}
+	got, err := s.choose("Realm", opts)
+	if err != nil || got != "Admins" || q.Kind != loginq.Choice || q.Label != "Realm" || q.Server != "vpn.example" {
+		t.Errorf("got %q %v, asked %+v", got, err, q)
 	}
-	for _, c := range cases {
-		var asked []string
-		s := &pulseSession{o: Options{Prompt: func(label string, secret bool) (string, error) {
-			asked = append(asked, label)
-			return c.answers[len(asked)-1], nil
-		}}}
-		got, err := s.choose("Realm", opts)
-		var le *LoginError
-		switch {
-		case c.want == "" && !errors.As(err, &le):
-			t.Errorf("%q: want a login error, got %q %v", c.answers, got, err)
-		case c.want != "" && (err != nil || got != c.want):
-			t.Errorf("%q: got %q %v, want %q", c.answers, got, err, c.want)
-		}
-		if len(asked) != c.asked {
-			t.Errorf("%q: asked %d times, want %d", c.answers, len(asked), c.asked)
-		}
-		if len(asked) > 1 && asked[1] != "Not one of the choices.\nRealm (number or name)" {
-			t.Errorf("%q: asked again with %q", c.answers, asked[1])
-		}
+	// an answer that is not one of the options
+	s.o.Ask = func(loginq.Question) (string, error) { return "2", nil }
+	var le *LoginError
+	if _, err := s.choose("Realm", opts); !errors.As(err, &le) {
+		t.Errorf("an answer that is no option: %v", err)
 	}
 	// a stop at the question (Ctrl-C) ends the choice at once
-	s := &pulseSession{o: Options{Prompt: func(string, bool) (string, error) { return "", context.Canceled }}}
+	s.o.Ask = func(loginq.Question) (string, error) { return "", context.Canceled }
 	if _, err := s.choose("Realm", opts); !errors.Is(err, context.Canceled) {
 		t.Errorf("Ctrl-C: %v", err)
 	}
+	// one option is taken without a question; a server that takes free text is asked as text
+	s.o.Ask = func(loginq.Question) (string, error) { t.Fatal("asked"); return "", nil }
+	if got, err := s.choose("Realm", []string{"Only"}); err != nil || got != "Only" {
+		t.Errorf("one option: %q %v", got, err)
+	}
+	s.o.Ask = func(x loginq.Question) (string, error) { q = x; return " free ", nil }
+	if got, err := s.choose("Region", []string{""}); err != nil || got != "free" || q.Kind != loginq.Text || q.Label != "Region" {
+		t.Errorf("free text: %q %v %+v", got, err, q)
+	}
+	// nobody there
+	s.o.Ask = nil
+	if _, err := s.choose("Realm", opts); !errors.Is(err, ErrNeedsPerson) {
+		t.Errorf("nobody there: %v", err)
+	}
 }
 
-// The sign-in notice takes y or yes in any case; anything else refuses it.
+// The sign-in notice is accepted with Accept; anything else refuses it.
 func TestPulseBanner(t *testing.T) {
-	for a, ok := range map[string]bool{"y": true, "Y": true, "yes": true, " YES ": true, "": false, "n": false, "ok": false} {
-		var label string
-		s := &pulseSession{o: Options{Prompt: func(l string, secret bool) (string, error) { label = l; return a, nil }}}
+	for a, ok := range map[string]bool{loginq.Accept: true, loginq.Decline: false, "": false, "y": false} {
+		var q loginq.Question
+		s := &pulseSession{o: Options{Ask: func(x loginq.Question) (string, error) { q = x; return a, nil }}}
 		_, err := s.banner("Authorized use only.\n")
 		if (err == nil) != ok {
 			t.Errorf("%q: %v", a, err)
 		}
-		if label != "Authorized use only.\nAccept the sign-in notice? [y/N]" {
-			t.Errorf("asked %q", label)
+		if q.Kind != loginq.Notice || q.Text != "Authorized use only." {
+			t.Errorf("asked %+v", q)
 		}
 	}
 }

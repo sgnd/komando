@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -14,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -23,6 +25,7 @@ import (
 	"github.com/sgnd/komando/internal/browserx"
 	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/cli/kit/term"
+	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sslvpn"
@@ -36,7 +39,7 @@ func sslLogin(cl *call, ctx context.Context, v *store.Vpn, interactive bool) (st
 		// a person through the app (--sign-in-to-app): the browser page goes
 		// to the app; any question the sign-in asks stops it (appPromptStops)
 		w := &signInWindow{cl: cl, v: v, app: cl.signIn}
-		return sslVPNLogin(ctx, v, appPromptStops(v), w.show, cl.out.Err)
+		return sslVPNLogin(ctx, v, loginAsker(cl, v, interactive), w.show, cl.out.Err)
 	}
 	if !interactive {
 		return sslVPNLogin(ctx, v, nil, nil, nil)
@@ -44,7 +47,7 @@ func sslLogin(cl *call, ctx context.Context, v *store.Vpn, interactive bool) (st
 	w := newSignInWindow(cl)
 	w.v = v
 	defer w.close()
-	return sslVPNLogin(ctx, v, func(label string, secret bool) (string, error) { return loginPrompt(cl, label, secret) }, w.show, cl.out.Err)
+	return sslVPNLogin(ctx, v, loginAsker(cl, v, interactive), w.show, cl.out.Err)
 }
 
 // sslVPNLogin is the login of a built-in SSL VPN (tests replace it, to see
@@ -285,6 +288,135 @@ func isSignInFormURL(u string) bool {
 		len(p.Path) == len(signInFormPath)+32 && strings.Trim(p.Path[len(signInFormPath):], "0123456789abcdef") == ""
 }
 
+// loginAsker is who answers a login's questions in this call: the person at
+// the terminal, the app that started komando (--sign-in-to-app; it is not
+// asked yet, so a question stops the start), or nobody (nil). It is the one
+// place that says, so every login of a VPN (the SSL kinds in this process,
+// the own clients in serve) asks the same one.
+func loginAsker(cl *call, v *store.Vpn, interactive bool) loginq.Ask {
+	switch {
+	case interactive:
+		return func(q loginq.Question) (string, error) { return terminalAsk(cl, q) }
+	case cl.signIn != nil:
+		return appPromptStops(v)
+	}
+	return nil
+}
+
+// terminalAsk shows a question at the terminal. It names the server that
+// asks and shows the server's words apart from komando's, marked as the
+// server's, so that a server's text never reads as komando's own question
+// (a "Vault passphrase:" of a server is shown as that server's words). The
+// last line is komando's label. A choice is a numbered list asked for its
+// number or name, up to three times; a notice is asked [y/N]. It is the one
+// place that turns a Question into the text of a terminal prompt.
+func terminalAsk(cl *call, q loginq.Question) (string, error) {
+	raw := q
+	q = loginq.Clean(q, term.CleanText)
+	// the text keeps its lines (a notice has several), each cleaned; every
+	// line is shown marked as the server's, so none reads as komando's
+	q.Text = loginq.Cut(loginq.Question{Kind: q.Kind, Text: cleanLines(raw.Text)}).Text
+	q.Hidden = q.Hidden || q.Kind == loginq.Password
+	switch q.Kind {
+	case loginq.Choice:
+		return terminalChoice(cl, q, raw.Options)
+	case loginq.Notice:
+		v, err := terminalRead(cl, serverWords(asker(q)+" shows a sign-in notice", q.Text)+"\nAccept the sign-in notice? [y/N]", false)
+		if err != nil {
+			return "", err
+		}
+		if a := strings.ToLower(strings.TrimSpace(v)); a == "y" || a == "yes" {
+			return loginq.Accept, nil
+		}
+		return loginq.Decline, nil
+	}
+	v, err := terminalRead(cl, terminalLabel(q), q.Hidden)
+	if q.Hidden && err == nil {
+		// a server that repeats the answer in an error never gets it printed
+		cl.out.HideMoreInErrors(v)
+	}
+	return v, err
+}
+
+// terminalRead reads a login's answer at the terminal (loginPrompt; tests
+// replace it, as a hidden answer needs a real terminal).
+var terminalRead = loginPrompt
+
+// terminalLabel is what a password, code or text question shows: the
+// server's words, when it sent some, under a line that names the server,
+// then komando's label; or komando's label and who asks.
+func terminalLabel(q loginq.Question) string {
+	label := cmp.Or(q.Label, loginq.KindLabel(q.Kind))
+	if strings.TrimSpace(q.Text) == "" {
+		return label + " at " + asker(q)
+	}
+	return serverWords(asker(q)+" asks", q.Text) + "\n" + label
+}
+
+// cleanLines is s with each of its lines cleaned of control and direction
+// characters.
+func cleanLines(s string) string {
+	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+	for i, l := range lines {
+		lines[i] = term.CleanText(l)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// asker names who asks: the server's host, or the VPN's server.
+func asker(q loginq.Question) string {
+	return cmp.Or(q.Server, "the VPN's server")
+}
+
+// serverWords is lead and the server's text, each of its lines marked as
+// the server's words.
+func serverWords(lead, text string) string {
+	var b strings.Builder
+	b.WriteString(lead + ", in its own words:")
+	for _, l := range strings.Split(strings.TrimSpace(text), "\n") {
+		b.WriteString("\n  | " + l)
+	}
+	return b.String()
+}
+
+// terminalChoice asks for one of q's options (cleaned and cut) and returns
+// the server's own option it stands for (raw, as the server sent them).
+func terminalChoice(cl *call, q loginq.Question, raw []string) (string, error) {
+	for i, o := range q.Options {
+		if slices.Contains(q.Options[:i], o) {
+			return "", &sslvpn.LoginError{Msg: "two of the VPN's choices are the same once cleaned, so komando cannot tell which is meant"}
+		}
+	}
+	label := cmp.Or(q.Label, loginq.KindLabel(q.Kind))
+	var list strings.Builder
+	fmt.Fprintf(&list, "%s offers more than one %s:\n", asker(q), strings.ToLower(label))
+	for i, o := range q.Options {
+		fmt.Fprintf(&list, "  %d  %s\n", i+1, o)
+	}
+	question := label + " (number or name)"
+	prompt := list.String() + question
+	var v string
+	for range 3 {
+		var err error
+		if v, err = terminalRead(cl, prompt, false); err != nil {
+			return "", err
+		}
+		if i, ok := loginq.Pick(q.Options, v); ok {
+			return raw[i], nil
+		}
+		prompt = "Not one of the choices.\n" + question
+	}
+	return "", &sslvpn.LoginError{Msg: fmt.Sprintf("%q is not one of the VPN's choices (%s)", term.CleanText(strings.TrimSpace(v)), strings.Join(q.Options, ", "))}
+}
+
+// waitingNotice is what a person is told when the VPN's server keeps the last
+// answer: a push approval looks like this from the client.
+func waitingNotice(cl *call) func() {
+	return func() {
+		sayLine(cl, "komando: waiting for the VPN's server; if it sent an approval to your phone, approve it there.")
+	}
+}
+
 // signInApp is the channel of a VPN sign-in handed to the desktop app that
 // started komando (--sign-in-to-app): one end of a stream socketpair on fd
 // 3. komando writes each sign-in page as one JSON line and reads the
@@ -504,13 +636,14 @@ func (a *signInApp) cancelled(f signInFault) error {
 // it never asks the app for a secret, so a password, a code, a choice or
 // a notice stops the start (the app then connects in its terminal tab).
 // The question's text is not repeated: it comes from the server.
-func appPromptStops(v *store.Vpn) func(string, bool) (string, error) {
-	return func(_ string, secret bool) (string, error) {
+func appPromptStops(v *store.Vpn) loginq.Ask {
+	return func(q loginq.Question) (string, error) {
 		what := "a question"
-		if secret {
+		if q.Hidden {
 			what = "a password or a code"
 		}
 		e := toErr(loginRequiredBecause(v, "prompt"))
+		e.Details = map[string]string{"reason": "prompt", "asks": string(q.Kind)}
 		e.Message = "VPN " + v.Name + " asks " + what + " during its sign-in, which the app does not ask"
 		e.Hint = "connect it at a terminal: `komando vpn " + v.Kind + " start " + v.Name + "`"
 		return "", e

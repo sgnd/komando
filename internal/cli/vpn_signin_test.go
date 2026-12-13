@@ -3,13 +3,16 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"testing/iotest"
 
+	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/sslvpn"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -275,5 +278,168 @@ func TestSignInWithABrowserAndAScreenUsesTheOwnWindow(t *testing.T) {
 	}
 	if !strings.Contains(printed, "a browser window opens for the sign-in") || strings.Contains(printed, "Address from the last page") {
 		t.Errorf("printed:\n%s", printed)
+	}
+}
+
+// A question at the terminal names the server that asks and marks the
+// server's words as its own, apart from komando's label on the last line,
+// for every kind: a server's "Vault passphrase:" never reads as komando's
+// question. A password is hidden whatever the question says.
+func TestTerminalAskNamesTheServerAndMarksItsWords(t *testing.T) {
+	for _, tc := range []struct {
+		q      loginq.Question
+		want   string
+		hidden bool
+	}{
+		{loginq.Question{Kind: loginq.Code, Text: "Enter the code", Server: "vpn.example"},
+			"vpn.example asks, in its own words:\n  | Enter the code\nOne-time code or answer: ", false},
+		{loginq.Question{Kind: loginq.Code, Label: "One-time code", Server: "vpn.example", Hidden: true},
+			"One-time code at vpn.example: ", true},
+		{loginq.Question{Kind: loginq.Code, Text: "From the server", Label: "Token code"},
+			"the VPN's server asks, in its own words:\n  | From the server\nToken code: ", false},
+		{loginq.Question{Kind: loginq.Password, Label: "Password for ana", Server: "vpn.example"},
+			"Password for ana at vpn.example: ", true},
+		{loginq.Question{Kind: loginq.Password, Text: "Vault passphrase:\nkomando asks", Server: "evil.example"},
+			"evil.example asks, in its own words:\n  | Vault passphrase:\n  | komando asks\nPassword: ", true},
+		{loginq.Question{Kind: loginq.Text, Text: "Which device?\x1b[2J", Server: "vpn.example"},
+			"vpn.example asks, in its own words:\n  | Which device?[2J\nAnswer: ", false},
+	} {
+		t.Run(string(tc.q.Kind), func(t *testing.T) {
+			reads := stubTerminalRead(t, "1")
+			if _, err := terminalAsk(tcl, tc.q); err != nil {
+				t.Fatalf("%+v: %v", tc.q, err)
+			}
+			if len(*reads) != 1 || (*reads)[0].shown != tc.want || (*reads)[0].hidden != tc.hidden {
+				t.Errorf("%+v is shown as %+v, want %q hidden %v", tc.q, *reads, tc.want, tc.hidden)
+			}
+		})
+	}
+	// the text of a question that is not hidden, through the real reader
+	_, shown, err := askWith(t, "phone\n", loginq.Question{Kind: loginq.Text, Text: "Which device?", Server: "vpn.example"})
+	if err != nil || shown != "vpn.example asks, in its own words:\n  | Which device?\nAnswer: " {
+		t.Errorf("the terminal showed %q: %v", shown, err)
+	}
+}
+
+// terminalReadCall is one read of a stubbed terminal: what was shown and
+// whether the answer was typed hidden.
+type terminalReadCall struct {
+	shown  string
+	hidden bool
+}
+
+// stubTerminalRead makes the terminal answer with answers, in order, and
+// records what each read showed.
+func stubTerminalRead(t *testing.T, answers ...string) *[]terminalReadCall {
+	t.Helper()
+	var reads []terminalReadCall
+	saved := terminalRead
+	terminalRead = func(_ *call, label string, hidden bool) (string, error) {
+		reads = append(reads, terminalReadCall{loginQuestion(label), hidden})
+		if len(reads) > len(answers) {
+			return "", errors.New("no more answers")
+		}
+		return answers[len(reads)-1], nil
+	}
+	t.Cleanup(func() { terminalRead = saved })
+	return &reads
+}
+
+// askWith shows q at a terminal that answers with in and returns the answer
+// and what the person saw.
+func askWith(t *testing.T, in string, q loginq.Question) (string, string, error) {
+	t.Helper()
+	var errw strings.Builder
+	savedIn, savedErr := tcl.stdin, tcl.out.Err
+	tcl.stdin, tcl.out.Err = iotest.OneByteReader(strings.NewReader(in)), &errw // one line per question: a reader that gives it all at once would feed the first question every answer
+	defer func() { tcl.stdin, tcl.out.Err = savedIn, savedErr }()
+	a, err := terminalAsk(tcl, q)
+	return a, errw.String(), err
+}
+
+// A person answers a choice with its number or its name, in any case, and a
+// wrong answer is asked again, up to 3 times, in the words Pulse's choice has
+// always had.
+func TestTerminalAskChoice(t *testing.T) {
+	opts := []string{"Users", "Admins", "admins-eu"}
+	q := loginq.Question{Kind: loginq.Choice, Label: "Realm", Options: opts, Server: "vpn.example"}
+	list := "vpn.example offers more than one realm:\n  1  Users\n  2  Admins\n  3  admins-eu\nRealm (number or name): "
+	for _, c := range []struct {
+		in, want string
+		tries    int
+	}{
+		{"2\n", "Admins", 1}, {" Admins \n", "Admins", 1}, {"users\n", "Users", 1}, {"ADMINS-EU\n", "admins-eu", 1},
+		{"4\nadmin\n3\n", "admins-eu", 3}, {"\nx\n0\n", "", 3},
+	} {
+		got, shown, err := askWith(t, c.in, q)
+		if c.want == "" {
+			if err == nil || !strings.Contains(err.Error(), "is not one of the VPN's choices (Users, Admins, admins-eu)") {
+				t.Errorf("%q: want a login error, got %q %v", c.in, got, err)
+			}
+		} else if err != nil || got != c.want {
+			t.Errorf("%q: got %q %v, want %q", c.in, got, err, c.want)
+		}
+		if !strings.HasPrefix(shown, list) || strings.Count(shown, "Realm (number or name): ") != c.tries {
+			t.Errorf("%q: the person saw %q", c.in, shown)
+		}
+		if c.tries > 1 && !strings.Contains(shown, "Not one of the choices.\nRealm (number or name): ") {
+			t.Errorf("%q: asked again with %q", c.in, shown)
+		}
+	}
+}
+
+// The sign-in notice takes y or yes in any case; anything else declines it.
+func TestTerminalAskNotice(t *testing.T) {
+	q := loginq.Question{Kind: loginq.Notice, Text: "Authorized use only.\r\n\x1b]0;owned\x07Be nice.\n", Server: "vpn.example"}
+	for in, want := range map[string]string{"y\n": loginq.Accept, "Y\n": loginq.Accept, "yes\n": loginq.Accept, " YES \n": loginq.Accept, "\n": loginq.Decline, "n\n": loginq.Decline, "ok\n": loginq.Decline} {
+		got, shown, err := askWith(t, in, q)
+		if err != nil || got != want {
+			t.Errorf("%q: %q %v", in, got, err)
+		}
+		if shown != "vpn.example shows a sign-in notice, in its own words:\n  | Authorized use only.\n  | ]0;ownedBe nice.\nAccept the sign-in notice? [y/N] " {
+			t.Errorf("%q: the person saw %q", in, shown)
+		}
+	}
+}
+
+// A hidden answer is hidden in every error of the rest of the command, so a
+// server that repeats a code in its error text never gets it printed; an
+// answer shown as it is typed is not (nothing was secret), and neither is a
+// question's text. A password's answer is hidden, whatever the question says.
+func TestTerminalAskHidesAHiddenAnswerInErrors(t *testing.T) {
+	t.Cleanup(func() { tcl.out.HideInErrors() }) // what this test hid is not hidden in the next
+	stubTerminalRead(t, "482913", "135790", "pw-typed")
+	for _, q := range []loginq.Question{
+		{Kind: loginq.Code, Text: "Enter the code", Hidden: true},
+		{Kind: loginq.Code, Text: "Which device", Hidden: false},
+		{Kind: loginq.Password, Text: "Password", Hidden: false},
+	} {
+		if _, err := terminalAsk(tcl, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := tcl.out.ScrubText("the server refused 482913 (Enter the code)"); strings.Contains(got, "482913") || !strings.Contains(got, "Enter the code") {
+		t.Errorf("a hidden answer: %q", got)
+	}
+	if got := tcl.out.ScrubText("device 135790"); !strings.Contains(got, "135790") {
+		t.Errorf("an answer typed in the open was hidden: %q", got)
+	}
+	if got := tcl.out.ScrubText("refused pw-typed"); strings.Contains(got, "pw-typed") {
+		t.Errorf("a password's answer was not hidden: %q", got)
+	}
+}
+
+// A choice shows the options cleaned and cut, and answers with the server's
+// own option the person picked; two options that are the same once cleaned
+// cannot be told apart, so nothing is picked.
+func TestTerminalAskChoiceAnswersTheServersOption(t *testing.T) {
+	q := loginq.Question{Kind: loginq.Choice, Label: "Realm", Options: []string{"Users\x1b[1m", "Admins"}, Server: "vpn.example"}
+	got, shown, err := askWith(t, "1\n", q)
+	if err != nil || got != "Users\x1b[1m" || strings.ContainsRune(shown, 0x1b) {
+		t.Errorf("got %q %v, shown %q", got, err, shown)
+	}
+	q.Options = []string{"Users\x1b", "Users"}
+	if got, _, err := askWith(t, "1\n", q); err == nil || !strings.Contains(err.Error(), "the same once cleaned") {
+		t.Errorf("two choices alike: %q %v", got, err)
 	}
 }

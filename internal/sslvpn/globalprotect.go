@@ -16,6 +16,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/sgnd/komando/internal/loginq"
 )
 
 // Palo Alto GlobalProtect. A portal (/global-protect/prelogin.esp says how
@@ -109,7 +111,7 @@ func gpPost(ctx context.Context, hc *http.Client, u *url.URL, path string, form 
 }
 
 // gpAuthPost sends a login form and answers the server's challenges (a
-// one-time code) through o.Prompt. It returns the answer to a login the
+// one-time code) through o.Ask. It returns the answer to a login the
 // server took.
 func gpAuthPost(ctx context.Context, o Options, hc *http.Client, u *url.URL, path string, form url.Values) ([]byte, error) {
 	for round := 0; round < 4; round++ {
@@ -118,10 +120,7 @@ func gpAuthPost(ctx context.Context, o Options, hc *http.Client, u *url.URL, pat
 			return nil, err
 		}
 		if bytes.Contains(b, []byte("Challenge")) {
-			if o.Prompt == nil {
-				return nil, ErrNeedsPerson
-			}
-			code, err := o.Prompt(gpChallengeText(b), false)
+			code, err := o.ask(loginq.Question{Kind: loginq.Code, Text: gpChallengeText(b)})
 			if err != nil {
 				return nil, err
 			}
@@ -258,18 +257,12 @@ func gpAsk(ctx context.Context, o Options, pre gpPrelogin) (gpCred, error) {
 	c := gpCred{User: o.User, Password: o.Password}
 	var err error
 	if c.User == "" {
-		if o.Prompt == nil {
-			return c, ErrNeedsPerson
-		}
-		if c.User, err = o.Prompt("User name", false); err != nil {
+		if c.User, err = o.ask(loginq.Question{Kind: loginq.Text, Label: "User name"}); err != nil {
 			return c, err
 		}
 	}
 	if c.Password == "" {
-		if o.Prompt == nil {
-			return c, ErrNeedsPerson
-		}
-		if c.Password, err = o.Prompt("Password for "+c.User, true); err != nil {
+		if c.Password, err = o.ask(loginq.Question{Kind: loginq.Password, Label: "Password for " + c.User, Hidden: true}); err != nil {
 			return c, err
 		}
 	}

@@ -212,6 +212,23 @@ func (p *Printer) HideInErrors(words ...string) {
 	slices.SortFunc(p.errHide, func(a, b string) int { return len(b) - len(a) })
 }
 
+// HideMoreInErrors is HideInErrors for words found while the command runs (a
+// code a person typed at a login question): it adds them to the words already
+// given and keeps the longest first. Words of fewer than MinHidden characters
+// are not hidden: they would be cut out of every text that holds the same few
+// characters, and a guess finds them anyway.
+func (p *Printer) HideMoreInErrors(words ...string) {
+	for _, w := range words {
+		if len(w) >= MinHidden && !slices.Contains(p.errHide, w) {
+			p.errHide = append(p.errHide, w)
+		}
+	}
+	slices.SortFunc(p.errHide, func(a, b string) int { return len(b) - len(a) })
+}
+
+// MinHidden is the shortest word HideMoreInErrors hides.
+const MinHidden = 4
+
 // ShowInErrors makes the printer show each of the words (URLs of the command
 // line with a login name, a path or a query) by its scheme and hosts
 // (ShownWord) wherever an error, a warning or a stop of a dry run repeats it,

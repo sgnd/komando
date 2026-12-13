@@ -47,15 +47,16 @@ func openOpenVPN(ctx context.Context, v *store.Vpn, timeout time.Duration) (Dial
 			return nil, nil, err
 		}
 	}
-	cctx, cancel := context.WithTimeout(ctx, max(timeout, 60*time.Second))
-	defer cancel()
-	c, err := openvpn.Connect(cctx, cfg, login, nil)
+	// each connection has the time limit; the time a person takes to answer
+	// a challenge between two connections is not counted against it
+	connect := func(ctx context.Context, cfg *openvpn.Config, login openvpn.Login, dial func(context.Context, string, string) (net.Conn, error)) (*openvpn.Client, error) {
+		cctx, cancel := context.WithTimeout(ctx, max(timeout, 60*time.Second))
+		defer cancel()
+		return openvpn.Connect(cctx, cfg, login, dial)
+	}
+	c, err := connectChallenged(ctx, v, cfg, login, Ask, connect)
 	if err != nil {
-		var ae *openvpn.AuthError
-		if errors.As(err, &ae) {
-			return nil, nil, Down(v, fmt.Errorf("%v (check --user and the password)", err))
-		}
-		return nil, nil, Down(v, err)
+		return nil, nil, err
 	}
 	p := c.Pushed()
 	var addrs []netip.Addr
