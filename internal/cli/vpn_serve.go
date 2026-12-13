@@ -332,7 +332,7 @@ func spawnServeAsking(ctx context.Context, name, logFile string, wait time.Durat
 	}
 	c := serveCommand(self, name, password, s)
 	var rp *relayPipes
-	if relay != nil && loginq.Supported {
+	if relay != nil && relayAvailable {
 		if rp, err = attachServeRelay(c, relay); err != nil {
 			return 0, "", err
 		}
@@ -440,11 +440,21 @@ func (e *serveNeedsLogin) Error() string { return "the VPN login asks a person a
 // reason.
 func serveFailure(v *store.Vpn, err error) error {
 	var n *serveNeedsLogin
-	if errors.As(err, &n) {
-		return netx.LoginRequiredAsking(v, n.kind)
+	if !errors.As(err, &n) {
+		return err
 	}
-	return err
+	stop := netx.LoginRequiredAsking(v, n.kind)
+	if !relayAvailable {
+		// a person at the terminal gets the same stop, so say what they can do
+		e := toErr(stop)
+		e.Hint = "a question of a VPN's server cannot be asked on this system yet: type the code joined to the password at `komando vpn " + v.Kind + " start " + v.Name + "`, where the server takes it that way"
+	}
+	return stop
 }
+
+// relayAvailable: this system can give a session server a pipe for its questions
+// (loginq.Supported; a variable for the tests).
+var relayAvailable = loginq.Supported
 
 // vpnServerOf is the host a VPN's server answers at, from the VPN's own
 // saved address (an IPsec server; the first remote of an OpenVPN profile),

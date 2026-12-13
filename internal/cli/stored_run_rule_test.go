@@ -180,6 +180,7 @@ var reviewedAuditKeys = map[string]string{
 	"risk":            "a risk level",
 	"pod":             "a pod's name",
 	"session":         "a session ID",
+	"sign_in":         "how a VPN sign-in was shown: app, window, paste or none",
 	"started":         "a flag",
 	"attach":          "session IDs",
 	"stop":            "a signal name",

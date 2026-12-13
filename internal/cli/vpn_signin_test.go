@@ -355,3 +355,23 @@ func TestTerminalAskNotice(t *testing.T) {
 		}
 	}
 }
+
+// A hidden answer is hidden in every error of the rest of the command, so a
+// server that repeats a code in its error text never gets it printed; an
+// answer shown as it is typed is not (nothing was secret), and neither is a
+// question's text.
+func TestTerminalAskHidesAHiddenAnswerInErrors(t *testing.T) {
+	t.Cleanup(func() { tcl.out.HideInErrors() }) // what this test hid is not hidden in the next
+	if _, _, err := askWith(t, "482913\n", loginq.Question{Kind: loginq.Code, Text: "Enter the code", Hidden: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := tcl.out.ScrubText("the server refused 482913 (Enter the code)"); strings.Contains(got, "482913") || !strings.Contains(got, "Enter the code") {
+		t.Errorf("a hidden answer: %q", got)
+	}
+	if _, _, err := askWith(t, "135790\n", loginq.Question{Kind: loginq.Code, Text: "Which device", Hidden: false}); err != nil {
+		t.Fatal(err)
+	}
+	if got := tcl.out.ScrubText("device 135790"); !strings.Contains(got, "135790") {
+		t.Errorf("an answer typed in the open was hidden: %q", got)
+	}
+}

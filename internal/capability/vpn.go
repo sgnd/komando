@@ -13,6 +13,12 @@ import (
 
 var mfaOpt = Option{Name: "mfa", Kind: Bool, Help: "a person answers the second factor at each connect"}
 
+// SignInToAppOpt is the option of vpn globalprotect start that a desktop
+// app passes to show the browser sign-in itself, over a socketpair on
+// descriptor 3 (macOS). Without it nothing changes.
+var SignInToAppOpt = Option{Name: "sign-in-to-app", Kind: Bool,
+	Help: "for the desktop app: show the browser sign-in in the app that started komando, over the channel it passes (macOS)"}
+
 // pskOpt is WireGuard's post-quantum layer: komando makes the preshared
 // key at 256 bits and keeps it as a credential; nobody types it.
 var pskOpt = Option{Name: "psk-credential", Kind: Credential, Generated: true,
@@ -134,6 +140,9 @@ func vpnTable() []Leaf {
 			switch verb {
 			case "start":
 				l.Today = []string{"vpn.up"}
+				if k.name == "globalprotect" {
+					l.Options = []Option{SignInToAppOpt}
+				}
 			case "stop":
 				l.Today = []string{"vpn.down"}
 			default:

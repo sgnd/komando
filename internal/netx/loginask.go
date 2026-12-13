@@ -43,10 +43,11 @@ func LoginRequiredAsking(v *store.Vpn, kind loginq.Kind) error {
 	if !ok {
 		return LoginRequired(v)
 	}
-	e := out.Errf(out.ExitConnect, "VPN_LOGIN_REQUIRED",
-		"ask a person to run `komando vpn "+v.Kind+" start "+v.Name+"` (it needs their answer); then run it again",
-		"VPN %s is not connected and needs a person to log in: its server asks %s", v.Name, text)
-	e.Details = map[string]any{"reason": "prompt", "asks": string(kind)}
+	// the stop is LoginRequired's own (one code, one message and hint in the
+	// catalog) with the reason added to its message and its details
+	e := LoginRequired(v).(*out.Error)
+	e.Message += ": its server asks " + text
+	e.Details = map[string]string{"reason": "prompt", "asks": string(kind)}
 	return &loginAsk{e: e, kind: kind}
 }
 

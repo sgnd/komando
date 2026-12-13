@@ -47,7 +47,7 @@ func TestLoginRequiredAskingSaysWhatTheServerAsked(t *testing.T) {
 	if !strings.Contains(oe.Message, "its server asks a one-time code or an answer") || !strings.Contains(oe.Hint, "komando vpn ipsec start office") {
 		t.Errorf("message %q hint %q", oe.Message, oe.Hint)
 	}
-	if d, ok := oe.Details.(map[string]any); !ok || d["reason"] != "prompt" || d["asks"] != "code" {
+	if d, ok := oe.Details.(map[string]string); !ok || d["reason"] != "prompt" || d["asks"] != "code" {
 		t.Errorf("details %v", oe.Details)
 	}
 	if AskedFor(err) != loginq.Code {

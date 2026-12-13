@@ -246,3 +246,25 @@ func usedByText(names []string) string {
 	}
 	return fmt.Sprintf("%d (%s, %s, +%d)", len(names), names[0], names[1], len(names)-2)
 }
+
+// vpnUpPlan is what vpn up --dry-run prints. A VPN that needs a person,
+// with nobody at the terminal, would not connect: VPN_LOGIN_REQUIRED goes
+// to meta.would_be_blocked.
+func vpnUpPlan(cl *call, v *store.Vpn, viaApp bool) map[string]any {
+	res := map[string]any{"vpn": v.Name, "kind": v.Kind, "would_connect": true}
+	if (netx.Kinds[v.Kind].Session || v.Kind == "wireguard") && needsPersonLogin(v) && !cl.interactive() && !viaApp {
+		res["would_connect"] = false
+		cl.out.WouldBlock(toErr(loginRequiredBecause(v, "no_terminal")))
+	}
+	return res
+}
+
+// needsPersonLogin: connecting v needs a person to log in, so startSession
+// refuses it with VPN_LOGIN_REQUIRED when nobody is at the terminal.
+func needsPersonLogin(v *store.Vpn) bool {
+	if v.MFA {
+		return true
+	}
+	ownClient := v.Kind == "openvpn" || oneOf(v.Kind, "l2tp", "ipsec", "ikev2")
+	return ownClient && v.KeyRef == "" && v.User != ""
+}

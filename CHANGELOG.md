@@ -7,6 +7,17 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Added
+
+- **`vpn globalprotect start --sign-in-to-app`, for the desktop app on macOS: the app shows the browser sign-in itself.** The app passes a socketpair as descriptor 3; komando sends each sign-in page on it and takes back the address the sign-in ended on. A question of the sign-in (a password, a code) stops the start, so the app never asks for a secret; the channel's end, a wrong or late answer cancel it (`VPN_LOGIN_FAILED`, new; its details give a `reason`: `closed`, `timeout`, `not_taken`, `bad_answer`, `stopped` or `wrong_user`). It is refused for an AI agent, at a terminal, off macOS and for a VPN that signs in through openconnect. Nothing changes without the flag.
+- **`VPN_LOGIN_REQUIRED` says why in its details** (`reason`: `no_terminal`, `agent`, `prompt`).
+- **`komando version -o json` lists `features`** (`sign_in_to_app`, on macOS).
+- **The audit's record of a VPN start says how its sign-in was shown** (`sign_in`: `app`, `window`, `paste` or `none`).
+
+### Changed
+
+- **A GlobalProtect VPN saved with a user takes only a sign-in for that user.** In komando's own window, by a pasted address and through the app alike, the user the sign-in names must be the saved one (`CORP\ana`, `ana@corp.example` and `ANA` are `ana`); another user stops the start with `VPN_LOGIN_FAILED`. Before, a sign-in as anyone was taken. A VPN saved without a user is not affected.
+
 ## [0.30.2] - 2026-12-13
 
 ### Highlights

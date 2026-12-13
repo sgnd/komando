@@ -1216,6 +1216,9 @@
   "version": {
     "command": "string",
     "data": {
+      "features": [
+        "string"
+      ],
       "home": "string",
       "version": "string"
     },

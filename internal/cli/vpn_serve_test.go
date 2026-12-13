@@ -133,6 +133,10 @@ func TestAskChild(t *testing.T) {
 		side.Needs(loginq.Kind(kind))
 		os.Exit(1)
 	}
+	if kind, ok := strings.CutPrefix(mode, "needslog:"); ok { // a serve with no pipe says it in its log
+		fmt.Printf("%s%s\n", loginq.NeedsLoginLine, kind)
+		os.Exit(1)
+	}
 	ask := side.Asker()
 	for _, q := range strings.Split(strings.TrimPrefix(mode, "ask:"), "|") {
 		kind, label, _ := strings.Cut(q, ":")
@@ -148,7 +152,7 @@ func TestAskChild(t *testing.T) {
 
 func withAskChild(t *testing.T, mode string) (logFile, results string) {
 	t.Helper()
-	if !loginq.Supported {
+	if !relayAvailable {
 		t.Skip("this system has no pipe for a child")
 	}
 	invHome(t)
@@ -258,11 +262,28 @@ func TestVpnStartWithoutAPersonSaysWhatTheServerAsked(t *testing.T) {
 	if e == nil || e.Code != "VPN_LOGIN_REQUIRED" || !strings.Contains(e.Message, "a one-time code or an answer") {
 		t.Fatalf("got %+v from %v", e, err)
 	}
-	if d, ok := e.Details.(map[string]any); !ok || d["reason"] != "prompt" || d["asks"] != "code" {
+	if d, ok := e.Details.(map[string]string); !ok || d["reason"] != "prompt" || d["asks"] != "code" {
 		t.Errorf("details %v", e.Details)
 	}
 	if b, _ := os.ReadFile(results); strings.Contains(string(b), "--ask") || !strings.Contains(string(b), "--relay") {
 		t.Errorf("serve was told a person is there, or not told about the pipe: %q", b)
+	}
+}
+
+// Where there is no pipe for a child (Windows), a question that ends the login
+// is told in the log, and the start is the same VPN_LOGIN_REQUIRED with its
+// reason; its hint says what a person can do there, never "run it at a
+// terminal" to a person who is at one.
+func TestVpnStartWithNoPipeSaysWhatThePersonCanDo(t *testing.T) {
+	logFile, _ := withAskChild(t, "needslog:code")
+	saved := relayAvailable
+	relayAvailable = false
+	t.Cleanup(func() { relayAvailable = saved })
+	_, _, err := spawnServeAsking(context.Background(), "office", logFile, 20*time.Second, "", &store.VpnSession{}, &serveRelay{Ask: func(loginq.Question) (string, error) { t.Fatal("asked"); return "", nil }})
+	v := &store.Vpn{Name: "office", Kind: "openvpn"}
+	e := toErr(serveFailure(v, err))
+	if e == nil || e.Code != "VPN_LOGIN_REQUIRED" || !strings.Contains(e.Message, "a one-time code or an answer") || !strings.Contains(e.Hint, "joined to the password") {
+		t.Fatalf("got %+v from %v", e, err)
 	}
 }
 
