@@ -16,14 +16,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/spf13/cobra"
-
 	"github.com/sgnd/komando/internal/cli/kit/term"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
+	"github.com/spf13/cobra"
 )
 
 // VPN sessions: a VPN kept up in the background between commands, so a
@@ -263,9 +262,13 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 				return nil, err
 			}
 		}
-		pid, addr, err := spawnServeWith(ctx, v.Name, logFile, timeout+15*time.Second, typed, s)
+		relay := &serveRelay{Ask: loginAsker(cl, interactive), Server: vpnServerOf(v)}
+		if relay.Ask != nil {
+			relay.Waiting = waitingNotice(cl)
+		}
+		pid, addr, err := spawnServeAsking(ctx, v.Name, logFile, timeout+15*time.Second, typed, s, relay)
 		if err != nil {
-			return nil, err
+			return nil, serveFailure(v, err)
 		}
 		s.PID, s.Socks = pid, addr
 		if self, err := os.Executable(); err == nil {
@@ -364,68 +367,6 @@ func loginSecret(cl *call, label string) (string, error) {
 		oe.Hint = "paste only the password or code, on one line"
 	}
 	return v, err
-}
-
-// spawnServe starts `komando vpn serve NAME` and waits for its SOCKS port;
-// tests replace it.
-var spawnServe = func(ctx context.Context, name, logFile string, wait time.Duration, s *store.VpnSession) (int, string, error) {
-	return spawnServeWith(ctx, name, logFile, wait, "", s)
-}
-
-// spawnServeWith starts the session's server with a random SOCKS login
-// (kept in s), a password a person typed and the vault passphrase, all on
-// its stdin. Ctrl-C (ctx) while it waits stops that server: a VPN the
-// person cancelled does not come up after all.
-func spawnServeWith(ctx context.Context, name, logFile string, wait time.Duration, password string, s *store.VpnSession) (int, string, error) {
-	self, err := os.Executable()
-	if err != nil {
-		return 0, "", err
-	}
-	c := serveCommand(self, name, password, s)
-	if err := sealTicket(c); err != nil {
-		return 0, "", err
-	}
-	pid, err := background(c, logFile)
-	if err != nil {
-		return 0, "", err
-	}
-	var addr string
-	waitFor(wait, func() bool {
-		if ctx.Err() != nil {
-			return true
-		}
-		b, _ := os.ReadFile(logFile)
-		if i := strings.Index(string(b), "READY "); i >= 0 {
-			addr = strings.TrimSpace(strings.SplitN(string(b)[i+6:], "\n", 2)[0])
-			return true
-		}
-		return strings.Contains(string(b), "ERROR ")
-	})
-	if err := ctx.Err(); err != nil {
-		_ = netx.Terminate(pid)
-		e := toErr(err)
-		e.Hint = "vpn " + name + " was stopped before it came up; nothing is left running"
-		return 0, "", e
-	}
-	if addr == "" {
-		_ = netx.Terminate(pid)
-		b, _ := os.ReadFile(logFile)
-		return 0, "", out.Errf(out.ExitConnect, "VPN_DOWN", "the message ends with its log; `komando vpn "+vpnKindWord(name)+" test "+name+"` tries again, and a person reads the whole log in "+logFile, "VPN %s did not start: %s", name, strings.TrimSpace(string(b)))
-	}
-	return pid, addr, nil
-}
-
-// serveCommand is the `komando vpn serve NAME` process (self is komando):
-// a new SOCKS login, kept in s, and the typed password go to it on stdin,
-// then the vault passphrase, never in its environment: it runs for long
-// (serveStdin reads them). spawnServeWith puts its ticket first
-// (sealTicket).
-var serveCommand = func(self, name, password string, s *store.VpnSession) *exec.Cmd {
-	c := exec.Command(self, "vpn", "serve", name, "--password-stdin")
-	s.SocksUser, s.SocksPass = "k"+randToken(6), randToken(24)
-	c.Stdin = strings.NewReader("SOCKS " + s.SocksUser + " " + s.SocksPass + "\n" + password + "\n")
-	vault.PassOnStdin(c)
-	return c
 }
 
 // systemVPN connects or disconnects a VPN configured in the OS settings.

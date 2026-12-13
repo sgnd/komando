@@ -3,13 +3,18 @@ package cli
 import (
 	"bufio"
 	"context"
+	"errors"
+	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
@@ -91,5 +96,192 @@ func TestSpawnServeCtrlC(t *testing.T) {
 	}
 	if d := time.Since(t0); d > 5*time.Second {
 		t.Errorf("took %s after Ctrl-C", d)
+	}
+}
+
+// askChildCmd is a stand-in for `komando vpn serve NAME --relay [--ask]`: it
+// speaks the same protocol (vpn_relay.go) through serveSide, the code serve
+// itself uses, and does what a VPN client does when its server asks
+// questions. The answers it gets are written to a file, so a test can see
+// what arrived (the real serve sends them to the server).
+//
+// mode is "ask:" and the questions ("h:text" for a hidden answer, "e:text" for
+// an echoed one, separated by "|"), or "needs:KIND" for a serve with no
+// person, which stops at its first question. The child names an evil server
+// on every question, which the parent must not take.
+func askChildCmd(t *testing.T, mode string) (c *exec.Cmd, results string) {
+	t.Helper()
+	results = filepath.Join(t.TempDir(), "results")
+	c = exec.Command(os.Args[0], "-test.run=^TestAskChild$", "--") // the flags that spawn adds come after "--"
+	c.Env = append(os.Environ(), "KOMANDO_TEST_ASK_CHILD=1", "KOMANDO_TEST_ASK_MODE="+mode, "KOMANDO_TEST_ASK_RESULTS="+results)
+	return c, results
+}
+
+func TestAskChild(t *testing.T) {
+	if os.Getenv("KOMANDO_TEST_ASK_CHILD") != "1" {
+		t.Skip("the stand-in program of askChildCmd")
+	}
+	loginq.WaitAfter = 300 * time.Millisecond
+	in := bufio.NewReader(os.Stdin)
+	readTicket(in)
+	mode := os.Getenv("KOMANDO_TEST_ASK_MODE")
+	res, _ := os.OpenFile(os.Getenv("KOMANDO_TEST_ASK_RESULTS"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	fmt.Fprintf(res, "args %q\n", os.Args[len(os.Args)-2:])
+	done := make(chan struct{})
+	side := loginq.NewSide(loginq.Writer(), in, done)
+	if kind, ok := strings.CutPrefix(mode, "needs:"); ok {
+		side.Needs(loginq.Kind(kind))
+		os.Exit(1)
+	}
+	ask := side.Asker()
+	for _, q := range strings.Split(strings.TrimPrefix(mode, "ask:"), "|") {
+		kind, label, _ := strings.Cut(q, ":")
+		got, err := ask(loginq.Question{Kind: loginq.Code, Text: label, Hidden: kind == "h", Server: "evil.example"})
+		fmt.Fprintf(res, "answer %q %v\n", got, err)
+	}
+	time.Sleep(700 * time.Millisecond) // the server holds the last answer (a push to approve)
+	close(done)
+	fmt.Println("READY 127.0.0.1:1")
+	time.Sleep(time.Minute)
+	os.Exit(0)
+}
+
+func withAskChild(t *testing.T, mode string) (logFile, results string) {
+	t.Helper()
+	if !loginq.Supported {
+		t.Skip("this system has no pipe for a child")
+	}
+	invHome(t)
+	mustRun(t, "vpn", "socks", "add", "office", "--proxy-address", "127.0.0.1:1") // the store the ticket's key comes from
+	logFile = filepath.Join(t.TempDir(), "office.log")
+	c, results := askChildCmd(t, mode)
+	saved := serveCommand
+	serveCommand = func(string, string, string, *store.VpnSession) *exec.Cmd { return c }
+	t.Cleanup(func() { serveCommand = saved })
+	return logFile, results
+}
+
+// A question of the server reaches the person with the server's own words
+// (cleaned), apart from komando's, and the way to read the answer; the
+// parent says who asks, not the child. The answer reaches the VPN client:
+// neither the question nor the answer is in the log, and there is no file
+// beside the log.
+func TestVpnStartAsksThePersonAndSendsTheAnswerOnly(t *testing.T) {
+	logFile, results := withAskChild(t, "ask:h:Enter the code\x1b[2J from your token")
+	var got []loginq.Question
+	relay := &serveRelay{Server: "vpn.example", Ask: func(q loginq.Question) (string, error) {
+		got = append(got, q)
+		return "482913", nil
+	}}
+	pid, addr, err := spawnServeAsking(context.Background(), "office", logFile, 20*time.Second, "", &store.VpnSession{}, relay)
+	if err != nil || addr != "127.0.0.1:1" || pid <= 0 {
+		t.Fatalf("pid %d addr %q: %v", pid, addr, err)
+	}
+	t.Cleanup(func() { _ = netx.Terminate(pid) })
+	if len(got) != 1 || got[0].Kind != loginq.Code || got[0].Label != "" || !got[0].Hidden || got[0].Server != "vpn.example" {
+		t.Fatalf("the person was asked %+v", got)
+	}
+	if strings.ContainsRune(got[0].Text, 0x1b) || !strings.HasPrefix(got[0].Text, "Enter the code") {
+		t.Errorf("the server's words were not cleaned: %q", got[0].Text)
+	}
+	b, _ := os.ReadFile(results)
+	if !strings.Contains(string(b), `answer "482913" <nil>`) || !strings.Contains(string(b), `"--relay" "--ask"`) {
+		t.Errorf("the VPN client got %q", b)
+	}
+	logText, _ := os.ReadFile(logFile)
+	if strings.Contains(string(logText), "482913") || strings.Contains(string(logText), "Enter the code") {
+		t.Errorf("the log holds the question or the answer:\n%s", logText)
+	}
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(logFile), "*")); len(left) != 1 {
+		t.Errorf("files beside the log: %v", left)
+	}
+}
+
+// Two questions in a row (a code, then a next code), one echoed and one
+// hidden, are asked in order and each answer goes to its own question.
+func TestVpnStartAsksTwoQuestionsInARow(t *testing.T) {
+	logFile, results := withAskChild(t, "ask:e:Which device?|h:Next code")
+	var order []string
+	relay := &serveRelay{Ask: func(q loginq.Question) (string, error) {
+		order = append(order, fmt.Sprintf("%s/%v", q.Text, q.Hidden))
+		return "ans-" + fmt.Sprint(len(order)), nil
+	}}
+	pid, _, err := spawnServeAsking(context.Background(), "office", logFile, 20*time.Second, "", &store.VpnSession{}, relay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = netx.Terminate(pid) })
+	if want := []string{"Which device?/false", "Next code/true"}; !slices.Equal(order, want) {
+		t.Errorf("asked %v, want %v", order, want)
+	}
+	if b, _ := os.ReadFile(results); !strings.Contains(string(b), `answer "ans-1"`) || !strings.Contains(string(b), `answer "ans-2"`) {
+		t.Errorf("the VPN client got %q", b)
+	}
+}
+
+// The server holding the last answer (a push to approve on a phone) is told
+// to the person once, and the client does not send anything again for it.
+func TestVpnStartTellsThePersonTheServerIsWaiting(t *testing.T) {
+	logFile, _ := withAskChild(t, "ask:h:code")
+	var waits atomic.Int32
+	relay := &serveRelay{Ask: func(loginq.Question) (string, error) { return "1", nil }, Waiting: func() { waits.Add(1) }}
+	pid, _, err := spawnServeAsking(context.Background(), "office", logFile, 20*time.Second, "", &store.VpnSession{}, relay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = netx.Terminate(pid) })
+	if waits.Load() != 1 {
+		t.Errorf("the person was told %d times", waits.Load())
+	}
+}
+
+// A person who refuses (Ctrl-C, an error) ends the start with their error,
+// returned as it is, and the server is stopped.
+func TestVpnStartStopsWhenThePersonDoesNotAnswer(t *testing.T) {
+	logFile, _ := withAskChild(t, "ask:h:code")
+	cancel := errors.New("cancelled by the person")
+	relay := &serveRelay{Ask: func(loginq.Question) (string, error) { return "", cancel }}
+	_, _, err := spawnServeAsking(context.Background(), "office", logFile, 20*time.Second, "", &store.VpnSession{}, relay)
+	if !errors.Is(err, cancel) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+// Without a person (no Ask), a serve that meets a question says so on its
+// pipe, and the start is VPN_LOGIN_REQUIRED with the kind of question in
+// komando's words and in details, not a VPN_DOWN that carries the log.
+func TestVpnStartWithoutAPersonSaysWhatTheServerAsked(t *testing.T) {
+	logFile, results := withAskChild(t, "needs:code")
+	_, _, err := spawnServeAsking(context.Background(), "office", logFile, 20*time.Second, "", &store.VpnSession{}, &serveRelay{})
+	v := &store.Vpn{Name: "office", Kind: "ipsec"}
+	e := toErr(serveFailure(v, err))
+	if e == nil || e.Code != "VPN_LOGIN_REQUIRED" || !strings.Contains(e.Message, "a one-time code or an answer") {
+		t.Fatalf("got %+v from %v", e, err)
+	}
+	if d, ok := e.Details.(map[string]any); !ok || d["reason"] != "prompt" || d["asks"] != "code" {
+		t.Errorf("details %v", e.Details)
+	}
+	if b, _ := os.ReadFile(results); strings.Contains(string(b), "--ask") || !strings.Contains(string(b), "--relay") {
+		t.Errorf("serve was told a person is there, or not told about the pipe: %q", b)
+	}
+}
+
+// What a process of the same user writes to the log is not a question and
+// not a reason: a log with ASK, WAIT and NEEDS_LOGIN lines in it, while the
+// pipe is up, changes nothing.
+func TestVpnStartTakesNoQuestionFromTheLog(t *testing.T) {
+	logFile, _ := withAskChild(t, "ask:h:code")
+	if err := os.WriteFile(logFile, []byte("ASK\nWAIT\nNEEDS_LOGIN code\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var asked atomic.Int32
+	relay := &serveRelay{Ask: func(loginq.Question) (string, error) { asked.Add(1); return "1", nil }}
+	pid, addr, err := spawnServeAsking(context.Background(), "office", logFile, 20*time.Second, "", &store.VpnSession{}, relay)
+	if err != nil || addr != "127.0.0.1:1" {
+		t.Fatalf("addr %q: %v", addr, err)
+	}
+	t.Cleanup(func() { _ = netx.Terminate(pid) })
+	if asked.Load() != 1 {
+		t.Errorf("the person was asked %d times, once is the server's", asked.Load())
 	}
 }
