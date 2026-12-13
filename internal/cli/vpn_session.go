@@ -435,6 +435,27 @@ func sessionView(s *store.VpnSession) store.VpnSession {
 	return v
 }
 
+// routeClashes takes this computer's routes before a VPN that changes them
+// (a system VPN with a service) connects; the function it returns says
+// which routes the VPN took over, nil for any other VPN or when the routes
+// cannot be read.
+func routeClashes(v *store.Vpn) func() []string {
+	if v.Kind != "system" || v.Service == "" {
+		return func() []string { return nil }
+	}
+	before, _ := netx.Routes()
+	return func() []string {
+		if before == nil {
+			return nil
+		}
+		after, err := netx.Routes()
+		if err != nil {
+			return nil
+		}
+		return netx.Clashes(before, after)
+	}
+}
+
 func vpnUpCmd() *cobra.Command {
 	return withSignInToApp(&cobra.Command{
 		Use:   "up NAME",
@@ -469,21 +490,7 @@ func vpnUpCmd() *cobra.Command {
 			// VPNs that change this computer's routes get a before/after
 			// comparison, so two networks that claim the same addresses are
 			// reported instead of silently breaking one of them
-			osLevel := v.Kind == "system" && v.Service != ""
-			var before []netx.Route
-			if osLevel {
-				before, _ = netx.Routes()
-			}
-			clashes := func() []string {
-				if !osLevel || before == nil {
-					return nil
-				}
-				after, err := netx.Routes()
-				if err != nil {
-					return nil
-				}
-				return netx.Clashes(before, after)
-			}
+			clashes := routeClashes(v)
 			if !netx.Kinds[v.Kind].Session && v.Kind != "wireguard" { // wireguard may keep a session to skip handshakes
 				if v.Kind == "system" && v.Service != "" {
 					if err := systemVPN(cl, v, true); err != nil {
