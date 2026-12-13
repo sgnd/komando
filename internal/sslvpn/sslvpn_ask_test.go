@@ -475,13 +475,15 @@ func TestGlobalProtectSkipsOnlyAGatewayNothingReached(t *testing.T) {
 }
 
 // An AnyConnect form that asks for a new password and its confirmation (an
-// expired password being changed) marks those questions NewPassword, by the
-// fields' names only; a second-factor field in a password field does not.
-func TestAnyConnectMarksANewPassword(t *testing.T) {
-	for name, want := range map[string]bool{"new_password": true, "verify_password": true, "confirm-password": true, "NewPIN": true,
-		"password": false, "secondary_password": false, "answer": false, "new_answer": false} {
-		if got := acNewPassword(name); got != want {
-			t.Errorf("%q: %v", name, got)
+// expired password being changed) marks those questions NewSecret password,
+// a token's new PIN or secondary password NewSecret pin, by the fields'
+// names only; a second-factor field in a password field is not marked.
+func TestAnyConnectMarksANewSecret(t *testing.T) {
+	for name, want := range map[string]string{"new_password": loginq.NewPassword, "verify_password": loginq.NewPassword, "confirm-password": loginq.NewPassword,
+		"NewPIN": loginq.NewPIN, "verify_pin": loginq.NewPIN, "new_secondary_password": loginq.NewPIN,
+		"password": "", "secondary_password": "", "answer": "", "new_answer": ""} {
+		if got := acNewSecret(name); got != want {
+			t.Errorf("%q: %q, want %q", name, got, want)
 		}
 	}
 	mux := http.NewServeMux()
@@ -505,7 +507,7 @@ func TestAnyConnectMarksANewPassword(t *testing.T) {
 	if cookie, err := AnyConnectLogin(context.Background(), o); err != nil || cookie == "" {
 		t.Fatalf("login %q %v", cookie, err)
 	}
-	if len(asked) != 2 || !asked[0].NewPassword || !asked[1].NewPassword || asked[0].Kind != loginq.Password {
+	if len(asked) != 2 || asked[0].NewSecret != loginq.NewPassword || asked[1].NewSecret != loginq.NewPassword || asked[0].Kind != loginq.Password {
 		t.Errorf("asked %+v", asked)
 	}
 }

@@ -26,6 +26,12 @@ const (
 	Browser Kind = "browser"
 )
 
+// The values of Question.NewSecret.
+const (
+	NewPassword = "password"
+	NewPIN      = "pin"
+)
+
 // The answers to a Notice.
 const (
 	Accept  = "accept"
@@ -42,11 +48,12 @@ type Question struct {
 	Hidden  bool     `json:"hidden,omitempty"`  // the answer is typed hidden; from the field's type or the protocol's flag, never from the server's words
 	Options []string `json:"options,omitempty"` // a choice's options, as sent
 	Server  string   `json:"server,omitempty"`  // the host that asks (a portal's, then a gateway's; an OpenVPN remote; an IPsec peer)
-	// NewPassword: the field asks for a new password or its confirmation
-	// (an expired one being changed), by the protocol's name of the field,
-	// never by the server's words. Whoever must not change a saved
-	// password behind the person's back stops at it.
-	NewPassword bool `json:"new_password,omitempty"`
+	// NewSecret: the field asks for a new secret or its confirmation, by
+	// the protocol's name of the field, never by the server's words:
+	// NewPassword (an expired password being changed) or NewPIN (a token's
+	// new PIN or secondary password). Whoever must not set a secret behind
+	// the person's back stops at it. "" for any other question.
+	NewSecret string `json:"new_secret,omitempty"`
 }
 
 // Ask puts a Question to a person and returns the answer, one line. It owns

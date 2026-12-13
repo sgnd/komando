@@ -41,7 +41,7 @@ func sslLogin(cl *call, ctx context.Context, v *store.Vpn, interactive bool) (st
 		w := &signInWindow{cl: cl, v: v, app: cl.signIn}
 		cookie, err := sslVPNLogin(ctx, v, loginAsker(cl, interactive), cl.signIn.waiting, w.show, cl.out.Err)
 		if le := (*sslvpn.LoginError)(nil); errors.As(err, &le) && le.Expired {
-			return "", passwordChangeStop(v)
+			return "", newSecretStop(v, loginq.NewPassword)
 		}
 		return cookie, err
 	}
@@ -643,8 +643,8 @@ func (a *signInApp) page(ctx context.Context, p sslvpn.BrowserPage) (string, err
 // a control character, a choice not among the options sent, a declined
 // notice. Nothing is asked again.
 func (a *signInApp) ask(q loginq.Question) (string, error) {
-	if q.NewPassword {
-		return "", passwordChangeStop(&store.Vpn{Name: a.vpn, Kind: a.kind, KeyRef: a.keyRef})
+	if q.NewSecret != "" {
+		return "", newSecretStop(&store.Vpn{Name: a.vpn, Kind: a.kind, KeyRef: a.keyRef}, q.NewSecret)
 	}
 	shown := loginq.AppShown(q, shownWords)
 	if f := loginq.AppAskable(q, shown); f != nil {
@@ -757,15 +757,22 @@ func (a *signInApp) cancelled(f *loginq.Fault) error {
 		"start it again from the app, or run `komando vpn "+a.kind+" start "+a.vpn+"` at a terminal")
 }
 
-// passwordChangeStop is VPN_LOGIN_REQUIRED, reason password_change, of a
-// start through the app whose server wants a new password (Pulse says the
-// password expired; AnyConnect's form asks for a new one): it is not asked
-// through the app, as the saved one would go stale behind the person's
-// back. The person goes on at a terminal.
-func passwordChangeStop(v *store.Vpn) error {
+// newSecretStop is VPN_LOGIN_REQUIRED, reason password_change, of a start
+// through the app whose server wants a new secret set (loginq.NewPassword:
+// Pulse says the password expired, or AnyConnect's form asks for a new
+// one; loginq.NewPIN: a token's new PIN). It is not asked through the app:
+// a saved password would go stale behind the person's back. The person
+// sets it at a terminal; only a password is then saved again.
+func newSecretStop(v *store.Vpn, what string) error {
 	e := toErr(loginRequiredBecause(v, "password_change"))
-	e.Message = "VPN " + v.Name + "'s password has expired, and the app does not change it"
-	e.Hint = "change it at a terminal with `komando vpn " + v.Kind + " start " + v.Name + "`, then save the new one with `komando credential password add " +
+	start := "`komando vpn " + v.Kind + " start " + v.Name + "`"
+	if what == loginq.NewPIN {
+		e.Message = "VPN " + v.Name + " asks for a new PIN for its token, which the app does not set"
+		e.Hint = "set the new PIN at a terminal with " + start
+		return e
+	}
+	e.Message = "VPN " + v.Name + " asks for a new password (the old one has expired), which the app does not set"
+	e.Hint = "set the new password at a terminal with " + start + ", then save it with `komando credential password add " +
 		cmp.Or(strings.TrimPrefix(v.KeyRef, "credential:"), "NAME") + "`"
 	return e
 }

@@ -499,8 +499,9 @@ opening a window or asking at a terminal. It is taken by `anyconnect`,
   terminal, then save the new one with `komando credential password add NAME`.
   Pulse reaches it when its server says the password expired, AnyConnect
   when its form asks for a new password (a password field named
-  `new_password`, `verify_password` or the like); the app is never asked
-  for one.
+  `new_password`, `verify_password` or the like) or a token's new PIN
+  (`new_pin`, `new_secondary_password` ...: set it at a terminal; nothing
+  is saved for it). The app is never asked for one.
 - A locked vault stops the start before anything is sent, with
   `AUDIT_UNAVAILABLE`, `reason: vault_locked` (the store, which keeps the
   audit log, shares the vault's key). The app never asks for the vault's

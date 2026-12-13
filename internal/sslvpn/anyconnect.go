@@ -247,7 +247,10 @@ func AnyConnectLogin(ctx context.Context, o Options) (string, error) {
 			case in.Type == "password" || in.Type == "text":
 				// a field after the password is the second factor: the type of the
 				// field says whether it is hidden, never the words of its label
-				q := loginq.Question{Kind: fieldKind(in.Type), Text: cmp.Or(in.Label, in.Name), Hidden: in.Type == "password", NewPassword: in.Type == "password" && acNewPassword(in.Name)}
+				q := loginq.Question{Kind: fieldKind(in.Type), Text: cmp.Or(in.Label, in.Name), Hidden: in.Type == "password"}
+				if in.Type == "password" {
+					q.NewSecret = acNewSecret(in.Name)
+				}
 				if v, err = o.ask(q); err != nil {
 					return "", err
 				}
@@ -472,16 +475,22 @@ func fieldKind(typ string) loginq.Kind {
 	return loginq.Text
 }
 
-// acNewPassword: a password field of that name asks for a new password or
-// its confirmation (an expired password being changed: new_password,
-// verify_password, confirm-password ...). Only the field's name is read,
-// never its label.
-func acNewPassword(name string) bool {
+// acNewSecret is what a password field of that name asks to set, or "":
+// loginq.NewPIN for a token's new PIN or new secondary password (new_pin,
+// verify_pin, new_secondary_password ...), loginq.NewPassword for a new
+// password or its confirmation (an expired one being changed:
+// new_password, verify_password, confirm-password ...). Only the field's
+// name is read, never its label.
+func acNewSecret(name string) string {
 	n := strings.NewReplacer("_", "", "-", "").Replace(strings.ToLower(name))
-	for _, p := range []string{"new", "verify", "confirm"} {
-		if strings.HasPrefix(n, p) && (strings.Contains(n, "pass") || strings.Contains(n, "pin")) {
-			return true
-		}
+	if !strings.HasPrefix(n, "new") && !strings.HasPrefix(n, "verify") && !strings.HasPrefix(n, "confirm") {
+		return ""
 	}
-	return false
+	switch {
+	case strings.Contains(n, "pin") || strings.Contains(n, "secondary"):
+		return loginq.NewPIN
+	case strings.Contains(n, "pass"):
+		return loginq.NewPassword
+	}
+	return ""
 }

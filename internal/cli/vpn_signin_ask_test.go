@@ -452,16 +452,25 @@ func TestWaitingRacesNoQuestion(t *testing.T) {
 	}
 }
 
-// A question for a new password (an expired one being changed) is not put
-// to the app: the start stops with VPN_LOGIN_REQUIRED, reason
-// password_change, and the app is handed nothing.
-func TestTheAppIsNotAskedANewPassword(t *testing.T) {
-	w, app, r := standInApp(t)
-	_, err := w.app.ask(loginq.Question{Kind: loginq.Password, Text: "New password:", Hidden: true, NewPassword: true, Server: "vpn.corp.example"})
-	if e := toErr(err); e == nil || e.Code != "VPN_LOGIN_REQUIRED" || !strings.Contains(string(detailsJSON(t, e.Details)), `"reason":"password_change"`) {
-		t.Errorf("%+v", e)
+// A question for a new password (an expired one being changed) or a
+// token's new PIN is not put to the app: the start stops with
+// VPN_LOGIN_REQUIRED, reason password_change, worded for what was asked
+// (only a password is saved again afterwards), and the app is handed
+// nothing.
+func TestTheAppIsNotAskedANewSecret(t *testing.T) {
+	for _, c := range []struct {
+		secret, says string
+		saveHint     bool
+	}{{loginq.NewPassword, "new password", true}, {loginq.NewPIN, "new PIN", false}} {
+		w, app, r := standInApp(t)
+		_, err := w.app.ask(loginq.Question{Kind: loginq.Password, Text: "New one:", Hidden: true, NewSecret: c.secret, Server: "vpn.corp.example"})
+		e := toErr(err)
+		if e == nil || e.Code != "VPN_LOGIN_REQUIRED" || !strings.Contains(string(detailsJSON(t, e.Details)), `"reason":"password_change"`) ||
+			!strings.Contains(e.Message, c.says) || strings.Contains(e.Hint, "credential password add") != c.saveHint {
+			t.Errorf("%s: %+v", c.secret, e)
+		}
+		quiet(t, app, r)
 	}
-	quiet(t, app, r)
 }
 
 // A start waits for an own client's session server openvpn.PushWait longer
