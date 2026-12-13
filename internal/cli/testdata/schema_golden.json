@@ -21882,8 +21882,8 @@
       {
         "code": "VPN_LOGIN_FAILED",
         "exit": 1,
-        "example": "VPN …: the sign-in failed: …",
-        "hint": "start it again from the app, or run `komando vpn globalprotect start …` at a terminal"
+        "example": "VPN …: the sign-in failed: it was for another user than …",
+        "hint": "sign in as …, or change the VPN's user with `komando vpn … edit … --user NAME`"
       },
       {
         "code": "VPN_LOGIN_REQUIRED",
