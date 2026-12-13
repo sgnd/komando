@@ -160,6 +160,10 @@ func sslErr(v *store.Vpn, err error) error {
 	if err == nil {
 		return nil
 	}
+	var np *sslvpn.NeedsPersonError
+	if errors.As(err, &np) {
+		return LoginRequiredAsking(v, np.Kind) // says which kind of question the server asked
+	}
 	if errors.Is(err, sslvpn.ErrNeedsPerson) {
 		return LoginRequired(v)
 	}

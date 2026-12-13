@@ -8,6 +8,7 @@ import (
 	"github.com/sgnd/komando/internal/ipsec"
 	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/sslvpn"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -72,4 +73,17 @@ func toErrCode(err error) string {
 		return oe.Code
 	}
 	return ""
+}
+
+// An SSL VPN saved with a password whose server asks a code: a script's
+// connect is VPN_LOGIN_REQUIRED that says which kind of question it was.
+func TestSSLQuestionWithNobodyThereSaysWhatTheServerAsked(t *testing.T) {
+	v := &store.Vpn{Name: "corp", Kind: "anyconnect"}
+	err := sslErr(v, &sslvpn.NeedsPersonError{Kind: loginq.Code})
+	if AskedFor(err) != loginq.Code || toErrCode(err) != "VPN_LOGIN_REQUIRED" {
+		t.Errorf("got %v", err)
+	}
+	if e := sslErr(v, sslvpn.ErrNeedsPerson); AskedFor(e) != "" || toErrCode(e) != "VPN_LOGIN_REQUIRED" {
+		t.Errorf("a plain ErrNeedsPerson: %v", e)
+	}
 }
