@@ -9,7 +9,9 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/sgnd/komando/internal/loginq"
 )
@@ -334,5 +336,97 @@ func TestGlobalProtectBrowserSignInWithNobodyThere(t *testing.T) {
 	var np *NeedsPersonError
 	if !errors.As(err, &np) || np.Kind != loginq.Browser || !errors.Is(err, ErrNeedsPerson) {
 		t.Errorf("got %v", err)
+	}
+}
+
+// A gateway's host is shown whole as the host an answer goes to: only a
+// real host name or an IP address passes.
+func TestHostNameOK(t *testing.T) {
+	long := strings.Repeat("a", 63)
+	for h, want := range map[string]bool{
+		"gw.example.com": true, "gw-1.example.com.": true, "10.0.0.1": true, "::1": true, "vpn_gw.corp": true,
+		"": false, strings.Join([]string{long, long, long, long, "com"}, "."): false, strings.Repeat("a", 64) + ".com": false,
+		"-gw.example": false, "gw-.example": false, "gw..example": false, "gw example": false, "gw‮.example": false,
+	} {
+		if got := hostNameOK(h); got != want {
+			t.Errorf("%q: %v", h, got)
+		}
+	}
+}
+
+// A portal that lists a gateway whose host is no host name (here one too
+// long to show whole) gets that gateway skipped: komando signs in to the
+// next one and never asks a question in the long one's name.
+func TestGlobalProtectSkipsAGatewayWithABadHost(t *testing.T) {
+	long := strings.Repeat("a", 60) + "." + strings.Repeat("b", 60) + "." + strings.Repeat("c", 60) + "." + strings.Repeat("d", 60) + ".example.com"
+	mux := http.NewServeMux()
+	mux.HandleFunc("/global-protect/prelogin.esp", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, gpPreloginXML("", "")) })
+	mux.HandleFunc("/global-protect/getconfig.esp", func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `<policy><portal-userauthcookie>empty</portal-userauthcookie><gateways><external><list><entry name="`+long+`"/><entry name="example.com"/></list></external></gateways></policy>`)
+	})
+	var hosts []string
+	mux.HandleFunc("/ssl-vpn/login.esp", func(w http.ResponseWriter, r *http.Request) {
+		hosts = append(hosts, r.Host)
+		io.WriteString(w, gpJNLP)
+	})
+	o, _ := fakeGateway(t, mux, func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
+	dial, dialed := o.Dial, false
+	o.Dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		dialed = dialed || strings.HasPrefix(addr, long)
+		return dial(ctx, network, addr)
+	}
+	o.User, o.Password = "budi", "s3cret"
+	s, err := GlobalProtectLogin(context.Background(), o)
+	if err != nil || s.Gateway != "example.com" || len(hosts) != 1 || hosts[0] != "example.com" || dialed {
+		t.Fatalf("login %+v %v, gateways asked %v, the long one dialed %v", s, err, hosts, dialed)
+	}
+}
+
+// A gateway that cannot be reached is skipped for the next one; a gateway
+// that was reached and then failed (here: no answer in time) ends the
+// login, so the portal's password never goes to a second gateway.
+func TestGlobalProtectSkipsOnlyAnUnreachableGateway(t *testing.T) {
+	r, h, w := requestLimit, HeldAnswerLimit, loginq.WaitAfter
+	t.Cleanup(func() { requestLimit, HeldAnswerLimit, loginq.WaitAfter = r, h, w })
+	requestLimit = 300 * time.Millisecond
+	run := func(t *testing.T, gateways string) (GPSession, []string, error) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/global-protect/prelogin.esp", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, gpPreloginXML("", "")) })
+		mux.HandleFunc("/global-protect/getconfig.esp", func(w http.ResponseWriter, r *http.Request) {
+			io.WriteString(w, `<policy><portal-userauthcookie>empty</portal-userauthcookie><gateways><external><list>`+gateways+`</list></external></gateways></policy>`)
+		})
+		var mu sync.Mutex
+		var hosts []string
+		mux.HandleFunc("/ssl-vpn/login.esp", func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			hosts = append(hosts, r.Host)
+			mu.Unlock()
+			if r.Host == "example.com" {
+				time.Sleep(time.Second) // reached, then no answer in time
+			}
+			io.WriteString(w, gpJNLP)
+		})
+		o, _ := fakeGateway(t, mux, func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
+		dial := o.Dial
+		o.Dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+			if strings.HasPrefix(addr, "down.example.com:") {
+				return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connection refused")}
+			}
+			return dial(ctx, network, addr)
+		}
+		o.User, o.Password = "budi", "s3cret"
+		s, err := GlobalProtectLogin(context.Background(), o)
+		time.Sleep(time.Second) // a late request to another gateway would show by now
+		mu.Lock()
+		defer mu.Unlock()
+		return s, slices.Clone(hosts), err
+	}
+	s, hosts, err := run(t, `<entry name="down.example.com"/><entry name="127.0.0.1"/>`)
+	if err != nil || s.Gateway != "127.0.0.1" || strings.Join(hosts, " ") != "127.0.0.1" {
+		t.Errorf("an unreachable gateway first: %+v %v, gateways asked %v", s, err, hosts)
+	}
+	_, hosts, err = run(t, `<entry name="example.com"/><entry name="127.0.0.1"/>`)
+	if err == nil || strings.Join(hosts, " ") != "example.com" {
+		t.Errorf("a gateway that timed out: %v, gateways asked %v", err, hosts)
 	}
 }

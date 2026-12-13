@@ -1,7 +1,10 @@
 package sslvpn
 
 import (
+	"crypto/tls"
+	"errors"
 	"net"
+	"net/netip"
 	"net/url"
 	"strings"
 
@@ -50,4 +53,40 @@ func PortalHost(portal string) string {
 		return h
 	}
 	return portal
+}
+
+// hostNameOK: h is an IP address, or a host name of at most 253 characters
+// whose labels are 1 to 63 letters, digits, hyphens and underscores, a
+// hyphen at neither end. A server names a gateway this way; the name is
+// shown whole as the host an answer goes to.
+func hostNameOK(h string) bool {
+	if _, err := netip.ParseAddr(h); err == nil {
+		return true
+	}
+	h = strings.TrimSuffix(h, ".")
+	if h == "" || len(h) > 253 {
+		return false
+	}
+	for _, l := range strings.Split(h, ".") {
+		if l == "" || len(l) > 63 || l[0] == '-' || l[len(l)-1] == '-' {
+			return false
+		}
+		for _, r := range l {
+			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// unreachable: err says nothing of the login went to the host: its name did
+// not resolve, the connection was not made, or its certificate did not
+// prove it is that host. A timeout, a broken connection or a held answer
+// is not that: the host may have the login already.
+func unreachable(err error) bool {
+	var dns *net.DNSError
+	var op *net.OpError
+	var cert *tls.CertificateVerificationError
+	return errors.As(err, &dns) || errors.As(err, &op) && op.Op == "dial" || errors.As(err, &cert)
 }

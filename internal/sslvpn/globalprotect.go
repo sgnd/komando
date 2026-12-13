@@ -514,6 +514,12 @@ func GlobalProtectLogin(ctx context.Context, o Options) (GPSession, error) {
 	var last error
 	for _, name := range names {
 		gu, err := portalURL(name)
+		if err == nil && !hostNameOK(gu.Hostname()) {
+			// the host is shown to the person as the one their answer goes
+			// to: a name cut short to fit, or one that is no host name,
+			// would hide where it goes
+			err = errors.New("its host is not a valid host name")
+		}
 		if err != nil {
 			last = fmt.Errorf("the portal names a gateway komando cannot use: %w", err)
 			continue
@@ -533,10 +539,10 @@ func GlobalProtectLogin(ctx context.Context, o Options) (GPSession, error) {
 			s.Others = strings.Join(others, ",")
 			return s, nil
 		}
-		// only a gateway that cannot be reached is skipped: a refused login
-		// is not tried again on the next one
-		var ue *url.Error
-		if ctx.Err() != nil || !errors.As(err, &ue) {
+		// only a gateway that cannot be reached is skipped: a refused login,
+		// a timed-out one or a held answer is not tried again on the next
+		// one (that could be a second push on the person's phone)
+		if ctx.Err() != nil || !unreachable(err) {
 			return GPSession{}, err
 		}
 		last = err
