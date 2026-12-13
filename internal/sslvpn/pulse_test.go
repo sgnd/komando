@@ -28,6 +28,7 @@ type fakePulseCfg struct {
 	j5       bool     // the 2021 password question (Juniper type 5)
 	gtc      bool     // a one-time code after the password
 	failText string   // refuse the password with this text (0xc5)
+	expired  bool     // say the password has expired and must be changed (0x43)
 	esp      bool     // offer ESP keys
 	fatalOn  byte     // a data packet starting with this byte gets a fatal error back
 }
@@ -290,6 +291,10 @@ func (f *fakePulse) login(x *fakeIFT, id *byte, staleCookie bool) bool {
 		}
 		f.set("password", string(in[15:]))
 	}
+	if f.cfg.expired {
+		f.challenge(x, fExp(1, *id, 1, fEAPMsg(fExp(1, 11, 2, []byte{0x43}))))
+		return false
+	}
 	if f.cfg.failText != "" {
 		txt := []byte(f.cfg.failText)
 		f.challenge(x, fExp(1, *id, 1, fEAPMsg(fExp(1, 11, 2, append([]byte{0xc5, 1, byte(len(txt) + 2)}, txt...)))))
@@ -504,6 +509,19 @@ func TestPulseRefused(t *testing.T) {
 	o.Password = "s3cret"
 	if _, err := PulseLogin(context.Background(), o); !errors.As(err, &le) || !strings.HasSuffix(err.Error(), ": Account disabled") {
 		t.Errorf("refused with a reason: %v", err)
+	}
+}
+
+// A Pulse server that says the password has expired ends the login with
+// an expired-password error: komando does not change it there, and the
+// start through the app stops with password_change on it.
+func TestPulseExpiredPassword(t *testing.T) {
+	_, o := startFakePulse(t, fakePulseCfg{expired: true})
+	o.Password = "s3cret"
+	_, err := PulseLogin(context.Background(), o)
+	var le *LoginError
+	if !errors.As(err, &le) || !le.Expired || !strings.Contains(le.Msg, "expired") {
+		t.Errorf("an expired password: %v", err)
 	}
 }
 

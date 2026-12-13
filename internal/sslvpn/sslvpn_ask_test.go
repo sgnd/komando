@@ -2,6 +2,7 @@ package sslvpn
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -682,6 +683,27 @@ func TestALoginsWrappersShowTheirTransport(t *testing.T) {
 	for name, rt := range map[string]http.RoundTripper{"limitRT": &limitRT{rt: tr}, "reachRT": &reachRT{rt: tr, reached: new(atomic.Bool)}} {
 		if got, ok := transport.HTTPTransport(rt); !ok || got != tr {
 			t.Errorf("%s: %v %v", name, got, ok)
+		}
+	}
+}
+
+// The question of a field after the password: its type says the kind and
+// whether it is hidden; only a password field is marked as asking for a new
+// secret, by its name (a text field's answer is shown, never a secret).
+func TestAcQuestionMarksOnlyAPasswordField(t *testing.T) {
+	for _, c := range []struct {
+		in   acInput
+		kind loginq.Kind
+		mark string
+	}{
+		{acInput{Type: "password", Name: "new_pin", Label: "New PIN:"}, loginq.Password, loginq.NewPIN},
+		{acInput{Type: "password", Name: "new_password"}, loginq.Password, loginq.NewPassword},
+		{acInput{Type: "text", Name: "new_pin", Label: "New PIN:"}, loginq.Text, ""},
+		{acInput{Type: "password", Name: "answer"}, loginq.Password, ""},
+	} {
+		q := acQuestion(c.in)
+		if q.Kind != c.kind || q.NewSecret != c.mark || q.Hidden != (c.in.Type == "password") || q.Text != cmp.Or(c.in.Label, c.in.Name) {
+			t.Errorf("%+v: %+v", c.in, q)
 		}
 	}
 }

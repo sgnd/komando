@@ -36,6 +36,10 @@ func TestAHeldAnswerPastItsLimitIsALoginTimeout(t *testing.T) {
 	if e == nil || e.Code != "VPN_LOGIN_FAILED" || e.Details.(map[string]string)["reason"] != "timeout" || !strings.Contains(e.Hint, "komando vpn anyconnect start corp") {
 		t.Errorf("%+v", e)
 	}
+	// any other refusal stays a VPN that is down, not a login timeout
+	if e := toOutErr(sslErr(v, &sslvpn.LoginError{Msg: "the VPN refused the login"})); e == nil || e.Code == "VPN_LOGIN_FAILED" {
+		t.Errorf("a refusal: %+v", e)
+	}
 }
 
 func toOutErr(err error) *out.Error {
@@ -58,5 +62,28 @@ func TestAnOpenVPNConnectionWaitsForAPushOnlyWithAPerson(t *testing.T) {
 	Ask = func(loginq.Question) (string, error) { return "", nil }
 	if _, limit := ovpnApproves(context.Background(), 15*time.Second); limit != ConnectLimit(15*time.Second)+openvpn.PushWait {
 		t.Errorf("a person: %v", limit)
+	}
+}
+
+// The options a start's login gets: the start's question, its waiting and
+// its browser reach the client; the browser's notices come with a browser
+// only.
+func TestLoginOptionsCarryWhatTheStartHas(t *testing.T) {
+	v := &store.Vpn{Name: "corp", Kind: "anyconnect", Portal: "vpn.example", User: "ana"}
+	waited, browsed := false, false
+	var b bytes.Buffer
+	o := loginOptions(v, "pw", func(loginq.Question) (string, error) { return "", nil }, func() { waited = true },
+		func(context.Context, sslvpn.BrowserPage) (string, error) { browsed = true; return "", nil }, &b)
+	if o.Waiting == nil || o.Ask == nil || o.Browser == nil || o.Notice == nil || o.Password != "pw" || o.User != "ana" {
+		t.Fatalf("%+v", o)
+	}
+	o.Waiting()
+	_, _ = o.Browser(context.Background(), sslvpn.BrowserPage{})
+	o.Notice("sign in there")
+	if !waited || !browsed || !strings.Contains(b.String(), "sign in there") {
+		t.Errorf("waited %v, browsed %v, notices %q", waited, browsed, b.String())
+	}
+	if o := loginOptions(v, "", nil, nil, nil, &b); o.Waiting != nil || o.Browser != nil || o.Notice != nil || o.Ask != nil {
+		t.Errorf("nobody there: %+v", o)
 	}
 }

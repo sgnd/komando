@@ -77,11 +77,7 @@ func SSLVPNLogin(ctx context.Context, v *store.Vpn, ask loginq.Ask, waiting func
 			return "", err
 		}
 	}
-	o := sslOptions(v, password, ask)
-	o.Waiting = waiting
-	if o.Browser = browser; browser != nil {
-		o.Notice = signInNotice(notices)
-	}
+	o := loginOptions(v, password, ask, waiting, browser, notices)
 	switch v.Kind {
 	case "anyconnect":
 		c, err := sslvpn.AnyConnectLogin(ctx, o)
@@ -100,6 +96,19 @@ func SSLVPNLogin(ctx context.Context, v *store.Vpn, ask loginq.Ask, waiting func
 		return c, sslErr(v, err)
 	}
 	return "", fmt.Errorf("%s is not built in", v.Kind)
+}
+
+// loginOptions are the options of a login a start runs: the saved VPN's,
+// the password, who answers its questions, who is told the server holds an
+// answer, and the browser sign-in with its notices (only with a browser).
+func loginOptions(v *store.Vpn, password string, ask loginq.Ask, waiting func(),
+	browser func(context.Context, sslvpn.BrowserPage) (string, error), notices io.Writer) sslvpn.Options {
+	o := sslOptions(v, password, ask)
+	o.Waiting = waiting
+	if o.Browser = browser; browser != nil {
+		o.Notice = signInNotice(notices)
+	}
+	return o
 }
 
 // signInNotice writes what a browser sign-in tells the person to w, one
