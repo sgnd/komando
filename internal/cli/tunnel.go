@@ -767,11 +767,7 @@ func socks5Auth(conn net.Conn, cm *connMgr, logger *log.Logger, user, pass strin
 		return
 	}
 	addr := net.JoinHostPort(host, strconv.Itoa(int(binary.BigEndian.Uint16(pb))))
-	dial := cm.dialClient
-	if forward {
-		dial = cm.dial
-	}
-	rc, err := dial(addr)
+	rc, err := cm.dialFor(forward, addr)
 	if err != nil {
 		refuseClient(conn, cm, logger, addr, err)
 		return

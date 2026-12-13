@@ -69,6 +69,21 @@ func socksFailure(err error) byte {
 	return 5
 }
 
+// dialFor dials addr for a client of the proxy, or, when the client logged in
+// with the forward's login (netx.ForwardLogin), for what the person saved.
+func (m *connMgr) dialFor(forward bool, addr string) (net.Conn, error) {
+	if forward {
+		return m.dial(addr)
+	}
+	return m.dialClient(addr)
+}
+
+// sessionConnMgr is the way a session's proxy dials through VPN v.
+func sessionConnMgr(ctx context.Context, cl *call, st *store.State, v *store.Vpn, d netx.Dialer, closer io.Closer) *connMgr {
+	target, client := guardedRoute(v, d, closer)
+	return &connMgr{cl: cl, ctx: ctx, st: st, vpnDial: target, proxy: proxySide{route: v.Name, vpnClient: client}}
+}
+
 // proxySide is what a route's proxy judges a client by, beside connMgr's way
 // to the far end.
 type proxySide struct {
@@ -342,8 +357,7 @@ func vpnServeCmd() *cobra.Command {
 					ln.Close()
 				}()
 			}
-			target, client := guardedRoute(v, d, closer)
-			cm := &connMgr{cl: cl, ctx: ctx, st: st, vpnDial: target, proxy: proxySide{route: v.Name, vpnClient: client}}
+			cm := sessionConnMgr(ctx, cl, st, v, d, closer)
 			logger := log.New(cl.out.W, "", log.LstdFlags)
 			// only a client that logged in keeps the session from going
 			// idle, for as long as its connection stays open
