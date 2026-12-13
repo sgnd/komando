@@ -53,7 +53,7 @@ func holding(inner http.Handler, answer string, sent *atomic.Int32, hold func(w 
 func TestAHeldAnswerIsWaitedForAndNeverSentAgain(t *testing.T) {
 	codes := []string{"111111", "222222"}
 	for _, k := range multiSteps() {
-		run := func(t *testing.T, hold func(w http.ResponseWriter, r *http.Request) bool) (error, int32, int32) {
+		run := func(t *testing.T, hold func(w http.ResponseWriter, r *http.Request) bool) (int32, int32, error) {
 			var posts int
 			var sent, waited atomic.Int32
 			o, _ := fakeGateway(t, holding(k.mux(codes, &posts), codes[0], &sent, hold), func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
@@ -63,25 +63,25 @@ func TestAHeldAnswerIsWaitedForAndNeverSentAgain(t *testing.T) {
 			o.Waiting = func() { waited.Add(1) }
 			_, err := k.login(context.Background(), o)
 			time.Sleep(300 * time.Millisecond) // a resend would show by now
-			return err, sent.Load(), waited.Load()
+			return sent.Load(), waited.Load(), err
 		}
 		t.Run(k.name+"/held past the limit of a request", func(t *testing.T) {
 			shortHeldLimits(t, 300*time.Millisecond, 5*time.Second, 100*time.Millisecond)
-			err, sent, waited := run(t, func(http.ResponseWriter, *http.Request) bool { time.Sleep(time.Second); return true })
+			sent, waited, err := run(t, func(http.ResponseWriter, *http.Request) bool { time.Sleep(time.Second); return true })
 			if err != nil || sent != 1 || waited != 1 {
 				t.Errorf("login %v, the answer sent %d times, waiting told %d times", err, sent, waited)
 			}
 		})
 		t.Run(k.name+"/never answered", func(t *testing.T) {
 			shortHeldLimits(t, 5*time.Second, 400*time.Millisecond, 100*time.Millisecond)
-			err, sent, waited := run(t, func(_ http.ResponseWriter, r *http.Request) bool { <-r.Context().Done(); return false })
+			sent, waited, err := run(t, func(_ http.ResponseWriter, r *http.Request) bool { <-r.Context().Done(); return false })
 			if !errors.Is(err, ErrAnswerHeld) || sent != 1 || waited != 1 {
 				t.Errorf("login %v, the answer sent %d times, waiting told %d times", err, sent, waited)
 			}
 		})
 		t.Run(k.name+"/a broken connection", func(t *testing.T) {
 			shortHeldLimits(t, 5*time.Second, 5*time.Second, time.Second)
-			err, sent, _ := run(t, func(w http.ResponseWriter, _ *http.Request) bool {
+			sent, _, err := run(t, func(w http.ResponseWriter, _ *http.Request) bool {
 				if c, _, err := w.(http.Hijacker).Hijack(); err == nil {
 					c.Close()
 				}

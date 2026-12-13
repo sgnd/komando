@@ -494,13 +494,13 @@ opening a window or asking at a terminal. It is taken by `anyconnect`,
   `wrong_user` (below). Nothing is asked or sent again.
 - A server that asks for a new password (an expired one) stops the start
   with `VPN_LOGIN_REQUIRED`, `reason: password_change`: change it at a
-  terminal, then the saved one with `komando credential password edit`.
+  terminal, then save the new one with `komando credential password add NAME`.
 - A locked vault stops the start before anything is sent, with
   `AUDIT_UNAVAILABLE`, `reason: vault_locked` (the store, which keeps the
   audit log, shares the vault's key). The app never asks for the vault's
   passphrase.
-- A question of `vpn serve` after the VPN is up (a reconnect) has no app to
-  go to: it ends the session, and the next command behind the VPN stops
+- A question of the VPN's session after it is up (a reconnect) has no app
+  to go to: it ends the session, and the next command behind the VPN stops
   with `VPN_LOGIN_REQUIRED`.
 - It is refused for an AI agent (`VPN_LOGIN_REQUIRED`, `reason: agent`), at
   a terminal, on Windows and Linux, for a kind whose login asks nothing

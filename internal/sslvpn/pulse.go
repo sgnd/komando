@@ -14,10 +14,8 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/sgnd/komando/internal/loginq"
 )
@@ -103,28 +101,6 @@ const (
 	pulseClientVersion = "Pulse-Secure/22.2.1.1295 (komando)"
 	pulseMaxMsg        = 1 << 20
 )
-
-// readHeld reads the server's next login message. When the last message
-// carried a person's answer the server may hold it (heldAnswer): the read
-// then waits up to HeldAnswerLimit, and nothing is sent again.
-func (s *pulseSession) readHeld() (iftMsg, error) {
-	held, stop := s.o.held.take()
-	if held {
-		_ = s.f.c.SetReadDeadline(time.Now().Add(HeldAnswerLimit))
-	}
-	m, err := s.f.read()
-	stop()
-	if held {
-		_ = s.f.c.SetReadDeadline(time.Time{})
-	}
-	if err != nil {
-		if held && errors.Is(err, os.ErrDeadlineExceeded) {
-			return iftMsg{}, ErrAnswerHeld
-		}
-		return iftMsg{}, fmt.Errorf("connection to the VPN lost: %w", err)
-	}
-	return m, nil
-}
 
 // iftConn reads and writes IF-T messages on the upgraded connection.
 type iftConn struct {
@@ -625,8 +601,7 @@ func pulseFatal(b []byte) error {
 // PulseLogin logs in (asking o.Ask for what a person must answer) and
 // returns the DSID session cookie.
 func PulseLogin(ctx context.Context, o Options) (string, error) {
-	o = o.withHeld()
-	s, err := pulseOpen(ctx, o, "")
+	s, err := pulseOpen(ctx, o.withHeld(), "")
 	if err != nil {
 		return "", err
 	}

@@ -44,7 +44,7 @@ func sslLogin(cl *call, ctx context.Context, v *store.Vpn, interactive bool) (st
 			// a new password is not asked through the app: the saved one
 			// would go stale behind the person's back
 			return "", appStops(v, "password_change", "VPN "+v.Name+"'s password has expired, and the app does not change it",
-				"change it at a terminal with `komando vpn "+v.Kind+" start "+v.Name+"`, then the saved one with `komando credential password edit`")
+				"change it at a terminal with `komando vpn "+v.Kind+" start "+v.Name+"`, then save the new one with `komando credential password add "+cmp.Or(strings.TrimPrefix(v.KeyRef, "credential:"), "NAME")+"`")
 		}
 		return cookie, err
 	}

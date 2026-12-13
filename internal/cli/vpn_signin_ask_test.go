@@ -83,7 +83,7 @@ func TestAppAnswersEachKindOfQuestion(t *testing.T) {
 	}{
 		{q: loginq.Question{Kind: loginq.Password, Label: "Password for ana", Hidden: true, Server: host}, answer: "pw s3cret", want: "pw s3cret",
 			kind: "password", label: "Password for ana", hide: true},
-		{q: loginq.Question{Kind: loginq.Code, Text: "Enter\x1b[2J the‮ code\x07", Server: host}, answer: "482913", want: "482913",
+		{q: loginq.Question{Kind: loginq.Code, Text: "Enter\x1b[2J the\u202e code\x07", Server: host}, answer: "482913", want: "482913",
 			kind: "code", text: "Enter[2J the code", label: loginq.KindLabel(loginq.Code)},
 		{q: loginq.Question{Kind: loginq.Password, Text: "Vault passphrase:", Server: host}, answer: "x", want: "x",
 			kind: "password", text: "Vault passphrase:", label: loginq.KindLabel(loginq.Password), hide: true},

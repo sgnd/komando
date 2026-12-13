@@ -3,8 +3,10 @@ package sslvpn
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"sync"
 	"time"
 
@@ -124,4 +126,26 @@ func (b *cancelOnClose) Close() error {
 	err := b.ReadCloser.Close()
 	b.cancel()
 	return err
+}
+
+// readHeld reads the server's next login message. When the last message
+// carried a person's answer the server may hold it (heldAnswer): the read
+// then waits up to HeldAnswerLimit, and nothing is sent again.
+func (s *pulseSession) readHeld() (iftMsg, error) {
+	held, stop := s.o.held.take()
+	if held {
+		_ = s.f.c.SetReadDeadline(time.Now().Add(HeldAnswerLimit))
+	}
+	m, err := s.f.read()
+	stop()
+	if held {
+		_ = s.f.c.SetReadDeadline(time.Time{})
+	}
+	if err != nil {
+		if held && errors.Is(err, os.ErrDeadlineExceeded) {
+			return iftMsg{}, ErrAnswerHeld
+		}
+		return iftMsg{}, fmt.Errorf("connection to the VPN lost: %w", err)
+	}
+	return m, nil
 }

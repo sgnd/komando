@@ -52,7 +52,6 @@ type Pushed struct {
 // Client is one connected OpenVPN session.
 type Client struct {
 	cfg      *Config
-	pullCtx  context.Context // Connect's context: the first wait for options counts from it (PushWait)
 	login    Login
 	tr       transport
 	wrap     ctrlWrap
@@ -181,12 +180,8 @@ func connectOne(ctx context.Context, cfg *Config, login Login, r Remote, dial fu
 	c.cur = ks
 	go c.readLoop()
 	go c.retransmitLoop()
-	hctx, cancel := context.WithTimeout(ctx, handshakeLimit)
+	hctx, cancel := handshakeCtx(ctx)
 	defer cancel()
-	// the wait for the server's options is the wait for the login's
-	// result, which a server holds for a push approval: it has its own
-	// limit, counted from when it starts, on the same connection
-	c.pullCtx = ctx
 	if err := c.handshake(hctx, ks, true); err != nil {
 		c.Close()
 		return nil, err
@@ -317,10 +312,7 @@ func (c *Client) handshake(ctx context.Context, ks *keyState, first bool) error 
 	}
 	go c.controlMessages(conn)
 	if first {
-		pctx, cancel := context.WithTimeout(c.pullCtx, PushWait)
-		err := c.pull(pctx, conn)
-		cancel()
-		if err != nil {
+		if err := c.pullFirst(ctx, conn); err != nil {
 			return err
 		}
 	}
@@ -453,18 +445,6 @@ func (c *Client) peerInfo() string {
 	}
 	return b.String()
 }
-
-// PushWait is how long the first connection waits for the server's options
-// after the login went out: a server holds them, and the login's result,
-// while the person approves the login on a phone (a push). The server's own
-// hand-window (60 seconds by default) may end it sooner. The login is not
-// sent again while it waits: only PUSH_REQUEST, which asks for the options,
-// is repeated. A variable for the tests.
-var PushWait = 120 * time.Second
-
-// handshakeLimit is how long the first connection may take up to the wait
-// for the server's options (a variable for the tests).
-var handshakeLimit = 60 * time.Second
 
 // pull asks for the pushed options until they come.
 func (c *Client) pull(ctx context.Context, conn *tls.Conn) error {
