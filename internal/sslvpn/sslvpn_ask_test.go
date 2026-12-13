@@ -346,7 +346,7 @@ func TestHostNameOK(t *testing.T) {
 	for h, want := range map[string]bool{
 		"gw.example.com": true, "gw-1.example.com.": true, "10.0.0.1": true, "::1": true, "vpn_gw.corp": true,
 		"": false, strings.Join([]string{long, long, long, long, "com"}, "."): false, strings.Repeat("a", 64) + ".com": false,
-		"-gw.example": false, "gw-.example": false, "gw..example": false, "gw example": false, "gw‮.example": false,
+		"-gw.example": false, "gw-.example": false, "gw..example": false, "gw example": false, "gw\u202e.example": false,
 	} {
 		if got := hostNameOK(h); got != want {
 			t.Errorf("%q: %v", h, got)

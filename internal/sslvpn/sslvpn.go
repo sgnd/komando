@@ -148,7 +148,7 @@ func httpClient(o Options, host string) (*http.Client, error) {
 		// answer goes only to the host it was meant for
 		if r := req.Response; r != nil && (r.StatusCode == http.StatusTemporaryRedirect || r.StatusCode == http.StatusPermanentRedirect) &&
 			req.GetBody != nil && !strings.EqualFold(req.URL.Host, via[len(via)-1].URL.Host) {
-			return fmt.Errorf("the portal redirects the login to another host (%s), which does not get it", req.URL.Hostname())
+			return fmt.Errorf("the portal redirects the login to another server (%s), which does not get it", req.URL.Hostname())
 		}
 		return transport.KeepScheme(req, via)
 	}

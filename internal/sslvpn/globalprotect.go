@@ -518,7 +518,7 @@ func GlobalProtectLogin(ctx context.Context, o Options) (GPSession, error) {
 			// the host is shown to the person as the one their answer goes
 			// to: a name cut short to fit, or one that is no host name,
 			// would hide where it goes
-			err = errors.New("its host is not a valid host name")
+			err = errors.New("its name is not a valid server name")
 		}
 		if err != nil {
 			last = fmt.Errorf("the portal names a gateway komando cannot use: %w", err)
