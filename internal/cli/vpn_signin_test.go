@@ -229,3 +229,23 @@ func TestSignInWithNoDisplayOpensNothing(t *testing.T) {
 		}
 	}
 }
+
+// With a screen but no opener that starts (none installed, or it failed),
+// komando says to open the address on this computer: no "no display", no
+// port forward, no claim that the sign-in opened.
+func TestSignInWhenTheOpenerFailsSaysOpenItHere(t *testing.T) {
+	t.Setenv("SSH_CONNECTION", "")
+	t.Setenv("SSH_TTY", "")
+	t.Setenv("DISPLAY", ":0")
+	for _, page := range []sslvpn.BrowserPage{{URL: "https://portal.example/saml"}, {HTML: "<form></form>"}} {
+		w := &signInWindow{cl: tcl, goos: "linux", find: func() string { return "" }, open: func(context.Context, string) bool { return false }}
+		_, printed, err := signInWith(t, w, page, "globalprotectcallback:ok")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(printed, "open the address below in a browser on this computer") ||
+			strings.Contains(printed, "no display") || strings.Contains(printed, "ssh -L") || strings.Contains(printed, "opens in your browser") {
+			t.Errorf("%+v printed:\n%s", page, printed)
+		}
+	}
+}

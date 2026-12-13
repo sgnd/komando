@@ -115,17 +115,20 @@ func (w *signInWindow) byPaste(ctx context.Context, p sslvpn.BrowserPage) (strin
 		target = f.url
 	}
 	// open nothing on a screen the person does not see (over SSH, or no display)
-	opened := w.screenSeen() && w.open(ctx, target)
+	seen := w.screenSeen()
+	opened := seen && w.open(ctx, target)
 	var msg string
 	switch {
 	case opened:
 		msg = "komando: the sign-in opens in your browser."
+	case seen: // a screen, but no opener started (none installed, or it failed)
+		msg = "komando: open the address below in a browser on this computer."
 	case w.remote():
 		msg = "komando: open the address below in your own browser, on the computer you are working at."
 	default:
 		msg = "komando: this computer has no display: open the address below in a browser on one that has."
 	}
-	if !opened && p.URL == "" {
+	if !seen && p.URL == "" { // the form's address is on a computer the person is not at
 		msg += "\n  The address is on this computer: forward its port first\n" +
 			"  (ssh -L PORT:127.0.0.1:PORT to this computer, PORT as in the address), then open it."
 	}
