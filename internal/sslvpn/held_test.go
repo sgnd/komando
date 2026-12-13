@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -157,5 +158,42 @@ func TestGlobalProtectGatewayAsksAsItself(t *testing.T) {
 	o.asker = "gw.example"
 	if got, _ := o.ask(loginq.Question{Kind: loginq.Code}); got != "gw.example" {
 		t.Errorf("a gateway's question names %q", got)
+	}
+}
+
+// A login's client closes its idle connections when asked: the wrappers of
+// its transport (the request limit, the gateway's reach mark) pass the call
+// on to the transport underneath.
+func TestALoginClientClosesItsIdleConnections(t *testing.T) {
+	wrap := map[string]func(http.RoundTripper) http.RoundTripper{
+		"limitRT": func(rt http.RoundTripper) http.RoundTripper { return &limitRT{rt: rt} },
+		"reachRT": func(rt http.RoundTripper) http.RoundTripper { return &reachRT{rt: rt, reached: new(atomic.Bool)} },
+	}
+	for name, w := range wrap {
+		closed := make(chan struct{}, 1)
+		srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+		srv.Config.ConnState = func(_ net.Conn, s http.ConnState) {
+			if s == http.StateClosed {
+				select {
+				case closed <- struct{}{}:
+				default:
+				}
+			}
+		}
+		srv.Start()
+		c := &http.Client{Transport: w(&http.Transport{})}
+		resp, err := c.Get(srv.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		c.CloseIdleConnections()
+		select {
+		case <-closed:
+		case <-time.After(2 * time.Second):
+			t.Errorf("%s: the idle connection was not closed", name)
+		}
+		srv.Close()
 	}
 }

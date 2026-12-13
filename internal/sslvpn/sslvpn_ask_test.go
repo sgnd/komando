@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/sgnd/komando/internal/loginq"
+	"github.com/sgnd/komando/internal/transport"
 )
 
 // A question names the portal that asks, by host, and with nobody to ask it
@@ -650,5 +651,37 @@ func TestGlobalProtectTriesAFewGatewaysOnly(t *testing.T) {
 	_, err := GlobalProtectLogin(context.Background(), o)
 	if err == nil || !strings.Contains(err.Error(), "3 tried") || len(dialed) != gpGatewayTries {
 		t.Errorf("%v; gateways dialled %v", err, dialed)
+	}
+}
+
+// The user a sign-in names is the VPN's saved user by one rule: case
+// ignored; a saved bare name takes the bare name of the signed one (after
+// the last \, before the first @); a saved name with @ or \ must match
+// whole; a sign-in that names no user is not the saved one.
+func TestSameUser(t *testing.T) {
+	for _, c := range []struct {
+		saved, signed string
+		same          bool
+	}{
+		{"ana", "ana", true}, {"ana", "ANA", true}, {"ana", "CORP\\ana", true}, {"ana", "ana@corp.example", true},
+		{"ana", "budi", false}, {"ana", "", false}, {"ana", "corp\\budi", false}, {"ana", "x\\ana@corp.example", true},
+		{"ana@corp.example", "ana@corp.example", true}, {"ana@corp.example", "ana@other.example", false},
+		{"ana@corp.example", "ana", false}, {"CORP\\ana", "corp\\ana", true}, {"CORP\\ana", "ana", false},
+		{"", "", false}, {"", "ana", false},
+	} {
+		if got := SameUser(c.saved, c.signed); got != c.same {
+			t.Errorf("saved %q, signed %q: %v", c.saved, c.signed, got)
+		}
+	}
+}
+
+// transport.HTTPTransport finds the *http.Transport under a login's
+// wrappers (the request limit, the gateway's reach mark).
+func TestALoginsWrappersShowTheirTransport(t *testing.T) {
+	tr := &http.Transport{}
+	for name, rt := range map[string]http.RoundTripper{"limitRT": &limitRT{rt: tr}, "reachRT": &reachRT{rt: tr, reached: new(atomic.Bool)}} {
+		if got, ok := transport.HTTPTransport(rt); !ok || got != tr {
+			t.Errorf("%s: %v %v", name, got, ok)
+		}
 	}
 }

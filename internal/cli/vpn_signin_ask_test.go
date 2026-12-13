@@ -139,6 +139,14 @@ func TestAQuestionTheAppCannotAnswerEndsTheLogin(t *testing.T) {
 		{name: "not one of the options", q: loginq.Question{Kind: loginq.Choice, Options: []string{"a", "b"}}, line: "c", reason: "bad_answer", sent: true},
 		{name: "a control character", q: code, line: "48\x072913", reason: "bad_answer", sent: true},
 		{name: "too long", q: code, line: strings.Repeat("7", loginq.AppAnswerMax+1), reason: "bad_answer", sent: true},
+		// a long answer with no line end is refused as it grows, not read
+		// to the channel's end
+		{name: "too long and no line end", q: code, app: func(app net.Conn, r *bufio.Reader) {
+			r.ReadString('\n')
+			io.WriteString(app, strings.Repeat("7", 3*loginq.AppAnswerMax))
+			time.Sleep(100 * time.Millisecond)
+			app.Close()
+		}, reason: "bad_answer", sent: true},
 		{name: "a line before the question", q: code, app: func(app net.Conn, r *bufio.Reader) {}, reason: "bad_answer"},
 		{name: "the app closes", q: code, app: func(app net.Conn, r *bufio.Reader) { r.ReadString('\n'); app.Close() }, reason: "closed", sent: true},
 		{name: "half a line, then the end", q: code, app: func(app net.Conn, r *bufio.Reader) { r.ReadString('\n'); io.WriteString(app, "4829"); app.Close() }, reason: "closed", sent: true},

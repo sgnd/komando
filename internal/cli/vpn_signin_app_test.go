@@ -361,19 +361,7 @@ func TestVersionFeaturesOnlyWhereTheyWork(t *testing.T) {
 // on every way of signing in; a VPN saved without a user compares nothing.
 func TestSignInChecksTheSavedUser(t *testing.T) {
 	t.Cleanup(func() { tcl.signInWay = "" }) // the shared call: no start of this test records it
-	for _, c := range []struct {
-		saved, signed string
-		same          bool
-	}{
-		{"ana", "ana", true}, {"ana", "ANA", true}, {"ana", "CORP\\ana", true}, {"ana", "ana@corp.example", true},
-		{"ana", "budi", false}, {"ana", "", false}, {"ana", "corp\\budi", false},
-		{"ana@corp.example", "ana@corp.example", true}, {"ana@corp.example", "ana@other.example", false},
-		{"ana@corp.example", "ana", false}, {"CORP\\ana", "corp\\ana", true}, {"CORP\\ana", "ana", false},
-	} {
-		if got := sslvpn.SameUser(c.saved, c.signed); got != c.same {
-			t.Errorf("saved %q, signed %q: %v", c.saved, c.signed, got)
-		}
-	}
+	// the rule itself: sslvpn's TestSameUser
 	other := "globalprotectcallback:cas-as=1&un=budi@corp.id&token=a+b" // budi signed in
 	// through the app
 	w, app, r := standInApp(t)
