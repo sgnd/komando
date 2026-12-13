@@ -769,13 +769,7 @@ func socks5Auth(conn net.Conn, cm *connMgr, logger *log.Logger, user, pass strin
 	addr := net.JoinHostPort(host, strconv.Itoa(int(binary.BigEndian.Uint16(pb))))
 	rc, err := cm.dialClient(addr)
 	if err != nil {
-		if oe := proxyRefusal(err); oe != nil {
-			logger.Printf("socks: refused: %s", oe.Message) // the message does not repeat what a page asked for
-			cm.refusals.note(cm, oe.Code)
-		} else {
-			logger.Printf("socks dial %q: %v", addr, err)
-		}
-		conn.Write([]byte{5, socksFailure(err), 0, 1, 0, 0, 0, 0, 0, 0})
+		refuseClient(conn, cm, logger, addr, err)
 		return
 	}
 	_ = conn.SetDeadline(time.Time{}) // the stream itself may stay idle

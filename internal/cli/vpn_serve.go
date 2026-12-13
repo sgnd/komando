@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -57,6 +58,84 @@ func socksFailure(err error) byte {
 		return 4
 	}
 	return 5
+}
+
+// dialClient connects a client of the proxy to addr. A VPN route's dialer
+// judges for itself (guardedRoute). An SSH route's never reaches the server's
+// own addresses: a name is resolved on the server (sshx.Client.LookupIPs),
+// every answer judged, the judged address dialled (netx.GuardFar). A forward
+// the person saves (-L) goes to its target as it is (connMgr.dial).
+func (m *connMgr) dialClient(addr string) (net.Conn, error) {
+	if m.vpnDial != nil {
+		return m.dial(addr)
+	}
+	ctx, cancel := context.WithTimeout(m.ctx, sshOpts(m.cl, m.st).ConnectTimeout)
+	defer cancel()
+	c, err := m.get()
+	if err != nil {
+		return nil, err
+	}
+	through := func(_ context.Context, _, a string) (net.Conn, error) { return m.dial(a) }
+	return netx.GuardFar(through, c.LookupIPs, "")(ctx, "tcp", addr)
+}
+
+// refuseClient answers a client whose destination the proxy did not connect
+// to. A refusal of the guard is logged without the destination (a page chose
+// it) and written down (refusalAudit).
+func refuseClient(conn net.Conn, cm *connMgr, logger *log.Logger, addr string, err error) {
+	if oe := proxyRefusal(err); oe != nil {
+		logger.Printf("socks: refused: %s", oe.Message)
+		cm.refusals.note(cm, oe.Code)
+	} else {
+		logger.Printf("socks dial %q: %v", addr, err)
+	}
+	conn.Write([]byte{5, socksFailure(err), 0, 1, 0, 0, 0, 0, 0, 0})
+}
+
+// proxyRefusal is a refusal of the proxy's guard (this computer's own
+// addresses, the far end's), or nil.
+func proxyRefusal(err error) *out.Error {
+	if oe := (*out.Error)(nil); errors.As(err, &oe) && (oe.Code == netx.OwnAddressDenied || oe.Code == netx.FarOwnAddressDenied) {
+		return oe
+	}
+	return nil
+}
+
+// refusalAudit writes the proxy's refusals to the audit log, one record per
+// code a minute at most, with how many it left out: a page can ask again and
+// again, and the log is not to fill up with it. The record names the route
+// and the code, never the destination (a page chose it).
+type refusalAudit struct {
+	mu   sync.Mutex
+	last map[string]time.Time
+	left map[string]int
+}
+
+// refusalEvery is how often a refusal of one code is written down.
+var refusalEvery = time.Minute
+
+func (r *refusalAudit) note(m *connMgr, code string) {
+	r.mu.Lock()
+	now := time.Now()
+	if r.last == nil {
+		r.last, r.left = map[string]time.Time{}, map[string]int{}
+	}
+	if t, ok := r.last[code]; ok && now.Sub(t) < refusalEvery {
+		r.left[code]++
+		r.mu.Unlock()
+		return
+	}
+	r.last[code] = now
+	left := r.left[code]
+	r.left[code] = 0
+	r.mu.Unlock()
+	refusalNoted(m, code, left)
+}
+
+// refusalNoted writes one refusal down, with how many of the same code were
+// left out since the last record; tests count the calls.
+var refusalNoted = func(m *connMgr, code string, left int) {
+	auditEvent(m.cl, m.st, "proxy.refused", []string{m.route}, "", false, map[string]any{"error_code": code, "left_out": left})
 }
 
 // vpnServeCmd is the background process of a WireGuard session: it holds
