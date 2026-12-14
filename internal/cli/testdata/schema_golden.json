@@ -21972,6 +21972,12 @@
         "hint": "ask a person to run `komando vpn … start …` (it needs their login); then run it again"
       },
       {
+        "code": "VPN_RECONNECT_REQUIRED",
+        "exit": 6,
+        "example": "VPN … has a session that an older komando started, which cannot carry this tunnel safely; the session keeps running, and the tunnel was not started",
+        "hint": "reconnect the VPN to use it: `komando vpn … stop …`, then `komando vpn … start …`; this ends the connections that use it now, so a person chooses when"
+      },
+      {
         "code": "VPN_STOP_FAILED",
         "exit": 1,
         "example": "could not disconnect …: …",

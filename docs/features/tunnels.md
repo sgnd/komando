@@ -193,5 +193,6 @@ export NO_PROXY=.internal,10.0.0.0/8     # names and networks reached directly
 | `CANCELLED` | Ctrl-C stopped the tunnel before it came up; nothing is left running | start it again |
 | `TUNNEL_NOT_FOUND` | no tunnel with that ID | see them with `komando host ssh tunnel list` |
 | `FAR_OWN_ADDRESS_DENIED` | an app asked `-D` for the server's own address, or for a name the server cannot resolve without `getent` (exit 5; in the tunnel's log and the audit log) | reach the server's own service with `-L PORT:127.0.0.1:PORT`, or give an address |
+| `VPN_RECONNECT_REQUIRED` | the tunnel goes through a VPN session that an older komando started, which cannot carry it safely (exit 6); the session keeps running | reconnect the VPN when nothing needs it: `komando vpn KIND stop NAME`, then `komando vpn KIND start NAME` |
 | `VPN_DOWN` | the VPN or proxy on the path did not come up, or a proxy refused the port | read the message; `komando vpn KIND test NAME` tries again |
 | `HOST_IN_USE` | a server you want to remove is still a step on another one's `--via` path | change their `--via` first |

@@ -33,7 +33,7 @@ func tunnelServeProcess(cl *call, self, id string, logins map[string]string) *ex
 // tunnel start reads from its log.
 func serveFail(cl *call, err error) error {
 	e := toErr(err)
-	b, _ := json.Marshal(serveErr{Code: e.Code, Message: e.Message, Hint: e.Hint, Exit: e.Exit})
+	b, _ := json.Marshal(serveErr{Code: e.Code, Message: e.Message, Hint: e.Hint, Exit: e.Exit, Details: e.Details})
 	fmt.Fprintf(cl.out.W, "ERROR %s\n", b)
 	return exitCode(1)
 }

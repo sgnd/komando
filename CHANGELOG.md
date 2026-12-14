@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **A tunnel no longer stops a VPN session that an older komando started.** In v0.32.0, the first `host ssh tunnel start NAME -D` through a session that komando 0.31 or older started (and any tunnel through a Tailscale session of komando 0.29 or older) stopped that session and started a new one. Every program that used the VPN lost its connections, and a VPN that needs a person's sign-in stayed down until that person signed in again. Now the session keeps running and the tunnel is refused with the new error `VPN_RECONNECT_REQUIRED` (exit 6). Its hint names the commands that reconnect the VPN, and its `details` name the VPN (`vpn`, `kind`) and say who signs in when it starts again (`sign_in`: `person` or `saved`). A forward (`-L`) through such a session works as before, and after you reconnect the VPN, `-D` works too. No proxy without the check is served.
+
 ## [0.32.0] - 2026-12-14
 
 ### Highlights

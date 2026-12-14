@@ -305,7 +305,7 @@ func sessionDialer(w store.Write, v *store.Vpn, s *store.VpnSession, timeout tim
 			}
 		}
 	}()
-	return d, sessionCloser{closerFunc(func() error { close(stop); return nil }), client}, nil
+	return d, sessionCloser{closerFunc(func() error { close(stop); return nil }), client, s.Guard}, nil
 }
 
 // ClientDialer is what a session's closer offers: the dialer for a client of a
@@ -316,9 +316,12 @@ type ClientDialer interface{ ClientDialer() Dialer }
 type sessionCloser struct {
 	closerFunc
 	client Dialer
+	guard  int // the session's store.VpnSession.Guard (RouteTooOld)
 }
 
 func (c sessionCloser) ClientDialer() Dialer { return c.client }
+
+func (c sessionCloser) SessionGuard() int { return c.guard }
 
 type closerFunc func() error
 

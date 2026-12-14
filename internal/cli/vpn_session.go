@@ -783,7 +783,7 @@ func openconnectCmd(cl *call, ctx context.Context, v *store.Vpn, protocol, pidFi
 
 // newVpnSession is the record of a session that is about to start. It is stamped
 // with the version of the proxy guard its process runs, so a proxy that asks for
-// a session an older komando started can tell (netx.RestartUnguarded).
+// a session an older komando started can tell (netx.SessionTooOld).
 func newVpnSession(name, logFile string) *store.VpnSession {
 	return &store.VpnSession{Vpn: name, LogFile: logFile, StartedAt: time.Now().UTC(), LastUsed: time.Now().UTC(), Guard: netx.GuardVersion}
 }

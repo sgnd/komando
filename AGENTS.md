@@ -65,7 +65,8 @@ under a pseudo-terminal and komando does not know your agent, set
    `REVEAL_NEEDS_TERMINAL`, `SAFETY_SETTING`, `SECRET_DESTINATION`,
    `SENSITIVE_FILE`, `SHORTER_SCRIPT_REQUIRED`, `SQL_SAFE_SETTINGS_REQUIRED`, `SQL_TX_CHECK_REQUIRED`,
    `SSH_GATE_NETWORK_REQUIRED`, `SSH_GATE_READ_ONLY`, `SSH_GATE_REFUSED`,
-   `STORE_OLD_COPY`, `STORE_REPAIR_REQUIRED`, `UNSAFE_BACKUP`, `WRITE_REQUIRES_FLAG`), stop and explain what you want to do and why. Once the human agrees, re-run with
+   `STORE_OLD_COPY`, `STORE_REPAIR_REQUIRED`, `UNSAFE_BACKUP`, `VPN_RECONNECT_REQUIRED`,
+   `WRITE_REQUIRES_FLAG`), stop and explain what you want to do and why. Once the human agrees, re-run with
    the flag the hint names: komando asks them in a window on their screen
    ("Allow once"). With no screen, ask them to run the command in their own
    terminal. No flag clears `NEEDS_PERSON`, `REVEAL_NEEDS_TERMINAL`,
@@ -76,7 +77,8 @@ under a pseudo-terminal and komando does not know your agent, set
 8. Never "fix" `HOSTKEY_MISMATCH` yourself: report it, it may be an attack.
    For `VPN_LOGIN_REQUIRED` or `VPN_DOWN`, ask the human to run
    `komando vpn KIND start NAME` (KIND is the VPN's kind, for example
-   `wireguard`). For a server that asks for a two-factor code,
+   `wireguard`). For `VPN_RECONNECT_REQUIRED`, never stop the VPN yourself
+   (other programs may use its session): ask the human to reconnect it. For a server that asks for a two-factor code,
    ask them to run `komando test SERVER` once; your commands then use it.
    A server or conn with `login: ask` keeps no password: komando asks the
    human to type it in a window on their screen, never you. On
