@@ -575,23 +575,24 @@ func TestSSLLoginHandsTheLoginWhatTheStartHas(t *testing.T) {
 	saved := sslVPNLogin
 	t.Cleanup(func() { sslVPNLogin = saved })
 	var ask loginq.Ask
+	var waiting func()
 	var browser func(context.Context, sslvpn.BrowserPage) (string, error)
-	sslVPNLogin = func(_ context.Context, _ *store.Vpn, a loginq.Ask, b func(context.Context, sslvpn.BrowserPage) (string, error), _ io.Writer) (string, error) {
-		ask, browser = a, b
+	sslVPNLogin = func(_ context.Context, _ *store.Vpn, a loginq.Ask, wt func(), b func(context.Context, sslvpn.BrowserPage) (string, error), _ io.Writer) (string, error) {
+		ask, waiting, browser = a, wt, b
 		return "cookie", nil
 	}
 	v := &store.Vpn{Name: "corp", Kind: "anyconnect", Portal: "vpn.example"}
-	if c, err := sslLogin(tcl, context.Background(), v, false); err != nil || c != "cookie" || ask != nil || browser != nil {
-		t.Errorf("nobody there: %q %v, a question %v, a browser %v", c, err, ask != nil, browser != nil)
+	if c, err := sslLogin(tcl, context.Background(), v, false); err != nil || c != "cookie" || ask != nil || waiting != nil || browser != nil {
+		t.Errorf("nobody there: %q %v, a question %v, a waiting %v, a browser %v", c, err, ask != nil, waiting != nil, browser != nil)
 	}
-	if c, err := sslLogin(tcl, context.Background(), v, true); err != nil || c != "cookie" || ask == nil || browser == nil {
-		t.Fatalf("at a terminal: %q %v, a question %v, a browser %v", c, err, ask != nil, browser != nil)
+	if c, err := sslLogin(tcl, context.Background(), v, true); err != nil || c != "cookie" || ask == nil || waiting == nil || browser == nil {
+		t.Fatalf("at a terminal: %q %v, a question %v, a waiting %v, a browser %v", c, err, ask != nil, waiting != nil, browser != nil)
 	}
 	reads := stubTerminalRead(t, "123456")
 	if a, err := ask(loginq.Question{Kind: loginq.Code}); err != nil || a != "123456" || len(*reads) != 1 {
 		t.Errorf("the terminal was not asked: %q %v", a, err)
 	}
-	if loginAsker(tcl, v, false) != nil {
+	if loginAsker(tcl, false) != nil {
 		t.Error("nobody there and no app: a question function was given")
 	}
 }
@@ -612,7 +613,7 @@ func TestWaitingNoticeTellsThePerson(t *testing.T) {
 // passed, the start stops before anything else.
 func TestUseSignInApp(t *testing.T) {
 	v := &store.Vpn{Name: "corp", Kind: "globalprotect"}
-	done, err := useSignInApp(tcl, v, false)
+	done, err := useSignInApp(tcl, context.Background(), v, false)
 	if err != nil || tcl.signIn != nil {
 		t.Errorf("without the flag: %v", err)
 	}
@@ -620,7 +621,7 @@ func TestUseSignInApp(t *testing.T) {
 	saved := signInAppFD
 	signInAppFD = 1 << 20 // never passed
 	defer func() { signInAppFD = saved }()
-	if _, err := useSignInApp(tcl, v, true); toErr(err) == nil || toErr(err).Code != "USAGE" || tcl.signIn != nil {
+	if _, err := useSignInApp(tcl, context.Background(), v, true); toErr(err) == nil || toErr(err).Code != "USAGE" || tcl.signIn != nil {
 		t.Errorf("no channel passed: %v", err)
 	}
 }

@@ -114,6 +114,15 @@ func LoginRequired(v *store.Vpn) error {
 		"VPN %s is not connected and needs a person to log in", v.Name)
 }
 
+// LoginFailed is VPN_LOGIN_FAILED: a login that a person started ended
+// without a session, for reason (a fixed word in its details, so a program
+// reads it without the text).
+func LoginFailed(v *store.Vpn, reason, why, hint string) error {
+	e := out.Errf(out.ExitError, "VPN_LOGIN_FAILED", hint, "VPN %s: the sign-in failed: %s", v.Name, why)
+	e.Details = map[string]string{"reason": reason}
+	return e
+}
+
 // LiveSession returns the VPN's background session if it is running and
 // not idle for longer than the vpn_idle setting. An idle one is stopped.
 // It marks the session used, unless the command of ctx only previews

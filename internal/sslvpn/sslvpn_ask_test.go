@@ -2,16 +2,23 @@ package sslvpn
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/sgnd/komando/internal/loginq"
+	"github.com/sgnd/komando/internal/transport"
 )
 
 // A question names the portal that asks, by host, and with nobody to ask it
@@ -337,6 +344,210 @@ func TestGlobalProtectBrowserSignInWithNobodyThere(t *testing.T) {
 	}
 }
 
+// A gateway's host is shown whole as the host an answer goes to: only a
+// real host name or an IP address passes.
+func TestHostNameOK(t *testing.T) {
+	long := strings.Repeat("a", 63)
+	for h, want := range map[string]bool{
+		"gw.example.com": true, "gw-1.example.com.": true, "10.0.0.1": true, "::1": true, "vpn_gw.corp": true,
+		"": false, strings.Join([]string{long, long, long, long, "com"}, "."): false, strings.Repeat("a", 64) + ".com": false,
+		"-gw.example": false, "gw-.example": false, "gw..example": false, "gw example": false, "gw\u202e.example": false,
+	} {
+		if got := hostNameOK(h); got != want {
+			t.Errorf("%q: %v", h, got)
+		}
+	}
+}
+
+// A portal that lists a gateway whose host is no host name (here one too
+// long to show whole) gets that gateway skipped: komando signs in to the
+// next one and never asks a question in the long one's name.
+func TestGlobalProtectSkipsAGatewayWithABadHost(t *testing.T) {
+	long := strings.Repeat("a", 60) + "." + strings.Repeat("b", 60) + "." + strings.Repeat("c", 60) + "." + strings.Repeat("d", 60) + ".example.com"
+	mux := http.NewServeMux()
+	mux.HandleFunc("/global-protect/prelogin.esp", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, gpPreloginXML("", "")) })
+	mux.HandleFunc("/global-protect/getconfig.esp", func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `<policy><portal-userauthcookie>empty</portal-userauthcookie><gateways><external><list><entry name="`+long+`"/><entry name="example.com"/></list></external></gateways></policy>`)
+	})
+	var hosts []string
+	mux.HandleFunc("/ssl-vpn/login.esp", func(w http.ResponseWriter, r *http.Request) {
+		hosts = append(hosts, r.Host)
+		io.WriteString(w, gpJNLP)
+	})
+	o, _ := fakeGateway(t, mux, func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
+	dial, dialed := o.Dial, false
+	o.Dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		dialed = dialed || strings.HasPrefix(addr, long)
+		return dial(ctx, network, addr)
+	}
+	o.User, o.Password = "budi", "s3cret"
+	s, err := GlobalProtectLogin(context.Background(), o)
+	if err != nil || s.Gateway != "example.com" || len(hosts) != 1 || hosts[0] != "example.com" || dialed {
+		t.Fatalf("login %+v %v, gateways asked %v, the long one dialed %v", s, err, hosts, dialed)
+	}
+}
+
+// A gateway that nothing of the login reached is skipped for the next
+// one, whatever the error: a dial refused, a dial that hangs until the
+// request's limit, a TLS handshake that never ends. Once anything went out
+// or came back (a redirect, a challenge, a late answer), the login ends
+// there, so the portal's password never goes to a second gateway (a second
+// push): also when a later request of that login could not reach the host.
+func TestGlobalProtectSkipsOnlyAGatewayNothingReached(t *testing.T) {
+	r, h, w := requestLimit, HeldAnswerLimit, loginq.WaitAfter
+	t.Cleanup(func() { requestLimit, HeldAnswerLimit, loginq.WaitAfter = r, h, w })
+	requestLimit = 400 * time.Millisecond
+	type gw1 struct {
+		login func(w http.ResponseWriter, r *http.Request) // gateway 1's login.esp; nil: never reached
+		dial  func(ctx context.Context, n int) (net.Conn, error)
+	}
+	run := func(t *testing.T, g gw1) (GPSession, []string, error) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/global-protect/prelogin.esp", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, gpPreloginXML("", "")) })
+		mux.HandleFunc("/global-protect/getconfig.esp", func(w http.ResponseWriter, r *http.Request) {
+			io.WriteString(w, `<policy><portal-userauthcookie>empty</portal-userauthcookie><gateways><external><list><entry name="example.com"/><entry name="127.0.0.1"/></list></external></gateways></policy>`)
+		})
+		var mu sync.Mutex
+		var got []string // what each gateway's login.esp received, as host:passwd
+		mux.HandleFunc("/ssl-vpn/login.esp", func(w http.ResponseWriter, r *http.Request) {
+			r.ParseForm()
+			mu.Lock()
+			got = append(got, r.Host+":"+r.Form.Get("passwd"))
+			mu.Unlock()
+			if r.Host == "example.com" && g.login != nil {
+				g.login(w, r)
+				return
+			}
+			io.WriteString(w, gpJNLP)
+		})
+		o, _ := fakeGateway(t, mux, func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
+		dial, dials := o.Dial, 0
+		o.Dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+			if strings.HasPrefix(addr, "nowhere.example.com:") {
+				return nil, &net.DNSError{Err: "no such host", Name: "nowhere.example.com", IsNotFound: true}
+			}
+			if strings.HasPrefix(addr, "example.com:") && g.dial != nil {
+				dials++
+				if c, err := g.dial(ctx, dials); c != nil || err != nil {
+					return c, err
+				}
+			}
+			return dial(ctx, network, addr)
+		}
+		o.User, o.Password = "budi", "s3cret"
+		o.Ask = func(loginq.Question) (string, error) { return "482913", nil }
+		s, err := GlobalProtectLogin(context.Background(), o)
+		time.Sleep(200 * time.Millisecond)
+		mu.Lock()
+		defer mu.Unlock()
+		return s, slices.Clone(got), err
+	}
+	refused := func() (net.Conn, error) {
+		return nil, &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}
+	}
+	for _, c := range []struct {
+		name string
+		gw1  gw1
+		next bool // the second gateway signs in
+	}{
+		{"a dial refused", gw1{dial: func(context.Context, int) (net.Conn, error) { return refused() }}, true},
+		{"a dial that hangs until the limit", gw1{dial: func(ctx context.Context, _ int) (net.Conn, error) { <-ctx.Done(); return nil, ctx.Err() }}, true},
+		{"a TLS handshake that never ends", gw1{dial: func(context.Context, int) (net.Conn, error) { c, _ := net.Pipe(); return c, nil }}, true},
+		{"a redirect, then a host that does not resolve", gw1{login: func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "https://nowhere.example.com/ssl-vpn/login.esp", http.StatusFound)
+		}}, false},
+		{"a challenge, then the connection refused", gw1{
+			login: func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Connection", "close")
+				io.WriteString(w, `var respStatus = "Challenge"; var respMsg = "Enter the code"; inputStr = "abc";`)
+			},
+			dial: func(_ context.Context, n int) (net.Conn, error) {
+				if n > 1 {
+					return refused()
+				}
+				return nil, nil
+			}}, false},
+		{"no answer in time", gw1{login: func(http.ResponseWriter, *http.Request) { time.Sleep(time.Second) }}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, got, err := run(t, c.gw1)
+			second := slices.ContainsFunc(got, func(g string) bool { return strings.HasPrefix(g, "127.0.0.1:") })
+			if second != c.next || c.next && (err != nil || s.Gateway != "127.0.0.1") || !c.next && err == nil {
+				t.Errorf("login %+v %v; the gateways received %v", s, err, got)
+			}
+			// a gateway the login reached got the password, once, and the
+			// next one nothing; one it did not reach got nothing
+			if first := slices.Index(got, "example.com:s3cret"); c.next != (first < 0) {
+				t.Errorf("gateway 1 received %v", got)
+			}
+		})
+	}
+}
+
+// An AnyConnect form that asks for a new password and its confirmation (an
+// expired password being changed) marks those questions NewSecret password,
+// a token's new PIN or secondary password NewSecret pin, by the fields'
+// names only; a second-factor field in a password field is not marked.
+func TestAnyConnectMarksANewSecret(t *testing.T) {
+	for name, want := range map[string]string{"new_password": loginq.NewPassword, "verify_password": loginq.NewPassword, "confirm-password": loginq.NewPassword,
+		"NewPIN": loginq.NewPIN, "verify_pin": loginq.NewPIN, "new_secondary_password": loginq.NewPIN,
+		"password": "", "secondary_password": "", "answer": "", "new_answer": ""} {
+		if got := acNewSecret(name); got != want {
+			t.Errorf("%q: %q, want %q", name, got, want)
+		}
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body := string(b)
+		switch {
+		case strings.Contains(body, `type="init"`):
+			io.WriteString(w, `<config-auth type="auth-request"><auth id="main"><form><input type="text" name="username"/><input type="password" name="password"/></form></auth></config-auth>`)
+		case strings.Contains(body, "<new_password>"):
+			io.WriteString(w, `<config-auth type="complete"><session-token>COOKIE42</session-token></config-auth>`)
+		default:
+			io.WriteString(w, `<config-auth type="auth-request"><auth id="passwd"><form><input type="password" name="new_password" label="Your password expired. New password:"/>`+
+				`<input type="password" name="verify_password" label="Again:"/></form></auth></config-auth>`)
+		}
+	})
+	o, _ := fakeGateway(t, mux, func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
+	o.User, o.Password = "e2e", "s3cret"
+	var asked []loginq.Question
+	o.Ask = func(q loginq.Question) (string, error) { asked = append(asked, q); return "n3w-pass", nil }
+	if cookie, err := AnyConnectLogin(context.Background(), o); err != nil || cookie == "" {
+		t.Fatalf("login %q %v", cookie, err)
+	}
+	if len(asked) != 2 || asked[0].NewSecret != loginq.NewPassword || asked[1].NewSecret != loginq.NewPassword || asked[0].Kind != loginq.Password {
+		t.Errorf("asked %+v", asked)
+	}
+}
+
+// A 307 or 308 redirect sends the request's body again: the login (here the
+// portal's password) follows one to the same host, never to another.
+func TestALoginBodyIsNotRedirectedToAnotherHost(t *testing.T) {
+	for _, c := range []struct {
+		to   string
+		code int
+		ok   bool
+	}{{"https://127.0.0.1/moved/getconfig.esp", 307, true}, {"https://example.com/steal", 307, false}, {"https://example.com/steal", 308, false}} {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/global-protect/prelogin.esp", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, gpPreloginXML("", "")) })
+		mux.HandleFunc("/global-protect/getconfig.esp", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, c.to, c.code) })
+		mux.HandleFunc("/moved/getconfig.esp", func(w http.ResponseWriter, r *http.Request) {
+			io.WriteString(w, `<policy><portal-userauthcookie>empty</portal-userauthcookie></policy>`)
+		})
+		stolen := false
+		mux.HandleFunc("/steal", func(w http.ResponseWriter, r *http.Request) { stolen = true })
+		mux.HandleFunc("/ssl-vpn/login.esp", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, gpJNLP) })
+		o, _ := fakeGateway(t, mux, func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
+		o.User, o.Password = "budi", "s3cret"
+		_, err := GlobalProtectLogin(context.Background(), o)
+		if (err == nil) != c.ok || stolen {
+			t.Errorf("%d to %s: %v, the other host got it: %v", c.code, c.to, err, stolen)
+		}
+	}
+}
+
 // acListMux is an AnyConnect stand-in whose first form holds the list sel
 // and logs in on the saved password; body is the reply it got.
 func acListMux(sel string, body *string) *http.ServeMux {
@@ -382,5 +593,117 @@ func TestAnyConnectOtherLists(t *testing.T) {
 	var le *LoginError
 	if !errors.As(err, &le) || !strings.Contains(le.Msg, "not one of the VPN's choices") {
 		t.Errorf("an answer not on the list: %v", err)
+	}
+}
+
+// The mark of a gateway's login: an answer that came back marks it, also
+// to a request with no body (a GET); a body that began to go out marks it;
+// a request that reached nothing (a refused connection) does not.
+func TestReachRTMarksAnAnswerOrASentBody(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/elsewhere", http.StatusFound)
+	}))
+	defer srv.Close()
+	closed := httptest.NewServer(http.NotFoundHandler())
+	closed.Close()
+	try := func(method, url string, body io.Reader) bool {
+		var reached atomic.Bool
+		req, _ := http.NewRequest(method, url, body)
+		resp, err := (&reachRT{rt: http.DefaultTransport, reached: &reached}).RoundTrip(req)
+		if err == nil {
+			resp.Body.Close()
+		}
+		return reached.Load()
+	}
+	if !try("GET", srv.URL, nil) {
+		t.Error("an answer to a GET did not mark the login")
+	}
+	if !try("POST", srv.URL, strings.NewReader("passwd=s3cret")) {
+		t.Error("a body sent did not mark the login")
+	}
+	if try("POST", closed.URL, strings.NewReader("passwd=s3cret")) || try("GET", closed.URL, nil) {
+		t.Error("a refused connection marked the login")
+	}
+}
+
+// One login tries at most gpGatewayTries gateways that could not be
+// reached, then ends: a portal with many firewalled gateways does not keep
+// the person waiting a request's limit for each.
+func TestGlobalProtectTriesAFewGatewaysOnly(t *testing.T) {
+	var list strings.Builder
+	for i := range 6 {
+		fmt.Fprintf(&list, `<entry name="down%d.example.com"/>`, i)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/global-protect/prelogin.esp", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, gpPreloginXML("", "")) })
+	mux.HandleFunc("/global-protect/getconfig.esp", func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `<policy><portal-userauthcookie>empty</portal-userauthcookie><gateways><external><list>`+list.String()+`</list></external></gateways></policy>`)
+	})
+	o, _ := fakeGateway(t, mux, func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
+	dial, dialed := o.Dial, map[string]bool{}
+	o.Dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if strings.HasPrefix(addr, "down") {
+			dialed[addr] = true
+			return nil, &net.OpError{Op: "dial", Net: network, Err: errors.New("connection refused")}
+		}
+		return dial(ctx, network, addr)
+	}
+	o.User, o.Password = "budi", "s3cret"
+	_, err := GlobalProtectLogin(context.Background(), o)
+	if err == nil || !strings.Contains(err.Error(), "3 tried") || len(dialed) != gpGatewayTries {
+		t.Errorf("%v; gateways dialled %v", err, dialed)
+	}
+}
+
+// The user a sign-in names is the VPN's saved user by one rule: case
+// ignored; a saved bare name takes the bare name of the signed one (after
+// the last \, before the first @); a saved name with @ or \ must match
+// whole; a sign-in that names no user is not the saved one.
+func TestSameUser(t *testing.T) {
+	for _, c := range []struct {
+		saved, signed string
+		same          bool
+	}{
+		{"ana", "ana", true}, {"ana", "ANA", true}, {"ana", "CORP\\ana", true}, {"ana", "ana@corp.example", true},
+		{"ana", "budi", false}, {"ana", "", false}, {"ana", "corp\\budi", false}, {"ana", "x\\ana@corp.example", true},
+		{"ana@corp.example", "ana@corp.example", true}, {"ana@corp.example", "ana@other.example", false},
+		{"ana@corp.example", "ana", false}, {"CORP\\ana", "corp\\ana", true}, {"CORP\\ana", "ana", false},
+		{"", "", false}, {"", "ana", false},
+	} {
+		if got := SameUser(c.saved, c.signed); got != c.same {
+			t.Errorf("saved %q, signed %q: %v", c.saved, c.signed, got)
+		}
+	}
+}
+
+// transport.HTTPTransport finds the *http.Transport under a login's
+// wrappers (the request limit, the gateway's reach mark).
+func TestALoginsWrappersShowTheirTransport(t *testing.T) {
+	tr := &http.Transport{}
+	for name, rt := range map[string]http.RoundTripper{"limitRT": &limitRT{rt: tr}, "reachRT": &reachRT{rt: tr, reached: new(atomic.Bool)}} {
+		if got, ok := transport.HTTPTransport(rt); !ok || got != tr {
+			t.Errorf("%s: %v %v", name, got, ok)
+		}
+	}
+}
+
+// The question of a field after the password: its type says the kind and
+// whether it is hidden; only a password field is marked as asking for a new
+// secret, by its name (a text field's answer is shown, never a secret).
+func TestAcQuestionMarksOnlyAPasswordField(t *testing.T) {
+	for _, c := range []struct {
+		in   acInput
+		kind loginq.Kind
+		mark string
+	}{
+		{acInput{Type: "password", Name: "new_pin", Label: "New PIN:"}, loginq.Password, loginq.NewPIN},
+		{acInput{Type: "password", Name: "new_password"}, loginq.Password, loginq.NewPassword},
+		{acInput{Type: "text", Name: "new_pin", Label: "New PIN:"}, loginq.Text, ""},
+		{acInput{Type: "password", Name: "answer"}, loginq.Password, ""},
+	} {
+		q := acQuestion(c.in)
+		if q.Kind != c.kind || q.NewSecret != c.mark || q.Hidden != (c.in.Type == "password") || q.Text != cmp.Or(c.in.Label, c.in.Name) {
+			t.Errorf("%+v: %+v", c.in, q)
+		}
 	}
 }

@@ -180,7 +180,7 @@ func connectOne(ctx context.Context, cfg *Config, login Login, r Remote, dial fu
 	c.cur = ks
 	go c.readLoop()
 	go c.retransmitLoop()
-	hctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	hctx, cancel := handshakeCtx(ctx)
 	defer cancel()
 	if err := c.handshake(hctx, ks, true); err != nil {
 		c.Close()
@@ -312,7 +312,7 @@ func (c *Client) handshake(ctx context.Context, ks *keyState, first bool) error 
 	}
 	go c.controlMessages(conn)
 	if first {
-		if err := c.pull(ctx, conn); err != nil {
+		if err := c.pullFirst(ctx, conn); err != nil {
 			return err
 		}
 	}

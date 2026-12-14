@@ -41,17 +41,20 @@ type acForm struct {
 			Text string `xml:",chardata"`
 		} `xml:"error"`
 		Form struct {
-			Action string `xml:"action,attr"`
-			Inputs []struct {
-				Type  string `xml:"type,attr"`
-				Name  string `xml:"name,attr"`
-				Label string `xml:"label,attr"`
-				Value string `xml:"value,attr"`
-			} `xml:"input"`
+			Action  string     `xml:"action,attr"`
+			Inputs  []acInput  `xml:"input"`
 			Selects []acSelect `xml:"select"`
 		} `xml:"form"`
 	} `xml:"auth"`
 	SessionToken string `xml:"session-token"`
+}
+
+// acInput is a field of a login form.
+type acInput struct {
+	Type  string `xml:"type,attr"`
+	Name  string `xml:"name,attr"`
+	Label string `xml:"label,attr"`
+	Value string `xml:"value,attr"`
 }
 
 // acSelect is a list a login form offers, such as the group to sign in to
@@ -164,6 +167,7 @@ func xmlEscape(s string) string {
 // AnyConnectLogin logs in (asking o.Prompt for what a person must answer)
 // and returns the session cookie the tunnel needs.
 func AnyConnectLogin(ctx context.Context, o Options) (string, error) {
+	o = o.withHeld()
 	u, err := portalURL(o.Portal)
 	if err != nil {
 		return "", err
@@ -246,7 +250,7 @@ func AnyConnectLogin(ctx context.Context, o Options) (string, error) {
 			case in.Type == "password" || in.Type == "text":
 				// a field after the password is the second factor: the type of the
 				// field says whether it is hidden, never the words of its label
-				if v, err = o.ask(loginq.Question{Kind: fieldKind(in.Type), Text: cmp.Or(in.Label, in.Name), Hidden: in.Type == "password"}); err != nil {
+				if v, err = o.ask(acQuestion(in)); err != nil {
 					return "", err
 				}
 			}
@@ -468,4 +472,36 @@ func fieldKind(typ string) loginq.Kind {
 		return loginq.Password
 	}
 	return loginq.Text
+}
+
+// acQuestion is the question of a form's field after the password: the
+// field's type says the kind and whether it is hidden, and a password
+// field's name whether it asks for a new secret; the label is the
+// server's words.
+func acQuestion(in acInput) loginq.Question {
+	q := loginq.Question{Kind: fieldKind(in.Type), Text: cmp.Or(in.Label, in.Name), Hidden: in.Type == "password"}
+	if in.Type == "password" {
+		q.NewSecret = acNewSecret(in.Name)
+	}
+	return q
+}
+
+// acNewSecret is what a password field of that name asks to set, or "":
+// loginq.NewPIN for a token's new PIN or new secondary password (new_pin,
+// verify_pin, new_secondary_password ...), loginq.NewPassword for a new
+// password or its confirmation (an expired one being changed:
+// new_password, verify_password, confirm-password ...). Only the field's
+// name is read, never its label.
+func acNewSecret(name string) string {
+	n := strings.NewReplacer("_", "", "-", "").Replace(strings.ToLower(name))
+	if !strings.HasPrefix(n, "new") && !strings.HasPrefix(n, "verify") && !strings.HasPrefix(n, "confirm") {
+		return ""
+	}
+	switch {
+	case strings.Contains(n, "pin") || strings.Contains(n, "secondary"):
+		return loginq.NewPIN
+	case strings.Contains(n, "pass"):
+		return loginq.NewPassword
+	}
+	return ""
 }

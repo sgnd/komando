@@ -26,6 +26,7 @@ import (
 
 // FortinetLogin logs in and returns the SVPNCOOKIE value.
 func FortinetLogin(ctx context.Context, o Options) (string, error) {
+	o = o.withHeld()
 	u, err := portalURL(o.Portal)
 	if err != nil {
 		return "", err

@@ -171,7 +171,7 @@ var auditKeepFields = map[string]bool{
 	"new_passphrase_ref": true, "object": true, "off": true, "ok": true, "old": true, "old_cert": true,
 	"old_mode": true, "old_passphrase_ref": true, "older_than": true, "os_user": true, "overwrite": true,
 	"partial": true, "passphrase_credential": true, "path": true, "pattern": true, "pod": true, "port": true,
-	"prefix": true, "program": true, "read_only": true, "recipe": true, "recipes": true, "remote": true,
+	"prefix": true, "program": true, "questions": true, "read_only": true, "recipe": true, "recipes": true, "remote": true,
 	"remote_commands": true, "remote_sha256": true, "removed": true, "removed_entries": true, "renamed": true,
 	"replaced": true, "reset": true, "revoked": true, "risk": true, "rows_affected": true, "rule": true,
 	"runs": true, "runs_on": true, "safety_key": true, "secret": true, "secret_value_in_input": true,

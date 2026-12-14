@@ -10,6 +10,17 @@ its highlights; the sections below them give the details. Versions follow
 ### Changed
 
 - **A route's proxy (`tunnel start -D`, a VPN's own session) no longer connects a client to the far end's own addresses** (`FAR_OWN_ADDRESS_DENIED`, new); a forward you save (`-L`) still reaches them.
+### Added
+
+- **The desktop app answers a VPN server's questions: `vpn KIND start --sign-in-to-app` for `anyconnect`, `fortinet`, `f5`, `globalprotect`, `pulse`, `openvpn`, `ipsec`, `l2tp` and `ikev2` (macOS).** A password with none saved, a one-time code, a challenge, a choice or a notice goes to the app on the same channel as the sign-in page, as one `question` line (its kind, whether it is hidden, komando's label and the host it goes to are komando's; the server's words are cleaned and cut), and the app's line is the answer. A `waiting` line says the server holds the last answer (a push approval). Limits: 8 questions per server step, two steps, 5 minutes per answer, 4 KiB per answer, one answer per question; a failure ends the start with `VPN_LOGIN_FAILED` and a new `reason` where needed: `declined` (a declined notice) or `bad_server_choice` (options that look the same once cleaned, a kind komando does not show). komando's own secrets never go on the channel. `features` of `komando version -o json` lists `sign_in_to_app_questions`; the audit's record lists the kinds asked (`questions`), never a text or an answer.
+- **A request that carries a person's answer may wait 120 seconds for a push approval, and is never sent again** (the SSL kinds): not after its time-out, not after a broken connection, as a second send is a second push on the phone. A redirect that would send a login's body to another host is refused, and a GlobalProtect gateway that was reached is never left for the next one, so a password does not go to a second gateway. A time-out ends the start with `VPN_LOGIN_FAILED`, `reason` `timeout`. After 3 seconds the person at the terminal is told the server waits, as the app is.
+- **`AUDIT_UNAVAILABLE` for a locked vault says so in its details** (`reason`: `vault_locked`), with the hint of a locked vault instead of one about file permissions.
+
+### Changed
+
+- **A question of a sign-in through the app no longer stops the start**: the app is asked it (above). Before, `vpn globalprotect start --sign-in-to-app` stopped at a question with `VPN_LOGIN_REQUIRED`, `reason` `prompt`. A server that asks for a new password or a token's new PIN still stops it, with `reason` `password_change`: Pulse when its server says the password expired, AnyConnect when its form asks for a new password or PIN.
+- **komando's own OpenVPN client waits up to 120 seconds for the server's options after its login when a person answers that login** (through the app or at the terminal), while the server holds them for a push approval; the login is sent once. Before, the whole first connection ended at 60 seconds, so an approval given later failed. With nobody to approve a push (a script, an agent), the limits stay as they were.
+- **A GlobalProtect gateway's question and sign-in page name the gateway**, not the portal, as the host the answer goes to.
 
 ### Fixed
 
