@@ -18,6 +18,7 @@ its highlights; the sections below them give the details. Versions follow
 - **A question of a sign-in through the app no longer stops the start**: the app is asked it (above). Before, `vpn globalprotect start --sign-in-to-app` stopped at a question with `VPN_LOGIN_REQUIRED`, `reason` `prompt`. A server that asks for a new password or a token's new PIN still stops it, with `reason` `password_change`: Pulse when its server says the password expired, AnyConnect when its form asks for a new password or PIN.
 - **komando's own OpenVPN client waits up to 120 seconds for the server's options after its login when a person answers that login** (through the app or at the terminal), while the server holds them for a push approval; the login is sent once. Before, the whole first connection ended at 60 seconds, so an approval given later failed. With nobody to approve a push (a script, an agent), the limits stay as they were.
 - **A GlobalProtect gateway's question and sign-in page name the gateway**, not the portal, as the host the answer goes to.
+- **A route's proxy (`tunnel start -D`, a VPN's own session) no longer connects a client to the far end's own addresses** (`FAR_OWN_ADDRESS_DENIED`, new); a forward you save (`-L`) still reaches them.
 
 ### Fixed
 

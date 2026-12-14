@@ -19,6 +19,7 @@ import (
 	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/inventory"
+	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -338,73 +339,16 @@ func systemGateLookup(ctx context.Context, host string) ([]net.IP, error) {
 // gateLocalIP is gateHereIP; tests whose servers listen on loopback swap it.
 var gateLocalIP = gateHereIP
 
-// gateHereIP: ip is this computer: loopback, unspecified, one of its
-// network addresses, an address that reaches it too (gateGroupIP), one
-// only its own link or cloud answers (gateNearIP), an IPv6 address that
-// carries such an IPv4 address, or one whose IPv4 address the gate cannot
-// read (gateOpaqueIP).
+// gateHereIP: ip is this computer: what is itself on any computer
+// (netx.SelfIP: loopback, unspecified, its own link, a cloud's metadata,
+// multicast and broadcast, an IPv6 address that carries one of those or whose
+// IPv4 cannot be read), one of its network addresses, or an IPv6 address that
+// carries one of those.
 func gateHereIP(ip net.IP) bool {
-	if v4 := gateCarriedIPv4(ip); v4 != nil && gateHereIP(v4) {
+	if v4 := netx.CarriedIPv4(ip); v4 != nil && gateOwnIP(v4) {
 		return true
 	}
-	return ip.IsLoopback() || ip.IsUnspecified() || gateNearIP(ip) || gateGroupIP(ip) || gateOpaqueIP(ip) || gateOwnIP(ip)
-}
-
-// gateCarriedIPv4 is the IPv4 address a translator connects to for ip:
-// NAT64's well-known prefix (64:ff9b::/96) or SIIT (::ffff:0:0/96); nil
-// for any other address.
-func gateCarriedIPv4(ip net.IP) net.IP {
-	ip16 := ip.To16()
-	if ip16 == nil || ip.To4() != nil {
-		return nil
-	}
-	if p := [12]byte(ip16[:12]); p == [12]byte{0, 0x64, 0xff, 0x9b} || p == [12]byte{8: 0xff, 9: 0xff} {
-		return net.IPv4(ip16[12], ip16[13], ip16[14], ip16[15])
-	}
-	return nil
-}
-
-// gateOpaqueIP: ip leads to an IPv4 address the gate cannot read: 6to4
-// (2002::/16) and Teredo (2001::/32) go through a relay, and local NAT64
-// (64:ff9b:1::/48) puts it where only its network's prefix length says.
-func gateOpaqueIP(ip net.IP) bool {
-	ip16 := ip.To16()
-	if ip16 == nil || ip.To4() != nil {
-		return false
-	}
-	return [2]byte(ip16[:2]) == [2]byte{0x20, 0x02} || [4]byte(ip16[:4]) == [4]byte{0x20, 0x01} ||
-		[6]byte(ip16[:6]) == [6]byte{0, 0x64, 0xff, 0x9b, 0, 1}
-}
-
-// gateNearIP: ip answers only on this computer's own link (169.254.0.0/16,
-// fe80::/10), or is a cloud's metadata service, which hands out this
-// machine's own credentials: for a key both are here.
-func gateNearIP(ip net.IP) bool {
-	return ip.IsLinkLocalUnicast() || gateAWSNet.Contains(ip) || slices.ContainsFunc(gateMetadataIPs, ip.Equal)
-}
-
-// gateAWSNet is AWS's own IPv6 services on the instance (metadata at ::254,
-// the EKS Pod Identity agent at ::23, "Set up the Amazon EKS Pod Identity
-// Agent", and the rest of the range).
-var gateAWSNet = &net.IPNet{IP: net.ParseIP("fd00:ec2::"), Mask: net.CIDRMask(32, 128)}
-
-// gateMetadataIPs are the other cloud metadata services outside
-// 169.254.0.0/16: Google over IPv6, Oracle over IPv6 (its own pages name
-// only 169.254.169.254: refused as a precaution), Alibaba, Azure's wire
-// server, Oracle's older one.
-var gateMetadataIPs = []net.IP{
-	net.ParseIP("fd20:ce::254"), net.ParseIP("fd00:c1::a9fe:a9fe"),
-	net.ParseIP("100.100.100.200"), net.ParseIP("168.63.129.16"), net.ParseIP("192.0.0.192"),
-}
-
-// gateGroupIP: ip is no one server's: multicast and broadcast reach this
-// computer too, 0.0.0.0/8 is this network, and an IPv4-compatible
-// address (::127.0.0.1) is read as its IPv4 address by some systems.
-func gateGroupIP(ip net.IP) bool {
-	if ip4 := ip.To4(); ip4 != nil {
-		return ip4[0] == 0 || ip4.IsMulticast() || ip4.Equal(net.IPv4bcast)
-	}
-	return ip.IsMulticast() || len(ip) == net.IPv6len && [12]byte(ip[:12]) == [12]byte{}
+	return netx.SelfIP(ip) || gateOwnIP(ip)
 }
 
 // gateLocalAsWritten is gateLocalAddr without resolving the name. An

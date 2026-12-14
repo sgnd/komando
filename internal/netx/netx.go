@@ -39,7 +39,7 @@ type Kind struct {
 	Session  bool
 	Client   []string
 	Protocol string // openconnect --protocol
-	// Dials says where the route's dialer connects from (GuardOwnAddresses): the
+	// Dials says where the route's dialer connects from (GuardRoute): the
 	// zero value is this computer's own network, which is guarded in full, so a
 	// new kind is guarded until it says otherwise
 	Dials Dials
@@ -244,10 +244,12 @@ func StopSession(s *store.VpnSession) error {
 	return Terminate(s.PID)
 }
 
-func socksDialer(v *store.Vpn, s *store.VpnSession, timeout time.Duration) (Dialer, error) {
+// socksDialer dials through the session's proxy, logged in as user (the
+// session's user name, with ForwardLogin for what the person saved).
+func socksDialer(v *store.Vpn, s *store.VpnSession, user string, timeout time.Duration) (Dialer, error) {
 	var auth *proxy.Auth
 	if s.SocksUser != "" {
-		auth = &proxy.Auth{User: s.SocksUser, Password: s.SocksPass}
+		auth = &proxy.Auth{User: user, Password: s.SocksPass}
 	}
 	d, err := proxy.SOCKS5("tcp", s.Socks, auth, &net.Dialer{Timeout: timeout})
 	if err != nil {
@@ -265,12 +267,23 @@ func socksDialer(v *store.Vpn, s *store.VpnSession, timeout time.Duration) (Dial
 
 // sessionDialer dials through a running session and keeps the session's
 // LastUsed fresh while the caller holds it (a long `logs --follow` must not
-// look idle), until the closer is closed; w: Preview keeps it as it is.
+// look idle), until the closer is closed; w: Preview keeps it as it is. The
+// dialer is for what the person saved (the forward's login, from a session
+// that takes it); the closer offers a client's (ClientDialer), which the
+// session's own proxy judges as GuardRoute does.
 func sessionDialer(w store.Write, v *store.Vpn, s *store.VpnSession, timeout time.Duration) (Dialer, io.Closer, error) {
 	var d Dialer = (&net.Dialer{Timeout: timeout}).DialContext
+	client := d
 	if s.Socks != "" {
+		user := s.SocksUser
+		if s.Guard >= 2 {
+			user += ForwardLogin
+		}
 		var err error
-		if d, err = socksDialer(v, s, timeout); err != nil {
+		if d, err = socksDialer(v, s, user, timeout); err != nil {
+			return nil, nil, err
+		}
+		if client, err = socksDialer(v, s, s.SocksUser, timeout); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -292,8 +305,20 @@ func sessionDialer(w store.Write, v *store.Vpn, s *store.VpnSession, timeout tim
 			}
 		}
 	}()
-	return d, closerFunc(func() error { close(stop); return nil }), nil
+	return d, sessionCloser{closerFunc(func() error { close(stop); return nil }), client}, nil
 }
+
+// ClientDialer is what a session's closer offers: the dialer for a client of a
+// route's proxy, logged in so that the session's own proxy judges it as a
+// client's (GuardRoute).
+type ClientDialer interface{ ClientDialer() Dialer }
+
+type sessionCloser struct {
+	closerFunc
+	client Dialer
+}
+
+func (c sessionCloser) ClientDialer() Dialer { return c.client }
 
 type closerFunc func() error
 

@@ -79,6 +79,18 @@ komando host ssh tunnel start office -D 1080                 # browse through th
 IPv6 addresses go in brackets, as with ssh: `-L 8080:[::1]:80`, or
 `-L [::1]:8080:[fd00::5]:5432` to listen on the IPv6 loopback.
 
+The proxy of `-D` connects an app to the server's network, not to the server
+itself: it refuses the server's own loopback, its LAN, public and bridge
+addresses (`172.17.0.1`), its link-local and cloud metadata addresses, `0.0.0.0`,
+and a name that the server resolves to one of those (`FAR_OWN_ADDRESS_DENIED`;
+the app gets "connection not allowed"). It resolves a name on the server first
+(`getent ahosts`), keeps the answer 30 seconds, and connects to the address it
+judged. A site saved through the server (`--via`) is reached at its address,
+also the server's LAN or public one, never its loopback or metadata address. A
+service on the server's own loopback is reached with `-L`, which you write
+yourself: `-L 8080:localhost:80` above. [VPNs](vpn.md#what-a-routes-proxy-does-not-connect-to)
+lists every route's checks.
+
 - A port of `0` picks a free one. The result shows the address that was used.
 - For `-R`, the listening address is on the server. The result says so
   (`remote_listen`, `listen_on`).
@@ -151,6 +163,23 @@ export NO_PROXY=.internal,10.0.0.0/8     # names and networks reached directly
   then use the tunnel without logging in.
 - `-R` needs a server at the end of the path: a VPN cannot listen for you.
 - One tunnel takes exactly one of `-L`, `-R` and `-D`.
+- `-D` runs commands on the server for its checks (`getent ahosts`, and `ip` or
+  `ifconfig` for the server's addresses). Where they cannot run, every name is
+  refused and only addresses work, and an address of the server's own LAN is not
+  recognised as the server's (loopback, link-local and metadata addresses still
+  are). That is a server without `getent` (macOS, BusyBox, Windows), an account
+  with no shell (`nologin`), a key limited to one command (`command=` in
+  `authorized_keys`, `ForceCommand`) or to forwarding only. Give the app an
+  address instead of a name, save a forward (`-L`) for the service, or use an
+  account or key that may run commands.
+- The server's addresses are read in 5 seconds at most. A server slower than
+  that is asked again after a minute; until then an address of its own networks
+  is not recognised as the server's. Where `ip` and `ifconfig` are missing it is
+  asked again after 10 minutes. A server that lists more than 64 KiB of addresses
+  (a Kubernetes node in IPVS mode lists every service address) has the addresses
+  before that judged as its own; the interfaces come first, so its LAN address is
+  among them. Each case is one line in the tunnel's log
+  (`komando host ssh tunnel list` names the log file).
 - Many company proxies let only port 443 through.
 - WireGuard, L2TP/IPsec, IPsec and IKEv2 VPNs cannot go through a web proxy.
 - Over WinRM, a Windows server takes no tunnels ([Windows servers](windows.md)).
@@ -163,5 +192,6 @@ export NO_PROXY=.internal,10.0.0.0/8     # names and networks reached directly
 | `PORT_IN_USE` | the local port is taken (exit 8); for `-R`, sshd on the server may have `AllowTcpForwarding` off | pick another port, or `0` for a free one |
 | `CANCELLED` | Ctrl-C stopped the tunnel before it came up; nothing is left running | start it again |
 | `TUNNEL_NOT_FOUND` | no tunnel with that ID | see them with `komando host ssh tunnel list` |
+| `FAR_OWN_ADDRESS_DENIED` | an app asked `-D` for the server's own address, or for a name the server cannot resolve without `getent` (exit 5; in the tunnel's log and the audit log) | reach the server's own service with `-L PORT:127.0.0.1:PORT`, or give an address |
 | `VPN_DOWN` | the VPN or proxy on the path did not come up, or a proxy refused the port | read the message; `komando vpn KIND test NAME` tries again |
 | `HOST_IN_USE` | a server you want to remove is still a step on another one's `--via` path | change their `--via` first |

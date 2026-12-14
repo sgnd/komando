@@ -135,12 +135,34 @@ func stackDialer(v *store.Vpn, t packetTun, addrs, dns []netip.Addr, mtu int) (D
 		default:
 		}
 		return tnet.DialContext(ctx, network, addr)
-	}, tunCloser{t}, nil
+	}, tunCloser{t, stackLookup{tnet}}, nil
 }
 
 // tunCloser closes a packet tunnel and tells when it ended by itself, so
-// `komando vpn serve` can stop and the session is seen as down.
-type tunCloser struct{ t packetTun }
+// `komando vpn serve` can stop and the session is seen as down. It resolves
+// names as the stack's dial does, for GuardRoute.
+type tunCloser struct {
+	t packetTun
+	stackLookup
+}
+
+// stackLookup resolves a name with a stack's own DNS, inside the tunnel: the
+// lookup its DialContext makes for a name.
+type stackLookup struct{ tnet *netstack.Net }
+
+func (s stackLookup) LookupIPs(ctx context.Context, host string) ([]net.IP, error) {
+	names, err := s.tnet.LookupContextHost(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	ips := make([]net.IP, 0, len(names))
+	for _, n := range names {
+		if ip := net.ParseIP(n); ip != nil {
+			ips = append(ips, ip)
+		}
+	}
+	return ips, nil
+}
 
 func (c tunCloser) Close() error          { return c.t.Close() }
 func (c tunCloser) Done() <-chan struct{} { return c.t.Done() }

@@ -557,7 +557,9 @@ in the safety tables (`safety_key`: type, area, verb). A record of
 something that happened inside a command adds its name (`event`) from one
 closed list: `host.key-pinned`, `secret.set` (a password typed with
 `--ask-password`), `login.host`, `test.end`, `export.sealed`,
-`doctor.accept-old-copy`, `doctor.reseal-meta`, `doctor.credential-rename`, `upload`, `download`,
+`doctor.accept-old-copy`, `doctor.reseal-meta`, `doctor.credential-rename`,
+`doctor.end-old-jobs`, `doctor.remove-old-copies`, `proxy.refused` (a
+route's proxy refused a client: the route and the code, never the destination), `upload`, `download`,
 `sync`, `delete`. `audit list --command` finds a record by the start of its
 command or event, or by an ID with the same safety key: the IDs of
 v0.17 still find the records written then, and those of now.

@@ -632,22 +632,52 @@ komando test office
 ### What a route's proxy does not connect to
 
 The SOCKS proxy komando serves for a route (a tunnel started with `-D`, or a VPN's
-own session) does not connect to this computer's own addresses: `localhost`, this
-computer's name, a loopback, interface or link-local address, a zone, and a name
-that resolves to one. It refuses with `OWN_ADDRESS_DENIED`, and the client gets
-"connection not allowed". Which routes are checked:
+own session) does not connect a client to this computer's own addresses:
+`localhost`, this computer's name, a loopback, interface or link-local address, a
+zone, and a name that resolves to one. It refuses with `OWN_ADDRESS_DENIED`, and
+the client gets "connection not allowed".
 
-| Route | Checked |
-|---|---|
-| `system` VPN | every destination, by the addresses a name resolves to |
-| `tailscale` VPN | every destination, by the addresses a name resolves to: the tailnet's own DNS first, then this computer's resolver for a name the tailnet cannot answer. A session that an older komando started has no check: a tunnel that asks for it stops that session and starts a new one |
-| `socks` or `proxy` VPN whose address is on this computer | the destination as written (no lookup): an address of this computer, `localhost`, a zone. What the local proxy does with any other name is its own |
-| `socks` or `proxy` VPN elsewhere, WireGuard, OpenVPN, IPsec, L2TP, IKEv2, AnyConnect, GlobalProtect, Fortinet, Pulse, F5 | not checked: they connect inside their own network or from the proxy's, where an address of this computer is the far side's |
-| a tunnel over an SSH server | not checked: the server connects, not this computer |
+Where the route has a far end of its own, the proxy also does not connect a
+client to that far end's own addresses: its loopback (`127.0.0.0/8`, `::1`),
+`0.0.0.0` and `::`, its own link (`169.254.0.0/16`, `fe80::/10`, a zone), a cloud
+metadata address (`169.254.169.254`, `fd00:ec2::254` and the like), multicast and
+broadcast, an IPv6 address that carries one of those (`::ffff:127.0.0.1`), and
+`localhost` or a number in another form (`127.1`). A name is resolved there, where
+the connection would be made; one answer of that kind refuses the name, and the
+proxy connects to the address it judged, never to the name again. It refuses with
+`FAR_OWN_ADDRESS_DENIED`, the client gets "connection not allowed", and the words
+do not repeat the destination. On a tunnel over an SSH server the server's other
+addresses count as its own too: its LAN and public addresses, a bridge such as
+`172.17.0.1`, and their broadcast addresses, so a service bound to every address
+behind the server's firewall stays closed to a client. The proxy reads them from
+the server (`ip -o addr show`, else `ifconfig -a`) on the first client's
+connection, and again after 10 minutes or a new connection to the server. Other
+private addresses of the far network (`10.x`, `192.168.x`) are what a route is
+for and stay allowed. A site saved through the server (`komando site web add
+NAME URL --via web-1`) is reached at its address and port, also on the server's
+LAN or public address; never on its loopback, link-local or metadata addresses. To reach a service on a server's own loopback, save a forward:
+`komando host ssh tunnel start web-1 -L 8080:127.0.0.1:8080`.
 
-A name that does not resolve is not refused: the client gets "host unreachable". A forward (`-L`) over a `system` or `tailscale` VPN is checked the same way. The one
-destination let through is the VPN's `--check` address, written as an address and a
-port.
+Which routes are checked:
+
+| Route | This computer's own addresses | The far end's own addresses |
+|---|---|---|
+| `system` VPN | every destination, by the addresses a name resolves to | (the far end is this computer: the left column) |
+| `tailscale` VPN | every destination, by the addresses a name resolves to: the tailnet's own DNS first, then this computer's resolver for a name the tailnet cannot answer. A session that an older komando started has no check: a tunnel that asks for it stops that session and starts a new one | (the left column holds them) |
+| `socks` or `proxy` VPN whose address is on this computer | the destination as written (no lookup): an address of this computer, `localhost`, a zone. What the local proxy does with any other name is its own | (the left column holds them) |
+| `socks` or `proxy` VPN elsewhere | not checked: an address of this computer is the far side's | only as written (no lookup): an address, `localhost`, a number in another form. The outer proxy resolves a name itself, so a name it resolves to its own loopback is not seen here |
+| WireGuard, OpenVPN, IPsec, L2TP, IKEv2, AnyConnect, GlobalProtect, Fortinet, Pulse, F5 | not checked: they connect inside their own network | every destination, by what the VPN's own DNS answers. A session that an older komando started does not check it: a `-D` tunnel that asks for it stops that session and starts a new one |
+| a tunnel over an SSH server (`-D`) | not checked: the server connects, not this computer | every destination, by what the server answers (`getent ahosts`, its own resolver), and the server's own other addresses. Where the server runs no command for komando, every name is refused and only the addresses above are judged ([Tunnels](tunnels.md#limits)) |
+
+A name that does not resolve is not refused: the client gets "host unreachable". A
+forward (`-L`) goes to its target as the person saved it: over a `system` or
+`tailscale` VPN it is checked against this computer the same way, never against
+the far end. A session that komando 0.31 or older started does not check the far
+end at all, so a forward through it goes on as before and the session is kept;
+only a `-D` tunnel stops and starts it. A VPN's `--check` address, written as an address and a port, is let through
+for a client unless it is the far end's loopback, link-local or metadata address. Each refusal is in the audit log
+(event `proxy.refused`, with the route and the code, never the destination), at
+most once a minute per code.
 
 ## Troubleshooting
 
@@ -660,6 +690,7 @@ port.
 | `VPN_IN_USE` (exit 8) | `vpn KIND remove` on a VPN still on a `--via` path | change those `--via` paths first |
 | `VPN_KEY_IN_USE` (exit 8) | another komando session runs the same WireGuard key (another home, or one that does not answer) | stop it with the `vpn KIND stop` command the hint names, or give this VPN its own key |
 | `OWN_ADDRESS_DENIED` (exit 5) | the proxy of a route was asked for an address of this computer (see above) | reach that service directly, not through the VPN |
+| `FAR_OWN_ADDRESS_DENIED` (exit 5) | the proxy of a route was asked for the far end's own address, or for a name a server without `getent` cannot resolve (see above) | save a forward for that service (`-L PORT:127.0.0.1:PORT`), or give an address |
 | `VPN_CONFIG` (exit 2) | the stored settings or config file are wrong | fix them with `komando vpn wireguard add NAME ... --overwrite` |
 | `OVPN_UNSUPPORTED` (exit 2) | the OpenVPN profile has an option komando's client does not support | change the profile; the message names the option |
 | `SECRET_EXISTS` (exit 8) | a vault secret with the VPN's name exists already | pick another VPN name, or move the secret away first |
