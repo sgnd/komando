@@ -22,6 +22,9 @@ type fakeServer struct {
 	ln     net.Listener
 	tlsCfg *tls.Config
 	push   string // the PUSH_REPLY, without the NUL
+	// holdPush is how long the server holds the first push after the
+	// client asked for it (a login held for a push approval)
+	holdPush time.Duration
 
 	// hooks on the server's TLS stream of a key: after the first push
 	// (key 0), and after a renegotiation's key exchange
@@ -312,6 +315,7 @@ func (s *fakeServer) session(k *fsKey, first bool) {
 			}
 			in = append(in, tmp[:n]...)
 		}
+		time.Sleep(s.holdPush)
 		tc.Write([]byte(s.push + "\x00"))
 		if s.afterPush != nil {
 			s.afterPush(k, tc)

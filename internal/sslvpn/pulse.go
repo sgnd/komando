@@ -360,9 +360,9 @@ func (s *pulseSession) login() error {
 	}
 	first := true
 	for round := 0; round < 32; round++ {
-		m, err := s.f.read()
+		m, err := s.readHeld()
 		if err != nil {
-			return fmt.Errorf("connection to the VPN lost: %w", err)
+			return err
 		}
 		switch {
 		case m.vendor == pulseVendorJNP && m.typ == jnpFatal:
@@ -529,7 +529,7 @@ func (s *pulseSession) innerAnswer(b []byte, labels map[uint32]string) ([]byte, 
 		case j2PassRetry:
 			return nil, &LoginError{Msg: "the VPN refused the login (wrong user name or password)"}
 		case j2PassChange:
-			return nil, &LoginError{Msg: "the VPN says the password has expired; change it in the Pulse portal first"}
+			return nil, &LoginError{Msg: "the VPN says the password has expired; change it in the Pulse portal first", Expired: true}
 		case j2PassFail:
 			msg := "the VPN refused the login"
 			if t := e.data[1:]; len(t) >= 2 && t[0] == 1 && int(t[1]) >= 2 && int(t[1]) <= len(t) {
@@ -601,7 +601,7 @@ func pulseFatal(b []byte) error {
 // PulseLogin logs in (asking o.Ask for what a person must answer) and
 // returns the DSID session cookie.
 func PulseLogin(ctx context.Context, o Options) (string, error) {
-	s, err := pulseOpen(ctx, o, "")
+	s, err := pulseOpen(ctx, o.withHeld(), "")
 	if err != nil {
 		return "", err
 	}

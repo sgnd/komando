@@ -50,7 +50,7 @@ func openOpenVPN(ctx context.Context, v *store.Vpn, timeout time.Duration) (Dial
 	// each connection has the time limit; the time a person takes to answer
 	// a challenge between two connections is not counted against it
 	connect := func(ctx context.Context, cfg *openvpn.Config, login openvpn.Login, dial func(context.Context, string, string) (net.Conn, error)) (*openvpn.Client, error) {
-		cctx, cancel := context.WithTimeout(ctx, ConnectLimit(timeout))
+		cctx, cancel := context.WithTimeout(ovpnApproves(ctx, timeout))
 		defer cancel()
 		return openvpn.Connect(cctx, cfg, login, dial)
 	}
@@ -145,3 +145,14 @@ type tunCloser struct{ t packetTun }
 func (c tunCloser) Close() error          { return c.t.Close() }
 func (c tunCloser) Done() <-chan struct{} { return c.t.Done() }
 func (c tunCloser) Err() error            { return c.t.Err() }
+
+// ovpnApproves is the context and the limit of one OpenVPN connection: when
+// a person answers this login (Ask), the server may hold its result for a
+// push approval on their phone, openvpn.PushWait more; with nobody to
+// approve, the limit stays ConnectLimit.
+func ovpnApproves(ctx context.Context, timeout time.Duration) (context.Context, time.Duration) {
+	if Ask == nil {
+		return ctx, ConnectLimit(timeout)
+	}
+	return openvpn.PersonApproves(ctx), ConnectLimit(timeout) + openvpn.PushWait
+}

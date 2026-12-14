@@ -16194,7 +16194,8 @@ Examples:
   komando vpn anyconnect start office
 
 Flags:
-  -h, --help[=true|false]   help for start
+  -h, --help[=true|false]             help for start
+      --sign-in-to-app[=true|false]   for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -16512,7 +16513,8 @@ Examples:
   komando vpn f5 start office
 
 Flags:
-  -h, --help[=true|false]   help for start
+  -h, --help[=true|false]             help for start
+      --sign-in-to-app[=true|false]   for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -16830,7 +16832,8 @@ Examples:
   komando vpn fortinet start office
 
 Flags:
-  -h, --help[=true|false]   help for start
+  -h, --help[=true|false]             help for start
+      --sign-in-to-app[=true|false]   for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -17149,7 +17152,7 @@ Examples:
 
 Flags:
   -h, --help[=true|false]             help for start
-      --sign-in-to-app[=true|false]   for the desktop app: show the browser sign-in in the app that started komando, over the channel it passes (macOS)
+      --sign-in-to-app[=true|false]   for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -17476,7 +17479,8 @@ Examples:
   komando vpn ikev2 start office
 
 Flags:
-  -h, --help[=true|false]   help for start
+  -h, --help[=true|false]             help for start
+      --sign-in-to-app[=true|false]   for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -17801,7 +17805,8 @@ Examples:
   komando vpn ipsec start office
 
 Flags:
-  -h, --help[=true|false]   help for start
+  -h, --help[=true|false]             help for start
+      --sign-in-to-app[=true|false]   for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -18126,7 +18131,8 @@ Examples:
   komando vpn l2tp start office
 
 Flags:
-  -h, --help[=true|false]   help for start
+  -h, --help[=true|false]             help for start
+      --sign-in-to-app[=true|false]   for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -18443,7 +18449,8 @@ Examples:
   komando vpn openvpn start office
 
 Flags:
-  -h, --help[=true|false]   help for start
+  -h, --help[=true|false]             help for start
+      --sign-in-to-app[=true|false]   for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing
@@ -19079,7 +19086,8 @@ Examples:
   komando vpn pulse start office
 
 Flags:
-  -h, --help[=true|false]   help for start
+  -h, --help[=true|false]             help for start
+      --sign-in-to-app[=true|false]   for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)
 
 Global Flags (all of them: komando --help):
       --dry-run[=true|false]   show what would run, changing nothing

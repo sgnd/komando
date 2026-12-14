@@ -154,9 +154,9 @@ func TestGlobalProtectGatewaySignIn(t *testing.T) {
 	o, _ := fakeGateway(t, mux, func(c net.Conn, _ *bufio.Reader, _ string) { c.Close() })
 	var notices []string
 	o.Notice = func(s string) { notices = append(notices, s) }
-	var pages []string
+	var pages, servers []string
 	o.Browser = func(_ context.Context, p BrowserPage) (string, error) {
-		pages = append(pages, p.URL)
+		pages, servers = append(pages, p.URL), append(servers, p.Server)
 		cookie := "PORTALPRE"
 		if strings.HasSuffix(p.URL, "/gateway") {
 			cookie = "GWPRE"
@@ -170,6 +170,9 @@ func TestGlobalProtectGatewaySignIn(t *testing.T) {
 	}
 	if strings.Join(pages, " ") != "https://idp.example/portal https://idp.example/gateway" || logins != 2 {
 		t.Errorf("pages %v, logins %d", pages, logins)
+	}
+	if strings.Join(servers, " ") != "127.0.0.1 example.com" {
+		t.Errorf("the pages name %v, want the portal, then the gateway", servers)
 	}
 	if len(notices) != 1 || notices[0] != "gateway example.com did not take the sign-in's cookie (example.com refused the login (512)): it has a sign-in of its own, so sign in once more" {
 		t.Errorf("notices %q", notices)

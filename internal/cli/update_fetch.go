@@ -440,7 +440,9 @@ type versionData struct {
 	Newest  *versionNewest `json:"newest,omitempty"`
 	// Features are what an app may use of this komando beyond its commands
 	// and fields: sign_in_to_app, a VPN sign-in shown by the app
-	// (vpn globalprotect start --sign-in-to-app, macOS)
+	// (vpn globalprotect start --sign-in-to-app, macOS);
+	// sign_in_to_app_questions, the VPN server's questions answered by the
+	// app (vpn KIND start --sign-in-to-app, macOS)
 	Features []string `json:"features"`
 }
 
@@ -448,7 +450,7 @@ type versionData struct {
 // app shows works only on macOS.
 func versionFeatures() []string {
 	if signInAppGOOS == "darwin" {
-		return []string{"sign_in_to_app"}
+		return []string{"sign_in_to_app", "sign_in_to_app_questions"}
 	}
 	return []string{}
 }

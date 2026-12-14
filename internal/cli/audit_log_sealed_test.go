@@ -87,7 +87,11 @@ func TestAuditUnwritable(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root writes any file")
 	}
-	wantCode(t, "AUDIT_UNAVAILABLE", "host", "ssh", "add", "db", "u@10.0.0.2")
+	// a store that is not writable is not a locked vault: no such reason, and
+	// the hint is about permissions
+	if e := wantCode(t, "AUDIT_UNAVAILABLE", "host", "ssh", "add", "db", "u@10.0.0.2"); e.Details != nil || !strings.Contains(e.Hint, "permissions") {
+		t.Errorf("a read-only store: %+v", e)
+	}
 	mustRun(t, "host", "ssh", "list") // reads still run
 	// a folder where no store can be made: the record fails to write
 	ro := t.TempDir()
