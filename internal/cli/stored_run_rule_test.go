@@ -181,6 +181,7 @@ var reviewedAuditKeys = map[string]string{
 	"pod":             "a pod's name",
 	"session":         "a session ID",
 	"sign_in":         "how a VPN sign-in was shown: app, window, paste or none",
+	"questions":       "the kinds of the questions the app answered, from loginq's fixed list (password, code, text, choice, notice), at most 8 per server step and 2 steps; never a text, an option or an answer",
 	"started":         "a flag",
 	"attach":          "session IDs",
 	"stop":            "a signal name",
