@@ -7,6 +7,15 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-14
+
+### Highlights
+
+- **The desktop app on macOS answers a VPN server's questions at a sign-in through it** (`vpn KIND start --sign-in-to-app`, for the SSL kinds, OpenVPN, IPsec, L2TP and IKEv2): a password with none saved, a one-time code, a challenge, a choice or a notice goes to the app, and komando's own secrets never go on the channel.
+- **A login that carries a person's answer is sent once** and may wait up to 120 seconds for a push approval on their phone; a login's body is never sent on to another host by a redirect.
+- **A route's proxy connects a client to the route's network, not to the far end itself.** The proxy of `host ssh tunnel start NAME -D` and of a VPN's own session refuses the far end's loopback, link-local and metadata addresses and, on an SSH server, the server's own addresses, also when a name resolves there. A forward you save (`-L`) and a site saved through the server still reach what they name.
+- **Scripts and AI agents.** One error code is added (`FAR_OWN_ADDRESS_DENIED`), the audit event `proxy.refused`, the feature word `sign_in_to_app_questions`, and the `reason` words `declined`, `bad_server_choice`, `password_change` and `vault_locked`; none is removed or renamed, and the output contract stays 3. Update with `komando update`; [the install page](docs/features/install.md#update-to-v0320) says what changed.
+
 ### Added
 
 - **The desktop app answers a VPN server's questions: `vpn KIND start --sign-in-to-app` for `anyconnect`, `fortinet`, `f5`, `globalprotect`, `pulse`, `openvpn`, `ipsec`, `l2tp` and `ikev2` (macOS).** A password with none saved, a one-time code, a challenge, a choice or a notice goes to the app on the same channel as the sign-in page, as one `question` line (its kind, whether it is hidden, komando's label and the host it goes to are komando's; the server's words are cleaned and cut), and the app's line is the answer. A `waiting` line says the server holds the last answer (a push approval). Limits: 8 questions per server step, two steps, 5 minutes per answer, 4 KiB per answer, one answer per question; a failure ends the start with `VPN_LOGIN_FAILED` and a new `reason` where needed: `declined` (a declined notice) or `bad_server_choice` (options that look the same once cleaned, a kind komando does not show). komando's own secrets never go on the channel. `features` of `komando version -o json` lists `sign_in_to_app_questions`; the audit's record lists the kinds asked (`questions`), never a text or an answer.
@@ -23,6 +32,11 @@ its highlights; the sections below them give the details. Versions follow
 ### Fixed
 
 - **`cluster kubernetes raw NAME -- cp POD:PATH DST` keeps to its size limit.** The copy from a pod is held in memory up to 512 MiB; the limit was not applied to the pod's stream, so a larger file was read in whole. Now it stops with `FILE_TOO_LARGE`.
+
+### Known issues
+
+- **Through `host ssh tunnel start NAME -D`, a server where komando cannot run a command refuses every name** (no `getent`, an account without a shell, a key limited to one command or to forwarding); addresses still work. [Tunnels](docs/features/tunnels.md#limits) says what to do.
+- **On Windows on an Intel processor with AMX, an unexpected fault inside komando can end the program with a Go runtime message** (`fatal error: exception dispatched below goroutine stack bottom`). It is a fault in Go's Windows runtime ([Go issue 81238](https://github.com/golang/go/issues/81238)), not in komando; normal use does not take such a fault. It will be fixed when Go ships the fix.
 
 ## [0.31.0] - 2026-12-14
 
@@ -6268,7 +6282,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/sgnd/komando/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/sgnd/komando/compare/v0.30.2...v0.31.0
 [0.30.2]: https://github.com/sgnd/komando/compare/v0.30.1...v0.30.2
 [0.30.1]: https://github.com/sgnd/komando/compare/v0.30.0...v0.30.1

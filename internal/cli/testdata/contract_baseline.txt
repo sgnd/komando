@@ -1,7 +1,7 @@
 # The documented keys of komando's JSON output at the newest release.
 # TestContractNumber (contract_test.go) compares this tree with it.
 # Recorded, never edited by hand: see the comment above TestContractNumber.
-release v0.31.0
+release v0.32.0
 contract 3
 command agent
 command agent skill
@@ -1181,6 +1181,7 @@ error_code DUMP_UNSUPPORTED
 error_code EMPTY_FOLDER_CONFIRM_REQUIRED
 error_code ENCODED_SECRET_INVALID
 error_code ERROR
+error_code FAR_OWN_ADDRESS_DENIED
 error_code FILE_CHANGED
 error_code FILE_ERROR
 error_code FILE_EXISTS
