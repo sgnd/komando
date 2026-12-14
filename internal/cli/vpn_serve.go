@@ -295,9 +295,12 @@ func (r *refusalAudit) note(m *connMgr, code string) {
 	refusalNoted(m, code, left)
 }
 
-// refusalNoted writes one refusal down, with how many of the same code were
-// left out since the last record; tests count the calls.
-var refusalNoted = func(m *connMgr, code string, left int) {
+// refusalNoted writes one refusal down (writeRefusal); tests count the calls.
+var refusalNoted = writeRefusal
+
+// writeRefusal is the audit record of a refusal: the route, the code, and how
+// many of the same code were left out since the last record.
+func writeRefusal(m *connMgr, code string, left int) {
 	auditEvent(m.cl, m.st, "proxy.refused", []string{m.proxy.route}, "", false, map[string]any{"error_code": code, "left_out": left})
 }
 

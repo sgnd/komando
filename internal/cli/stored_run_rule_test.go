@@ -181,6 +181,8 @@ var reviewedAuditKeys = map[string]string{
 	"pod":             "a pod's name",
 	"session":         "a session ID",
 	"sign_in":         "how a VPN sign-in was shown: app, window, paste or none",
+	"error_code":      "proxy.refused: the refusal's code, one of netx's two constants (OWN_ADDRESS_DENIED, FAR_OWN_ADDRESS_DENIED); never the destination a client asked for",
+	"left_out":        "proxy.refused: a count of refusals of the same code not written since the last record",
 	"questions":       "the kinds of the questions the app answered, from loginq's fixed list (password, code, text, choice, notice), at most 8 per server step and 2 steps; never a text, an option or an answer",
 	"started":         "a flag",
 	"attach":          "session IDs",
