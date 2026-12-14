@@ -495,21 +495,11 @@ func tunnelServeCmd() *cobra.Command {
 			ctx := cmd.Context()
 			cm := &connMgr{cl: cl, ctx: ctx, st: st, h: h, proxy: proxySide{route: cmp.Or(t.Host, t.Via, t.ID), far: farEnd{sites: sitesThrough(st, h), log: logger}}}
 			if vpn != nil {
-				client := spec.Kind == "dynamic"
-				if err := netx.SessionTooOld(vpn, client); err != nil {
-					return fail(err)
-				}
-				d, closer, err := openRoute(ctx, vpn, sshOpts(cl, st).ConnectTimeout)
+				closer, err := openTunnelRoute(cm, vpn, spec.Kind == "dynamic")
 				if err != nil {
 					return fail(err)
 				}
 				defer closer.Close()
-				// the session Open used, which an older komando may have started
-				// since the check above
-				if err := netx.RouteTooOld(vpn, closer, client); err != nil {
-					return fail(err)
-				}
-				cm.vpnDial, cm.proxy.vpnClient = guardedRoute(vpn, d, closer)
 			} else if _, err := cm.get(); err != nil {
 				return fail(err)
 			}
