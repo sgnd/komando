@@ -10,6 +10,12 @@ updates:
     groups:
       go:
         patterns: ["*"]
+    # tailscale.com stays on 1.104: 1.106 cannot reach an older peer through a
+    # Headscale before 0.29.8. Remove this when the VPN test runs Headscale
+    # 0.29.8 or newer and the docs ask for it. Security fixes still come.
+    ignore:
+      - dependency-name: "tailscale.com"
+        update-types: ["version-update:semver-minor"]
 
   # the sync library is a Go module of its own
   - package-ecosystem: gomod
