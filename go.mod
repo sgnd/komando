@@ -14,7 +14,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/sso v1.40.0
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.45.0
 	github.com/aws/aws-sdk-go-v2/service/sts v1.56.1
-	github.com/aws/smithy-go v1.29.0
+	github.com/aws/smithy-go v1.30.0
 	github.com/cloudsoda/go-smb2 v0.0.0-20261105190815-95be04a983b8
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
@@ -37,7 +37,7 @@ require (
 	github.com/twmb/franz-go v1.22.4
 	github.com/twmb/franz-go/pkg/kadm v1.20.1
 	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261109062748-d6ea02a174bc
-	github.com/twmb/franz-go/pkg/kmsg v1.15.2
+	github.com/twmb/franz-go/pkg/kmsg v1.15.3
 	go.mongodb.org/mongo-driver/v2 v2.11.0
 	golang.org/x/crypto v0.61.0
 	golang.org/x/net v0.65.0
