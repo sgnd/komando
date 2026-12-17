@@ -7,6 +7,10 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **`host ssh exec` no longer loses a short command's output now and then.** The timer of `--timeout` (5 minutes by default) could outlive a command that ended at once, and it held the command's output open: `exec` then gave no output, about 3 or 23 seconds later, with the warning that the output was still being written (before 0.30.0 with no warning), and a `sleep` stayed on the server until the timeout. The timer now always ends with the command, also under `--sudo`.
+
 ## [0.32.0] - 2026-12-14
 
 ### Highlights
