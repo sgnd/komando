@@ -36,7 +36,7 @@ office   wireguard      -     -       db1       connects for each command
 | `wireguard` | WireGuard | inside komando | no |
 | `openvpn` | OpenVPN and Pritunl profiles | inside komando | no |
 | `anyconnect` | Cisco AnyConnect and ocserv | inside komando | no |
-| `tailscale` | Tailscale, or your own Headscale server (`--server URL`) | inside komando | no |
+| `tailscale` | Tailscale, or your own Headscale server (`--server URL`; use Headscale 0.29.8 or newer) | inside komando | no |
 | `fortinet` | Fortinet SSL VPN (FortiClient) | `openconnect` and `ocproxy` when installed, else inside komando (experimental, see below) | no |
 | `globalprotect` | Palo Alto GlobalProtect | inside komando without `--user` (the browser sign-in); with `--user`, `openconnect` and `ocproxy` when installed; tried on Prisma Access (see below) | no |
 | `f5` | F5 BIG-IP SSL VPN | `openconnect` and `ocproxy` when installed, else inside komando (experimental) | no |

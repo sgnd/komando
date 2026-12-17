@@ -1,6 +1,6 @@
 # komando's own VPN clients against real VPN servers in Docker. Slower than
 # ci.yml, so it runs every night, by hand, and on pull requests that touch
-# the VPN code or these tests.
+# the VPN code, the Go modules or these tests.
 name: VPN end-to-end
 
 on:
@@ -9,6 +9,8 @@ on:
   workflow_dispatch: # adds a "Run workflow" button on GitHub
   pull_request:
     paths:
+      - "go.mod" # a module update can break a VPN client with no change of ours
+      - "go.sum"
       - "internal/openvpn/**"
       - "internal/ipsec/**"
       - "internal/l2tp/**"
