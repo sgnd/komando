@@ -27,7 +27,7 @@ users, equally:
   JSON back; it is never asked anything.
 
 Every feature works both ways. Teams (shared inventory, roles, who is
-acting) are served by the komando app, not by the open-source CLI.
+acting) are served by the Komando app, not by the open-source CLI.
 
 ### Goals
 
