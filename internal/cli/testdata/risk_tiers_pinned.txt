@@ -18,6 +18,9 @@ cache.memcached.test	plain=read	highest=read
 cache.redis	plain=read	highest=read
 cache.redis.add	plain=change	highest=read
 cache.redis.edit	plain=change	highest=safety
+cache.redis.key	plain=read	highest=read
+cache.redis.key.list	plain=read	highest=read
+cache.redis.key.read	plain=read	highest=read
 cache.redis.list	plain=read	highest=read
 cache.redis.raw	plain=dangerous	highest=dangerous
 cache.redis.remove	plain=change	highest=read
@@ -237,6 +240,7 @@ login.azure	plain=change	highest=read
 login.gcp	plain=change	highest=read
 logout	plain=change	highest=read
 logout.aws	plain=change	highest=read
+newest-check	plain=change	highest=read
 policy	plain=read	highest=read
 policy.check	plain=read	highest=read
 policy.create	plain=change	highest=read
@@ -264,6 +268,7 @@ probe import kubeconfig	safety
 probe policy edit rm-root --off	safety
 probe queue kafka edit prod-kafka --protected=false	safety
 probe registry oci edit ghcr --protected=false	safety
+probe site web edit grafana --protected=false	safety
 probe snippet create r1 --overwrite --read-only	safety
 probe storage s3 edit prod-s3 --protected=false	safety
 probe vpn socks edit kantor --mfa=false	safety
@@ -383,6 +388,15 @@ registry.oci.rename	plain=change	highest=read
 registry.oci.show	plain=read	highest=read
 registry.oci.test	plain=read	highest=read
 schema	plain=read	highest=read
+site	plain=read	highest=read
+site.web	plain=read	highest=read
+site.web.add	plain=change	highest=read
+site.web.edit	plain=change	highest=safety
+site.web.list	plain=read	highest=read
+site.web.remove	plain=change	highest=read
+site.web.rename	plain=change	highest=read
+site.web.show	plain=read	highest=read
+site.web.test	plain=read	highest=read
 snippet	plain=read	highest=read
 snippet.create	plain=change	highest=safety
 snippet.exec	plain=dangerous	highest=dangerous

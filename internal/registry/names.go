@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/sgnd/komando/internal/inventory"
 )
 
 // The OCI distribution spec's grammar for names. komando checks a name
@@ -25,7 +27,7 @@ func CheckRepo(repo string) error {
 	case strings.ToLower(repo) != repo && repoRe.MatchString(strings.ToLower(repo)):
 		return fmt.Errorf("repository names are lower case: %s", strings.ToLower(repo))
 	case !repoRe.MatchString(repo):
-		return fmt.Errorf("%q is not a repository name (lower-case letters, digits, . _ - and / between parts, like shop/api)", repo)
+		return fmt.Errorf("%q is not a repository name (lower-case letters, digits, . _ - and / between parts, like shop/api)", inventory.Shown(repo))
 	}
 	return nil
 }

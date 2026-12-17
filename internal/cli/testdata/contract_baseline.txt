@@ -1,7 +1,7 @@
 # The documented keys of komando's JSON output at the newest release.
 # TestContractNumber (contract_test.go) compares this tree with it.
 # Recorded, never edited by hand: see the comment above TestContractNumber.
-release v0.23.0
+release v0.32.0
 contract 3
 command agent
 command agent skill
@@ -23,6 +23,9 @@ command cache memcached test
 command cache redis
 command cache redis add
 command cache redis edit
+command cache redis key
+command cache redis key list
+command cache redis key read
 command cache redis list
 command cache redis raw
 command cache redis remove
@@ -354,6 +357,15 @@ command registry oci rename
 command registry oci show
 command registry oci test
 command schema
+command site
+command site web
+command site web add
+command site web edit
+command site web list
+command site web remove
+command site web rename
+command site web show
+command site web test
 command snippet
 command snippet create
 command snippet exec
@@ -673,6 +685,7 @@ data_field config show: settings.mask_personal
 data_field config show: settings.max_output_bytes
 data_field config show: settings.parallel
 data_field config show: settings.prompt_style
+data_field config show: settings.update_notice
 data_field config show: settings.vpn_idle
 data_field copy - web:/tmp/motd --size 12 --dry-run: direction
 data_field copy - web:/tmp/motd --size 12 --dry-run: dst
@@ -703,8 +716,20 @@ data_field credential password show pg-pass: exists
 data_field credential password show pg-pass: name
 data_field credential password show pg-pass: ref
 data_field credential password show pg-pass: used_by
+data_field database postgres backup pg --to shape-backup.sql.gz --dry-run: bytes
+data_field database postgres backup pg --to shape-backup.sql.gz --dry-run: conn
+data_field database postgres backup pg --to shape-backup.sql.gz --dry-run: dry_run
+data_field database postgres backup pg --to shape-backup.sql.gz --dry-run: file
+data_field database postgres backup pg --to shape-backup.sql.gz --dry-run: runs_on
+data_field database postgres backup pg --to shape-backup.sql.gz --dry-run: tool
 data_field database postgres remove pg --dry-run: secrets_unused
 data_field database postgres remove pg --dry-run: would_remove
+data_field database postgres restore pg --from shape-restore.sql --dry-run: bytes
+data_field database postgres restore pg --from shape-restore.sql --dry-run: conn
+data_field database postgres restore pg --from shape-restore.sql --dry-run: dry_run
+data_field database postgres restore pg --from shape-restore.sql --dry-run: file
+data_field database postgres restore pg --from shape-restore.sql --dry-run: runs_on
+data_field database postgres restore pg --from shape-restore.sql --dry-run: tool
 data_field database postgres show pg: created_at
 data_field database postgres show pg: kind
 data_field database postgres show pg: login
@@ -712,6 +737,14 @@ data_field database postgres show pg: name
 data_field database postgres show pg: password_ref
 data_field database postgres show pg: updated_at
 data_field database postgres show pg: url
+data_field database postgres user add pg shape_user --credential pg-pass --dry-run: conn
+data_field database postgres user add pg shape_user --credential pg-pass --dry-run: dry_run
+data_field database postgres user add pg shape_user --credential pg-pass --dry-run: sql
+data_field database postgres user add pg shape_user --credential pg-pass --dry-run: user
+data_field database postgres user edit pg shape_user --credential pg-pass --dry-run: conn
+data_field database postgres user edit pg shape_user --credential pg-pass --dry-run: dry_run
+data_field database postgres user edit pg shape_user --credential pg-pass --dry-run: sql
+data_field database postgres user edit pg shape_user --credential pg-pass --dry-run: user
 data_field export --sealed --to never-written.kmdseal --dry-run: conns
 data_field export --sealed --to never-written.kmdseal --dry-run: deny_rules
 data_field export --sealed --to never-written.kmdseal --dry-run: dry_run
@@ -760,6 +793,7 @@ data_field export: settings.mask_personal
 data_field export: settings.max_output_bytes
 data_field export: settings.parallel
 data_field export: settings.prompt_style
+data_field export: settings.update_notice
 data_field export: settings.vpn_idle
 data_field export: vpns
 data_field facts web (recorded): results
@@ -877,12 +911,14 @@ data_field host ssh exec web --dry-run -- uptime: would_run[].remote_command
 data_field host ssh exec web --dry-run -- uptime: would_run[].stdin_bytes
 data_field host ssh list: count
 data_field host ssh list: targets
+data_field host ssh list: targets[].created_at
 data_field host ssh list: targets[].groups
 data_field host ssh list: targets[].kind
 data_field host ssh list: targets[].login
 data_field host ssh list: targets[].name
 data_field host ssh list: targets[].protected
 data_field host ssh list: targets[].tags
+data_field host ssh list: targets[].transport
 data_field host ssh list: targets[].where
 data_field host ssh remove web --dry-run: would_remove
 data_field host ssh show web: address
@@ -906,12 +942,14 @@ data_field host ssh tunnel list: count
 data_field host ssh tunnel list: tunnels
 data_field list: count
 data_field list: targets
+data_field list: targets[].created_at
 data_field list: targets[].groups
 data_field list: targets[].kind
 data_field list: targets[].login
 data_field list: targets[].name
 data_field list: targets[].protected
 data_field list: targets[].tags
+data_field list: targets[].transport
 data_field list: targets[].where
 data_field policy check rm -rf /: blocked
 data_field policy check rm -rf /: matches
@@ -1055,6 +1093,7 @@ data_field storage s3 object move bk a.txt archive/: method
 data_field storage s3 object move bk a.txt archive/: replaced
 data_field storage s3 object move bk a.txt archive/: size_bytes
 data_field storage s3 object move bk a.txt archive/: src
+data_field version: features
 data_field version: home
 data_field version: version
 data_field vpn socks add lab --proxy-address 127.0.0.1:1080: next
@@ -1116,6 +1155,7 @@ error_code CONN_EXISTS
 error_code CONN_UNREACHABLE
 error_code CONSUMER_GROUP_NOT_FOUND
 error_code CONSUMER_NOT_FOUND
+error_code CREDENTIAL_EXISTS
 error_code CREDENTIAL_IN_USE
 error_code DB_AUTH
 error_code DB_BYTES_LIMIT
@@ -1141,6 +1181,7 @@ error_code DUMP_UNSUPPORTED
 error_code EMPTY_FOLDER_CONFIRM_REQUIRED
 error_code ENCODED_SECRET_INVALID
 error_code ERROR
+error_code FAR_OWN_ADDRESS_DENIED
 error_code FILE_CHANGED
 error_code FILE_ERROR
 error_code FILE_EXISTS
@@ -1215,6 +1256,7 @@ error_code OPEN_BIND
 error_code OPTION_LIKE_VAR
 error_code OUTPUT_TRUNCATED
 error_code OVPN_UNSUPPORTED
+error_code OWN_ADDRESS_DENIED
 error_code PARTIAL_FAILURE
 error_code PARTIAL_TRANSFER
 error_code PARTITION_NOT_FOUND
@@ -1291,6 +1333,7 @@ error_code SFTP_UNAVAILABLE
 error_code SHARED_FOLDER_CONFLICT
 error_code SHELL_IDLE_TIMEOUT
 error_code SHORTER_SCRIPT_REQUIRED
+error_code SITE_URL_INVALID
 error_code SIZE_CONFLICT
 error_code SKIPPED
 error_code SNIPPET_BUILTIN
@@ -1329,6 +1372,7 @@ error_code STORE_MIGRATION_FAILED
 error_code STORE_NEWER
 error_code STORE_OLD_COPY
 error_code STORE_REFERENCE_UNSUPPORTED
+error_code STORE_REPAIR_REQUIRED
 error_code STREAM_EXISTS
 error_code STREAM_NOT_FOUND
 error_code SUBSCRIPTION_EXISTS
@@ -1372,6 +1416,7 @@ error_code VPN_DOWN
 error_code VPN_EXISTS
 error_code VPN_IN_USE
 error_code VPN_KEY_IN_USE
+error_code VPN_LOGIN_FAILED
 error_code VPN_LOGIN_REQUIRED
 error_code VPN_STOP_FAILED
 error_code WEAK_PASSPHRASE
@@ -1492,8 +1537,12 @@ shape_case credential list
 shape_case credential password add pg-new --new --from-env PG_PASS --dry-run
 shape_case credential password add pg-pass --new --from-env PG_PASS
 shape_case credential password show pg-pass
+shape_case database postgres backup pg --to shape-backup.sql.gz --dry-run
 shape_case database postgres remove pg --dry-run
+shape_case database postgres restore pg --from shape-restore.sql --dry-run
 shape_case database postgres show pg
+shape_case database postgres user add pg shape_user --credential pg-pass --dry-run
+shape_case database postgres user edit pg shape_user --credential pg-pass --dry-run
 shape_case export
 shape_case export --sealed --to never-written.kmdseal --dry-run
 shape_case facts web (recorded)

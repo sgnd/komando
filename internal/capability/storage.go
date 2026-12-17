@@ -19,7 +19,7 @@ var objectVerbs = []areaVerb{
 	{"object", "move", "storage.mv"}, {"object", "delete", "storage.rm"},
 }
 
-var storageLeaves = each(storageProviders, func(p provider) []Leaf {
+var storageLeaves = connecting(each(storageProviders, func(p provider) []Leaf {
 	out := conns("storage", "storage.add").leaves(p)
 	for _, v := range objectVerbs {
 		l := areaLeaf("storage", p.name, v.area, v.verb, v.today)
@@ -40,7 +40,7 @@ var storageLeaves = each(storageProviders, func(p provider) []Leaf {
 		}
 	}
 	return out
-})
+}))
 
 // completeObject gives an object leaf the arguments, options and texts of
 // the command of today it keeps.

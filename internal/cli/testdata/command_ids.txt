@@ -18,6 +18,9 @@ cache.memcached.test
 cache.redis
 cache.redis.add
 cache.redis.edit
+cache.redis.key
+cache.redis.key.list
+cache.redis.key.read
 cache.redis.list
 cache.redis.raw
 cache.redis.remove
@@ -237,6 +240,7 @@ login.azure
 login.gcp
 logout
 logout.aws
+newest-check
 policy
 policy.check
 policy.create
@@ -359,6 +363,15 @@ registry.oci.rename
 registry.oci.show
 registry.oci.test
 schema
+site
+site.web
+site.web.add
+site.web.edit
+site.web.list
+site.web.remove
+site.web.rename
+site.web.show
+site.web.test
 snippet
 snippet.create
 snippet.exec

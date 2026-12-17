@@ -278,6 +278,7 @@ type Settings struct {
 	MaskPersonal     string    `json:"mask_personal,omitempty"`      // protected | all | off: where AI agents see personal data hidden
 	ApprovalLanguage string    `json:"approval_language,omitempty"`  // auto | en | id: the approval window's words
 	PromptStyle      string    `json:"prompt_style,omitempty"`       // auto | lines: how komando asks a person (lines = one question at a time, never the screen)
+	UpdateNotice     string    `json:"update_notice,omitempty"`      // on | off: the newer-release line and the daily check (newest.notice holds a copy)
 }
 
 // RuleOff switches one policy rule off: on every server, or only on the
@@ -304,6 +305,7 @@ func DefaultSettings() Settings {
 		MaskPersonal:     "protected",
 		ApprovalLanguage: "auto",
 		PromptStyle:      "auto",
+		UpdateNotice:     "on",
 	}
 }
 
@@ -316,6 +318,7 @@ type Vpn struct {
 	ConfigRef string            `json:"config_ref,omitempty"` // openvpn: the whole .ovpn, kept in the vault (it may hold keys)
 	Address   string            `json:"address,omitempty"`    // socks: host:port of the proxy
 	Portal    string            `json:"portal,omitempty"`     // openconnect kinds: the VPN server or portal
+	AuthGroup string            `json:"auth_group,omitempty"` // anyconnect: the group to sign in to, when the server offers more than one
 	Service   string            `json:"service,omitempty"`    // system: the OS VPN's name, to connect it with `vpn KIND start`
 	Server    string            `json:"server,omitempty"`     // tailscale: a Headscale login server; l2tp, ipsec, ikev2: the VPN server
 	User      string            `json:"user,omitempty"`       // user name, if the VPN wants one
@@ -353,6 +356,7 @@ type VpnSession struct {
 	LogFile   string    `json:"log_file,omitempty"`
 	StartedAt time.Time `json:"started_at"`
 	LastUsed  time.Time `json:"last_used"`
+	Guard     int       `json:"guard,omitempty"` // the version of the proxy guard the session's process runs (netx.GuardVersion); 0: a komando without one
 	// SharedWith names the VPN whose WireGuard session this one uses: both
 	// have the same key, which runs in one session at a time.
 	SharedWith string `json:"shared_with,omitempty"`
@@ -386,10 +390,20 @@ type State struct {
 	Runtime
 	Settings Settings `json:"settings"`
 
-	settingsRec Rec          // the settings record in the sealed store
-	runtimeMark string       // store.db's mark of runtime.json (runtime_mark.go)
-	runtimeCopy *runtimeCopy // records a store migration carried, under runtimeMark (runtime_copy.go)
-	copyUsed    bool         // the runtime data was read from runtimeCopy
+	settingsRec Rec               // the settings record in the sealed store
+	runtimeMark string            // store.db's mark of runtime.json (runtime_mark.go)
+	runtimeCopy *runtimeCopy      // records a store migration carried, under runtimeMark (runtime_copy.go)
+	copyUsed    bool              // the runtime data was read from runtimeCopy
+	credKinds   map[string]string // every credential's kind by name, as loaded (CredentialKind)
+}
+
+// CredentialKind is the kind of the credential named name as the store
+// held it when s was loaded: keys, passwords and tokens share one list of
+// names, and State lists keys only. A write that keeps something before
+// its step (a new key's private part) checks the name here first.
+func (s *State) CredentialKind(name string) (string, bool) {
+	k, ok := s.credKinds[name]
+	return k, ok
 }
 
 // Home is komando's data folder: KOMANDO_HOME, else .komando in UserHome.

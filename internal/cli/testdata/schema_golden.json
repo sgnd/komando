@@ -308,10 +308,10 @@
       },
       {
         "path": "komando cache memcached edit",
-        "usage": "komando cache memcached edit NAME [flags]",
-        "short": "Change a saved memcached cache (only the flags you pass change)",
-        "long": "Change a saved memcached cache (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando cache memcached edit app --add-tag critical\n  komando cache memcached edit app --notes 'main one' --dry-run",
+        "usage": "komando cache memcached edit TARGET... [flags]",
+        "short": "Change saved memcached caches (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many caches at once; several\nat once take only their marks: --protected, --notes, --label, --add-group,\n--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try\n--dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production cache: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando cache memcached edit app --add-tag critical\n  komando cache memcached edit app --notes 'main one' --dry-run\n  komando cache memcached edit app app-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -530,7 +530,7 @@
       {
         "path": "komando cache redis",
         "usage": "komando cache redis [flags]",
-        "short": "Redis caches: save them, and send them a command",
+        "short": "Redis caches: save them, read their keys, and send them a command",
         "example": "  komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1 --dry-run\n  komando cache redis add prod-redis redis://default@10.0.0.7:6379/0 --via web1\n  komando cache redis test prod-redis\n  komando cache redis raw prod-redis -- HGETALL user:42\n  komando cache redis raw prod-redis --write -- EXPIRE session:42 3600 --dry-run",
         "runnable": true,
         "kind": "read",
@@ -650,10 +650,10 @@
       },
       {
         "path": "komando cache redis edit",
-        "usage": "komando cache redis edit NAME [flags]",
-        "short": "Change a saved redis cache (only the flags you pass change)",
-        "long": "Change a saved redis cache (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando cache redis edit prod-redis --add-tag critical\n  komando cache redis edit prod-redis --notes 'main one' --dry-run",
+        "usage": "komando cache redis edit TARGET... [flags]",
+        "short": "Change saved redis caches (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many caches at once; several\nat once take only their marks: --protected, --notes, --label, --add-group,\n--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try\n--dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production cache: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando cache redis edit prod-redis --add-tag critical\n  komando cache redis edit prod-redis --notes 'main one' --dry-run\n  komando cache redis edit prod-redis prod-redis-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -745,6 +745,90 @@
             "tier": "safety",
             "flag": "--yes",
             "when": "with --protected=false or --unset protected"
+          }
+        ]
+      },
+      {
+        "path": "komando cache redis key",
+        "usage": "komando cache redis key [flags]",
+        "short": "A Redis cache's keys: list them with type, expiry and size, and read one",
+        "example": "  komando cache redis key list prod-redis --pattern 'session:*' --details\n  komando cache redis key list prod-redis --cursor 48213\n  komando cache redis key read prod-redis user:42\n  komando cache redis key read prod-redis leaderboard --count 10",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando cache redis key list",
+        "usage": "komando cache redis key list NAME [flags]",
+        "short": "List keys a page at a time, with type, time to live and size",
+        "long": "Lists a Redis cache's keys a page at a time with SCAN, never KEYS, so a\nbig cache is not blocked. next_cursor goes on where the page stopped; the\nlast page has none. --details adds each key's type, time to live, memory\nand length, for at most 100 keys a page. It never reads a value.\n\nFor an AI agent it is as strict as a destructive query: key names and\nvalues can hold live session tokens and personal data that komando cannot\nrecognize, so the agent adds --allow-dangerous and you say yes in the\napproval window; on a protected conn it also adds --yes, asked in the same\nwindow. For you, and for the Mac app, it is a read.",
+        "aliases": [
+          "ls"
+        ],
+        "example": "  komando cache redis key list prod-redis --pattern 'session:*' --details\n  komando cache redis key list prod-redis --pattern 'session:*' --details --cursor CURSOR",
+        "flags": [
+          {
+            "name": "cursor",
+            "type": "string",
+            "usage": "go on from this cursor: next_cursor of the page before"
+          },
+          {
+            "name": "details",
+            "type": "bool",
+            "default": "false",
+            "usage": "also each key's type, time to live, memory and length (two round trips per page, at most 100 keys)"
+          },
+          {
+            "name": "limit",
+            "shorthand": "n",
+            "type": "int",
+            "default": "100",
+            "usage": "about this many keys in the page, 1 to 1000, at most 100 with --details (whole SCAN batches)"
+          },
+          {
+            "name": "pattern",
+            "type": "string",
+            "default": "*",
+            "usage": "only keys that match this pattern (SCAN's MATCH: * ? [abc])"
+          }
+        ],
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando cache redis key read",
+        "usage": "komando cache redis key read NAME KEY [flags]",
+        "short": "Print one key's value by its type",
+        "long": "Prints one key's value by its type: a string, or the first items of a\nhash, list, set, sorted set or stream. --max-bytes is one budget for the\nwhole value (a string's bytes, or a collection's fields, values, members\nand entries together). It is checked before each read where the server can\ntell the size: a string, and a hash on Redis 7.4 and later. For lists,\nsets, sorted sets, streams and older hashes it is best effort: one read\ntakes at most 16 items, whatever their size. A value cut at --count or\n--max-bytes says truncated; read a bigger one in parts with raw (GETRANGE,\nLRANGE, HSCAN), which asks the same of an AI agent.\n\nFor an AI agent it is as strict as a destructive query: key names and\nvalues can hold live session tokens and personal data that komando cannot\nrecognize, so the agent adds --allow-dangerous and you say yes in the\napproval window; on a protected conn it also adds --yes, asked in the same\nwindow. For you, and for the Mac app, it is a read.",
+        "example": "  komando cache redis key read prod-redis user:42\n  komando cache redis key read prod-redis leaderboard --count 10",
+        "flags": [
+          {
+            "name": "count",
+            "type": "int",
+            "default": "100",
+            "usage": "the most items of a hash, list, set, sorted set or stream"
+          },
+          {
+            "name": "max-bytes",
+            "type": "bytes",
+            "default": "65536",
+            "usage": "the most bytes read for the value: a string's bytes, or all of a collection's items together (at most 16 MiB)"
+          }
+        ],
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
           }
         ]
       },
@@ -1009,10 +1093,10 @@
       },
       {
         "path": "komando cluster kubernetes edit",
-        "usage": "komando cluster kubernetes edit NAME [flags]",
-        "short": "Change a saved kubernetes cluster (only the flags you pass change)",
-        "long": "Change a saved kubernetes cluster (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando cluster kubernetes edit prod-k8s --add-tag critical\n  komando cluster kubernetes edit prod-k8s --notes 'main one' --dry-run",
+        "usage": "komando cluster kubernetes edit TARGET... [flags]",
+        "short": "Change saved kubernetes clusters (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many clusters at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production cluster: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando cluster kubernetes edit prod-k8s --add-tag critical\n  komando cluster kubernetes edit prod-k8s --notes 'main one' --dry-run\n  komando cluster kubernetes edit prod-k8s prod-k8s-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -1424,7 +1508,7 @@
         "path": "komando config set",
         "usage": "komando config set SETTING VALUE [flags]",
         "short": "Change a setting",
-        "long": "Settings:\n  host_key_policy  accept-new | strict | off\n      how server identity is checked: accept-new pins a new server's key, strict needs `host ssh trust` first, off checks nothing (needs --yes)\n  default_user     a login name\n      user for servers that have none (empty: your own user name)\n  default_timeout  duration > 0\n      how long a remote command may run (--timeout overrides it)\n  connect_timeout  duration > 0\n      how long connecting may take (--connect-timeout overrides it)\n  parallel         1 or more\n      how many servers a command works on at once (-P overrides it)\n  max_output_bytes 1024 or more\n      output kept per stream and server, in bytes (--max-output overrides it)\n  audit            on | off\n      keep the audit log (turning it off needs --yes)\n  audit_sql        full | hash | off\n      how SQL text is kept in the audit log: hash keeps a SHA-256 so repeated queries can be matched (off needs --yes)\n  audit_syslog     udp://HOST:514 | tcp://HOST:514 | tls://HOST:6514 | off\n      also send each audit record to a log server (syslog, RFC 5424); changing it needs --yes\n  mask_personal    protected | all | off\n      where AI agents see email addresses, phone numbers, card numbers and IBANs hidden: on protected servers and conns (the default), on all, or nowhere (less needs --yes)\n  login_for        duration\n      how long `komando test TARGET` keeps a server's login for later commands (an AI agent's too)\n  approval_languageauto | en | id\n      the language of the approval window: auto follows the system language (Indonesian when it is id, else English)\n  prompt_style     auto | lines\n      how komando asks a person: auto shows a keyboard screen where the terminal can carry it, lines always asks one question at a time (for a screen reader)\n  vpn_idle         duration, 0 = never\n      a VPN kept up with `vpn KIND start` is closed after this long unused\n\nSafety: a change; try it with --dry-run first; when the setting turns a\ncheck off: it weakens a safety check: a person's yes (--yes).\n\nTo go back to a default, set the value from the DEFAULT column of `komando\nconfig show`.",
+        "long": "Settings:\n  host_key_policy  accept-new | strict | off\n      how server identity is checked: accept-new pins a new server's key, strict needs `host ssh trust` first, off checks nothing (needs --yes)\n  default_user     a login name\n      user for servers that have none (empty: your own user name)\n  default_timeout  duration > 0\n      how long a remote command may run (--timeout overrides it)\n  connect_timeout  duration > 0\n      how long connecting may take (--connect-timeout overrides it)\n  parallel         1 or more\n      how many servers a command works on at once (-P overrides it)\n  max_output_bytes 1024 or more\n      output kept per stream and server, in bytes (--max-output overrides it)\n  audit            on | off\n      keep the audit log (turning it off needs --yes)\n  audit_sql        full | hash | off\n      how SQL text is kept in the audit log: hash keeps a SHA-256 so repeated queries can be matched (off needs --yes)\n  audit_syslog     udp://HOST:514 | tcp://HOST:514 | tls://HOST:6514 | off\n      also send each audit record to a log server (syslog, RFC 5424); changing it needs --yes\n  mask_personal    protected | all | off\n      where AI agents see email addresses, phone numbers, card numbers and IBANs hidden: on protected servers and conns (the default), on all, or nowhere (less needs --yes)\n  login_for        duration\n      how long `komando test TARGET` keeps a server's login for later commands (an AI agent's too)\n  approval_languageauto | en | id\n      the language of the approval window: auto follows the system language (Indonesian when it is id, else English)\n  prompt_style     auto | lines\n      how komando asks a person: auto shows a keyboard screen where the terminal can carry it, lines always asks one question at a time (for a screen reader)\n  update_notice    on | off\n      a line under the first line of `komando` when a newer release is out, and data.newest in `komando version`; off also stops the daily check of the newest release\n  vpn_idle         duration, 0 = never\n      a VPN kept up with `vpn KIND start` is closed after this long unused\n\nSafety: a change; try it with --dry-run first; when the setting turns a\ncheck off: it weakens a safety check: a person's yes (--yes).\n\nTo go back to a default, set the value from the DEFAULT column of `komando\nconfig show`.",
         "example": "  komando config set parallel 20 --dry-run\n  komando config set parallel 20\n  komando config set default_timeout 10m\n  komando config set audit_sql hash",
         "runnable": true,
         "kind": "change",
@@ -2344,10 +2428,10 @@
       },
       {
         "path": "komando database bigquery edit",
-        "usage": "komando database bigquery edit NAME [flags]",
-        "short": "Change a saved bigquery database (only the flags you pass change)",
-        "long": "Change a saved bigquery database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database bigquery edit bq --add-tag critical\n  komando database bigquery edit bq --notes 'main one' --dry-run",
+        "usage": "komando database bigquery edit TARGET... [flags]",
+        "short": "Change saved bigquery databases (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many databases at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production database: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando database bigquery edit bq --add-tag critical\n  komando database bigquery edit bq --notes 'main one' --dry-run\n  komando database bigquery edit bq bq-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -2733,10 +2817,10 @@
       },
       {
         "path": "komando database clickhouse edit",
-        "usage": "komando database clickhouse edit NAME [flags]",
-        "short": "Change a saved clickhouse database (only the flags you pass change)",
-        "long": "Change a saved clickhouse database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database clickhouse edit events-ch --add-tag critical\n  komando database clickhouse edit events-ch --notes 'main one' --dry-run",
+        "usage": "komando database clickhouse edit TARGET... [flags]",
+        "short": "Change saved clickhouse databases (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many databases at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production database: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando database clickhouse edit events-ch --add-tag critical\n  komando database clickhouse edit events-ch --notes 'main one' --dry-run\n  komando database clickhouse edit events-ch events-ch-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -3174,10 +3258,10 @@
       },
       {
         "path": "komando database mongodb edit",
-        "usage": "komando database mongodb edit NAME [flags]",
-        "short": "Change a saved mongodb database (only the flags you pass change)",
-        "long": "Change a saved mongodb database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database mongodb edit prod-mongo --add-tag critical\n  komando database mongodb edit prod-mongo --notes 'main one' --dry-run",
+        "usage": "komando database mongodb edit TARGET... [flags]",
+        "short": "Change saved mongodb databases (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many databases at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production database: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando database mongodb edit prod-mongo --add-tag critical\n  komando database mongodb edit prod-mongo --notes 'main one' --dry-run\n  komando database mongodb edit prod-mongo prod-mongo-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -3576,10 +3660,10 @@
       },
       {
         "path": "komando database mysql edit",
-        "usage": "komando database mysql edit NAME [flags]",
-        "short": "Change a saved mysql database (only the flags you pass change)",
-        "long": "Change a saved mysql database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database mysql edit shop-mysql --add-tag critical\n  komando database mysql edit shop-mysql --notes 'main one' --dry-run",
+        "usage": "komando database mysql edit TARGET... [flags]",
+        "short": "Change saved mysql databases (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many databases at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production database: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando database mysql edit shop-mysql --add-tag critical\n  komando database mysql edit shop-mysql --notes 'main one' --dry-run\n  komando database mysql edit shop-mysql shop-mysql-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -4048,10 +4132,10 @@
       },
       {
         "path": "komando database oracle edit",
-        "usage": "komando database oracle edit NAME [flags]",
-        "short": "Change a saved oracle database (only the flags you pass change)",
-        "long": "Change a saved oracle database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database oracle edit erp-oracle --add-tag critical\n  komando database oracle edit erp-oracle --notes 'main one' --dry-run",
+        "usage": "komando database oracle edit TARGET... [flags]",
+        "short": "Change saved oracle databases (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many databases at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production database: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando database oracle edit erp-oracle --add-tag critical\n  komando database oracle edit erp-oracle --notes 'main one' --dry-run\n  komando database oracle edit erp-oracle erp-oracle-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -4536,10 +4620,10 @@
       },
       {
         "path": "komando database postgres edit",
-        "usage": "komando database postgres edit NAME [flags]",
-        "short": "Change a saved postgres database (only the flags you pass change)",
-        "long": "Change a saved postgres database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database postgres edit prod-db --add-tag critical\n  komando database postgres edit prod-db --notes 'main one' --dry-run",
+        "usage": "komando database postgres edit TARGET... [flags]",
+        "short": "Change saved postgres databases (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many databases at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production database: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando database postgres edit prod-db --add-tag critical\n  komando database postgres edit prod-db --notes 'main one' --dry-run\n  komando database postgres edit prod-db prod-db-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -5003,10 +5087,10 @@
       },
       {
         "path": "komando database snowflake edit",
-        "usage": "komando database snowflake edit NAME [flags]",
-        "short": "Change a saved snowflake database (only the flags you pass change)",
-        "long": "Change a saved snowflake database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database snowflake edit analytics --add-tag critical\n  komando database snowflake edit analytics --notes 'main one' --dry-run",
+        "usage": "komando database snowflake edit TARGET... [flags]",
+        "short": "Change saved snowflake databases (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many databases at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production database: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando database snowflake edit analytics --add-tag critical\n  komando database snowflake edit analytics --notes 'main one' --dry-run\n  komando database snowflake edit analytics analytics-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -5403,10 +5487,10 @@
       },
       {
         "path": "komando database sqlite edit",
-        "usage": "komando database sqlite edit NAME [flags]",
-        "short": "Change a saved sqlite database (only the flags you pass change)",
-        "long": "Change a saved sqlite database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database sqlite edit local --add-tag critical\n  komando database sqlite edit local --notes 'main one' --dry-run",
+        "usage": "komando database sqlite edit TARGET... [flags]",
+        "short": "Change saved sqlite databases (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many databases at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production database: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando database sqlite edit local --add-tag critical\n  komando database sqlite edit local --notes 'main one' --dry-run\n  komando database sqlite edit local local-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -5782,10 +5866,10 @@
       },
       {
         "path": "komando database sqlserver edit",
-        "usage": "komando database sqlserver edit NAME [flags]",
-        "short": "Change a saved sqlserver database (only the flags you pass change)",
-        "long": "Change a saved sqlserver database (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando database sqlserver edit sales-mssql --add-tag critical\n  komando database sqlserver edit sales-mssql --notes 'main one' --dry-run",
+        "usage": "komando database sqlserver edit TARGET... [flags]",
+        "short": "Change saved sqlserver databases (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many databases at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production database: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando database sqlserver edit sales-mssql --add-tag critical\n  komando database sqlserver edit sales-mssql --notes 'main one' --dry-run\n  komando database sqlserver edit sales-mssql sales-mssql-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -6112,6 +6196,24 @@
             "type": "bool",
             "default": "false",
             "usage": "use the komando folder as it is now after a restore from a backup, though it is older than the keychain remembers (a person only)"
+          },
+          {
+            "name": "credential-duplicates",
+            "type": "bool",
+            "default": "false",
+            "usage": "list the credential names two records share, after STATE_CORRUPT for a shared name (a person only)"
+          },
+          {
+            "name": "remove-old-copies",
+            "type": "bool",
+            "default": "false",
+            "usage": "remove the old copies of the store komando left beside it (format-2 backups, repair copies), after showing each and asking (a person only)"
+          },
+          {
+            "name": "rename",
+            "type": "stringArray",
+            "default": "[]",
+            "usage": "with --credential-duplicates: RECORD-ID=NEW-NAME gives the newer record of a shared name a new name, after a dated copy of the store (repeat it for each)"
           },
           {
             "name": "reseal-meta",
@@ -7958,10 +8060,10 @@
       },
       {
         "path": "komando queue kafka edit",
-        "usage": "komando queue kafka edit NAME [flags]",
-        "short": "Change a saved kafka queue (only the flags you pass change)",
-        "long": "Change a saved kafka queue (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando queue kafka edit prod-kafka --add-tag critical\n  komando queue kafka edit prod-kafka --notes 'main one' --dry-run",
+        "usage": "komando queue kafka edit TARGET... [flags]",
+        "short": "Change saved kafka queues (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many queues at once; several\nat once take only their marks: --protected, --notes, --label, --add-group,\n--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try\n--dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production queue: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando queue kafka edit prod-kafka --add-tag critical\n  komando queue kafka edit prod-kafka --notes 'main one' --dry-run\n  komando queue kafka edit prod-kafka prod-kafka-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -8177,6 +8279,7 @@
         "path": "komando queue kafka message list",
         "usage": "komando queue kafka message list NAME TOPIC [flags]",
         "short": "Read the newest (or oldest) messages of a Kafka cluster, removing none",
+        "long": "Read the newest (or oldest) messages of a Kafka cluster, removing none.\n\nFor an AI agent it is as strict as a destructive query: message bodies\ncan hold live tokens and personal data that komando cannot recognize, so\nthe agent adds --allow-dangerous and you say yes in the approval window;\non a protected conn it also adds --yes, asked in the same window. For you,\nand for the Mac app, it is a read.",
         "aliases": [
           "ls"
         ],
@@ -8572,10 +8675,10 @@
       },
       {
         "path": "komando queue nats edit",
-        "usage": "komando queue nats edit NAME [flags]",
-        "short": "Change a saved nats queue (only the flags you pass change)",
-        "long": "Change a saved nats queue (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando queue nats edit prod-nats --add-tag critical\n  komando queue nats edit prod-nats --notes 'main one' --dry-run",
+        "usage": "komando queue nats edit TARGET... [flags]",
+        "short": "Change saved nats queues (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many queues at once; several\nat once take only their marks: --protected, --notes, --label, --add-group,\n--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try\n--dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production queue: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando queue nats edit prod-nats --add-tag critical\n  komando queue nats edit prod-nats --notes 'main one' --dry-run\n  komando queue nats edit prod-nats prod-nats-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -8791,6 +8894,7 @@
         "path": "komando queue nats message list",
         "usage": "komando queue nats message list NAME TOPIC [flags]",
         "short": "Read the newest (or oldest) messages of a NATS server, removing none",
+        "long": "Read the newest (or oldest) messages of a NATS server, removing none.\n\nFor an AI agent it is as strict as a destructive query: message bodies\ncan hold live tokens and personal data that komando cannot recognize, so\nthe agent adds --allow-dangerous and you say yes in the approval window;\non a protected conn it also adds --yes, asked in the same window. For you,\nand for the Mac app, it is a read.",
         "aliases": [
           "ls"
         ],
@@ -9172,10 +9276,10 @@
       },
       {
         "path": "komando queue pubsub edit",
-        "usage": "komando queue pubsub edit NAME [flags]",
-        "short": "Change a saved pubsub queue (only the flags you pass change)",
-        "long": "Change a saved pubsub queue (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando queue pubsub edit prod-pubsub --add-tag critical\n  komando queue pubsub edit prod-pubsub --notes 'main one' --dry-run",
+        "usage": "komando queue pubsub edit TARGET... [flags]",
+        "short": "Change saved pubsub queues (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many queues at once; several\nat once take only their marks: --protected, --notes, --label, --add-group,\n--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try\n--dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production queue: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando queue pubsub edit prod-pubsub --add-tag critical\n  komando queue pubsub edit prod-pubsub --notes 'main one' --dry-run\n  komando queue pubsub edit prod-pubsub prod-pubsub-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -9391,6 +9495,7 @@
         "path": "komando queue pubsub message list",
         "usage": "komando queue pubsub message list NAME TOPIC [flags]",
         "short": "Read the newest (or oldest) messages of a Pub/Sub project, removing none",
+        "long": "Read the newest (or oldest) messages of a Pub/Sub project, removing none.\n\nFor an AI agent it is as strict as a destructive query: message bodies\ncan hold live tokens and personal data that komando cannot recognize, so\nthe agent adds --allow-dangerous and you say yes in the approval window;\non a protected conn it also adds --yes, asked in the same window. For you,\nand for the Mac app, it is a read.",
         "aliases": [
           "ls"
         ],
@@ -9735,10 +9840,10 @@
       },
       {
         "path": "komando queue rabbitmq edit",
-        "usage": "komando queue rabbitmq edit NAME [flags]",
-        "short": "Change a saved rabbitmq queue (only the flags you pass change)",
-        "long": "Change a saved rabbitmq queue (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando queue rabbitmq edit prod-rabbit --add-tag critical\n  komando queue rabbitmq edit prod-rabbit --notes 'main one' --dry-run",
+        "usage": "komando queue rabbitmq edit TARGET... [flags]",
+        "short": "Change saved rabbitmq queues (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many queues at once; several\nat once take only their marks: --protected, --notes, --label, --add-group,\n--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try\n--dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production queue: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando queue rabbitmq edit prod-rabbit --add-tag critical\n  komando queue rabbitmq edit prod-rabbit --notes 'main one' --dry-run\n  komando queue rabbitmq edit prod-rabbit prod-rabbit-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -9954,6 +10059,7 @@
         "path": "komando queue rabbitmq message list",
         "usage": "komando queue rabbitmq message list NAME TOPIC [flags]",
         "short": "Read the newest (or oldest) messages of a RabbitMQ broker, removing none",
+        "long": "Read the newest (or oldest) messages of a RabbitMQ broker, removing none.\n\nFor an AI agent it is as strict as a destructive query: message bodies\ncan hold live tokens and personal data that komando cannot recognize, so\nthe agent adds --allow-dangerous and you say yes in the approval window;\non a protected conn it also adds --yes, asked in the same window. For you,\nand for the Mac app, it is a read.",
         "aliases": [
           "ls"
         ],
@@ -10297,10 +10403,10 @@
       },
       {
         "path": "komando queue sqs edit",
-        "usage": "komando queue sqs edit NAME [flags]",
-        "short": "Change a saved sqs queue (only the flags you pass change)",
-        "long": "Change a saved sqs queue (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando queue sqs edit prod-sqs --add-tag critical\n  komando queue sqs edit prod-sqs --notes 'main one' --dry-run",
+        "usage": "komando queue sqs edit TARGET... [flags]",
+        "short": "Change saved sqs queues (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many queues at once; several\nat once take only their marks: --protected, --notes, --label, --add-group,\n--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try\n--dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production queue: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando queue sqs edit prod-sqs --add-tag critical\n  komando queue sqs edit prod-sqs --notes 'main one' --dry-run\n  komando queue sqs edit prod-sqs prod-sqs-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -10516,6 +10622,7 @@
         "path": "komando queue sqs message list",
         "usage": "komando queue sqs message list NAME TOPIC [flags]",
         "short": "Read the newest (or oldest) messages of a SQS account, removing none",
+        "long": "Read the newest (or oldest) messages of a SQS account, removing none.\n\nFor an AI agent it is as strict as a destructive query: message bodies\ncan hold live tokens and personal data that komando cannot recognize, so\nthe agent adds --allow-dangerous and you say yes in the approval window;\non a protected conn it also adds --yes, asked in the same window. For you,\nand for the Mac app, it is a read.",
         "aliases": [
           "ls"
         ],
@@ -10883,10 +10990,10 @@
       },
       {
         "path": "komando registry oci edit",
-        "usage": "komando registry oci edit NAME [flags]",
-        "short": "Change a saved oci registry (only the flags you pass change)",
-        "long": "Change a saved oci registry (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando registry oci edit ghcr --add-tag critical\n  komando registry oci edit ghcr --notes 'main one' --dry-run",
+        "usage": "komando registry oci edit TARGET... [flags]",
+        "short": "Change saved oci registries (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many registries at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production registry: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando registry oci edit ghcr --add-tag critical\n  komando registry oci edit ghcr --notes 'main one' --dry-run\n  komando registry oci edit ghcr ghcr-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -11101,7 +11208,7 @@
       {
         "path": "komando registry oci list",
         "usage": "komando registry oci list [TARGET] [flags]",
-        "short": "List the saved oci registrys",
+        "short": "List the saved oci registries",
         "aliases": [
           "ls"
         ],
@@ -11205,6 +11312,274 @@
             "usage": "only paths and short descriptions"
           }
         ],
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando site",
+        "usage": "komando site [flags]",
+        "short": "Web pages: save them by name, with the route that reaches each",
+        "aliases": [
+          "sites"
+        ],
+        "example": "  komando site web add app https://app.corp.example/d/overview --via web1\n  komando site web list\n  komando site web test app",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando site web",
+        "usage": "komando site web [flags]",
+        "short": "Web pages (https and http): save them by name, check their route",
+        "example": "  komando site web add app https://app.corp.example/d/overview --via web1 --dry-run\n  komando site web add app https://app.corp.example/d/overview --via web1\n  komando site web list\n  komando site web test app",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando site web add",
+        "usage": "komando site web add NAME [URL] [flags]",
+        "short": "Save a web site under a short name",
+        "long": "Save a web site under a short name.\n\nSafety: a change; try it with --dry-run first.",
+        "example": "  komando site web add app https://app.corp.example/d/overview --via web1\n  komando site web add app https://app.corp.example/d/overview --dry-run",
+        "flags": [
+          {
+            "name": "group",
+            "type": "stringSlice",
+            "default": "[]",
+            "usage": "put it in these groups"
+          },
+          {
+            "name": "label",
+            "type": "stringArray",
+            "default": "[]",
+            "usage": "label KEY=VALUE"
+          },
+          {
+            "name": "notes",
+            "type": "string",
+            "usage": "free-form notes, shown to people and agents"
+          },
+          {
+            "name": "overwrite",
+            "type": "bool",
+            "default": "false",
+            "usage": "replace an entry that has the same name"
+          },
+          {
+            "name": "protected",
+            "type": "bool",
+            "default": "false",
+            "usage": "changes need a person's yes"
+          },
+          {
+            "name": "tag",
+            "type": "stringSlice",
+            "default": "[]",
+            "usage": "tags, like prod"
+          },
+          {
+            "name": "via",
+            "type": "string",
+            "usage": "reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "change"
+          }
+        ],
+        "add_kinds": [
+          {
+            "id": "web",
+            "display_name": "Web page",
+            "family": "site",
+            "url_schemes": [
+              "https",
+              "http"
+            ],
+            "url_example": "https://grafana.corp.example/d/overview",
+            "url_note": "a page komando saves: no user name or password in it; the port is 443 for https and 80 for http; --via names the route to it",
+            "default_port": 443,
+            "file": false,
+            "required": [],
+            "one_of": [],
+            "optional": [
+              "group",
+              "label",
+              "notes",
+              "overwrite",
+              "protected",
+              "tag",
+              "via"
+            ]
+          }
+        ]
+      },
+      {
+        "path": "komando site web edit",
+        "usage": "komando site web edit TARGET... [flags]",
+        "short": "Change saved web sites (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many sites at once; several\nat once take only their marks: --protected, --notes, --label, --add-group,\n--rm-group, --add-tag, --rm-tag and --unset notes or protected. Try\n--dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production site: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando site web edit app --add-tag critical\n  komando site web edit app --notes 'main one' --dry-run\n  komando site web edit app app-2 --protected=false",
+        "flags": [
+          {
+            "name": "add-group",
+            "type": "stringSlice",
+            "default": "[]",
+            "usage": "put it in these groups"
+          },
+          {
+            "name": "add-tag",
+            "type": "stringSlice",
+            "default": "[]",
+            "usage": "add these tags"
+          },
+          {
+            "name": "label",
+            "type": "stringArray",
+            "default": "[]",
+            "usage": "label KEY=VALUE"
+          },
+          {
+            "name": "notes",
+            "type": "string",
+            "usage": "free-form notes, shown to people and agents"
+          },
+          {
+            "name": "protected",
+            "type": "bool",
+            "default": "false",
+            "usage": "changes need a person's yes"
+          },
+          {
+            "name": "rm-group",
+            "type": "stringSlice",
+            "default": "[]",
+            "usage": "take it out of these groups"
+          },
+          {
+            "name": "rm-tag",
+            "type": "stringSlice",
+            "default": "[]",
+            "usage": "remove these tags"
+          },
+          {
+            "name": "unset",
+            "type": "stringSlice",
+            "default": "[]",
+            "usage": "clear these settings: via, notes, protected"
+          },
+          {
+            "name": "url",
+            "type": "string",
+            "usage": "the new address of the page"
+          },
+          {
+            "name": "via",
+            "type": "string",
+            "usage": "reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened"
+          }
+        ],
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "change"
+          },
+          {
+            "tier": "safety",
+            "flag": "--yes",
+            "when": "with --protected=false or --unset protected"
+          }
+        ]
+      },
+      {
+        "path": "komando site web list",
+        "usage": "komando site web list [TARGET] [flags]",
+        "short": "List the saved web sites",
+        "aliases": [
+          "ls"
+        ],
+        "example": "  komando site web list\n  komando site web list @web",
+        "flags": [
+          {
+            "name": "limit",
+            "shorthand": "n",
+            "type": "int",
+            "default": "0",
+            "usage": "show at most this many (0 = all)"
+          }
+        ],
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando site web remove",
+        "usage": "komando site web remove TARGET... [flags]",
+        "short": "Forget a saved web site (the site is not touched)",
+        "long": "Forget a saved web site (the site is not touched).\n\nSafety: a change; try it with --dry-run first; on a protected server or\nconn, a person's yes (--yes) as well.",
+        "example": "  komando site web remove app --dry-run\n  komando site web remove app",
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "change"
+          }
+        ]
+      },
+      {
+        "path": "komando site web rename",
+        "usage": "komando site web rename NAME NEW [flags]",
+        "short": "Rename a saved web site and every reference to it",
+        "long": "Rename a saved web site and every reference to it.\n\nSafety: a change; try it with --dry-run first.",
+        "example": "  komando site web rename app app-2 --dry-run\n  komando site web rename app app-2",
+        "runnable": true,
+        "kind": "change",
+        "confirm": [
+          {
+            "tier": "change"
+          }
+        ]
+      },
+      {
+        "path": "komando site web show",
+        "usage": "komando site web show NAME [flags]",
+        "short": "Show a saved web site's settings (credentials as names)",
+        "example": "  komando site web show app\n  komando site web show app -o json",
+        "runnable": true,
+        "kind": "read",
+        "confirm": [
+          {
+            "tier": "read"
+          }
+        ]
+      },
+      {
+        "path": "komando site web test",
+        "usage": "komando site web test TARGET [flags]",
+        "short": "Check that a saved web site's route is up and its host answers",
+        "example": "  komando site web test app\n  komando site web test @web",
         "runnable": true,
         "kind": "read",
         "confirm": [
@@ -11437,9 +11812,15 @@
         "path": "komando status",
         "usage": "komando status [flags]",
         "short": "What komando left running: VPNs, logins, tunnels, exec sessions",
-        "long": "Lists what still runs after the command that started it ended: VPN sessions\n(from vpn KIND start, or started by a command), server logins kept by\n`komando test TARGET`, AWS IAM Identity Center (SSO) logins of the profiles\nin ~/.aws/config and when they end, tunnels, and the exec sessions started\non servers. Nothing is contacted, so it is quick and works offline. An exec\nsession is listed until `komando host ssh exec TARGET --attach ID --remove`\n(or a read to its end by the one who started it) removes it; whether it\nstill runs is known on its server: `komando host ssh exec TARGET --attach\nID` reads it.\n\n--short prints one line for your shell prompt: \"vpn:1 tun:2\" when one VPN\nis up and two tunnels run, nothing when nothing runs. It reads only the\nprocess numbers komando keeps beside its sealed store (no names, no key),\nprints no JSON and never fails, so it is safe to run on every prompt.\n\nzsh (also with oh-my-zsh), in ~/.zshrc:\n  setopt PROMPT_SUBST\n  RPROMPT='$(komando status --short)'\n\nbash, in ~/.bashrc:\n  PS1='$(p=$(komando status --short); [ -n \"$p\" ] && echo \"[$p] \")'\"$PS1\"\n\nstarship, in ~/.config/starship.toml:\n  [custom.komando]\n  command = \"komando status --short\"\n  when = true",
-        "example": "  komando status\n  komando status -o json\n  komando status --short   # prints for example vpn:2 tun:1, or nothing",
+        "long": "Lists what still runs after the command that started it ended: VPN sessions\n(from vpn KIND start, or started by a command), server logins kept by\n`komando test TARGET`, AWS IAM Identity Center (SSO) logins of the profiles\nin ~/.aws/config and when they end, tunnels, and the exec sessions started\non servers. Nothing is contacted, so it is quick and works offline. An exec\nsession is listed until `komando host ssh exec TARGET --attach ID --remove`\n(or a read to its end by the one who started it) removes it; whether it\nstill runs is known on its server: `komando host ssh exec TARGET --attach\nID` reads it.\n\n--short prints one line for your shell prompt: \"vpn:1 tun:2\" when one VPN\nis up and two tunnels run, nothing when nothing runs. It reads only the\nprocess numbers komando keeps beside its sealed store (no names, no key),\nprints no JSON and never fails, so it is safe to run on every prompt.\n\nzsh (also with oh-my-zsh), in ~/.zshrc:\n  setopt PROMPT_SUBST\n  RPROMPT='$(komando status --short)'\n\nbash, in ~/.bashrc:\n  PS1='$(p=$(komando status --short); [ -n \"$p\" ] && echo \"[$p] \")'\"$PS1\"\n\nstarship, in ~/.config/starship.toml:\n  [custom.komando]\n  command = \"komando status --short\"\n  when = true\n\n--changed prints a stamp that moves when komando's records or what runs may\nhave changed, for an app that reads again only after a change. It is worked\nout from the files alone: it never opens the store, so it asks for no key\nor passphrase and is cheap to run often. The same stamp means the records\nmost likely did not change; it is a hint for redrawing, not a check, and it\ndoes not see a VPN or tunnel process that ended on its own.",
+        "example": "  komando status\n  komando status -o json\n  komando status --short   # prints for example vpn:2 tun:1, or nothing\n  komando status --changed -o json",
         "flags": [
+          {
+            "name": "changed",
+            "type": "bool",
+            "default": "false",
+            "usage": "a stamp that moves when the records or what runs may have changed (opens no store)"
+          },
           {
             "name": "short",
             "type": "bool",
@@ -11591,10 +11972,10 @@
       },
       {
         "path": "komando storage azblob edit",
-        "usage": "komando storage azblob edit NAME [flags]",
-        "short": "Change a saved azblob storage (only the flags you pass change)",
-        "long": "Change a saved azblob storage (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando storage azblob edit backups --add-tag critical\n  komando storage azblob edit backups --notes 'main one' --dry-run",
+        "usage": "komando storage azblob edit TARGET... [flags]",
+        "short": "Change saved azblob storages (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many storages at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production storage: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando storage azblob edit backups --add-tag critical\n  komando storage azblob edit backups --notes 'main one' --dry-run\n  komando storage azblob edit backups backups-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -12131,10 +12512,10 @@
       },
       {
         "path": "komando storage ftp edit",
-        "usage": "komando storage ftp edit NAME [flags]",
-        "short": "Change a saved ftp storage (only the flags you pass change)",
-        "long": "Change a saved ftp storage (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando storage ftp edit backups --add-tag critical\n  komando storage ftp edit backups --notes 'main one' --dry-run",
+        "usage": "komando storage ftp edit TARGET... [flags]",
+        "short": "Change saved ftp storages (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many storages at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production storage: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando storage ftp edit backups --add-tag critical\n  komando storage ftp edit backups --notes 'main one' --dry-run\n  komando storage ftp edit backups backups-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -12613,10 +12994,10 @@
       },
       {
         "path": "komando storage gcs edit",
-        "usage": "komando storage gcs edit NAME [flags]",
-        "short": "Change a saved gcs storage (only the flags you pass change)",
-        "long": "Change a saved gcs storage (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando storage gcs edit backups --add-tag critical\n  komando storage gcs edit backups --notes 'main one' --dry-run",
+        "usage": "komando storage gcs edit TARGET... [flags]",
+        "short": "Change saved gcs storages (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many storages at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production storage: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando storage gcs edit backups --add-tag critical\n  komando storage gcs edit backups --notes 'main one' --dry-run\n  komando storage gcs edit backups backups-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -13125,10 +13506,10 @@
       },
       {
         "path": "komando storage s3 edit",
-        "usage": "komando storage s3 edit NAME [flags]",
-        "short": "Change a saved s3 storage (only the flags you pass change)",
-        "long": "Change a saved s3 storage (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando storage s3 edit backups --add-tag critical\n  komando storage s3 edit backups --notes 'main one' --dry-run",
+        "usage": "komando storage s3 edit TARGET... [flags]",
+        "short": "Change saved s3 storages (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many storages at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production storage: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando storage s3 edit backups --add-tag critical\n  komando storage s3 edit backups --notes 'main one' --dry-run\n  komando storage s3 edit backups backups-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -13638,10 +14019,10 @@
       },
       {
         "path": "komando storage sftp edit",
-        "usage": "komando storage sftp edit NAME [flags]",
-        "short": "Change a saved sftp storage (only the flags you pass change)",
-        "long": "Change a saved sftp storage (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando storage sftp edit backups --add-tag critical\n  komando storage sftp edit backups --notes 'main one' --dry-run",
+        "usage": "komando storage sftp edit TARGET... [flags]",
+        "short": "Change saved sftp storages (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many storages at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production storage: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando storage sftp edit backups --add-tag critical\n  komando storage sftp edit backups --notes 'main one' --dry-run\n  komando storage sftp edit backups backups-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -14120,10 +14501,10 @@
       },
       {
         "path": "komando storage smb edit",
-        "usage": "komando storage smb edit NAME [flags]",
-        "short": "Change a saved smb storage (only the flags you pass change)",
-        "long": "Change a saved smb storage (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando storage smb edit backups --add-tag critical\n  komando storage smb edit backups --notes 'main one' --dry-run",
+        "usage": "komando storage smb edit TARGET... [flags]",
+        "short": "Change saved smb storages (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many storages at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production storage: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando storage smb edit backups --add-tag critical\n  komando storage smb edit backups --notes 'main one' --dry-run\n  komando storage smb edit backups backups-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -14602,10 +14983,10 @@
       },
       {
         "path": "komando storage webdav edit",
-        "usage": "komando storage webdav edit NAME [flags]",
-        "short": "Change a saved webdav storage (only the flags you pass change)",
-        "long": "Change a saved webdav storage (only the flags you pass change).\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes).",
-        "example": "  komando storage webdav edit backups --add-tag critical\n  komando storage webdav edit backups --notes 'main one' --dry-run",
+        "usage": "komando storage webdav edit TARGET... [flags]",
+        "short": "Change saved webdav storages (only the flags you pass change)",
+        "long": "Changes only the settings you pass. Give one name, several names, or a\nselector (@group, tag:prod, 'web-*') to change many storages at once;\nseveral at once take only their marks: --protected, --notes, --label,\n--add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.\nTry --dry-run first.\n\nSafety: a change; try it with --dry-run first; with --protected=false or\n--unset protected: it weakens a safety check: a person's yes (--yes); on a\nprotected server or conn, a person's yes (--yes) as well.\n\n--protected marks a production storage: komando asks you before every\nchange, and an AI agent needs your yes in a window. Turning its protection\noff asks the same way; one yes covers every entry in the command, so one\nedit of every entry of a shared server clears them together.",
+        "example": "  komando storage webdav edit backups --add-tag critical\n  komando storage webdav edit backups --notes 'main one' --dry-run\n  komando storage webdav edit backups backups-2 --protected=false",
         "flags": [
           {
             "name": "add-group",
@@ -15068,6 +15449,11 @@
             "usage": "type the password now (hidden, a person at a terminal); it is stored as a password credential"
           },
           {
+            "name": "auth-group",
+            "type": "string",
+            "usage": "the group to sign in to, when the server offers more than one"
+          },
+          {
             "name": "check",
             "type": "string",
             "usage": "host:port reachable only through this VPN (start and test connect to it)"
@@ -15157,6 +15543,11 @@
             "usage": "add these tags"
           },
           {
+            "name": "auth-group",
+            "type": "string",
+            "usage": "the group to sign in to, when the server offers more than one"
+          },
+          {
             "name": "check",
             "type": "string",
             "usage": "host:port reachable only through this VPN (start and test connect to it)"
@@ -15210,7 +15601,7 @@
             "name": "unset",
             "type": "stringSlice",
             "default": "[]",
-            "usage": "clear these settings: check, user, credential, notes"
+            "usage": "clear these settings: check, user, credential, auth-group, notes"
           },
           {
             "name": "user",
@@ -15308,6 +15699,14 @@
         "short": "Connect a Cisco AnyConnect VPN now and keep it up",
         "long": "Connect a Cisco AnyConnect VPN now and keep it up.\n\nSafety: a change; try it with --dry-run first.",
         "example": "  komando vpn anyconnect start office --dry-run\n  komando vpn anyconnect start office",
+        "flags": [
+          {
+            "name": "sign-in-to-app",
+            "type": "bool",
+            "default": "false",
+            "usage": "for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)"
+          }
+        ],
         "runnable": true,
         "kind": "change",
         "confirm": [
@@ -15637,6 +16036,14 @@
         "short": "Connect an F5 BIG-IP VPN now and keep it up",
         "long": "Connect an F5 BIG-IP VPN now and keep it up.\n\nSafety: a change; try it with --dry-run first.",
         "example": "  komando vpn f5 start office --dry-run\n  komando vpn f5 start office",
+        "flags": [
+          {
+            "name": "sign-in-to-app",
+            "type": "bool",
+            "default": "false",
+            "usage": "for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)"
+          }
+        ],
         "runnable": true,
         "kind": "change",
         "confirm": [
@@ -15966,6 +16373,14 @@
         "short": "Connect a Fortinet VPN now and keep it up",
         "long": "Connect a Fortinet VPN now and keep it up.\n\nSafety: a change; try it with --dry-run first.",
         "example": "  komando vpn fortinet start office --dry-run\n  komando vpn fortinet start office",
+        "flags": [
+          {
+            "name": "sign-in-to-app",
+            "type": "bool",
+            "default": "false",
+            "usage": "for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)"
+          }
+        ],
         "runnable": true,
         "kind": "change",
         "confirm": [
@@ -16295,6 +16710,14 @@
         "short": "Connect a GlobalProtect VPN now and keep it up",
         "long": "Connect a GlobalProtect VPN now and keep it up.\n\nSafety: a change; try it with --dry-run first.",
         "example": "  komando vpn globalprotect start office --dry-run\n  komando vpn globalprotect start office",
+        "flags": [
+          {
+            "name": "sign-in-to-app",
+            "type": "bool",
+            "default": "false",
+            "usage": "for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)"
+          }
+        ],
         "runnable": true,
         "kind": "change",
         "confirm": [
@@ -16670,6 +17093,14 @@
         "short": "Connect an IKEv2 VPN now and keep it up",
         "long": "Connect an IKEv2 VPN now and keep it up.\n\nSafety: a change; try it with --dry-run first.",
         "example": "  komando vpn ikev2 start office --dry-run\n  komando vpn ikev2 start office",
+        "flags": [
+          {
+            "name": "sign-in-to-app",
+            "type": "bool",
+            "default": "false",
+            "usage": "for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)"
+          }
+        ],
         "runnable": true,
         "kind": "change",
         "confirm": [
@@ -17037,6 +17468,14 @@
         "short": "Connect a Cisco IPsec VPN now and keep it up",
         "long": "Connect a Cisco IPsec VPN now and keep it up.\n\nSafety: a change; try it with --dry-run first.",
         "example": "  komando vpn ipsec start office --dry-run\n  komando vpn ipsec start office",
+        "flags": [
+          {
+            "name": "sign-in-to-app",
+            "type": "bool",
+            "default": "false",
+            "usage": "for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)"
+          }
+        ],
         "runnable": true,
         "kind": "change",
         "confirm": [
@@ -17406,6 +17845,14 @@
         "short": "Connect an L2TP/IPsec VPN now and keep it up",
         "long": "Connect an L2TP/IPsec VPN now and keep it up.\n\nSafety: a change; try it with --dry-run first.",
         "example": "  komando vpn l2tp start office --dry-run\n  komando vpn l2tp start office",
+        "flags": [
+          {
+            "name": "sign-in-to-app",
+            "type": "bool",
+            "default": "false",
+            "usage": "for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)"
+          }
+        ],
         "runnable": true,
         "kind": "change",
         "confirm": [
@@ -17730,6 +18177,14 @@
         "short": "Connect an OpenVPN profile now and keep it up",
         "long": "Connect an OpenVPN profile now and keep it up.\n\nSafety: a change; try it with --dry-run first.",
         "example": "  komando vpn openvpn start office --dry-run\n  komando vpn openvpn start office",
+        "flags": [
+          {
+            "name": "sign-in-to-app",
+            "type": "bool",
+            "default": "false",
+            "usage": "for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)"
+          }
+        ],
         "runnable": true,
         "kind": "change",
         "confirm": [
@@ -18388,6 +18843,14 @@
         "short": "Connect a Pulse Secure or Ivanti VPN now and keep it up",
         "long": "Connect a Pulse Secure or Ivanti VPN now and keep it up.\n\nSafety: a change; try it with --dry-run first.",
         "example": "  komando vpn pulse start office --dry-run\n  komando vpn pulse start office",
+        "flags": [
+          {
+            "name": "sign-in-to-app",
+            "type": "bool",
+            "default": "false",
+            "usage": "for the desktop app: show the sign-in and the VPN server's questions in the app that started komando, over the channel it passes (macOS)"
+          }
+        ],
         "runnable": true,
         "kind": "change",
         "confirm": [
@@ -19702,6 +20165,8 @@
       "KOMANDO_KEYCHAIN": "off: komando uses no keychain, and a new vault keeps its key in store.key (CI, containers)",
       "KOMANDO_NO_DIALOG": "any value: never show the approval window, as over SSH; an agent's --yes, --allow-dangerous and --reveal are then refused",
       "KOMANDO_OUTPUT": "default output format json|text",
+      "KOMANDO_UPDATE_CHECK": "1: komando version may start the daily request for the newest release's tag, for an app that shows newest",
+      "KOMANDO_UPDATE_NOTICE": "off (or 0, false): no daily request for the newest release's tag and no line about it (update_notice)",
       "KOMANDO_VAULT_PASS": "vault passphrase (optional; otherwise the key is in the OS keychain, or store.key where there is none; komando config vault passphrase sets or changes it)"
     },
     "envelope": {
@@ -19811,7 +20276,7 @@
         "code": "CACHE_CONNECT",
         "exit": 4,
         "example": "cannot connect to …: …",
-        "hint": "the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando cache PROVIDER edit NAME --via HOST --url ...`)"
+        "hint": "the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando cache PROVIDER edit TARGET --via HOST --url ...`)"
       },
       {
         "code": "CACHE_ERROR",
@@ -19823,7 +20288,7 @@
         "code": "CACHE_KEY_NOT_FOUND",
         "exit": 3,
         "example": "no cache key named …",
-        "hint": "list keys with `komando cache redis raw NAME -- SCAN 0 MATCH 'pattern*'`"
+        "hint": "list keys with `komando cache redis key list NAME --pattern 'pattern*'`"
       },
       {
         "code": "CANCELLED",
@@ -19932,6 +20397,12 @@
         "exit": 3,
         "example": "no consumer named …",
         "hint": "list consumers with `komando queue nats consumer list NAME`; name one as STREAM/CONSUMER"
+      },
+      {
+        "code": "CREDENTIAL_EXISTS",
+        "exit": 8,
+        "example": "a … credential already has this name",
+        "hint": "choose another name: keys, passwords and tokens share one list of names (`komando credential list`)"
       },
       {
         "code": "CREDENTIAL_IN_USE",
@@ -20081,6 +20552,12 @@
         "exit": 1,
         "example": "an error with no more specific code (read the message)",
         "hint": "read the message; `komando doctor` checks this computer's setup"
+      },
+      {
+        "code": "FAR_OWN_ADDRESS_DENIED",
+        "exit": 5,
+        "example": "the proxy does not connect a client to the far end's own addresses (loopback, its own link, unspecified)",
+        "hint": "the far end's own services are reached through a forward you save: `komando host ssh tunnel start TARGET -L PORT:127.0.0.1:PORT`"
       },
       {
         "code": "FILE_CHANGED",
@@ -20523,6 +21000,12 @@
         "exit": 2,
         "example": "the OpenVPN profile has an option komando's own client does not support (the message names it)",
         "hint": "change the profile, or report the option you need at …/issues"
+      },
+      {
+        "code": "OWN_ADDRESS_DENIED",
+        "exit": 5,
+        "example": "the proxy does not connect to this computer's own addresses, and … is one",
+        "hint": "reach a service on this computer directly, not through a VPN's proxy; `komando vpn --help` lists the kinds of VPN"
       },
       {
         "code": "PARTIAL_FAILURE",
@@ -20980,6 +21463,11 @@
         "hint": "split it into shorter pieces (the hint names the command for a script, SQL or a file) or ask the user to run it in their own terminal; e.g. `komando host ssh exec TARGET --script FILE` for a script"
       },
       {
+        "code": "SITE_URL_INVALID",
+        "exit": 2,
+        "hint": "give the page's address as https://HOST[:PORT][/PATH], with no user name or password in it, for example `komando site web add NAME https://app.example.com/`"
+      },
+      {
         "code": "SIZE_CONFLICT",
         "exit": 8,
         "example": "--size said … bytes, and stdin sent …; nothing was put into place",
@@ -21061,7 +21549,7 @@
         "code": "SQL_SAFE_SETTINGS_REQUIRED",
         "exit": 6,
         "example": "this user's queries are read as …, not ClickHouse SQL",
-        "hint": "komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando database clickhouse edit NAME --url URL`)"
+        "hint": "komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando database clickhouse edit TARGET --url URL`)"
       },
       {
         "code": "SQL_STRING_RULES",
@@ -21206,6 +21694,12 @@
         "exit": 2,
         "example": "… …: field … still names a secret the old way",
         "hint": "point the field at a saved secret again with komando …, then run `komando doctor`"
+      },
+      {
+        "code": "STORE_REPAIR_REQUIRED",
+        "exit": 6,
+        "example": "…, so no old copy was removed: one may be the only way back to your secrets",
+        "hint": "run `komando doctor` first and repair the store; remove the old copies once it opens"
       },
       {
         "code": "STREAM_EXISTS",
@@ -21464,6 +21958,12 @@
         "exit": 8,
         "example": "VPN …: its WireGuard key is in use by komando process … (VPN …, komando home …)",
         "hint": "one WireGuard key runs in one session at a time: stop the other with `…`, or give this VPN a key of its own with `komando vpn wireguard add … --config FILE`"
+      },
+      {
+        "code": "VPN_LOGIN_FAILED",
+        "exit": 1,
+        "example": "VPN …: the sign-in failed: it was for another user than …",
+        "hint": "sign in as …, or change the VPN's user with `komando vpn … edit … --user NAME`"
       },
       {
         "code": "VPN_LOGIN_REQUIRED",

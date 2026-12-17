@@ -51,6 +51,8 @@ func TestMain(m *testing.M) {
 	// agents set the variables themselves
 	ancestorAgent = func() string { return "" }
 	store.AncestorAgent = ancestorAgent
+	// the daily check of the newest release would start this test binary
+	newestCheckProgram = func() (string, error) { return "", os.ErrNotExist }
 	for _, a := range agentVars {
 		os.Unsetenv(a.env)
 		resetApproval()
@@ -61,6 +63,9 @@ func TestMain(m *testing.M) {
 	askMac = func(approvalView, io.Writer) (macOutcome, bool) { panic("a test opened the macOS window") }
 	// an audit event outside the closed list is a bug to find here (audit A5)
 	auditEventBug = func(event string) { panic(fmt.Sprintf("%q is not in auditEvents", event)) }
+	auditKeyBug = func(key string) {
+		panic(fmt.Sprintf("audit key %q is in neither auditTargetFields nor auditKeepFields", key))
+	}
 	promptWithoutPersonBug = func() { panic("a question was asked without a person at a terminal") }
 	// the window speaks English in tests, whatever the machine's language
 	approvalLang = func(*call) string { return "en" }

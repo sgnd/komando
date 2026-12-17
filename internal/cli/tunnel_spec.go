@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
@@ -125,12 +126,34 @@ func parseTunnel(kind, spec string) (tunnelSpec, error) {
 		}
 	}
 	if _, p, _ := net.SplitHostPort(t.BindAddr); !tunnelPort(p, 0) {
-		return t, out.Usage("%q in %q is not a port: use 0 (a free one) to 65535", p, spec)
+		return t, out.Usage("%q in %q is not a port: use 0 (a free one) to 65535", tunnelShown(spec, p), tunnelShown(spec, spec))
 	}
 	if t.TargetAddr != "" {
 		if _, p, _ := net.SplitHostPort(t.TargetAddr); !tunnelPort(p, 1) {
-			return t, out.Usage("%q in %q is not a port: use 1 to 65535", p, spec)
+			return t, out.Usage("%q in %q is not a port: use 1 to 65535", tunnelShown(spec, p), tunnelShown(spec, spec))
 		}
 	}
 	return t, nil
+}
+
+// tunnelShown is part of a tunnel spec as an error may repeat it: the part,
+// or what stands for it when the spec holds a login name with a password.
+func tunnelShown(spec, part string) string {
+	if inventory.Shown(spec) != spec { // a password, or a URL with a login name or a query
+		return inventory.Hidden
+	}
+	return part
+}
+
+// localPortFree: a port already taken here is said so before anything starts
+// (a remote forward binds on the server, not here).
+func localPortFree(kind, bind string) error {
+	if kind == "remote" {
+		return nil
+	}
+	ln, err := net.Listen("tcp", bind)
+	if err != nil {
+		return portInUse(bind, "this computer", err)
+	}
+	return ln.Close()
 }

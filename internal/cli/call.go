@@ -44,7 +44,13 @@ type call struct {
 	io       engine.Call
 	args     []string // the command line: the program, then its words
 	terminal bool     // a person can answer at the terminal (engine.Call.Terminal)
-	stdin    io.Reader
+	// signIn is the desktop app's channel of this command's VPN sign-in
+	// (--sign-in-to-app): a person through the app, or nil
+	signIn *signInApp
+	// signInWay is how this command's VPN sign-in was shown (app, window or
+	// paste), for the audit; "" when none was
+	signInWay string
+	stdin     io.Reader
 
 	g     atomic.Pointer[gate] // the running command's gate: never nil (newCall), replaced whole (startGate)
 	sess  *engine.Session      // made once (newCall), reset in place (begin)
@@ -55,6 +61,10 @@ type call struct {
 	// a dry run). The store asks every running call (oldCopyAllowed), so
 	// it is atomic.
 	oldCopy atomic.Bool
+	// heldInDryRun: this command's dry run passed a check that the real run
+	// stops at or needs a person's yes for (skippedAsk, wouldBlock); it may
+	// show its plan, never data from a target (dryRunHeld)
+	heldInDryRun atomic.Bool
 	// noMove: the store opens now without the move to format 3 (promptFill
 	// lists entries before the command line is read); atomic like oldCopy.
 	noMove atomic.Bool
@@ -172,6 +182,7 @@ func (cl *call) begin(cmd *cobra.Command) {
 	cl.startGate(cmd)
 	cl.sess.Reset()
 	cl.oldCopy.Store(false)
+	cl.heldInDryRun.Store(false)
 	cl.commits = store.Commits()
 	cl.ttyYes, cl.ttyStored, cl.typed, cl.typedProt, cl.body, cl.manifests = nil, nil, nil, nil, nil, nil
 	cl.windowArg = windowArg{}
@@ -230,6 +241,9 @@ type gateIO interface {
 	askPerson(text string) (allowed, shown bool)
 	// wouldBlock records that the real run would stop at e (a dry run).
 	wouldBlock(e *out.Error)
+	// skippedAsk records that a dry run let an AI agent through a check
+	// the real run asks a person in a window for.
+	skippedAsk()
 }
 
 // gateFlagNames are the command line flags the gate reads, in the order of

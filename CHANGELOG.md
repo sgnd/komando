@@ -7,6 +7,327 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-14
+
+### Highlights
+
+- **The desktop app on macOS answers a VPN server's questions at a sign-in through it** (`vpn KIND start --sign-in-to-app`, for the SSL kinds, OpenVPN, IPsec, L2TP and IKEv2): a password with none saved, a one-time code, a challenge, a choice or a notice goes to the app, and komando's own secrets never go on the channel.
+- **A login that carries a person's answer is sent once** and may wait up to 120 seconds for a push approval on their phone; a login's body is never sent on to another host by a redirect.
+- **A route's proxy connects a client to the route's network, not to the far end itself.** The proxy of `host ssh tunnel start NAME -D` and of a VPN's own session refuses the far end's loopback, link-local and metadata addresses and, on an SSH server, the server's own addresses, also when a name resolves there. A forward you save (`-L`) and a site saved through the server still reach what they name.
+- **Scripts and AI agents.** One error code is added (`FAR_OWN_ADDRESS_DENIED`), the audit event `proxy.refused`, the feature word `sign_in_to_app_questions`, and the `reason` words `declined`, `bad_server_choice`, `password_change` and `vault_locked`; none is removed or renamed, and the output contract stays 3. Update with `komando update`; [the install page](docs/features/install.md#update-to-v0320) says what changed.
+
+### Added
+
+- **The desktop app answers a VPN server's questions: `vpn KIND start --sign-in-to-app` for `anyconnect`, `fortinet`, `f5`, `globalprotect`, `pulse`, `openvpn`, `ipsec`, `l2tp` and `ikev2` (macOS).** A password with none saved, a one-time code, a challenge, a choice or a notice goes to the app on the same channel as the sign-in page, as one `question` line (its kind, whether it is hidden, komando's label and the host it goes to are komando's; the server's words are cleaned and cut), and the app's line is the answer. A `waiting` line says the server holds the last answer (a push approval). Limits: 8 questions per server step, two steps, 5 minutes per answer, 4 KiB per answer, one answer per question; a failure ends the start with `VPN_LOGIN_FAILED` and a new `reason` where needed: `declined` (a declined notice) or `bad_server_choice` (options that look the same once cleaned, a kind komando does not show). komando's own secrets never go on the channel. `features` of `komando version -o json` lists `sign_in_to_app_questions`; the audit's record lists the kinds asked (`questions`), never a text or an answer.
+- **A request that carries a person's answer may wait 120 seconds for a push approval, and is never sent again** (the SSL kinds): not after its time-out, not after a broken connection, as a second send is a second push on the phone. A redirect that would send a login's body to another host is refused, and a GlobalProtect gateway that was reached is never left for the next one, so a password does not go to a second gateway. A time-out ends the start with `VPN_LOGIN_FAILED`, `reason` `timeout`. After 3 seconds the person at the terminal is told the server waits, as the app is.
+- **`AUDIT_UNAVAILABLE` for a locked vault says so in its details** (`reason`: `vault_locked`), with the hint of a locked vault instead of one about file permissions.
+
+### Changed
+
+- **A question of a sign-in through the app no longer stops the start**: the app is asked it (above). Before, `vpn globalprotect start --sign-in-to-app` stopped at a question with `VPN_LOGIN_REQUIRED`, `reason` `prompt`. A server that asks for a new password or a token's new PIN still stops it, with `reason` `password_change`: Pulse when its server says the password expired, AnyConnect when its form asks for a new password or PIN.
+- **komando's own OpenVPN client waits up to 120 seconds for the server's options after its login when a person answers that login** (through the app or at the terminal), while the server holds them for a push approval; the login is sent once. Before, the whole first connection ended at 60 seconds, so an approval given later failed. With nobody to approve a push (a script, an agent), the limits stay as they were.
+- **A GlobalProtect gateway's question and sign-in page name the gateway**, not the portal, as the host the answer goes to.
+- **A route's proxy (`tunnel start -D`, a VPN's own session) no longer connects a client to the far end's own addresses** (`FAR_OWN_ADDRESS_DENIED`, new); a forward you save (`-L`) still reaches them.
+
+### Fixed
+
+- **`cluster kubernetes raw NAME -- cp POD:PATH DST` keeps to its size limit.** The copy from a pod is held in memory up to 512 MiB; the limit was not applied to the pod's stream, so a larger file was read in whole. Now it stops with `FILE_TOO_LARGE`.
+
+### Known issues
+
+- **Through `host ssh tunnel start NAME -D`, a server where komando cannot run a command refuses every name** (no `getent`, an account without a shell, a key limited to one command or to forwarding); addresses still work. [Tunnels](docs/features/tunnels.md#limits) says what to do.
+- **On Windows on an Intel processor with AMX, an unexpected fault inside komando can end the program with a Go runtime message** (`fatal error: exception dispatched below goroutine stack bottom`). It is a fault in Go's Windows runtime ([Go issue 81238](https://github.com/golang/go/issues/81238)), not in komando; normal use does not take such a fault. It will be fixed when Go ships the fix.
+
+## [0.31.0] - 2026-12-14
+
+### Highlights
+
+- **A VPN server's questions reach you at `vpn KIND start`, for komando's own OpenVPN, IPsec and SSL VPN clients.** OpenVPN's challenges, an IPsec server's question after the password and the SSL VPNs' second steps are asked at the terminal, each under a line that names the server and marked as its words, so a server cannot word a question as komando's own.
+- **AnyConnect asks which group when the server offers more than one**, and `--auth-group` saves the group so a script connects without a question. Before, komando took the first group without a word.
+- **The desktop app on macOS can show a GlobalProtect browser sign-in itself** (`vpn globalprotect start --sign-in-to-app`).
+- **Scripts and AI agents.** One error code is added (`VPN_LOGIN_FAILED`), `VPN_LOGIN_REQUIRED` says why in `details.reason` and `details.asks`, `komando version -o json` lists `features`, and `vpn anyconnect show` gives `auth_group`; none is removed or renamed, and the output contract stays 3. Update with `komando update`; [the install page](docs/features/install.md#update-to-v0310) says what changed.
+
+### Added
+
+- **`vpn globalprotect start --sign-in-to-app`, for the desktop app on macOS: the app shows the browser sign-in itself.** The app passes a socketpair as descriptor 3; komando sends each sign-in page on it and takes back the address the sign-in ended on. A question of the sign-in (a password, a code) stops the start, so the app never asks for a secret; the channel's end, a wrong or late answer cancel it (`VPN_LOGIN_FAILED`, new; its details give a `reason`: `closed`, `timeout`, `not_taken`, `bad_answer`, `stopped` or `wrong_user`). It is refused for an AI agent, at a terminal, off macOS and for a VPN that signs in through openconnect. Nothing changes without the flag.
+- **`VPN_LOGIN_REQUIRED` says why in its details** (`reason`: `no_terminal`, `agent`, `prompt`).
+- **`komando version -o json` lists `features`** (`sign_in_to_app`, on macOS).
+- **The audit's record of a VPN start says how its sign-in was shown** (`sign_in`: `app`, `window`, `paste` or `none`).
+- **komando's own OpenVPN and IPsec clients ask a person the server's questions at `vpn KIND start`.** OpenVPN's `static-challenge` and its dynamic challenge (`CRV1`), and an IPsec server's XAUTH question after the password (a one-time code, an answer, the next code of a token), are shown at the terminal and the answer goes to the server; nothing of it is logged, audited or kept, and the saved password is not sent again for a challenge. A script or an agent that meets such a question stops with `VPN_LOGIN_REQUIRED`, `details.reason` `prompt` and `details.asks` the kind of question (`password`, `code`, `text`, `choice`, `notice`). On Windows such a question is not asked yet, and the stop says to type the code joined to the password where the server takes it.
+- **AnyConnect asks which group to sign in to when the server offers more than one, and `--auth-group` saves it.** A person chooses at `vpn anyconnect start`; `vpn anyconnect add` and `edit` take `--auth-group` (the group's value, or its name as the list shows it), `show` says it as `auth_group`, `export` and `import` carry it, and `--unset auth-group` clears it. With nobody to choose and no saved group the start stops with `VPN_LOGIN_REQUIRED` (`details.asks` `choice`). A saved group the server does not offer ends the login, also when the server offers one group only.
+- **An SSL VPN whose server asks something nobody is there to answer says what it asked**: a script's start stops with `VPN_LOGIN_REQUIRED`, `details.reason` `prompt` and `details.asks` the kind, and a GlobalProtect browser sign-in with nobody there says `details.asks` `browser`. Before, the stop gave no reason.
+
+### Changed
+
+- **A GlobalProtect VPN saved with a user takes only a sign-in for that user.** In komando's own window, by a pasted address and through the app alike, the user the sign-in names must be the saved one (`CORP\ana`, `ana@corp.example` and `ANA` are `ana`); another user stops the start with `VPN_LOGIN_FAILED`. Before, a sign-in as anyone was taken. A VPN saved without a user is not affected.
+- **A VPN server's question at the terminal names the server and shows its words as the server's.** The question's text is under a line such as `vpn.corp.example asks, in its own words:`, each of its lines marked `  | `, and the last line is komando's own label (`One-time code or answer:`, `Password for ana at vpn.corp.example:`); a choice says which server offers it, and a sign-in notice which server shows it. Before, the server's text was the prompt itself, so a server could word a question as komando's own (`Vault passphrase:`). An answer to a password question is always typed hidden.
+- **An AnyConnect field asked after the password has the kind of its field**: a password field is a `password` question and a text field a `text` question (before, both were a `code`).
+- **A server's words at the terminal cannot pass as komando's.** Runs of spaces are one space, zero-width and other invisible characters are dropped, and komando wraps a long line itself by screen columns (wide characters count two), so every row keeps the server's mark; text past the limit ends in `...`. A choice whose options look the same on screen is refused.
+- **The time a person takes to answer an OpenVPN challenge is not counted against the connection.** Each connection of komando's own OpenVPN client has its own limit (at least 60 seconds, or the `connect_timeout` setting when longer), and `vpn KIND start` waits 15 seconds more than that limit for the VPN's background session, starting again after each answer. Before, the time to answer a challenge ran on the login's one limit, and a slow answer ended the login.
+
+### Fixed
+
+- **AnyConnect no longer takes the first group of the sign-in form without a word.** It asks, or uses the saved `--auth-group`.
+- **An OpenVPN profile saved with a user and no saved password says it needs a person** (`mfa` and `needs_login` are true), as the other kinds do. Before, `show` and `status` said false while the start asked for the password anyway.
+
+### Known issues
+
+- **On Windows on an Intel processor with AMX, an unexpected fault inside komando can end the program with a Go runtime message** (`fatal error: exception dispatched below goroutine stack bottom`). It is a fault in Go's Windows runtime ([Go issue 81238](https://github.com/golang/go/issues/81238)), not in komando; normal use does not take such a fault. It will be fixed when Go ships the fix.
+
+## [0.30.2] - 2026-12-13
+
+### Highlights
+
+- **A GlobalProtect browser sign-in always gives you a page to start from.** A portal that starts the sign-in with a form, on a computer with no Chrome, Edge, Brave or Chromium, left you with nothing; komando now shows the form once on an address on `127.0.0.1`, opens it and prints it.
+- **Over SSH, or on Linux with no display, a sign-in opens no window you cannot see.** komando prints the address to open in your own browser and waits for the pasted result.
+- **`vpn KIND status` says which VPNs need a person to log in** (`needs_login`).
+- **Scripts and AI agents.** One JSON field is added (`needs_login`); none is removed or renamed, and the output contract stays 3. Update with `komando update`; [the install page](docs/features/install.md#update-to-v0302) says what changed.
+
+### Added
+
+- **`vpn KIND status` says `needs_login` for each VPN**: whether connecting it needs a person to log in (MFA or a browser sign-in, or a user with no saved password), as the start decides. A VPN that is down and needs one says how to connect it in `detail`. Before, only `mfa` said it, and a VPN with a user and no saved password looked as if it connected by itself.
+
+### Fixed
+
+- **A GlobalProtect sign-in that the portal starts with a form no longer leaves you without a page.** With no Chrome, Edge, Brave or Chromium on the computer, komando wrote the form to a file, said the sign-in opened in your browser, opened nothing and printed no address. It now shows the form once on an address on `127.0.0.1`, as a page with an origin of its own that reaches no other service's cookies there, opens it and prints it (`komando: sign in at ...`).
+- **Over SSH, or on Linux with no display, a browser sign-in opens no window and starts no browser on a screen you do not see.** komando prints the address to open in your own browser and waits for the pasted result, as it does without a Chrome-family browser, and names the port forward for an address on `127.0.0.1`.
+
+### Known issues
+
+- **On Windows on an Intel processor with AMX, an unexpected fault inside komando can end the program with a Go runtime message** (`fatal error: exception dispatched below goroutine stack bottom`). It is a fault in Go's Windows runtime ([Go issue 81238](https://github.com/golang/go/issues/81238)), not in komando; normal use does not take such a fault. It will be fixed when Go ships the fix.
+
+## [0.30.1] - 2026-12-13
+
+### Highlights
+
+- **An address or a value typed in the wrong place is no longer repeated in an error, a hint, a warning, a stop or the audit record.** A URL is shown by its scheme and hosts, and a flag that does not take a value is named by what it takes, not by what was typed.
+- **`list`, `show`, `status`, `export` and `test` stay fast with thousands of entries.** They read the store fewer times, and the output is no longer copied once for every hidden value. With 10000 entries `show` and `status` take about 70% less time, `list` about a third less.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. The text of an error that repeated a typed URL, a login name or a flag's value is different (it names the scheme and hosts, or the flag and what it takes); a script that matches an error by its code is not affected. Update with `komando update`; [the install page](docs/features/install.md#update-to-v0301) says what changed.
+
+### Fixed
+
+- **`list`, `show`, `status`, `export` and `test` read the store fewer times, and a hidden value costs the output one copy, not one per value.** A `list` made 7 scans of the safety rows and now makes 3, a `test` of 20 servers 110 and now 44; a server's groups are found in one pass instead of one pass per server; the check that a cached store handle's key is current no longer scans the safety rows; the look for idle VPN sessions reads `runtime.json` first and the inventory only when a session is running; and the output is copied for a hidden value only when the value is in it. With 10000 entries: `show` 987 to 301 ms, `status` 670 to 198, `list` 1864 to 1237, a per-kind list 1035 to 506, `test` of 20 servers 3.4 to 1.3 s. The update notice's copy is repaired by the next command that reads the store. The results of every command are the same.
+
+### Security
+
+- **An address or a value typed in the wrong place is no longer repeated.** The errors below used to repeat the text as typed: a URL's login name, its path, its query (a `?token=`, a `?sig=`) and a password `url.Parse` reads as a port and a path (`app:123/secret@db`). The printed answer already hid a typed `user:password`; the message itself now holds none of it.
+  - A conn URL of another provider in an `add` or an `edit --url`, for every type and the site type, is refused with `WRONG_KIND` naming the URL by its scheme and hosts (`postgres://db2 is a postgres URL`).
+  - A URL given anywhere on the command line before `--`, as a name, a target, an argument or a flag's value, or filled in by the menu or a form, is shown by its scheme and hosts in every error, hint, warning and stop of that command and in its audit record, whichever code wrote the text (a name or a target that is not found, a group, a setting, a rule, a topic, the "nothing to change" example, the "did you mean" line). In an `add` or a `rename`, a URL where the name goes is not repeated at all. The audit's record of what ran on a server or in a database (`remote`, `sql`) keeps the text as it ran, matching its hash.
+  - The stop on where a conn's login goes (an AI agent's add or edit of a conn that asks for a typed password, or of one that sends a stored password) names the hosts and the values of the settings that say where and how (`host=`, `sslmode=`, `ca=`, `sasl=` and the like); other settings by their names only. The stop for a change of the user in a conn's URL names the user, now and before: it is the account the person types the password of, and the stop is about it.
+  - The audit record of a stopped command keeps a URL's scheme and hosts in its command line.
+  - The flag parser repeats no value: a short flag the command does not have is named by its letter (`-pSECRET`, the mysql habit), and a flag given a value it does not take (`--ask-password=SECRET`) is named with what it takes. A value of digits only, a count, may still be named.
+  - The errors about a conn URL's options name the option and what it takes, not the value typed: NATS `creds=` and `tls=`, `ca=`, `tls=` and `sasl=` of the other kinds, Redis `cluster=` and `sentinel_auth=`, SQL Server, Oracle, SQS and BigQuery options, the paths of Snowflake, BigQuery, ClickHouse and SQL Server URLs, the region, project and paths of SQS and Pub/Sub URLs, the user of a NATS URL with `creds=` and the domains of an SMB URL.
+  - Audit records written before stay as they are.
+
+### Known issues
+
+- **On Windows on an Intel processor with AMX, an unexpected fault inside komando can end the program with a Go runtime message** (`fatal error: exception dispatched below goroutine stack bottom`). It is a fault in Go's Windows runtime ([Go issue 81238](https://github.com/golang/go/issues/81238)), not in komando; normal use does not take such a fault. It will be fixed when Go ships the fix.
+
+## [0.30.0] - 2026-12-12
+
+### Highlights
+
+- **Save a web page by name, with the route that reaches it.** `komando site web add`, `edit`, `list`, `show`, `remove`, `rename` and `test` keep a page's address and `--via` route like any other entry. The address holds no user name or password, and `list` and `show` print its `origin`.
+- **The edit of a database, cache, queue, storage, cluster, registry or site entry takes several names or a selector, as `host ssh edit` does.** Protection can be turned off on entries that share one server.
+- **The proxy komando serves for a route checks where a connection goes before it makes it.** A destination that is this computer is refused with the new error `OWN_ADDRESS_DENIED`.
+- **Built with Go 1.27.5**, with `golang.org/x/net` and `github.com/pkg/sftp` updated for the security issues they fix.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. Two error codes (`SITE_URL_INVALID`, `OWN_ADDRESS_DENIED`) and one JSON field (`origin`) are new. `edit --url` of a saved entry now stops with `WRONG_KIND` where it used to change the entry's provider. A route's proxy refuses a destination that is this computer (SOCKS reply "not allowed"). Update with `komando update`; [the install page](docs/features/install.md#update-to-v0300) says what changed.
+
+### Added
+
+- **`komando site web` saves a web page by name, with the route that reaches it.** `site web add`, `edit`, `list`, `show`, `remove`, `rename` and `test` keep a page's address and `--via` route, groups, tags and notes like any other entry, so `komando list` shows it, a server or VPN that a site goes through cannot be removed while the site names it, and `site web test` checks that the route is up and the host answers on its port without sending a request to the page. The address holds no user name or password (`SITE_URL_INVALID`), and the JSON of `list`, `show` and `add` gains `origin`: the scheme, host and port, in one spelling. [Web sites](docs/features/sites.md).
+- **The edit of a database, cache, queue, storage, cluster, registry or site entry takes several names or a selector, as `host ssh edit` does.** `komando database postgres edit pg1 pg2 --protected=false` changes both in one change, behind one yes. Several at once take the marks only (`--protected`, `--notes`, `--label`, `--add-group`, `--rm-group`, `--add-tag`, `--rm-tag`, `--unset notes` or `protected`); where and how komando reaches an entry is still edited one entry at a time, and stops with `USAGE` otherwise.
+
+### Changed
+
+- **`edit --url` of a saved database, cache, queue, storage, cluster, registry or site keeps its provider.** A URL of another provider or type stops with `WRONG_KIND` and a hint, as the help of `--url` already said, instead of turning the entry into another kind.
+
+### Fixed
+
+- **The proxy komando serves for a route checks where a connection goes before it makes it.** For a `system` VPN, a Tailscale VPN and a SOCKS or HTTP proxy VPN on this computer, a tunnel started with `-D` and the proxy of a VPN session refuse a destination that is an address of this computer (as written, or as a name resolves, by the ssh-gate's own check) with the new error `OWN_ADDRESS_DENIED`; a forward (`-L`) over them is checked too. A Tailscale session that an older komando started is stopped and started again when a tunnel asks for it. The page [VPNs](docs/features/vpn.md) lists which routes are checked.
+- **Protection can be turned off on entries that share one server.** `edit NAME --protected=false` and `--unset protected` answered "nothing to change" when another entry of the same server or resource was protected: the edit copied that entry's mark back, every entry did the same, and none could be unprotected. The edit now takes the entry's own mark off, with the same yes as before. The entry stays protected while another entry there keeps its mark (a second name for the same address, or a server and an `sftp://` entry to it), and the edit names exactly the entries the guard counts and the edits that clear them all. An edit that leaves protection alone no longer copies a twin's mark onto the entry either; an edit that moves an entry to a protected server or resource still does, as `add` does. Servers (`host ssh edit`) follow the same rule.
+
+### Security
+
+- **Built with Go 1.27.5.** It fixes the standard library's security issues in `encoding/json`, `encoding/json/v2`, `mime`, `mime/multipart` and `net/http` (among them GO-2026-7037 and GO-2026-7038). Building from source now needs Go 1.27.5 or newer.
+- **`golang.org/x/net` v0.64.0 and `github.com/pkg/sftp` v1.13.13.** They fix GO-2026-7051 (long work on a crafted host name in the proxy settings), GO-2026-7052 and GO-2026-7077. `golang.org/x/crypto` moves to v0.60.0 with them.
+
+### Known issues
+
+- **On Windows on an Intel processor with AMX, an unexpected fault inside komando can end the program with a Go runtime message** (`fatal error: exception dispatched below goroutine stack bottom`). It is a fault in Go's Windows runtime ([Go issue 81238](https://github.com/golang/go/issues/81238)), not in komando; normal use does not take such a fault. It will be fixed when Go ships the fix.
+
+## [0.29.0] - 2026-12-09
+
+### Highlights
+
+- **An error, a hint and the audit log no longer repeat a password typed where it does not belong.** A conn URL that does not parse, a login name written `user:password`, an address written `user:password@host` and a password in a conn URL's query are refused or shown without the text.
+- **The ssh-gate's check for a target on this computer covers every command that connects to a saved conn.**
+- **`--env` refuses a value written as a reference to another secret store.** Only `credential:NAME` is read there; the docs now say so.
+- **A page lists the JSON answers of backup, restore, `user add`, `user edit` and the queue commands.**
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. A script that passes a reference to another store in `--env` now stops with `USAGE`, and a gate key is refused more commands on its own computer. Update with `komando update` ([Update to v0.29.0](docs/features/install.md#update-to-v0290)).
+
+### Added
+
+- **A page lists the JSON answers of backup, restore, `user add`, `user edit` and the queue commands.** `docs/features/answers.md` has the fields of `data` for `queue ... info`, `topic list`, `show`, `create` and `delete`, `message list`, `create` and `delete`, `consumer list` and `show`, and for `database ... backup` and `restore`, with each field's type, the engine that has it and the comment of the field in the code, and what a dry run adds to `meta`. The tables are made from the Go types by a test, so a field that is added, renamed or removed changes the page, and the answers of backup, restore and a user change are recorded in the shape file the output contract is held against. No behaviour changes.
+
+### Fixed
+
+- **An error no longer repeats a password typed where it does not belong.** A conn URL that does not parse (a space in the password, a bad port, a bad escape), a login name written `user:password`, and an address written `user:password@host` were refused with a message that repeated the text, and so did the "did you mean" hint, an ad-hoc target and a name that was not found, in any command that takes them. The messages say what is wrong without the value, and what an error or the audit log is about to show is checked for a password once more before it is written. A password in a conn URL's query written after a `;` is refused like one after `&`.
+- **The ssh-gate's check that a command does not act on this computer covers every command that connects to a saved conn, and a command it cannot place is refused.** A key (read-only or full) is refused a command on a conn that is this computer, through a VPN too. A command that names no target and is not on komando's own records is refused instead of run, so a command added later is checked without a line of its own.
+- **`--env` refuses a value written as a reference to another secret store.** Only `credential:NAME` is read in `--env` (`credential run`, `host ssh exec`, the `--env` of a server). A value written `env:VAR`, `file:PATH`, `vault:`, `aws-sm:`, `gcp-sm:`, `azure-kv:`, `op://`, `bw://` or `kdbx:` was accepted without an error and handed to the program or the server as that text. It now stops with `USAGE`, which names the key, the prefix and `credential:NAME` and does not repeat the value; a `file://` URL and a value that only holds a prefix stay plain. The docs said these references were read: the servers, secrets, cloud and databases pages now say what is read, and the table of stores and their logins moved to `docs/design/outside-secret-stores.md` for the providers that are meant to come under `credential`.
+
+## [0.28.0] - 2026-12-08
+
+### Highlights
+
+- **`komando list` says more about each row.** Every row carries the entry's labels (with its tags), a server's row says how komando reaches it (`ssh` or `winrm`), and every row says when the entry was added, so an app or a script filters and sorts the list without a `show` per entry.
+- **For an AI agent, more cache commands ask a person before they answer.** A cache command whose answer tells whether a guessed value, member, field or channel exists asks, as a value read does; so does the one `stats` group of memcached that lists client addresses. The approval window of a destructive cache command now says when its reply can hold stored data. The cache page of the docs lists what asks and what stays free, and no longer lists `DEL` and memcached `delete` among the free writes: both delete keys and ask.
+- **Scripts and AI agents.** Three new JSON fields on `list` rows (`labels`, `transport`, `created_at`) and a `LABELS` column in the text table. For an AI agent, more `raw` cache commands stop with `POLICY_BLOCKED` until a person allows them. No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. Update with `komando update` ([Update to v0.28.0](docs/features/install.md#update-to-v0280)).
+
+### Added
+
+- **`komando list` rows carry labels, and a server's row says how komando reaches it.** Every row has the entry's `labels` (with its `tags`, as `host show` and `conn show` have them), a server's row `transport` (`ssh` or `winrm`), and every row `created_at` (RFC 3339, UTC; left out when the store has no time for an entry), so an app filters and sorts the list without a `show` per entry. The text table gains a `LABELS` column.
+
+### Changed
+
+- **For an AI agent, a cache command whose answer confirms a guess asks a person.** It covers the writes that answer with a count or a yes or no about a member, field, value or ID named in the command, `SET` with a condition on the stored value, a publish to a named channel, a length read that answers 0 for a field that is not there, and the memcached `stats` group that lists client addresses. They take the gate of a value read: `--allow-dangerous` and a person's yes in the approval window (`--yes` too on a protected conn). Plain `stats`, its counters and the writes that answer only OK, a length or an ID stay free, and a `stats` group added later asks by default; the cache page of the docs lists them.
+- **The approval window of a destructive cache command says when its reply can hold stored data.** `GETDEL` and `EVAL` show "its reply can hold stored data, which the agent then reads" with their reason.
+- **The unit tests of the CLI run in three parts in CI, and two long tests are faster.** For contributors: the dry-run walk and the stored-copies property test have a part of their own, and `TestRemovedGone` tries a pattern only on a line that holds its words (92 s to 29 s on a Mac). The walk also names the hidden commands it leaves out, so a new hidden command is looked at or named.
+
+### Fixed
+
+- **The cache page of the docs said `DEL` and memcached `delete` stay free with `--write`.** Both delete keys and ask a person for an AI agent; the page now says so.
+
+## [0.27.0] - 2026-12-08
+
+### Highlights
+
+- **Browse a Redis cache without a hundred raw calls.** `komando cache redis key list` lists keys a page at a time with SCAN, with each key's type, time to live and size on request, and `key read` prints one value by its type within a byte budget ([List keys and read a value](docs/features/caches.md#list-keys-and-read-a-value-redis)).
+- **For AI agents, reading values asks a person.** `key list`, `key read`, a `raw` command whose reply can hold key names or values, and `queue ... message list` need `--allow-dangerous` and a person's yes in the approval window; reads of sizes and state stay free. An agent's dry run shows the plan and reaches no server where the real run would ask a person first.
+- **Scripts and AI agents.** Two new commands (`cache redis key list`, `key read`), one new flag (`doctor --remove-old-copies`, for a person) and one new error code (`STORE_REPAIR_REQUIRED`). For an AI agent, `raw` commands whose reply can hold stored data and `message list` now stop with `POLICY_BLOCKED` until a person allows them, and an agent's dry run of a command a person must allow prints `{conn, risk, dry_run, note}` instead of the server's preview. No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. Update with `komando update` ([Update to v0.27.0](docs/features/install.md#update-to-v0270)).
+
+### Added
+
+- **`komando cache redis key list` and `key read`: browse a Redis cache.** `key list` lists keys a page at a time with SCAN (never KEYS): `--pattern`, `--limit` (100, at most 1000), `--cursor` to go on, and `--details` for each key's type, time to live, memory and length in two round trips per page (at most 100 keys; on Redis 7.2 and later without touching the keys' LRU or LFU data); a key that never expires says `expires: never`. A page is time-boxed (`--timeout`, else 10 s) and a Cluster is scanned master by master. `key read` prints one value by its type, at most `--count` items, within one byte budget for the whole value (`--max-bytes`, 64 KiB), checked before each read where the server can tell a size and best effort for collections (a read takes at most 16 items); a cut value says `truncated`. For an AI agent both are as strict as a destructive query (`--allow-dangerous` and a person's yes, also `--yes` on a protected conn); for a person and the Mac app they are reads. They hide what `raw` hides ([List keys and read a value](docs/features/caches.md#list-keys-and-read-a-value-redis)). A table of 100 keys was about 300 `raw` calls.
+- **`komando doctor --remove-old-copies` removes the old copies of the store komando left beside it.** The backups of the move to format 3 (`store-v0-17-backup-*.db`) and the copies a repair makes first (`store.db.before-*`) hold every secret as it was then, and komando never removes them on its own. The flag shows each with its kind, size and age and removes them after a person's yes at a terminal; `--dry-run` shows them only, and an AI agent or a script is refused. While the store does not open, or `store.db` is missing, nothing is removed (`STORE_REPAIR_REQUIRED`): an old copy may then be the only way back. `komando doctor` names each old copy with its age, this command and the line that removes that one file, its full path quoted; an AI agent is told to ask the person.
+
+### Changed
+
+- **For an AI agent, reading values from a cache or a queue asks a person, as key read does.** `cache redis raw` and `cache memcached raw` commands whose reply can hold key names, values or other clients' data (a read, or a write that returns the value such as `GETEX` or a pop), and `queue ... message list`, need `--allow-dangerous` and your yes in the approval window (`--yes` too on a protected conn). Reads of sizes and state (`PING`, `INFO`, `TYPE`, `TTL`, `STRLEN`, `MEMORY USAGE`, memcached `stats`) and writes that answer only OK, a count or an ID (`SET`, `DEL`, `EXPIRE`, memcached `set`) stay free; the docs list them. For you, every read is a read.
+- **A store made on a computer without a keychain says where its key is, and a person may choose a passphrase first.** When komando cannot use a keychain (there is none, or it could not be read) and `KOMANDO_VAULT_PASS` is not set, a person at a terminal is asked, as the first change makes the store, whether to protect it with a passphrase instead of `store.key`; the question says that every script, cron job and CI run on that computer then needs `KOMANDO_VAULT_PASS` set, and no (the default) keeps the key file. An AI agent, a script, CI and `--yes` are never asked. A store that gets its key in `store.key` is named in a warning of the command that made it, in the words `komando doctor` uses; an AI agent's words tell it to ask the person to run `komando config vault passphrase`. Nothing changes on a computer whose keychain answers.
+
+### Fixed
+
+- **An AI agent's dry run sends nothing where the real run needs a person's yes.** A dry run opens no window, so it shows the plan and now also reaches no cache, queue, bucket or registry, opens no write transaction on a database, and runs no kubeconfig login program when the real run would ask a person or stop first. A person's dry run still shows the server's preview. For an AI agent, the dry-run JSON of such a command on a cache, queue, bucket or registry is the plan alone: `{conn, risk, dry_run, note}`.
+- **The words about a key file komando no longer needs say who deletes it.** `komando vpn wireguard add` and `komando vpn openvpn add` tell a person to delete the config file that still holds the keys themselves, and tell an AI agent to ask the person to delete it by hand. The guard's refusal of an agent's `rm`, `unlink`, `shred` or `trash` of a file of keys, and of `rm -r` of a folder komando keeps from agents, says the same instead of asking the agent to ask for something from the file.
+
+## [0.26.2] - 2026-12-07
+
+### Highlights
+
+- **The repair of a name two credentials share renames the key.** When a key shares its name with a password or a token, `komando doctor --credential-duplicates` now always offers the key for a new name, so what uses the name keeps the password or the token. Before, the record changed last was offered, which could be the password.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field changes, and the output contract stays 3. Update with `komando update` ([Update to v0.26.2](docs/features/install.md#update-to-v0262)).
+
+### Fixed
+
+- **`komando doctor --credential-duplicates` takes the key as the newer record of a key and a password or a token.** It took the record changed last, so a password saved again after its name was shared, or a change of the vault's key, made the password the record to rename, and every entry that uses the name by name would have moved to the key. Only a key could take another credential's name, so the key is now the newer one whatever its change time; between records of one kind the change time still decides.
+
+## [0.26.1] - 2026-12-07
+
+### Highlights
+
+- **A store where two credentials share a name opens again.** From v0.18.0, a new key could take the name of a password or a token. The store then held two credentials with one name, and every command stopped with `STATE_CORRUPT`, as if the store had been changed outside komando. komando now refuses such a name, says which records share one, and repairs it with `komando doctor --credential-duplicates`; nothing is lost.
+- **Scripts and AI agents.** One new error code (`CREDENTIAL_EXISTS`, exit 8) and two new `doctor` flags (`--credential-duplicates`, `--rename`) that only a person at a terminal may run; no command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. Update with `komando update` ([Update to v0.26.1](docs/features/install.md#update-to-v0261)).
+
+### Fixed
+
+- **A name two credentials share no longer locks the saved data.** Keys, passwords and tokens share one list of names, but a new or renamed key was checked against the other keys only, so from v0.18.0 a key could take a password's or a token's name. The store then held two credentials with one name, and every command stopped with `STATE_CORRUPT` ("store was changed outside komando"), although nothing outside komando had changed it. That `STATE_CORRUPT` now names the two records by ID, never the name, and names the repair.
+- **The store refuses a name another credential has.** A key over a password's or a token's name is refused with `CREDENTIAL_EXISTS` (exit 8), in a dry run too, and no write keeps two credentials with one name.
+- **`komando doctor --credential-duplicates` lists and repairs such a pair**, for a person in their own terminal. To repair a store that stopped:
+  1. Update komando (`komando update`).
+  2. List: `komando doctor --credential-duplicates` shows each name two records share, which record is newer, and what uses each record.
+  3. Dry run: `komando doctor --credential-duplicates --rename RECORD-ID=NEW-NAME --dry-run`, with the ID of the newer record and a name of your choice, shows what would change and writes nothing.
+  4. Real run: the same line without `--dry-run`. komando shows the plan, asks, copies `store.db` first and reads the copy back, then gives the newer record its new name. The older record keeps the name, so what uses the name reaches it as before; a value is sealed again under its new name; nothing is deleted.
+  5. Check: `komando host ssh list` answers again and `komando doctor --credential-duplicates` finds nothing to repair. The copy, `store.db.before-credential-rename-...` beside `store.db`, holds every secret of the store: delete it yourself once komando works.
+- **`komando` alone says when its saved data does not open.** At a terminal it fell back to the plain help with no word why, which read like an old or empty komando. It now says, in one line above the help, that the saved data does not open, that nothing is lost by waiting, and which `komando doctor` command tells why. Scripts, AI agents and piped output get no such line.
+
+## [0.26.0] - 2026-12-07
+
+### Highlights
+
+- **`komando` alone tells you when a newer release is out.** At a terminal, under its first line, one line names the newer release and the command to update; nothing when komando is up to date. To know, komando asks GitHub at most once a day for the newest release's tag, in the background, sending nothing but komando's version; never for a script, an AI agent, CI or root. Turn it off with `komando config set update_notice off`, or `KOMANDO_UPDATE_NOTICE=off` for one environment ([When a newer release is out](docs/features/install.md#when-a-newer-release-is-out)).
+- **Scripts and AI agents.** One new field (`data.newest` of `komando version -o json`), one new setting (`update_notice`) and two environment variables (`KOMANDO_UPDATE_NOTICE`, `KOMANDO_UPDATE_CHECK`); no command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. `komando version` no longer opens the store. Update with `komando update` ([Update to v0.26.0](docs/features/install.md#update-to-v0260)).
+
+### Added
+
+- **`komando` alone says when a newer release is out.** Under its first line, at a terminal, one line names the newer release and the command to update; nothing when komando is up to date. To know, komando asks GitHub at most once a day for the newest release's tag (the request `komando update` makes, sending nothing but komando's version), in the background, when you run `komando` alone or `komando version` at a terminal, never for a script, an AI agent, CI or root; it goes through your `HTTPS_PROXY`, and no command waits for it. Only a text that is a release tag is shown, and komando never downloads or runs anything for it ([When a newer release is out](docs/features/install.md#when-a-newer-release-is-out)).
+- **`komando version -o json` gives the newest release komando heard of** (`newest`: `tag`, `newer`, `checked_at`), without a network call, for an app's Check for Updates; an app that shows it sets `KOMANDO_UPDATE_CHECK=1` so that `version` may start the daily request. `komando version` no longer opens the store.
+- **`update_notice`** (`on`, `off`) turns the line and the daily request off; `KOMANDO_UPDATE_NOTICE=off` (also `0` or `false`) does for one environment. The setting is kept in the store, with a copy in `newest.notice` that the notice reads without opening the store.
+
+## [0.25.1] - 2026-12-07
+
+### Highlights
+
+- **`komando doctor` answers in a fraction of a second again with many credentials.** Its check for secrets that are common words read the whole vault once more for every saved credential, so with about a hundred credentials it took seconds on a busy Mac, and the Mac app runs `doctor` when it opens. It now reads the vault once and names the same secrets.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field changes, and the output contract stays 3. Update with `komando update` ([Update to v0.25.1](docs/features/install.md#update-to-v0251)).
+
+### Fixed
+
+- **`komando doctor` answers in a fraction of a second again with many credentials.** Its check for secrets that are common words read the whole vault once more for every saved credential; with about a hundred credentials that took seconds on a busy Mac (6 to 9.5 s seen), and the Mac app runs `doctor` when it opens. It now reads the vault once and names the same secrets. No command, flag, error code, exit code or JSON field changes.
+
+## [0.25.0] - 2026-12-06
+
+### Highlights
+
+- **An app or a script can read again only after a change.** `komando status --changed` prints a stamp that moves when komando's records or what runs may have changed. It is worked out from the files alone and never opens the store, so it costs about one start of komando. The Mac app can then show a change made in a terminal within seconds, without reading every list again ([Read again only after a change](docs/features/commands.md#read-again-only-after-a-change)).
+- **Scripts and AI agents.** One new flag (`status --changed`) and one new field (`data.stamp`); no command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. Update with `komando update` ([Update to v0.25.0](docs/features/install.md#update-to-v0250)).
+
+### Added
+
+- **`komando status --changed`: read again only after a change.** It prints a stamp (`data.stamp` in JSON, the stamp alone in text) that moves when komando's records or what runs may have changed: a write, a VPN, tunnel or login that starts or ends through komando, a restore, a store move, an update of komando. It is worked out from the files alone and never opens the store, so it asks for no key or passphrase and costs about one start of komando. An app or a script keeps the last stamp and reads the rest again only when it is new. It is a hint for redrawing, not a check: read again on a slow timer too, and use `komando status` to see whether a VPN or tunnel still runs ([Read again only after a change](docs/features/commands.md#read-again-only-after-a-change)). A new flag and a new field; the output contract stays 3.
+
+## [0.24.1] - 2026-12-06
+
+### Highlights
+
+- **Commands answer faster when many credentials are saved.** Before printing a result, komando hides every value in its vault from the output, and it read the whole vault again for each value: with about a hundred credentials that added up to a second to every command, and more on a busy Mac. It now reads the vault once; the same values are hidden. The Mac app, which runs several commands to draw a screen, opens faster.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field changes, and the output contract stays 3. Update with `komando update` ([Update to v0.24.1](docs/features/install.md#update-to-v0241)).
+
+### Fixed
+
+- **A command that prints its result no longer reads the vault once for every saved credential.** Before printing, komando takes every value in the vault to hide it from the output; it read the whole vault again for each value, so a store with about a hundred credentials took about 0.3 seconds on an idle Mac, and seconds on a busy one, after the command's own work, on every command. It now reads the vault once. The same values are hidden in the same forms; nothing else changes (performance only, no change for scripts or agents).
+
+## [0.24.0] - 2026-12-05
+
+### Highlights
+
+- **The agent guard refuses a shell line it cannot read with certainty, and asks for the plain form.** For an AI agent, a program word that is a value it cannot read, a glob or a `{a,b}` list as the program, a variable read by a name the line builds, a list of variable names and the other shapes under "Changed for scripts and agents" are refused, with what the guard could not read and what to write instead. The guard reads a line's text: it cannot promise that no line gets past it.
+- **The agent guard reads more of what a line does.** A variable that holds a printer's output or text the line writes, the program after an assigned command output or a redirection to a descriptor a variable names, and backquotes nested in backquotes are read; a hook input the guard cannot read is refused (see Security).
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. An AI agent writes the program's name or path plainly and reads one variable by its name; nothing changes for a person. Update with `komando update`, then run `komando agent skill install` and `komando doctor` ([Update to v0.24.0](docs/features/install.md#update-to-v0240)).
+
+### Changed for scripts and agents
+
+- **The agent guard refuses more lines it cannot read with certainty, and asks for the plain form.** For an AI agent's shell line, the guard now refuses these shapes: a program word that is a value it cannot read before the line runs (`$EDITOR notes.txt`, `${GO:-go} test ./...`, `"$(go env GOPATH)/bin/golangci-lint" run`); a glob, a `{a,b}` list or zsh's `=NAME` as the program; a variable read by a name the line builds (`${!NAME}` and its operator forms, `${!1}`, `${!#}`, `${!@}` and `${!*}`, a nameref that `declare`, `typeset` or `local` makes to a name the line builds, zsh's `(P)` flag); an assignment to an element of a shell's command table (`functions[...]=`, `aliases[...]=`, `BASH_ALIASES[...]=`, `BASH_CMDS[...]=`); `find` with `-exec`, `-execdir` or `-ok` and `{}` as the program; code given to an interpreter, awk or jq that reads the whole environment by a spelling the guard knows (`os.environ`, `process.env`, `%ENV`, `ENV.to_h`, a loop over awk's `ENVIRON`, jq's `env`); a list of variable names (bash's `compgen -e`, `-v`, `-A variable`, `-A export` or `-A arrayvar`, zsh's `set +`); a line with arithmetic in a form the guard knows (`(( ))`, `$(( ))`, `let`, an integer variable, a `[[ ]]` number test) and an array index with a command in it; `read`, `mapfile` or `readarray` that take text the line writes in a way the guard cannot follow (`-d`, `-n`, `-N`, a backslash without `-r`, a separator the line sets for several names, a printer's pipe into an array), and a part of an array they fill whose name follows `${` or `$` directly (a slice such as `${A[@]:1}`, another operator after the subscript, zsh's range `${A[2,3]}` or `$A[2,3]`); and a line with a quote or a `$( )` left open. A line that such code hands a shell written out as a string (`os.system("...")`, awk's `system("...")`) is read like a line. The refusal says what it could not read and what to write.
+  - **What the guard can promise:** it reads a line's text and cannot promise that no line gets past it. These refusals close the shapes named here, not every way to write them; the rest of the guard is unchanged.
+  - **What you must change:** an agent writes the program's name or its full path (`go test ./...`, `~/go/bin/golangci-lint run`), the variable's name, and reads one environment variable by its name (`os.environ["HOME"]`, `process.env.HOME`). A value the line or the environment sets stays allowed (`X=ls; $X -la`, `"$HOME/bin/tool"`), and so does a language's own lookup on a line by itself (`"$(command -v python3)" -c 'print(1)'`).
+  - **Nothing changes for a person:** the guard runs only for AI agents.
+
+### Security
+
+- **The agent guard reads a variable that holds a command's output or text the line writes.** These variables are read: one assigned the output of `echo`, `printf`, `ls`, `realpath`, `readlink` or `dirname` (also behind `command` or `builtin`, named by their path, or run by a function the line defines); one that `printf -v` sets; and one that `read`, `mapfile` or `readarray` set from a here-string or a here-document on the line, or from such a printer whose output a plain `|` pipe gives to `read`, to a `while` loop, a brace group or a subshell that starts with it. Where the line uses such a variable as `$NAME`, `${NAME}`, zsh's `${=NAME}`, the whole array or one element, a protected file named there is refused and its words reach the program they are given to, so a shell's `-c` line held in it is read. A part of such an array whose name follows `${` or `$` directly is refused: a slice (`${A[@]:1}`), another operator after the subscript, or zsh's range (`${A[2,3]}`, `$A[2,3]`). A variable that gets its value any other way (another command's output, a file, a process substitution, a function, `eval`) is read as written: the guard does not know its value.
+- **The agent guard reads the program after an assigned command output.** Text glued to the output in the same word, or a shell operator the output printed, moved the word the guard took as the program.
+- **The agent guard reads the program after a redirection to a descriptor a variable names.** With `{fd}>file` in front of the program, the guard took `{fd}` for the program.
+- **The agent guard reads a command in backquotes nested in backquotes.** A backquote escaped inside backquotes opens a command the shell runs; the guard read it as text.
+- **A hook input the agent guard cannot read is refused.** A read error, text that is not JSON, JSON whose shape cannot hold Claude Code's tool call (an array, a string, a number, a top-level field of another type), or a Claude Code Bash call whose command is not text let the call through before.
+
+## [0.23.1] - 2026-12-04
+
+### Highlights
+
+- **`host ssh exec` no longer takes a session's output as whole while it is still being written.** Since v0.18.0, `host ssh exec` on one Linux or Unix server (without `--pty`, also with `--script` or `--read-only`) and `--attach` could return an empty or short output, with the run's exit code and no warning, when the server was slow to write the output or a process the run started in the background still held it. Now komando waits up to 20 seconds more for a slow server, and when the output may still grow it says so: a warning on stderr and in `meta.warnings` that gives the `--attach ID --offset N` line to read the rest, `next_from` in the result, and `partial` in the audit record.
+- **Output that v0.18.0 to v0.23.0 returned cannot be checked afterwards.** Those versions kept no mark of an output cut short, and a session was removed with its output once the one who started it had read it to its end. Where such an output mattered (a check, a listing, anything a script or an AI agent acted on), run the command again.
+- **Scripts and AI agents.** No command, flag, error code, exit code or JSON field is removed or renamed, and the output contract stays 3. New: the field `partial` in the audit log, on a run whose output may still grow. `next_from` now also comes with exit 0, beside the warning: read the exit code first. A run that leaves a process holding the output in another process group (`setsid server &`) returns after about 23 seconds instead of 3. Update with `komando update`, then run `komando agent skill install` and `komando doctor` ([Update to v0.23.1](docs/features/install.md#update-to-v0231)).
+
 ### Fixed
 
 - **`host ssh exec` on one Unix server no longer returns an empty output when the server is slow to write it.** A run in a session waited at most 3 seconds after it ended for its output to be written; on a busy server the output could still be on its way, and `exec` returned what was written by then, possibly nothing, with the run's exit code and no warning. Now, when the run left no process in its own process group, komando waits for the output up to 20 seconds more. When the output may still go on after the run ended (a process the run left holds it, in its group or in another one, or the server stays slow), `exec` and `--attach` say so in a warning (`meta.warnings` in JSON) and give `next_from`, and the audit record says `partial`. The session then stays until a read finds its output whole, so `--attach ID --offset N` reads the rest once the writer is done. On a server without `setsid` komando cannot tell, so it warns after 3 seconds and does not wait. `next_from` then also comes with exit 0. The cost: a run that leaves a process holding the output in another process group (`setsid server &`) returns after about 23 seconds instead of 3, with the warning; with a `--wait` shorter than that, `exec` exits 7 (`SESSION_WAIT_TIMEOUT`) and `--attach ID` gives the exit code.
@@ -5961,7 +6282,23 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/sgnd/komando/compare/v0.31.0...v0.32.0
+[0.31.0]: https://github.com/sgnd/komando/compare/v0.30.2...v0.31.0
+[0.30.2]: https://github.com/sgnd/komando/compare/v0.30.1...v0.30.2
+[0.30.1]: https://github.com/sgnd/komando/compare/v0.30.0...v0.30.1
+[0.30.0]: https://github.com/sgnd/komando/compare/v0.29.0...v0.30.0
+[0.29.0]: https://github.com/sgnd/komando/compare/v0.28.0...v0.29.0
+[0.28.0]: https://github.com/sgnd/komando/compare/v0.27.0...v0.28.0
+[0.27.0]: https://github.com/sgnd/komando/compare/v0.26.2...v0.27.0
+[0.26.2]: https://github.com/sgnd/komando/compare/v0.26.1...v0.26.2
+[0.26.1]: https://github.com/sgnd/komando/compare/v0.26.0...v0.26.1
+[0.26.0]: https://github.com/sgnd/komando/compare/v0.25.1...v0.26.0
+[0.25.1]: https://github.com/sgnd/komando/compare/v0.25.0...v0.25.1
+[0.25.0]: https://github.com/sgnd/komando/compare/v0.24.1...v0.25.0
+[0.24.1]: https://github.com/sgnd/komando/compare/v0.24.0...v0.24.1
+[0.24.0]: https://github.com/sgnd/komando/compare/v0.23.1...v0.24.0
+[0.23.1]: https://github.com/sgnd/komando/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/sgnd/komando/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/sgnd/komando/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/sgnd/komando/compare/v0.20.1...v0.21.0

@@ -168,12 +168,19 @@ More: [Safety](docs/features/safety.md) and [Security](SECURITY.md).
 
 ## What komando sends
 
-Nothing on its own. komando has no usage statistics, no crash reports and
-no update check in the background. It connects only where you send it: the
-servers, databases, caches, queues, storage, clusters, registries and VPNs
-you added, the password manager or cloud you named in a password reference,
-and AWS when you run `komando login aws`. `komando update` asks GitHub for
-the newest release only when you run it.
+Nothing about you. komando has no usage statistics and no crash reports.
+To tell you when a newer release is out, it asks GitHub at most once a day
+for the newest release's tag: one request that names nothing but
+komando's version, in the background, when you run `komando` alone or
+`komando version` at a terminal, never for a script, an AI agent or CI
+([When a newer release is out](docs/features/install.md#when-a-newer-release-is-out)).
+`komando config set update_notice off` stops it, and so does
+`KOMANDO_UPDATE_NOTICE=off` for one environment. Otherwise komando
+connects only where you send it: the servers, databases, caches, queues,
+storage, clusters, registries and VPNs you added, the password manager or
+cloud you named in a password reference, and AWS when you run
+`komando login aws`. `komando update` asks GitHub for the newest release
+when you run it.
 
 ## Something wrong?
 

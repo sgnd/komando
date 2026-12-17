@@ -47,6 +47,7 @@ approval-1|internal/cli/approval.go internal/cli/approval_body.go internal/cli/a
 approval-2|internal/cli/approval_view.go internal/cli/approval_dialog.go internal/cli/approval_debug.go internal/cli/approval_words.go internal/cli/approval_words_id.go|internal/cli/approval*_test.go|./internal/cli
 risk|internal/cli/policy.go internal/cli/risk.go internal/cli/risk_keys.go internal/cli/cluster_manifest_risk.go|internal/cli/policy_switch_test.go internal/cli/risk*_test.go internal/cli/cluster_manifest_risk_test.go|./internal/cli
 sshgate|internal/cli/sshgate*.go|internal/cli/sshgate*_test.go|./internal/cli
+netx-here|internal/netx/own.go|internal/netx/own_test.go|./internal/netx
 policy|internal/policy/*.go|internal/policy/*_test.go|./internal/policy
 vault|internal/vault/vault.go internal/vault/generation.go internal/vault/rekey.go internal/vault/rename_many.go internal/vault/sealed.go internal/vault/sealed_keys.go internal/vault/storekey.go internal/vault/keychain.go internal/vault/credman_other.go|internal/vault/*_test.go|./internal/vault
 sealdb|internal/sealdb/sealdb.go internal/sealdb/audit.go internal/sealdb/backup.go internal/sealdb/busy.go internal/sealdb/close.go internal/sealdb/generation.go internal/sealdb/index.go internal/sealdb/metaseal.go internal/sealdb/migrate.go internal/sealdb/peek.go internal/sealdb/policy.go internal/sealdb/rekey.go internal/sealdb/sync_other.go|internal/sealdb/*_test.go|./internal/sealdb

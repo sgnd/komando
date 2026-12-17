@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/sgnd/komando/internal/loginq"
 )
 
 // Fortinet SSL VPN (FortiGate): a form login (/remote/logincheck, with a
@@ -24,6 +26,7 @@ import (
 
 // FortinetLogin logs in and returns the SVPNCOOKIE value.
 func FortinetLogin(ctx context.Context, o Options) (string, error) {
+	o = o.withHeld()
 	u, err := portalURL(o.Portal)
 	if err != nil {
 		return "", err
@@ -55,10 +58,7 @@ func FortinetLogin(ctx context.Context, o Options) (string, error) {
 			}
 		}
 		if _, token := fields["tokeninfo"]; token || fields["ret"] == "2" {
-			if o.Prompt == nil {
-				return "", ErrNeedsPerson
-			}
-			code, err := o.Prompt("Token code", false)
+			code, err := o.ask(loginq.Question{Kind: loginq.Code, Label: "Token code"})
 			if err != nil {
 				return "", err
 			}

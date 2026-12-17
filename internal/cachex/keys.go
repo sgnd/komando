@@ -8,11 +8,15 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// KeyInfo is a listed key with its type and time to live, never its value.
+// KeyInfo is a listed key with its type, time to live and size, never its
+// value. A field the server did not give is left out.
 type KeyInfo struct {
-	Key  string  `json:"key"`
-	Type *string `json:"type"`        // the store's own type name; null = unknown
-	TTL  *int64  `json:"ttl_seconds"` // -1 = no expiry; null = unknown
+	Key         string  `json:"key"`
+	Type        *string `json:"type,omitempty"`         // the store's own type name; "none" = gone since the scan
+	TTL         *int64  `json:"ttl_seconds,omitempty"`  // seconds left; absent when it never expires or is unknown
+	Expires     string  `json:"expires,omitempty"`      // "never" when the key has no expiry: never -1
+	MemoryBytes *int64  `json:"memory_bytes,omitempty"` // MEMORY USAGE, about the bytes the key takes
+	Length      *int64  `json:"length,omitempty"`       // elements (bytes of a string)
 }
 
 // Keys lists keys matching pattern with SCAN (never KEYS), up to limit,
@@ -64,25 +68,32 @@ func describeKeys(ctx context.Context, c redis.UniversalClient, names []string) 
 			keys[i].Type = &t
 		}
 		if d, err := ttls[i].Result(); err == nil {
-			keys[i].TTL = ttlSeconds(d)
+			setTTL(&keys[i], d)
 		}
 	}
 	return keys, nil
 }
 
 // ttlSeconds turns a PTTL reply into whole seconds, rounded as TTL does:
-// -1 (no expiry) stays -1, -2 (no such key) is unknown.
-func ttlSeconds(d time.Duration) *int64 {
-	var s int64
+// -1 is no expiry (never), -2 (no such key) is unknown.
+func ttlSeconds(d time.Duration) (secs *int64, never bool) {
 	switch {
 	case d == -1:
-		s = -1
+		return nil, true
 	case d < 0:
-		return nil
-	default:
-		s = (d.Milliseconds() + 500) / 1000
+		return nil, false
 	}
-	return &s
+	s := (d.Milliseconds() + 500) / 1000
+	return &s, false
+}
+
+// setTTL puts a PTTL reply into k: seconds, or "never".
+func setTTL(k *KeyInfo, d time.Duration) {
+	s, never := ttlSeconds(d)
+	k.TTL = s
+	if never {
+		k.Expires = "never"
+	}
 }
 
 // scanKeys lists up to limit key names matching pattern on one server.

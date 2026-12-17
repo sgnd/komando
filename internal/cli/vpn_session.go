@@ -12,18 +12,20 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/spf13/cobra"
-
 	"github.com/sgnd/komando/internal/cli/kit/term"
+	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/netx"
+	"github.com/sgnd/komando/internal/openvpn"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/vault"
+	"github.com/spf13/cobra"
 )
 
 // VPN sessions: a VPN kept up in the background between commands, so a
@@ -123,33 +125,44 @@ func installHint(bin string) string {
 	return "install the " + pkg + " package (apt, dnf, ...)"
 }
 
-// vpnUpPlan is what vpn up --dry-run prints. A VPN that needs a person,
-// with nobody at the terminal, would not connect: VPN_LOGIN_REQUIRED goes
-// to meta.would_be_blocked.
-func vpnUpPlan(cl *call, v *store.Vpn) map[string]any {
-	res := map[string]any{"vpn": v.Name, "kind": v.Kind, "would_connect": true}
-	if (netx.Kinds[v.Kind].Session || v.Kind == "wireguard") && needsPersonLogin(v) && !cl.interactive() {
-		res["would_connect"] = false
-		cl.out.WouldBlock(toErr(netx.LoginRequired(v)))
-	}
-	return res
+// serveConnectTimeout is the connect timeout of a session's server
+// (`komando vpn serve`): the connect_timeout setting, or 15 seconds. The
+// server is started without the start's flags, so the setting decides.
+func serveConnectTimeout(st *store.State) time.Duration {
+	return dur(0, st.Settings.ConnectTimeout, 15*time.Second)
 }
 
-// needsPersonLogin: connecting v needs a person to log in, so startSession
-// refuses it with VPN_LOGIN_REQUIRED when nobody is at the terminal.
-func needsPersonLogin(v *store.Vpn) bool {
-	if v.MFA {
-		return true
+// serveWait is how long a start waits for its session's server to be up:
+// 15 seconds more than one connection of that server may take
+// (netx.ConnectLimit), so the start never gives up on a connection that
+// is still allowed to finish. Each answer a person gives starts the wait
+// again (awaitRelay).
+func serveWait(st *store.State) time.Duration {
+	return netx.ConnectLimit(serveConnectTimeout(st)) + 15*time.Second
+}
+
+// spawnOwnClient starts an own client's session server (tests replace it,
+// to see what a start hands it without starting one).
+var spawnOwnClient = spawnServeAsking
+
+// ownClientWait is how long a start waits for an own client's session
+// server (OpenVPN, IPsec): serveWait, and when a person answers its login
+// (asking), openvpn.PushWait more, as the server may hold the login for a
+// push approval on their phone.
+func ownClientWait(st *store.State, asking bool) time.Duration {
+	if !asking {
+		return serveWait(st)
 	}
-	ownClient := v.Kind == "openvpn" || oneOf(v.Kind, "l2tp", "ipsec", "ikev2")
-	return ownClient && v.KeyRef == "" && v.User != ""
+	return serveWait(st) + openvpn.PushWait
 }
 
 // startSession connects v in the background and records the session.
 // interactive means a person is at the terminal for the login (and MFA).
 func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, interactive bool) (*store.VpnSession, error) {
-	if v.MFA && !interactive {
-		return nil, netx.LoginRequired(v)
+	// a person through the app (cl.signIn) passes this gate: the app shows
+	// the browser sign-in and answers the server's questions
+	if v.MFA && !interactive && cl.signIn == nil {
+		return nil, loginRequiredBecause(v, "no_terminal")
 	}
 	if err := clientMissing(v); err != nil {
 		return nil, err
@@ -177,9 +190,8 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 			return nil, out.Errf(out.ExitNotFound, "SECRET_UNRESOLVED", netx.SecretHint(v.KeyRef), "VPN %s password %s: %v", v.Name, v.KeyRef, err)
 		}
 	}
-	s := &store.VpnSession{Vpn: v.Name, LogFile: logFile, StartedAt: time.Now().UTC(), LastUsed: time.Now().UTC()}
+	s := newVpnSession(v.Name, logFile)
 	k := netx.Kinds[v.Kind]
-	timeout := 60 * time.Second
 	switch {
 	case v.Kind == "wireguard":
 		return startWGSession(cl, ctx, v, logFile, s)
@@ -208,7 +220,7 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 		if err != nil {
 			return nil, err
 		}
-		pid, addr, err := spawnServeWith(ctx, v.Name, logFile, timeout+15*time.Second, cookie, s)
+		pid, addr, err := spawnServeWith(ctx, v.Name, logFile, serveWait(st), cookie, s)
 		if err != nil {
 			return nil, err
 		}
@@ -252,20 +264,21 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 		}
 	case v.Kind == "openvpn", oneOf(v.Kind, "l2tp", "ipsec", "ikev2"):
 		// komando's own OpenVPN or IPsec client in a `komando vpn serve` process
-		typed := ""
-		if v.KeyRef == "" && (v.MFA || v.User != "") {
-			if !interactive {
-				return nil, netx.LoginRequired(v)
-			}
-			var err error
-			typed, err = loginSecret(cl, fmt.Sprintf("Password for %s on VPN %s (with the PIN or one-time code, if it wants one): ", cmp.Or(v.User, "you"), v.Name))
-			if err != nil {
-				return nil, err
-			}
-		}
-		pid, addr, err := spawnServeWith(ctx, v.Name, logFile, timeout+15*time.Second, typed, s)
+		server := vpnServerOf(v)
+		typed, err := ownClientPassword(cl, v, interactive, server)
 		if err != nil {
 			return nil, err
+		}
+		relay := &serveRelay{Ask: loginAsker(cl, interactive), Server: server}
+		switch {
+		case interactive:
+			relay.Waiting = waitingNotice(cl)
+		case cl.signIn != nil:
+			relay.Waiting = cl.signIn.waiting
+		}
+		pid, addr, err := spawnOwnClient(ctx, v.Name, logFile, ownClientWait(st, relay.Ask != nil), typed, s, relay)
+		if err != nil {
+			return nil, serveFailure(v, err)
 		}
 		s.PID, s.Socks = pid, addr
 		if self, err := os.Executable(); err == nil {
@@ -278,6 +291,24 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 		return nil, err
 	}
 	return s, nil
+}
+
+// ownClientPassword is the password a person gives for v's own client
+// (OpenVPN, IPsec) when none is saved and the login wants one: typed at
+// the terminal, or answered in the app's sheet (server names the VPN's
+// saved address). "" when the login wants none or one is saved. With
+// nobody to ask it is VPN_LOGIN_REQUIRED.
+func ownClientPassword(cl *call, v *store.Vpn, interactive bool, server string) (string, error) {
+	if v.KeyRef != "" || !v.MFA && v.User == "" {
+		return "", nil
+	}
+	switch {
+	case interactive:
+		return loginSecret(cl, fmt.Sprintf("Password for %s on VPN %s (with the PIN or one-time code, if it wants one): ", cmp.Or(v.User, "you"), v.Name))
+	case cl.signIn != nil:
+		return cl.signIn.ask(loginq.Question{Kind: loginq.Password, Label: "Password for " + cmp.Or(v.User, "you"), Hidden: true, Server: server})
+	}
+	return "", netx.LoginRequired(v)
 }
 
 // saveSession records a session that just started, with when its process
@@ -300,10 +331,19 @@ func saveSession(cl *call, v *store.Vpn, s *store.VpnSession) error {
 // it ended: a session that started but failed its --check is a failure.
 func auditVpnUp(cl *call, st *store.State, v *store.Vpn, interactive bool, err error) {
 	rec := map[string]any{"kind": v.Kind, "interactive": interactive}
+	way := cl.signInWay
+	if cl.signIn != nil && len(cl.signIn.asked) > 0 {
+		// the kinds of the questions the app answered, never a text, an
+		// option or an answer
+		rec["questions"] = slices.Clone(cl.signIn.asked)
+		way = cmp.Or(way, "app")
+	}
+	rec["sign_in"] = cmp.Or(way, "none")
 	if err != nil {
 		rec["error"] = toErr(err).Code
 	}
 	audit(cl, st, "vpn.up", []string{v.Name}, "", err == nil, rec)
+	cl.signInWay = "" // the next command's start says its own
 }
 
 // background starts a process detached from this one, logging to logFile,
@@ -366,68 +406,6 @@ func loginSecret(cl *call, label string) (string, error) {
 	return v, err
 }
 
-// spawnServe starts `komando vpn serve NAME` and waits for its SOCKS port;
-// tests replace it.
-var spawnServe = func(ctx context.Context, name, logFile string, wait time.Duration, s *store.VpnSession) (int, string, error) {
-	return spawnServeWith(ctx, name, logFile, wait, "", s)
-}
-
-// spawnServeWith starts the session's server with a random SOCKS login
-// (kept in s), a password a person typed and the vault passphrase, all on
-// its stdin. Ctrl-C (ctx) while it waits stops that server: a VPN the
-// person cancelled does not come up after all.
-func spawnServeWith(ctx context.Context, name, logFile string, wait time.Duration, password string, s *store.VpnSession) (int, string, error) {
-	self, err := os.Executable()
-	if err != nil {
-		return 0, "", err
-	}
-	c := serveCommand(self, name, password, s)
-	if err := sealTicket(c); err != nil {
-		return 0, "", err
-	}
-	pid, err := background(c, logFile)
-	if err != nil {
-		return 0, "", err
-	}
-	var addr string
-	waitFor(wait, func() bool {
-		if ctx.Err() != nil {
-			return true
-		}
-		b, _ := os.ReadFile(logFile)
-		if i := strings.Index(string(b), "READY "); i >= 0 {
-			addr = strings.TrimSpace(strings.SplitN(string(b)[i+6:], "\n", 2)[0])
-			return true
-		}
-		return strings.Contains(string(b), "ERROR ")
-	})
-	if err := ctx.Err(); err != nil {
-		_ = netx.Terminate(pid)
-		e := toErr(err)
-		e.Hint = "vpn " + name + " was stopped before it came up; nothing is left running"
-		return 0, "", e
-	}
-	if addr == "" {
-		_ = netx.Terminate(pid)
-		b, _ := os.ReadFile(logFile)
-		return 0, "", out.Errf(out.ExitConnect, "VPN_DOWN", "the message ends with its log; `komando vpn "+vpnKindWord(name)+" test "+name+"` tries again, and a person reads the whole log in "+logFile, "VPN %s did not start: %s", name, strings.TrimSpace(string(b)))
-	}
-	return pid, addr, nil
-}
-
-// serveCommand is the `komando vpn serve NAME` process (self is komando):
-// a new SOCKS login, kept in s, and the typed password go to it on stdin,
-// then the vault passphrase, never in its environment: it runs for long
-// (serveStdin reads them). spawnServeWith puts its ticket first
-// (sealTicket).
-var serveCommand = func(self, name, password string, s *store.VpnSession) *exec.Cmd {
-	c := exec.Command(self, "vpn", "serve", name, "--password-stdin")
-	s.SocksUser, s.SocksPass = "k"+randToken(6), randToken(24)
-	c.Stdin = strings.NewReader("SOCKS " + s.SocksUser + " " + s.SocksPass + "\n" + password + "\n")
-	vault.PassOnStdin(c)
-	return c
-}
-
 // systemVPN connects or disconnects a VPN configured in the OS settings.
 func systemVPN(cl *call, v *store.Vpn, up bool) error {
 	var c *exec.Cmd
@@ -455,8 +433,29 @@ func sessionView(s *store.VpnSession) store.VpnSession {
 	return v
 }
 
+// routeClashes takes this computer's routes before a VPN that changes them
+// (a system VPN with a service) connects; the function it returns says
+// which routes the VPN took over, nil for any other VPN or when the routes
+// cannot be read.
+func routeClashes(v *store.Vpn) func() []string {
+	if v.Kind != "system" || v.Service == "" {
+		return func() []string { return nil }
+	}
+	before, _ := netx.Routes()
+	return func() []string {
+		if before == nil {
+			return nil
+		}
+		after, err := netx.Routes()
+		if err != nil {
+			return nil
+		}
+		return netx.Clashes(before, after)
+	}
+}
+
 func vpnUpCmd() *cobra.Command {
-	return &cobra.Command{
+	return withSignInToApp(&cobra.Command{
 		Use:   "up NAME",
 		Short: "Connect a VPN now and keep it up",
 		Args:  cobra.ExactArgs(1),
@@ -469,32 +468,27 @@ func vpnUpCmd() *cobra.Command {
 			if !ok {
 				return out.NotFound("vpn", args[0])
 			}
+			viaApp, err := signInToAppAsked(cl, cmd, v)
+			if err != nil {
+				return err
+			}
 			if s := netx.LiveSession(cmd.Context(), v); s != nil {
 				cl.out.Print("vpn.up", map[string]any{"vpn": v.Name, "already_up": true, "session": sessionView(s)}, nil)
 				return nil
 			}
 			if cl.dryRun() {
-				cl.out.Print("vpn.up", vpnUpPlan(cl, v), nil)
+				cl.out.Print("vpn.up", vpnUpPlan(cl, v, viaApp), nil)
 				return nil
 			}
+			done, err := useSignInApp(cl, cmd.Context(), v, viaApp)
+			if err != nil {
+				return err
+			}
+			defer done()
 			// VPNs that change this computer's routes get a before/after
 			// comparison, so two networks that claim the same addresses are
 			// reported instead of silently breaking one of them
-			osLevel := v.Kind == "system" && v.Service != ""
-			var before []netx.Route
-			if osLevel {
-				before, _ = netx.Routes()
-			}
-			clashes := func() []string {
-				if !osLevel || before == nil {
-					return nil
-				}
-				after, err := netx.Routes()
-				if err != nil {
-					return nil
-				}
-				return netx.Clashes(before, after)
-			}
+			clashes := routeClashes(v)
 			if !netx.Kinds[v.Kind].Session && v.Kind != "wireguard" { // wireguard may keep a session to skip handshakes
 				if v.Kind == "system" && v.Service != "" {
 					if err := systemVPN(cl, v, true); err != nil {
@@ -550,7 +544,7 @@ func vpnUpCmd() *cobra.Command {
 			cl.out.Print("vpn.up", res, nil)
 			return nil
 		}),
-	}
+	})
 }
 
 func vpnDownCmd() *cobra.Command {
@@ -698,17 +692,21 @@ func (d vpnDownData) Text() string {
 }
 
 type vpnStatusRow struct {
-	Name     string    `json:"name"`
-	Kind     string    `json:"kind"`
-	Up       bool      `json:"up"`
-	MFA      bool      `json:"mfa,omitempty"`
-	Since    time.Time `json:"since,omitzero"`
-	LastUsed time.Time `json:"last_used,omitzero"`
-	Socks    string    `json:"socks,omitempty"`
-	UsedBy   []string  `json:"used_by,omitempty"`
-	Detail   string    `json:"detail,omitempty"`   // how "up" was seen, or why not
-	LastEnd  string    `json:"last_end,omitempty"` // why its last session ended, from the session log
-	LastLog  []string  `json:"last_log,omitempty"` // l2tp, ipsec, ikev2: the last lines of that log (no secrets in it)
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+	Up   bool   `json:"up"`
+	MFA  bool   `json:"mfa,omitempty"`
+	// NeedsLogin: connecting it needs a person to log in (MFA or SSO, or a
+	// user with no saved password), as the start decides; a command behind
+	// it fails with VPN_LOGIN_REQUIRED while it is down
+	NeedsLogin bool      `json:"needs_login"`
+	Since      time.Time `json:"since,omitzero"`
+	LastUsed   time.Time `json:"last_used,omitzero"`
+	Socks      string    `json:"socks,omitempty"`
+	UsedBy     []string  `json:"used_by,omitempty"`
+	Detail     string    `json:"detail,omitempty"`   // how "up" was seen, or why not
+	LastEnd    string    `json:"last_end,omitempty"` // why its last session ended, from the session log
+	LastLog    []string  `json:"last_log,omitempty"` // l2tp, ipsec, ikev2: the last lines of that log (no secrets in it)
 	// WireGuard sessions: the last handshake, its age in seconds, and
 	// whether it is older than wgDeadAfter (or none came at all)
 	LastHandshake time.Time `json:"last_handshake_at,omitzero"`
@@ -781,4 +779,11 @@ func openconnectCmd(cl *call, ctx context.Context, v *store.Vpn, protocol, pidFi
 		args = append(args, "--non-inter", "--passwd-on-stdin")
 	}
 	return exec.CommandContext(ctx, ocBin, append(args, "--", v.Portal)...), nil
+}
+
+// newVpnSession is the record of a session that is about to start. It is stamped
+// with the version of the proxy guard its process runs, so a proxy that asks for
+// a session an older komando started can tell (netx.RestartUnguarded).
+func newVpnSession(name, logFile string) *store.VpnSession {
+	return &store.VpnSession{Vpn: name, LogFile: logFile, StartedAt: time.Now().UTC(), LastUsed: time.Now().UTC(), Guard: netx.GuardVersion}
 }

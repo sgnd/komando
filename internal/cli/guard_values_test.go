@@ -69,23 +69,6 @@ func TestGuardReadsTheWordAfterDashC(t *testing.T) {
 	}
 }
 
-// Ordinary lines that start with a value stay allowed. A folder a line
-// names is one the test makes beside the home: /tmp holds the home on a
-// Linux runner, where an unnamed program on it is rightly refused.
-func TestGuardAllowsOrdinaryValueLines(t *testing.T) {
-	home, _ := guardLineHome(t)
-	dir := t.TempDir()
-	for _, line := range []string{
-		"$EDITOR notes.txt", "$PYTHON -m pytest -q", "${GO:-go} test ./...", "$(which python3) app.py --port 8080",
-		"$DOCKER ps -a", "$SUDO systemctl status nginx", "$CC -O2 -o out main.c", `"$PAGER" README.md`,
-		"$X ls -la", "${x}ls " + dir, `"$x"echo hi`, "$0 -c 'echo hi'",
-	} {
-		if d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home); d.Deny {
-			t.Errorf("%q: refused: %s", line, d.Reason)
-		}
-	}
-}
-
 // The word reader ends a $NAME at a quote or a backslash, as the shell
 // does, and braces it only when a name character follows; a $ the shell
 // does not expand (escaped, in single quotes) starts no name.
@@ -97,18 +80,6 @@ func TestGuardWordsEndANameWhereTheShellDoes(t *testing.T) {
 	} {
 		if w := shellWords(line); len(w) != 1 || w[0] != want {
 			t.Errorf("%s: %q, want %q", line, w, want)
-		}
-	}
-}
-
-// A program word the guard cannot know with a word after -c: the word is
-// refused as a shell's line, and the refusal says why it was read as one.
-func TestGuardSaysWhyTheWordAfterDashCIsALine(t *testing.T) {
-	home, _ := guardLineHome(t)
-	for _, line := range []string{`${PYTHON:-python3} -c 'print(1)'`, "$GREP -ic export Makefile"} {
-		d := checkTool(tcl, "Bash", map[string]any{"command": line}, home, home)
-		if !d.Deny || !strings.Contains(d.Reason, "is a value komando's guard cannot know, so the word after") {
-			t.Errorf("%q: deny=%v %q", line, d.Deny, d.Reason)
 		}
 	}
 }

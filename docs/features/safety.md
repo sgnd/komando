@@ -32,7 +32,7 @@ agrees (see [When you are at the terminal](#when-you-are-at-the-terminal)).
 | Seatbelt | What it does |
 |----------|--------------|
 | **Dangerous-command filter** | Blocks commands such as `rm -rf /`, `mkfs`, `reboot`, `DROP DATABASE`, `curl … \| sh`, flushing the firewall and stopping SSH, on your servers, in pods and in databases. See them all with `komando policy list`. |
-| **Protected servers and conns** | Any change on it needs a yes. For the entry itself that means re-pointing it (address, port, user, key, password, `--via`), replacing a secret it uses (a protected VPN's key, pre-shared key or profile too), renaming it, removing it and turning protection off (a replace with `--overwrite` keeps the mark); its tags, groups, labels and notes change without one. Commands that only look can say so with `--read-only` and run without a yes. Anything at the same address and port (a `user@address` target, a second name, a name that resolves to the same IP, a second conn to the same database server, the SSH server behind a protected `sftp://` conn) is protected too, whichever VPN or bastion it goes through. With many targets, komando checks all of them before it runs anything: one protected target stops the whole command before the first one runs (at a terminal, komando asks once), and the error names every protected target. A command never stops halfway because of protection. |
+| **Protected servers and conns** | Any change on it needs a yes. For the entry itself that means re-pointing it (address, port, user, key, password, `--via`), replacing a secret it uses (a protected VPN's key, pre-shared key or profile too), renaming it, removing it and turning protection off (a replace with `--overwrite` keeps the mark); its tags, groups, labels and notes change without one. Commands that only look can say so with `--read-only` and run without a yes. Anything at the same address and port (a `user@address` target, a second name, a name that resolves to the same IP, a second conn to the same database server, the SSH server behind a protected `sftp://` conn) is protected too, whichever VPN or bastion it goes through. Turning protection off on one of them takes its own mark off and says which others still protect it; one edit of all of them (`komando database postgres edit pg1 pg2 --protected=false`) clears them together, with one yes. An entry protected only through another one has no mark of its own: changing where it points, renaming or removing it asks no yes, while every command run through it still does. With many targets, komando checks all of them before it runs anything: one protected target stops the whole command before the first one runs (at a terminal, komando asks once), and the error names every protected target. A command never stops halfway because of protection. |
 | **Read-only by default** | `database KIND query`, `cache redis raw` and `cluster kubernetes raw` only read unless you add `--write`. On PostgreSQL, MySQL, Oracle and ClickHouse the database itself enforces it (a read-only transaction, or ClickHouse's readonly=1); SQL Server always rolls the SQL back. On Snowflake, BigQuery and MongoDB komando's own check of each statement keeps it a read: for a hard guarantee, connect with a user that may only read. See [databases](databases.md). |
 | **Dry run** | `--dry-run` shows what would run and whether it would be blocked (`meta.would_be_blocked`). It is never blocked itself, with one exception: an AI agent's command with `KOMANDO_HOME` set to another folder stops, dry run or not (see the usual data folder, below). It never opens the approval window, so for an AI agent `--reveal` does not count in a dry run (output stays masked), and an agent's preview connects with `--host-key-policy off` ignored. |
 | **Safety settings** | Turning off the audit log or server identity checks, moving the vault key out of the keychain, removing a deny rule, or an AI agent setting a `--proxy-command` (a program on this computer) needs a yes. |
@@ -216,6 +216,7 @@ kind's tier: read, or change. "when the ..." rows are decided at run time.
 | `storage s3 edit` | with --protected=false or --unset protected | safety | `--yes` |
 | `cluster kubernetes edit` | with --protected=false or --unset protected | safety | `--yes` |
 | `registry oci edit` | with --protected=false or --unset protected | safety | `--yes` |
+| `site web edit` | with --protected=false or --unset protected | safety | `--yes` |
 | `vpn wireguard edit` | with --protected=false or --unset protected | safety | `--yes` |
 
 <!-- end of tiers -->
@@ -268,7 +269,22 @@ reaches for a credential, the vault or an agent's hook settings by accident,
 or because a web page or a file told it to. It stops the ordinary command
 lines that would touch a protected place. It reads a command line as well as
 it can, which is best effort: a line can be written so that the guard does
-not read it. It does not stop a script an agent
+not read it. The guard reads a line's text: it cannot promise that no line
+gets past it. For some shapes it cannot read with certainty it refuses the
+line and asks for the plain form: a program that is a value it cannot read
+before the line runs, a glob or a `{a,b}` list as the program, a variable
+read by a name the line builds (`${!NAME}`, `${!1}`, a nameref to a built
+name, zsh's `(P)` flag), an assignment to an element of a shell's command
+table, `find -exec` with `{}` as the program, interpreter, awk or jq code
+that reads the whole environment by a spelling the guard knows, a list of
+variable names (bash's `compgen`, zsh's `set +`), a line with arithmetic in
+a form the guard knows and an array index with a command in it, `read`,
+`mapfile` or `readarray` that take text the line writes in a way the guard
+cannot follow (`-d`, `-n`, `-N`, a backslash without `-r`, a separator for
+several names) and a part of an array they fill whose name follows `${` or
+`$` directly (a slice, another operator after the subscript, zsh's range),
+and a line with a quote or a `$( )` left open. Each of these closes the shapes named,
+not every way to write them. A hook input it cannot read is refused too. It does not stop a script an agent
 writes and then runs, because it reads the command line and not the file, and
 it does not stop a value hidden on purpose, such as a name put together while
 the line runs in a way the guard cannot follow. It is not a wall against an
@@ -293,14 +309,17 @@ v0.18.0.
 
 ### What the guard does not stop yet
 
-As of v0.23.0 these are not stopped, and each stays on that list until a
+As of v0.29.0 these are not stopped, and each stays on that list until a
 release says it is closed:
 
 - Program text an agent gives to an interpreter on the command line
   (`python3 -c`, `perl -e`, `node -e`), and a script an agent writes and then
   runs, are not read as a write or as a read: what such code reads is not
   checked. Only code that names komando, an agent's hook settings or the
-  variable that moves an agent's settings folder is refused.
+  variable that moves an agent's settings folder, and code that reads the
+  whole environment, is refused, and a line the code hands a shell written
+  out as a string is read like a line. Both are lists of known spellings:
+  code that puts a name or a line together while it runs is not read.
 - The commands that print a stored token (`gh auth token`,
   `git credential fill`, `kubectl config view --raw` and the like).
 - A recursive read aimed directly at a credential folder (the ssh folder,
@@ -538,7 +557,9 @@ in the safety tables (`safety_key`: type, area, verb). A record of
 something that happened inside a command adds its name (`event`) from one
 closed list: `host.key-pinned`, `secret.set` (a password typed with
 `--ask-password`), `login.host`, `test.end`, `export.sealed`,
-`doctor.accept-old-copy`, `doctor.reseal-meta`, `upload`, `download`,
+`doctor.accept-old-copy`, `doctor.reseal-meta`, `doctor.credential-rename`,
+`doctor.end-old-jobs`, `doctor.remove-old-copies`, `proxy.refused` (a
+route's proxy refused a client: the route and the code, never the destination), `upload`, `download`,
 `sync`, `delete`. `audit list --command` finds a record by the start of its
 command or event, or by an ID with the same safety key: the IDs of
 v0.17 still find the records written then, and those of now.
@@ -695,6 +716,13 @@ the same user could change a link between that check and the command.
 
 ## Limits
 
+komando reaches the network only where you send it, and for one thing of
+its own: at most once a day it asks GitHub for the newest release's tag,
+sending nothing but komando's version, so `komando` alone can say when a
+newer release is out. It never downloads or runs anything for that, never
+asks for an AI agent or in CI, and `komando config set update_notice off`
+stops it ([Install](install.md#when-a-newer-release-is-out)).
+
 The vault is sealed on disk; with its key in the keychain or behind a
 passphrase, a copy of komando's folder does not open it. It is not sealed
 against a program that runs as your own user, an AI agent's shell among
@@ -750,9 +778,25 @@ option set in the shell's startup files (`dotglob`, `GLOB_DOTS`,
 Linux C library older than glibc 2.28, which reads a range in the
 language's sort order.
 The guard reads the text of a line and does not run it, so it judges the
-line as written. A value held in a variable, a file that the line writes
-and then runs, and the output of a command that is used as a command are
-read as written: the guard does not follow them to what they would run.
+line as written. A value held in a variable and a file that the line
+writes and then runs are read as written: the guard does not follow them to
+what they would run. A variable that holds a command's output is read with
+the words the command prints where the guard can tell them (`echo`,
+`printf`, `ls`, `realpath`, `readlink`, `dirname`, also behind `command`
+or `builtin`, by their path, or in a function the line defines), and so is
+a variable `printf -v` sets, or `read`, `mapfile` or `readarray` set from
+text the line writes: a here-string, a here-document, or such a printer
+whose output a plain `|` pipe gives to `read`, to a `while` loop, a brace
+group or a subshell that starts with it. Such a variable is read where the
+line uses it as `$NAME`, `${NAME}`, the whole array or one element, and a
+part of such an array whose name follows `${` or `$` directly is refused (a
+slice, another operator after the subscript, zsh's range); a variable's
+words among a program's arguments are read as that program gets them. A variable that gets its value any other way (another
+command's output, a file, a process substitution, a function, `eval`) is
+read as written. Used as the program, a value it cannot read before
+the line runs, or a command's output, is refused for an AI agent; a
+language's own lookup on a line by itself (`"$(command -v python3)" -c '…'`)
+names its program.
 So a line that names a file called `komando` that does not exist is
 cleared only when no word of it holds a variable, a glob or a `{a,b}`
 list outside single quotes (a `for` loop over plain words is the one
@@ -893,8 +937,9 @@ what an agent or a script gets.
 | `SENSITIVE_FILE` | 6 | An agent tried to copy a secret file here, or to have komando read one here. | Read it with `host ssh exec TARGET --read-only -- cat PATH` (values hidden); a person may allow `--reveal` for a project file. |
 | `REVEAL_NEEDS_TERMINAL` | 6 | komando shows secret values only to a person. | Ask the person to run the command in their own terminal. |
 | `REVEAL_NEEDS_PERSON` | 6 | An AI agent asked for `--reveal`, or its query names a column hidden from it (`mask_columns`). | Run it without `--dry-run`: komando asks the person in a window on their screen. |
-| `NEEDS_PERSON` | 6 | Only a person can do this: `credential password add` for an agent, `config vault keychain`, `config vault passphrase`, `doctor --accept-old-copy`, `doctor --reseal-meta`, `login aws`, setting up `config approval-code`, replacing a pinned host key with `host ssh trust --reset`. | Ask them to run it in their own terminal. A `--dry-run` still shows the plan. |
+| `NEEDS_PERSON` | 6 | Only a person can do this: `credential password add` for an agent, `config vault keychain`, `config vault passphrase`, `doctor --accept-old-copy`, `doctor --reseal-meta`, `doctor --credential-duplicates`, `login aws`, setting up `config approval-code`, replacing a pinned host key with `host ssh trust --reset`. | Ask them to run it in their own terminal. A `--dry-run` still shows the plan. |
 | `STORE_OLD_COPY` | 6 | An older copy of `store.db` was put back. | No flag clears it. If you restored it on purpose, run `komando doctor --accept-old-copy` in your own terminal (see [Settings](settings.md#where-komando-keeps-its-data)). |
+| `STORE_REPAIR_REQUIRED` | 6 | `komando doctor --remove-old-copies` found that the store does not open, or `store.db` is missing, so it kept every old copy. | Repair the store with `komando doctor` first: an old copy may be the only way back. |
 | `DECLINED` | 6 | You answered no to komando's question. | Nothing was changed; run it again to be asked again. |
 | `SSH_GATE_REFUSED`, `SSH_GATE_READ_ONLY`, `SSH_GATE_NETWORK_REQUIRED` | 6 | An SSH key limited by `komando ssh-gate` asked for something it may not run (see [above](#a-key-that-runs-komando-and-nothing-else)). | No flag allows it: a person runs it on the komando computer. |
 | `SSH_GATE_SYNTAX` | 2 | The key's command is not one komando command. | Put an argument with `;`, `\|`, `$`, a backquote and the like in single quotes: `$` and backquotes are refused even in double quotes. |

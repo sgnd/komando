@@ -73,7 +73,7 @@ func TestStandardTopLevel(t *testing.T) {
 	want := []string{
 		// nouns (S-2.1)
 		"host", "vpn", "group", "credential", "snippet", "policy", "config",
-		"database", "cache", "queue", "storage", "cluster", "registry",
+		"database", "cache", "queue", "storage", "cluster", "registry", "site",
 		// shortcuts
 		"list", "test", "copy", "status",
 		"login", "logout", "import", "export",

@@ -66,6 +66,8 @@ type stored3 struct {
 	groups map[string]*Group           // by record ID
 	stores map[string]*CredentialStore // by record ID
 	ver    map[string]uint64           // record ID: its version
+
+	memberOf map[string][]string // record ID: the names of the groups that list it, sorted (groupsOf)
 }
 
 func (s *stored3) cred(name string) *Credential {
@@ -75,8 +77,38 @@ func (s *stored3) cred(name string) *Credential {
 	return nil
 }
 
-// readStored3 reads the records State is made from.
+// readStored3 reads the records State is made from: readRows3, and every
+// credential name must belong to one record (indexCredNames).
 func readStored3(tx *sealdb.Tx) (*stored3, error) {
+	st, err := readRows3(tx)
+	if err != nil {
+		return nil, err
+	}
+	if err := st.indexCredNames(); err != nil {
+		return nil, err
+	}
+	return st, nil
+}
+
+// indexCredNames fills credID. Two live credentials with one name, or one
+// with no name, stop the store: a reference by name could reach either.
+func (st *stored3) indexCredNames() error {
+	for _, id := range slices.Sorted(maps.Keys(st.creds)) {
+		c := st.creds[id]
+		if c.Name == "" {
+			return &DuplicateNameError{IDs: []string{id}, Kinds: []string{c.Kind}}
+		}
+		if other, dup := st.credID[c.Name]; dup {
+			return &DuplicateNameError{IDs: []string{other, id}, Kinds: []string{st.creds[other].Kind, c.Kind}}
+		}
+		st.credID[c.Name] = id
+	}
+	return nil
+}
+
+// readRows3 reads the records State is made from, as they are: credID is
+// left empty.
+func readRows3(tx *sealdb.Tx) (*stored3, error) {
 	st := &stored3{hosts: map[string]*HostV3{}, conns: map[string]*ServiceV3{}, vpns: map[string]*VpnV3{},
 		creds: map[string]*Credential{}, credID: map[string]string{}, groups: map[string]*Group{},
 		stores: map[string]*CredentialStore{}, ver: map[string]uint64{}}
@@ -112,12 +144,6 @@ func readStored3(tx *sealdb.Tx) (*stored3, error) {
 	if err != nil {
 		return nil, err
 	}
-	for id, c := range st.creds {
-		if _, dup := st.credID[c.Name]; dup || c.Name == "" {
-			return nil, fmt.Errorf("credential %q: %w", c.Name, sealdb.ErrTampered)
-		}
-		st.credID[c.Name] = id
-	}
 	return st, nil
 }
 
@@ -138,16 +164,25 @@ func (st *stored3) checkRefs3() error {
 	return checkOldRefs3(recs)
 }
 
-// groupsOf is the group names whose members hold id, sorted.
+// groupsOf is the group names whose members hold id, sorted. The groups are
+// walked once, the first time it is asked (not once per entry).
 func (st *stored3) groupsOf(id string) []string {
-	var gs []string
-	for _, g := range st.groups {
-		if slices.Contains(g.Members, id) {
-			gs = append(gs, g.Name)
+	if st.memberOf == nil {
+		st.memberOf = map[string][]string{}
+		last := map[string]*Group{} // the group that added a name to a member's list last
+		for _, g := range st.groups {
+			for _, m := range g.Members {
+				if last[m] != g { // a member listed twice in one group counts once
+					last[m] = g
+					st.memberOf[m] = append(st.memberOf[m], g.Name)
+				}
+			}
+		}
+		for _, ns := range st.memberOf {
+			slices.Sort(ns)
 		}
 	}
-	slices.Sort(gs)
-	return gs
+	return slices.Clone(st.memberOf[id])
 }
 
 // users is every entry that uses credential name, as "host web1".
@@ -191,6 +226,10 @@ func (st *stored3) loginUsers(name string) []string {
 	return us
 }
 
+// typeSite is the type of a saved web page. Its conn has no user in its
+// address and never changes the user of the login it names.
+const typeSite = "site"
+
 func typeWord(c *ServiceV3) string {
 	if c.Type == "" {
 		return "service"
@@ -200,6 +239,10 @@ func typeWord(c *ServiceV3) string {
 
 // fillState makes s's inventory from st.
 func (st *stored3) fillState(s *State, recipes []sealdb.Record) error {
+	s.credKinds = make(map[string]string, len(st.creds))
+	for _, c := range st.creds {
+		s.credKinds[c.Name] = c.Kind
+	}
 	for id, c := range st.creds {
 		if c.Kind != CredKey || c.Key == nil || c.Key.Agent {
 			continue
@@ -248,7 +291,7 @@ func (st *stored3) fillState(s *State, recipes []sealdb.Record) error {
 			PluginSearchPath: v.PluginSearchPath, Manager: v.Manager, ManagerID: v.ManagerID,
 			CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt, Rec: Rec{ID: id, Version: st.ver[id]}}
 		if cr := st.cred(v.Credential); cr != nil {
-			if cr.User != "" {
+			if cr.User != "" && v.Type != typeSite { // a page's address never holds a user: the login keeps its own
 				c.URL = withURLUser(v.URL, cr.User)
 			}
 			if !cr.Ask {
@@ -264,7 +307,7 @@ func (st *stored3) fillState(s *State, recipes []sealdb.Record) error {
 		s.Vpns[v.Name] = &Vpn{Name: v.Name, Kind: v.Provider, Config: v.Config, ConfigRef: credRef(v.ConfigCredential),
 			Address: v.Address, Portal: v.Portal, Service: v.Service, Server: v.Server, User: v.User,
 			KeyRef: credRef(v.Credential), PSKRef: credRef(v.PSKCredential), LocalID: v.LocalID, RemoteID: v.RemoteID,
-			CA: v.CA, MFA: v.MFA, Protected: v.Protected, Check: v.Check, Groups: st.groupsOf(id), Tags: v.Tags,
+			AuthGroup: v.AuthGroup, CA: v.CA, MFA: v.MFA, Protected: v.Protected, Check: v.Check, Groups: st.groupsOf(id), Tags: v.Tags,
 			Labels: v.Labels, Notes: v.Notes, LegacyCrypto: v.LegacyCrypto, AllowPAP: v.AllowPAP,
 			CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt, Rec: Rec{ID: id, Version: st.ver[id]}}
 	}
@@ -482,7 +525,10 @@ func (w *writer3) conn(c *Conn) error {
 	if v == nil {
 		v = &ServiceV3{}
 	}
-	user, url := urlUser(c.URL)
+	user, url := "", c.URL
+	if tp[0] != typeSite {
+		user, url = urlUser(c.URL)
+	}
 	v.Name, v.Type, v.Provider, v.URL, v.Login, v.Via, v.ViaIDs = c.Name, tp[0], tp[1], url, c.Login, c.Via, c.ViaIDs
 	v.Tags, v.Labels, v.Options, v.Protected, v.Notes = c.Tags, c.Labels, c.Options, c.Protected, c.Notes
 	v.TrustedPlugin, v.PluginProgram, v.PluginSearchPath = c.TrustedPlugin, c.PluginProgram, c.PluginSearchPath
@@ -497,6 +543,8 @@ func (w *writer3) conn(c *Conn) error {
 	}
 	switch {
 	case cred != "":
+	case tp[0] == typeSite:
+		// a page asks for no password of its own and has no user in its address
 	case v.Credential != "" && w.st.cred(v.Credential) != nil && w.st.cred(v.Credential).Ask:
 		cred = v.Credential
 	case c.AskLogin():
@@ -516,7 +564,7 @@ func (w *writer3) conn(c *Conn) error {
 		return err
 	}
 	w.st.conns[id] = v
-	if cred != "" {
+	if cred != "" && tp[0] != typeSite { // a site never changes the user of the login it names
 		return w.loginCred(e, cred, user, alone)
 	}
 	return nil
@@ -543,6 +591,7 @@ func (w *writer3) vpn(x *Vpn) error {
 	v.Server, v.User, v.LocalID, v.RemoteID, v.CA, v.MFA = x.Server, x.User, x.LocalID, x.RemoteID, x.CA, x.MFA
 	v.Protected, v.Check, v.Tags, v.Labels, v.Notes = x.Protected, x.Check, x.Tags, x.Labels, x.Notes
 	v.LegacyCrypto, v.AllowPAP, v.CreatedAt, v.UpdatedAt = x.LegacyCrypto, x.AllowPAP, x.CreatedAt, x.UpdatedAt
+	v.AuthGroup = x.AuthGroup
 	if err := refuseOldRefs(e, v); err != nil {
 		return err
 	}
@@ -564,6 +613,9 @@ func (w *writer3) key(k *Key) error {
 	pp, err := refCred("key "+k.Name, "passphrase", k.PassphraseRef)
 	if err != nil {
 		return err
+	}
+	if other, taken := w.st.credID[k.Name]; taken && other != k.Rec.ID {
+		return CredentialNameTaken(w.st.creds[other].Kind)
 	}
 	c.Name, c.UpdatedAt = k.Name, k.CreatedAt
 	c.Key = &CredentialKey{Path: k.Path, Type: k.Type, PublicKey: k.PublicKey, Fingerprint: k.Fingerprint,

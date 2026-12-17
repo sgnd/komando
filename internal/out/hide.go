@@ -295,3 +295,16 @@ func jsonEscaped(raw string) string {
 	b, _ := json.Marshal(raw)
 	return string(b[1 : len(b)-1])
 }
+
+// RedactExact hides only the exact values komando keeps secret, never
+// what merely looks like one: for text a person must see whole (the
+// approval window), where a pattern could hide more than a value.
+func (p *Printer) RedactExact(s string) string {
+	if p.NoRedact {
+		return s
+	}
+	for _, h := range p.hideList() {
+		s = strings.ReplaceAll(s, h.raw, h.label)
+	}
+	return s
+}

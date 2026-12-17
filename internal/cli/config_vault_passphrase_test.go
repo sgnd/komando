@@ -290,6 +290,9 @@ var keptPromises = []struct{ file, text, why string }{
 	{"internal/cli/guard.go", "komando cannot see what an agent does outside it", "what komando cannot see"},
 	{"internal/cli/login_ask.go", "cannot get a person's password sent there", "komando's own rule: no password goes to a new host key"},
 	{"internal/vault/vault.go", "an AI agent cannot point one at secrets it must not have", "komando's own rule for the references it resolves"},
+	{"docs/features/install.md", "the guard refuses the shapes the CHANGELOG lists, which it cannot read with certainty", "what the guard refuses in an agent's shell line: a value is a word of the line, not a secret"},
+	{"docs/features/safety.md", "Used as the program, a value it cannot read before the line runs", "the guard and a value in a shell line, not a secret: a refusal"},
+	{"internal/cli/guard_self.go", "a line it cannot read with certainty and asks for the plain form", "the guard's refusal of a shell line it cannot read, not a secret"},
 }
 
 // promiseText is one text the rule reads, by the file it comes from.

@@ -91,7 +91,7 @@ func securityChecks(cl *call, st *store.State) []securityCheck {
 			// the store: it may have been changed
 			add("vault", false, false, err.Error())
 		} else {
-			sealedStoreCheck(add, s)
+			sealedStoreCheck(cl, add, s)
 			metaSealCheck(add)
 			commonSecretsCheck(add)
 		}
@@ -157,10 +157,10 @@ func weakVpn(v *store.Vpn) string {
 }
 
 // sealedStoreCheck says how a sealed home's store is locked.
-func sealedStoreCheck(add func(name string, ok, warn bool, detail string, fix ...string), s vault.Strength) {
+func sealedStoreCheck(cl *call, add func(name string, ok, warn bool, detail string, fix ...string), s vault.Strength) {
 	switch {
 	case s.Mode == "keyfile":
-		add("vault", false, true, "everything is sealed in "+store.StoreFile+", but its key is a file next to it (store.key): anyone with a copy of "+store.Home()+" (a backup) can open it. Move it into the OS keychain with `komando config vault keychain`, or use a passphrase of 15+ characters with `komando config vault passphrase`. Either way, a program that runs as your user, an AI agent too, can read the key or the passphrase")
+		add("vault", false, true, keyFileWords(cl.isAgent())) // the words of the command that made the store
 	case s.Mode == "keychain":
 		add("vault", true, false, "everything sealed in "+store.StoreFile+" (AES-256-GCM), the key in the OS keychain: a copy of this folder does not open it, but a program that runs as your user, an AI agent too, can read the key")
 	case s.Mode == "passphrase" && vault.Passphrase() == "":
@@ -480,23 +480,26 @@ func storeFileThere() bool {
 // commonSecretsCheck names the vault secrets whose value is a common word
 // (commonWord), never the values.
 func commonSecretsCheck(add func(name string, ok, warn bool, detail string, fix ...string)) {
-	l, err := vault.List()
+	// one read of the vault for every value, as the hide list does: a
+	// read per credential made doctor take seconds with many (C1220)
+	vals, err := vault.Values()
 	if err != nil {
 		return
 	}
 	var names []string
-	for _, i := range l {
-		if v, err := vault.Get(i.Name); err == nil && commonWord(v) {
-			names = append(names, i.Name)
+	for name, v := range vals {
+		if commonWord(v) {
+			names = append(names, name)
 		}
 	}
+	slices.Sort(names) // in vault.List's order
 	if len(names) > 0 {
 		add("common_secrets", false, true, "secrets "+strings.Join(names, ", ")+": these values are common words: komando hides those words everywhere in its output, and they are easy to guess; use longer values or add digits or symbols (`komando credential password add NAME`)")
 	}
 }
 
-// backupsCheck names each backup the store migration left, with its age
-// (migration note M9), and removes the .partial file of a backup a
+// backupsCheck names each old copy of the store, with its age and the way
+// to remove it (oldCopiesCheck), and removes the .partial file of a backup a
 // stopped migration never finished: it was never a backup. A dry run
 // removes nothing and says what doctor would remove.
 func backupsCheck(cl *call, add func(name string, ok, warn bool, detail string, fix ...string)) {
@@ -511,13 +514,5 @@ func backupsCheck(cl *call, add func(name string, ok, warn bool, detail string, 
 	} else if len(gone) > 0 {
 		add("backups", true, false, "removed "+strconv.Itoa(len(gone))+" half-written backup file(s) a stopped store migration left")
 	}
-	bs, err := store.Backups()
-	if err != nil {
-		add("backups", false, true, "the backups could not be listed: "+err.Error())
-		return
-	}
-	for _, b := range bs {
-		days := int(time.Since(b.Modified).Hours() / 24)
-		add("backups", false, true, b.Name+" ("+strconv.Itoa(days)+" days old) holds every secret as it was before komando moved its store to format 3, and opens only with komando "+store.LastFormat2Release+": remove it once this komando works for you")
-	}
+	oldCopiesCheck(cl, add)
 }

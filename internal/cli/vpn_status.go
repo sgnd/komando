@@ -81,7 +81,7 @@ func vpnStatusRows(st *store.State, vpns []*store.Vpn) []vpnStatusRow {
 	rows := make([]vpnStatusRow, len(vpns))
 	var wg sync.WaitGroup
 	for i, v := range vpns {
-		r := vpnStatusRow{Name: v.Name, Kind: v.Kind, MFA: v.MFA, UsedBy: vpnUsers(st, v.Name)}
+		r := vpnStatusRow{Name: v.Name, Kind: v.Kind, MFA: v.MFA, NeedsLogin: needsPersonLogin(v), UsedBy: vpnUsers(st, v.Name)}
 		if s := st.Sessions[v.Name]; s != nil && netx.SessionAlive(s) {
 			r.Up, r.Since, r.LastUsed, r.Socks = true, s.StartedAt, s.LastUsed, s.Socks
 			r.Detail = "session running"
@@ -101,6 +101,9 @@ func vpnStatusRows(st *store.State, vpns []*store.Vpn) []vpnStatusRow {
 			r.Detail = "connects for each command"
 		} else {
 			r.Detail = "not connected"
+			if r.NeedsLogin {
+				r.Detail = "not connected; a person logs in with `komando vpn " + v.Kind + " start " + v.Name + "`"
+			}
 			r.LastEnd, r.LastLog = lastSessionEnd(v.Name, oneOf(v.Kind, "l2tp", "ipsec", "ikev2"))
 		}
 		rows[i] = r
@@ -177,9 +180,9 @@ func socksTunnel(st *store.State, addr string) string {
 
 // vpnEditFlags are vpn edit's flags.
 type vpnEditFlags struct {
-	check, address, service, user, passwordRef, notes, server, pskRef, localID, remoteID, portal, ca string
-	addGroups, rmGroups, addTags, rmTags, labels, unset                                              []string
-	mfa, legacyCrypto, allowPAP, protected                                                           bool
+	check, address, service, user, passwordRef, notes, server, pskRef, localID, remoteID, portal, ca, authGroup string
+	addGroups, rmGroups, addTags, rmTags, labels, unset                                                         []string
+	mfa, legacyCrypto, allowPAP, protected                                                                      bool
 }
 
 func (e *vpnEditFlags) bind(c *cobra.Command) {
@@ -193,6 +196,7 @@ func (e *vpnEditFlags) bind(c *cobra.Command) {
 	f.StringVar(&e.pskRef, "psk-ref", "", "L2TP, IPsec, IKEv2: the pre-shared key (IPsec: the group password)")
 	f.StringVar(&e.localID, "id", "", "IPsec: the group name; IKEv2: your identity")
 	f.StringVar(&e.remoteID, "remote-id", "", "IKEv2: the server's identity")
+	f.StringVar(&e.authGroup, "auth-group", "", "AnyConnect: the group to sign in to, when the server offers more than one")
 	f.StringVar(&e.user, "user", "", "user name for the VPN login")
 	f.StringVar(&e.passwordRef, "password-ref", "", "password as credential:NAME (saved with komando credential password add NAME)")
 	f.BoolVar(&e.mfa, "mfa", false, "the login needs a person (MFA, SSO)")
@@ -242,4 +246,26 @@ func usedByText(names []string) string {
 		return strings.Join(names, ",")
 	}
 	return fmt.Sprintf("%d (%s, %s, +%d)", len(names), names[0], names[1], len(names)-2)
+}
+
+// vpnUpPlan is what vpn up --dry-run prints. A VPN that needs a person,
+// with nobody at the terminal, would not connect: VPN_LOGIN_REQUIRED goes
+// to meta.would_be_blocked.
+func vpnUpPlan(cl *call, v *store.Vpn, viaApp bool) map[string]any {
+	res := map[string]any{"vpn": v.Name, "kind": v.Kind, "would_connect": true}
+	if (netx.Kinds[v.Kind].Session || v.Kind == "wireguard") && needsPersonLogin(v) && !cl.interactive() && !viaApp {
+		res["would_connect"] = false
+		cl.out.WouldBlock(toErr(loginRequiredBecause(v, "no_terminal")))
+	}
+	return res
+}
+
+// needsPersonLogin: connecting v needs a person to log in, so startSession
+// refuses it with VPN_LOGIN_REQUIRED when nobody is at the terminal.
+func needsPersonLogin(v *store.Vpn) bool {
+	if v.MFA {
+		return true
+	}
+	ownClient := v.Kind == "openvpn" || oneOf(v.Kind, "l2tp", "ipsec", "ikev2")
+	return ownClient && v.KeyRef == "" && v.User != ""
 }

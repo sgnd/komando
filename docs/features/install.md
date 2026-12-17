@@ -9,10 +9,10 @@ it again.
 Open a terminal (on macOS the **Terminal** app) and paste:
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/sgnd/komando/v0.23.0/install.sh | KOMANDO_VERSION=v0.23.0 sh
+curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/sgnd/komando/v0.32.0/install.sh | KOMANDO_VERSION=v0.32.0 sh
 ```
 
-The line runs the installer of release v0.23.0 and installs exactly that
+The line runs the installer of release v0.32.0 and installs exactly that
 release.
 
 Then check that it works:
@@ -28,9 +28,9 @@ and add that line to `~/.zshrc` (macOS) or `~/.bashrc` (Linux) so it stays.
 Want to read the script first? Download it, read it, then run it:
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSLO https://raw.githubusercontent.com/sgnd/komando/v0.23.0/install.sh
+curl --proto '=https' --tlsv1.2 -fsSLO https://raw.githubusercontent.com/sgnd/komando/v0.32.0/install.sh
 less install.sh
-KOMANDO_VERSION=v0.23.0 sh install.sh
+KOMANDO_VERSION=v0.32.0 sh install.sh
 ```
 
 The `install.sh` line in a release's `checksums.txt` is the hash of that
@@ -69,6 +69,12 @@ What is different on Windows:
   `sqlite://C:\data\app.db`.
 - Browser sign-ins (VPN and cloud logins) open your default browser, as on
   macOS and Linux.
+- Known issue: on a Windows computer with an Intel processor that has AMX, an
+  unexpected fault inside komando can end it with a Go runtime message
+  (`exception dispatched below goroutine stack bottom`). It is a fault in Go's
+  Windows runtime ([Go issue 81238](https://github.com/golang/go/issues/81238));
+  normal use does not take such a fault, and it will be fixed when Go ships the
+  fix.
 
 You can also run the Linux version inside
 [WSL](https://learn.microsoft.com/windows/wsl/install), with the macOS and
@@ -96,6 +102,47 @@ signed checksums, runs the new program once to make sure it works here,
 and only then puts it in place. If anything fails, the old komando stays.
 Your servers, secrets and history in `~/.komando` stay as they are.
 
+### When a newer release is out
+
+`komando` alone, at a terminal, says so under its first line, with the
+command to run; when komando is up to date it says nothing:
+
+```text
+A newer version is out: v0.32.0 (this is v0.26.0). Update with: komando update
+```
+
+- To know, komando asks GitHub at most once a day for the newest release's
+  tag: the one request `komando update` makes too, to
+  `https://github.com/sgnd/komando/releases/latest`. It sends nothing but
+  the request and komando's version (`User-Agent: komando/VERSION`). It
+  goes through your `HTTPS_PROXY` when one is set, as `komando update` does.
+- The request runs in the background, at most once a day, when you run
+  `komando` alone or `komando version` at a terminal. A script, a pipe,
+  cron or JSON output never starts it, nor an AI agent, CI or root. No
+  command waits for it. It is limited to 5 seconds, and a failure is not
+  shown. The answer is kept in `~/.komando/newest.json`, apart from the
+  store: reading it opens no store.
+- `komando version -o json` gives the same answer as `newest` (`tag`,
+  `newer`, `checked_at`), without a network call, for an app. An app that
+  shows it sets `KOMANDO_UPDATE_CHECK=1` so that `version` may start the
+  daily request for it. To check now, `komando update --dry-run` asks and
+  changes nothing. Its `features` list says what an app may use of this
+  komando beyond its commands and fields: `sign_in_to_app` is the VPN
+  sign-in an app shows itself, `sign_in_to_app_questions` the VPN server's
+  questions it answers ([VPN](vpn.md#a-sign-in-shown-by-the-desktop-app)).
+- The line names a version and `komando update`, nothing else. komando
+  never downloads or runs anything for it, and shows only a text that is a
+  release tag (`v1.2.3`, or a pre-release such as `v1.2.3-rc.1`, shown only
+  to a komando that is a pre-release itself).
+- Turn it off with `komando config set update_notice off`, or with
+  `KOMANDO_UPDATE_NOTICE=off` (also `0` or `false`) for one environment
+  (containers, offline computers). Off, komando makes no request and shows
+  no line. The setting is kept in the store and copied into
+  `newest.notice`; the command that makes the store writes the copy. When
+  the copy is missing or says something else than the store (a restore, a
+  copy from another computer), the next command that reads the store writes
+  it again; until then a missing copy counts as off.
+
 After an update, run `komando agent skill install` again (without `sudo`), so
 your AI agents get the skill of the new version. Until then
 `komando doctor` says the skill is from another version.
@@ -104,7 +151,7 @@ your AI agents get the skill of the new version. Until then
   Run `sudo komando update`. As root it writes nothing in `~/.komando`.
 - On Windows the running `komando.exe` is renamed aside (Windows does not
   let a running program be replaced) and the new one takes its name.
-- `komando update v0.23.0` installs that version (only releases after
+- `komando update v0.32.0` installs that version (only releases after
   0.13.0 are signed; see below for older ones). Going back to an older
   version asks you first, because an older komando may lack safety checks
   the newer one has. An AI agent needs `--yes` and your "Allow once".
@@ -115,7 +162,7 @@ your AI agents get the skill of the new version. Until then
   release is older than the komando you run.
 - A komando you built yourself from a commit between releases is not
   replaced (`SOURCE_BUILD`): build it again instead. One built at a release
-  tag (`go install ...@v0.23.0`) counts as that release.
+  tag (`go install ...@v0.32.0`) counts as that release.
 - Run as you, the update is written to the audit log like any other change.
 - `update` installs only a release signed with the komando project's key,
   which is built into komando. The release workflow signs `checksums.txt`
@@ -128,13 +175,18 @@ your AI agents get the skill of the new version. Until then
   them, use the install line with `KOMANDO_VERSION=v0.13.0`.
 - The signature covers the version too. From 0.15.0 on, the first line of
   `checksums.txt` names the release and the day it was made
-  (`komando-release v0.23.0 2026-12-04`). `update` and the install line
+  (`komando-release v0.32.0 2026-12-09`). `update` and the install line
   install a release only as the version that line names, so the signed
   files of an older release cannot pass as a newer one
   (`RELEASE_SIGNATURE_INVALID`). 0.14.0 and 0.14.1 were signed before the
   line: they install only when asked for by version. Checking by hand with
-  `sha256sum -c checksums.txt` warns about this one line; the files still
-  check.
+  `sha256sum -c checksums.txt` (or `shasum -a 256 -c checksums.txt`) warns
+  about this one line, and reports `install.sh` as missing and fails: its
+  line is the hash of the release's own copy of the script (see above),
+  which is not one of the release's files. Download that copy next to the
+  archives first, and it checks too; or check only the files you have,
+  with `sha256sum -c --ignore-missing checksums.txt`. The archives check
+  either way.
 - Known limit: someone who controls the download could serve a real, older
   release as the newest. `update` then says komando is up to date (it never
   goes back on its own), and the install line installs that release and
@@ -150,10 +202,203 @@ your AI agents get the skill of the new version. Until then
 
 Installed with `sudo` and the install line? Update the same way, with the
 install line of the release you want:
-`curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/sgnd/komando/v0.23.0/install.sh | sudo KOMANDO_VERSION=v0.23.0 sh`.
+`curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/sgnd/komando/v0.32.0/install.sh | sudo KOMANDO_VERSION=v0.32.0 sh`.
 Without `sudo` the installer cannot write there, puts the new version in
 `~/.local/bin`, and your terminal may keep running the old one.
 `komando version` shows which one runs.
+
+## Update to v0.32.0
+
+v0.32.0 lets the macOS app answer a VPN server's questions at a sign-in
+through it (`--sign-in-to-app`, feature `sign_in_to_app_questions`), sends a
+login that carries a person's answer only once, and makes a route's proxy
+(`host ssh tunnel start NAME -D`, a VPN's own session) refuse the far end's
+own addresses (`FAR_OWN_ADDRESS_DENIED`, new). It removes or renames no
+command, flag, error code, JSON field or exit code and does not move the
+store, so `komando update v0.31.0` goes back. A VPN session that v0.31.0 or
+older started keeps working for a forward (`-L`); the first `-D` tunnel that
+uses it stops it and starts a new one, so a VPN that needs a person's sign-in
+asks for it once. After going back to v0.31.0, a session v0.32.0 started is
+restarted before a forward through it reaches the far end's own addresses
+again.
+
+## Update to v0.31.0
+
+v0.31.0 asks a VPN server's questions of the person at `vpn KIND start` for
+komando's own OpenVPN, IPsec and SSL VPN clients, asks which AnyConnect group to sign in to
+(`--auth-group` saves it), and lets the macOS app show a GlobalProtect
+sign-in. It adds the error code `VPN_LOGIN_FAILED`, `details.reason` and
+`details.asks` on `VPN_LOGIN_REQUIRED`, `features` in `komando version` and
+`auth_group` in `vpn anyconnect show`. It removes or renames no command,
+flag, error code, JSON field or exit code and does not move the store, so
+`komando update v0.30.2` goes back; v0.30.2 does not use a saved
+`--auth-group` and asks no group.
+
+## Update to v0.30.2
+
+v0.30.2 makes a GlobalProtect browser sign-in work where it could not: a portal
+that starts with a form gets a page on `127.0.0.1`, and over SSH or with no
+display komando prints the address instead of opening a window you cannot see.
+`vpn KIND status` adds `needs_login`. It removes or renames no command, flag,
+error code, JSON field or exit code and does not move the store, so
+`komando update v0.30.1` goes back.
+
+## Update to v0.30.1
+
+v0.30.1 stops repeating an address or a value typed in the wrong place: a URL is
+shown by its scheme and hosts in every error, hint, warning and stop of its
+command and in the audit record, and a flag that does not take a value is named
+by what it takes. The text of those errors changes; their codes do not. It also
+makes `list`, `show`, `status`, `export` and `test` read the store fewer times,
+which shows with thousands of entries. It removes or renames no command, flag,
+error code, JSON field or exit code and does not move the store, so
+`komando update v0.30.0` goes back.
+
+## Update to v0.30.0
+
+v0.30.0 adds `komando site web`, which saves a web page by name with the route
+that reaches it ([Web sites](sites.md)); lets the edit of a database, cache,
+queue, storage, cluster, registry or site entry take several names or a
+selector; and lets a protected mark be taken off an entry that shares its
+server with another. The proxy komando serves for a route now checks where a
+connection goes (new error `OWN_ADDRESS_DENIED`; [VPNs](vpn.md)). It adds
+`origin` to the JSON of `list`, `show` and `add` for a site and the error
+`SITE_URL_INVALID`. It removes or renames no command, flag, error code, JSON
+field or exit code and does not move the store, so `komando update v0.29.0`
+goes back.
+
+## Update to v0.29.0
+
+v0.29.0 refuses a reference to another secret store written in `--env` (only
+`credential:NAME` is read there), applies the ssh-gate's rule for this
+computer to every command that connects to a conn, and no longer repeats a
+password typed in a URL, an address or a login name in an error. It adds a page of the JSON answers of backup, restore, user changes and
+the queue commands ([JSON answers](answers.md)). It removes or renames no
+command, flag, error code, JSON field or exit code and does not move the
+store, so `komando update v0.28.0` goes back.
+
+## Update to v0.28.0
+
+v0.28.0 makes `komando list` say more about each row: `labels` with the
+`tags`, `transport` (`ssh` or `winrm`) on a server, and `created_at` on every
+row, and the text table gains a `LABELS` column. For an AI agent, more `raw`
+commands on a cache ask a person first, as a value read does: the ones whose
+answer tells whether a guessed value, member, field or channel exists, and
+the memcached `stats` group that lists client addresses
+([the cache page](caches.md) lists what asks and what stays free). It
+removes or renames no command, flag, error code, JSON field or exit code and
+does not move the store, so `komando update v0.27.0` goes back.
+
+## Update to v0.27.0
+
+v0.27.0 adds `komando cache redis key list` and `key read` to browse a
+Redis cache ([List keys and read a value](caches.md#list-keys-and-read-a-value-redis)).
+For an AI agent, a `raw` command on a cache whose reply can hold key
+names or values, and `queue ... message list`, now ask a person first, as
+`key read` does; an agent's dry run of a command a person must allow
+prints the plan and reaches no server. `komando doctor --remove-old-copies`
+removes the old copies of the store komando left beside it, after a
+person's yes, and a store made on a computer without a keychain says where
+its key is and offers a passphrase first. It removes or renames no
+command, flag, error code, JSON field or exit code and does not move the
+store, so `komando update v0.26.2` goes back.
+
+## Update to v0.26.2
+
+v0.26.2 makes `komando doctor --credential-duplicates` take the key as the
+record to rename when a key shares its name with a password or a token,
+whichever was changed last, so what uses the name keeps the password or
+the token ([Where komando keeps its data](settings.md#where-komando-keeps-its-data)).
+It removes or renames no command, flag, error code, JSON field or exit
+code and does not move the store, so `komando update v0.26.1` goes back.
+
+## Update to v0.26.1
+
+v0.26.1 repairs a store that stopped every command with `STATE_CORRUPT`
+because two credentials shared a name, which a new key could do from
+v0.18.0: `komando doctor --credential-duplicates`, in your own terminal,
+lists such names and gives the newer record a new name, after a copy of
+the store ([Where komando keeps its data](settings.md#where-komando-keeps-its-data)).
+It also refuses such a name from now on (`CREDENTIAL_EXISTS`), and
+`komando` alone says when the saved data does not open. It removes or
+renames no command, flag, error code, JSON field or exit code and does not
+move the store, so `komando update v0.26.0` goes back.
+
+## Update to v0.26.0
+
+v0.26.0 adds the line that says a newer release is out, under the first
+line of `komando` alone at a terminal, and `newest` in `komando version -o
+json` for an app. To know, komando asks GitHub at most once a day, in the
+background ([When a newer release is out](#when-a-newer-release-is-out));
+`komando config set update_notice off` turns it off. It removes or renames
+no command, flag, error code, JSON field or exit code and does not move the
+store, so `komando update v0.25.1` goes back.
+
+## Update to v0.25.1
+
+v0.25.1 makes `komando doctor` fast again with many credentials: its check
+for secrets that are common words read the whole vault once for each
+credential, and now reads it once. It names the same secrets. It removes or
+renames no command, flag, error code, JSON field or exit code and does not
+move the store, so `komando update v0.25.0` goes back.
+
+## Update to v0.25.0
+
+v0.25.0 adds `komando status --changed`: a stamp that moves when komando's
+records or what runs may have changed, for an app or a script that reads
+again only after a change ([Read again only after a change](commands.md#read-again-only-after-a-change)).
+It removes or renames no command, flag, error code, JSON field or exit code
+and does not move the store, so `komando update v0.24.1` goes back.
+
+## Update to v0.24.1
+
+v0.24.1 makes commands faster when many credentials are saved. Before
+printing a result, komando hides every value in its vault from the output;
+it read the whole vault again for each value, and now reads it once. The
+same values are hidden. It removes or renames no command, flag, error code,
+JSON field or exit code and does not move the store, so
+`komando update v0.24.0` goes back.
+
+## Update to v0.24.0
+
+v0.24.0 changes the agent guard only. For an AI agent's shell line, the
+guard refuses the shapes the CHANGELOG lists, which it cannot read with
+certainty (a program word that is a value, a glob or a `{a,b}` list as the
+program, a variable read by a name the line builds, a list of variable
+names, and the others), and says what to write instead. It also reads more of what a
+line does: a variable that holds a printer's output or text the line
+writes, the program after an assigned command output or a `{fd}>`
+redirection, and backquotes nested in backquotes. It removes or renames no
+command, flag, error code, JSON field or exit code and does not move the
+store, so `komando update v0.23.1` goes back.
+
+- **Your AI agents:** write the program's name or full path
+  (`go test ./...`, `~/go/bin/golangci-lint run`) and read one variable by
+  its name. A value the line or the environment sets stays allowed
+  (`X=ls; $X -la`). Run `komando agent skill install` (without `sudo`) so
+  your AI agents get the skill of this version, which says so.
+- **You:** nothing changes for a person; the guard runs only for AI agents.
+
+## Update to v0.23.1
+
+v0.23.1 fixes `host ssh exec` on one Linux or Unix server: since v0.18.0 a
+run in a session could return an empty or short output, with its exit code
+and no warning, while the output was still being written. Now komando
+waits up to 20 seconds more for a slow server, and when the output may
+still grow it says so in a warning (`meta.warnings` in JSON) with the
+`--attach ID --offset N` line that reads the rest. It removes or renames no
+command, flag, error code, JSON field or exit code and does not move the
+store, so `komando update v0.23.0` goes back. New: the field `partial` in
+the audit log, on a run whose output may still grow.
+
+- **Your scripts and AI agents:** `next_from` now also comes with exit 0,
+  beside the warning: read the exit code first. A run that leaves a
+  process holding the output in another process group (`setsid server &`)
+  returns after about 23 seconds instead of 3. Run
+  `komando agent skill install` (without `sudo`) so your AI agents get the
+  skill of this version.
+- **Output from v0.18.0 to v0.23.0:** komando cannot tell which runs were
+  cut short. Where an output mattered, run the command again.
 
 ## Update to v0.23.0
 
@@ -386,6 +631,10 @@ Back to the last v0.17 release after the move: install it, stop komando,
 move `store.db` aside, copy the backup
 `store-v0-17-backup-YYYY-MM-DD-HHMMSS.db` to `store.db`, then run that
 release's `komando doctor --accept-old-copy` in your own terminal.
+
+The backup holds every secret as it was before the move. Once the moved
+store works for you, `komando doctor --remove-old-copies` in your own
+terminal shows it with its size and age and removes it after your yes.
 
 ## Tab completion
 

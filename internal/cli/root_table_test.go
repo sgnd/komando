@@ -855,7 +855,7 @@ func moveJoinsTwoOldEntries(t *testing.T) {
 // relaxedNewReads are leaves with no Today ID that a read key without
 // --network keeps: show reads what its list reads, and today's group show
 // and snippet show are hidden wrappers of the list commands (C8 review).
-var relaxedNewReads = map[string]bool{"group.show": true, "snippet.show": true}
+var relaxedNewReads = map[string]bool{"group.show": true, "snippet.show": true, "cache.redis.key.list": true, "cache.redis.key.read": true} // the key reads reach only the saved cache, as cache redis raw
 
 // relaxedV017Gone are v0.17 IDs with a gateNoNetwork entry that left with the
 // conn group (cut step D); inventoryHandlers sets it again on the typed leaves.

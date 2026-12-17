@@ -197,9 +197,9 @@ func connEditCmd() *cobra.Command {
 	var url string
 	var askPw bool
 	c := &cobra.Command{
-		Use:   "edit NAME",
-		Short: "Change a conn (only the flags you pass change)",
-		Args:  cobra.ExactArgs(1),
+		Use:   "edit TARGET...",
+		Short: "Change one or more conns (only the flags you pass change)",
+		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runConnEdit(cmd, args, &f, url, askPw)
 		},
@@ -215,6 +215,9 @@ func runConnEdit(cmd *cobra.Command, args []string, f *connFlags, url string, as
 	fl := cmd.Flags()
 	if len(changedFlags(cmd)) == 0 {
 		return out.Errf(out.ExitUsage, "USAGE", "pass what to change, for example "+connEntryCmd(args[0], "edit")+" --via bastion (see --help)", "nothing to change")
+	}
+	if len(args) > 1 || isSelector(args[0]) {
+		return runConnEditMany(cmd, args, f)
 	}
 	if err := connEditConflicts(fl, args[0], f, askPw); err != nil {
 		return err
@@ -284,12 +287,7 @@ func runConnEdit(cmd *cobra.Command, args []string, f *connFlags, url string, as
 		if err := guardConnEdit(cl, &old, cn, &res); err != nil {
 			return err
 		}
-		if !cn.Protected {
-			if twin := protectedTwinConn(s, cn); twin != "" {
-				cn.Protected = true
-				res.Warnings = append(res.Warnings, sameTwinWarning(cn.Kind+" resource", cn.Name, twin))
-			}
-		}
+		res.Warnings = append(res.Warnings, connTwinMark(s, &old, cn, clearsProtection(fl, f.protected, f.unset))...)
 		after, _ := json.Marshal(cn)
 		ch := string(before) != string(after)
 		if ch {
@@ -368,7 +366,7 @@ func connShowCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cl.out.Print(runningLeaf(cl), connView{Conn: c, Login: c.LoginMode()}, nil)
+			cl.out.Print(runningLeaf(cl), connView{Conn: c, Login: c.LoginMode(), Origin: siteOrigin(c)}, nil)
 			return nil
 		}),
 	}
@@ -384,7 +382,7 @@ func connRmCmd() *cobra.Command {
 			err := updateAskFirst(cl, func(s *store.State) error {
 				var prot []string
 				names, unused = nil, nil // set afresh on each run (updateAskFirst)
-				conns, err := rmConns(cl, s, args)
+				conns, err := pickConns(cl, s, args)
 				if err != nil {
 					return err
 				}
@@ -698,6 +696,7 @@ var connAddKinds = map[string]struct{ what, form, example string }{
 	"storage":  {"file storage", "File storage", "komando storage s3 add backups 's3://AKIAEXAMPLE@my-bucket/db?region=eu-west-1' --ask-password"},
 	"cluster":  {"cluster", "Kubernetes", "komando cluster kubernetes add prod-k8s k8s://api.cluster.example:6443 --credential prod-kubeconfig"},
 	"registry": {"image registry", "Container registry", "komando registry oci add ghcr registry://myuser@ghcr.io --ask-password"},
+	"site":     {"web site", "Web sites", "komando site web add app https://app.corp.example/d/overview --via web1"},
 }
 
 // addKindFits refuses a URL of another area in `komando KIND add`
@@ -714,11 +713,11 @@ func addKindFits(family, raw, passwordRef string) error {
 	}
 	if t.Kind.Family != family { // `cache redis add` must not quietly save a database
 		return out.Errf(out.ExitUsage, "WRONG_KIND", "add it with `"+entryPath(t.Kind)+" add`",
-			"%s is a %s URL, not one for `komando %s add`", raw, t.Kind.Name, family)
+			"%s is a %s URL, not one for `komando %s add`", out.SafeOrigin(raw), t.Kind.Name, family)
 	}
 	if slices.Contains(connKindNeeds(t.Kind), "credential") && passwordRef == "" {
 		return out.Errf(out.ExitUsage, "USAGE", "bring the cluster in with `komando import kubeconfig FILE` (one conn per context), or store the kubeconfig with `komando credential password add NAME` and pass --credential NAME",
-			"a Kubernetes conn logs in with a whole kubeconfig, which %s alone does not give", raw)
+			"a Kubernetes conn logs in with a whole kubeconfig, which %s alone does not give", out.SafeOrigin(raw))
 	}
 	return nil
 }

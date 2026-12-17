@@ -367,6 +367,31 @@ func Get(name string) (string, error) {
 	return string(pt), nil
 }
 
+// Values is every value in the vault by name, from one read of the vault
+// and one key: what a command's output hides (cli's vaultValues). A value
+// that does not open is left out, as Get's error left it out of that list
+// before; a vault that cannot be read is an error.
+func Values() (map[string]string, error) {
+	f, err := load()
+	if err != nil {
+		return nil, err
+	}
+	m := make(map[string]string, len(f.Entries))
+	if len(f.Entries) == 0 {
+		return m, nil // no store yet: no key to make
+	}
+	a, err := f.aead()
+	if err != nil {
+		return nil, err
+	}
+	for name, e := range f.Entries {
+		if pt, err := a.Open(nil, e.Nonce, e.Data, []byte(name)); err == nil {
+			m[name] = string(pt)
+		}
+	}
+	return m, nil
+}
+
 func Delete(w store.Write, name string) error {
 	return change(w, func(f *file) error {
 		if _, ok := f.Entries[name]; !ok {

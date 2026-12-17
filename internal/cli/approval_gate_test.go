@@ -298,7 +298,7 @@ func TestApprovalGate(t *testing.T) {
 		if err := tcl.policyStop(e); err != nil {
 			t.Fatalf("a dry run stopped: %v", err)
 		}
-		if tcl.out.Blocked() != e || !strings.HasPrefix(e.Hint, "run it again without --dry-run and with --yes") {
+		if b := tcl.out.Blocked(); b == nil || b.Code != e.Code || b.Message != e.Message || !strings.HasPrefix(e.Hint, "run it again without --dry-run and with --yes") {
 			t.Errorf("blocked %v, hint %q", tcl.out.Blocked(), e.Hint)
 		}
 		setGate(tcl, false, gateDryRun)

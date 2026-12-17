@@ -42,7 +42,7 @@ var consumerToday = map[string]string{"list": "queue.groups", "show": "queue.lag
 
 var allOpt = Option{Name: "all", Kind: Bool, Help: "every waiting message; without it nothing is deleted"}
 
-var queueLeaves = queueTable(queueProviders)
+var queueLeaves = connecting(queueTable(queueProviders))
 
 func queueTable(ps []queueProvider) []Leaf {
 	var out []Leaf

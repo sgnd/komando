@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"fmt"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -25,12 +27,17 @@ var namedOperand = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*($|=|\+=|\[)`)
 //
 //   - declare, typeset, export, local, readonly with at least one NAME or
 //     NAME=VALUE written out, and no -m (zsh: the names are patterns);
-//   - set with arguments, where -A or +A (zsh: set an array) has a NAME
-//     after it;
+//   - set with arguments other than zsh's lone +, where -A or +A (zsh:
+//     set an array) has a NAME after it;
 //   - printenv with a NAME written out;
 //   - env that runs a program (envListsAll).
+//
+// Lists of variable names count too: compgen's (compgenNamesVariables)
+// and zsh's set +.
 func listsVariables(base string, args []string) bool {
 	switch base {
+	case "compgen":
+		return compgenNamesVariables(args)
 	case "declare", "typeset", "export", "local", "readonly":
 		named := false
 		for _, a := range args {
@@ -44,7 +51,7 @@ func listsVariables(base string, args []string) bool {
 		}
 		return !named
 	case "set":
-		if len(args) == 0 {
+		if len(args) == 0 || len(args) == 1 && args[0] == "+" { // zsh's set + lists every variable's name
 			return true
 		}
 		for i, a := range args {
@@ -199,3 +206,520 @@ func optionDir(cl *call, w string, vars lineVars, home, cwd string) (dir, why st
 	}
 	return dir, ""
 }
+
+// compgenNamesVariables reports whether compgen's args list the names of
+// variables (-e, -v, -A variable, export or arrayvar): such a list is only
+// of use to read each variable by its name, in more ways than the guard
+// can name. Every option is read, also after a word or the value of an
+// option the guard does not know (-o VALUE); only -- ends the options.
+func compgenNamesVariables(args []string) bool {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			return false
+		}
+		if len(a) < 2 || a[0] != '-' {
+			continue // the word to complete, or a value
+		}
+		for j := 1; j < len(a); j++ {
+			switch c := a[j]; {
+			case c == 'e' || c == 'v':
+				return true
+			case strings.IndexByte("AGWFCXPS", c) >= 0: // an option with a value
+				val := a[j+1:]
+				if val == "" && i+1 < len(args) {
+					i++
+					val = args[i]
+				}
+				if c == 'A' && (val == "variable" || val == "export" || val == "arrayvar") {
+					return true
+				}
+				j = len(a)
+			}
+		}
+	}
+	return false
+}
+
+// indirectName starts a read of a variable whose name another value gives,
+// bash's ${!NAME, with any operator after the name, and ${!1}, ${!#},
+// ${!@} and ${!*}, whose names are the positional parameters; only
+// ${!NAME[@]} and ${!NAME[*]}, an array's keys, read no value.
+// indirectFlag is zsh's P flag. builtName is an escaped $ in front of a
+// value (\$$v, \${$v}): the name of a variable built for eval or a shell
+// to read. namerefBuilt is a nameref (declare -n) to a name the line
+// builds: each read of the nameref reads that variable.
+var (
+	indirectName = regexp.MustCompile(`\$\{!([A-Za-z_][A-Za-z0-9_]*|[0-9#@*])`)
+	namerefBuilt = regexp.MustCompile("(^|[\\s;&|({])(declare|typeset|local)\\s+(-[A-Za-z]*\\s+)*-[A-Za-z]*n[A-Za-z]*\\s+(-[A-Za-z]*\\s+)*[A-Za-z_][A-Za-z0-9_]*=[^\\s;&|]*[$`]")
+	indirectFlag = regexp.MustCompile(`\$\{\([^)]*P[^)]*\)`)
+	builtName    = regexp.MustCompile(`\\\$(\$|\{\$)`)
+)
+
+// checkIndirection refuses a segment that reads a variable by a name the
+// line builds, outside single quotes; for eval or a shell (prog), also a
+// variable's name built for it to read.
+func checkIndirection(seg, prog string) guardDecision {
+	text := outsideSingleQuotes(seg)
+	for _, m := range indirectName.FindAllStringIndex(text, -1) {
+		if rest := text[m[1]:]; !strings.HasPrefix(rest, "[@]}") && !strings.HasPrefix(rest, "[*]}") {
+			return plainFormDeny(fmt.Sprintf("%s reads a variable whose name the line builds", text[m[0]:m[1]]), "write the variable's name")
+		}
+	}
+	if m := indirectFlag.FindString(text); m != "" {
+		return plainFormDeny(fmt.Sprintf("%s reads a variable whose name the line builds", m), "write the variable's name")
+	}
+	if m := namerefBuilt.FindString(text); m != "" {
+		return plainFormDeny(fmt.Sprintf("%s makes a name that reads a variable whose name the line builds", strings.TrimLeft(m, " \t\n;&|({")), "write the variable's name")
+	}
+	if b := filepath.Base(prog); (b == "eval" || isShell(b)) && builtName.MatchString(withoutSingleQuoted(seg)) {
+		return plainFormDeny(fmt.Sprintf("%s reads a variable whose name the line builds for it", b), "write the variable's name")
+	}
+	return allow()
+}
+
+// renamesCommand is an assignment to a shell table that changes what a
+// command name runs: zsh's functions, aliases, galiases, saliases and
+// commands, bash's BASH_ALIASES and BASH_CMDS.
+var renamesCommand = regexp.MustCompile(`(^|[\s;&|({])(functions|dis_functions|aliases|dis_aliases|galiases|saliases|commands|BASH_ALIASES|BASH_CMDS)\[[^\]]*\]\+?=`)
+
+// checkRenamedCommand refuses a segment that renames a command through a
+// shell table, outside single quotes: the guard does not read the names it
+// changes.
+func checkRenamedCommand(seg string) guardDecision {
+	if m := renamesCommand.FindString(outsideSingleQuotes(seg)); m != "" {
+		return plainFormDeny(fmt.Sprintf("%s changes what a command name runs", strings.TrimLeft(m, " \t;&|({")), "write the command itself")
+	}
+	return allow()
+}
+
+// withoutSingleQuoted is s without its single-quoted text, escapes kept.
+func withoutSingleQuoted(s string) string {
+	var b strings.Builder
+	var q byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case q == '\'':
+			if c == '\'' {
+				q = 0
+			}
+			continue
+		case c == '\\' && i+1 < len(s):
+			b.WriteByte(c)
+			i++
+			c = s[i]
+		case q == '"' && c == '"', q == 0 && c == '"':
+			q ^= '"'
+		case q == 0 && c == '\'':
+			q = c
+			continue
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
+}
+
+// outsideSingleQuotes is s without its single-quoted text and its escaped
+// bytes, which the shell does not expand.
+func outsideSingleQuotes(s string) string {
+	var b strings.Builder
+	var q byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case q == '\'':
+			if c == '\'' {
+				q = 0
+			}
+		case c == '\\':
+			i++ // the escaped byte is text
+		case q == '"':
+			if c == '"' {
+				q = 0
+			}
+			b.WriteByte(c)
+		case c == '\'':
+			q = c
+		default:
+			if c == '"' {
+				q = c
+			}
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
+}
+
+// environmentReads are, for each language, the forms of code that read
+// the whole environment (whole), unless a read of one variable by name
+// follows (named) or the code hands the environment on to a program it
+// starts (handed, the text right before). Other uses of the whole
+// (printed, copied, looped over) are dumps. This is a list of spellings:
+// code that builds the name ("envi" + "ron") is not read.
+var environmentReads = map[string]struct {
+	whole, named, handed *regexp.Regexp
+}{
+	"python": {regexp.MustCompile(`\benvironb?\b`), regexp.MustCompile(`^\s*(\[|\.(get|setdefault|pop)\s*\()`),
+		regexp.MustCompile(`\benv\s*=\s*(dict\(\s*)?(os\.)?$`)},
+	"js": {regexp.MustCompile(`\b(process|Bun)\s*\.\s*env\b|\bprocess\s*\[\s*['"]env['"]\s*\]|\bDeno\s*\.\s*env\s*\.\s*toObject\b`),
+		regexp.MustCompile(`^\s*(\[|\.\s*[A-Za-z_$][\w$]*\s*([^\w$(\s]|$))`), regexp.MustCompile(`\benv\s*:\s*$`)},
+	"perl": {regexp.MustCompile(`%(main)?(::)?ENV\b|%\{\s*['"]?ENV['"]?\s*\}`), nil, nil},
+	"ruby": {regexp.MustCompile(`\bENV\b`),
+		regexp.MustCompile(`^\s*(\[|\.(fetch|key\?|has_key\?|include\?|member\?)[\s(]|\.(keys\.)?(size|length|count)\b)`), nil},
+	"php":  {regexp.MustCompile(`\bgetenv\s*\(\s*\)|\$_(ENV|SERVER)\b`), regexp.MustCompile(`^\s*\[`), nil},
+	"awk":  {regexp.MustCompile(`\bENVIRON\b`), regexp.MustCompile(`^\s*\[`), nil},
+	"jq":   {regexp.MustCompile(`(^|[\s|(,;'"])env\s*($|[|),;'"])|\$ENV\b`), regexp.MustCompile(`^\s*[.\[]`), nil},
+	"r":    {regexp.MustCompile(`\bSys\.getenv\s*\(\s*\)`), nil, nil},
+	"pwsh": {regexp.MustCompile(`(?i)\benv:(\s|$|[|);}])|\bGetEnvironmentVariables\s*\(`), nil, nil},
+	"tcl":  {regexp.MustCompile(`\b(parray\s+env|array\s+(get|names)\s+env)\b`), nil, nil},
+}
+
+// shellOuts are, for each language, the forms of code that hand a shell a
+// line written out as a string (os.system("..."), system("..."), qx{...},
+// do shell script "..."): the guard reads that line as it reads a line.
+// A line the code builds is not read, nor backquotes, which in code that
+// edits text are as often text.
+var shellOuts = map[string][]*regexp.Regexp{
+	"python":      append(literals(`\bos\.(system|popen)\s*\(\s*`), literals(`\bsubprocess\.\w+\s*\(\s*`, `[^)]*\bshell\s*=\s*True`)...),
+	"js":          append(literals(`\b(execSync|exec)\s*\(\s*`), regexp.MustCompile("\\b(execSync|exec)\\s*\\(\\s*`([^`$]*)`")),
+	"perl":        append(literals(`\bsystem\s*\(?\s*`), regexp.MustCompile(`\bqx\s*[{(]([^})]*)[})]`)),
+	"ruby":        append(literals(`\bsystem\s*\(?\s*`), regexp.MustCompile(`%x\{([^}]*)\}`)),
+	"php":         literals(`\b(system|shell_exec|passthru|exec|popen)\s*\(\s*`),
+	"awk":         append(literals(`\bsystem\s*\(\s*`), literals(``, `\s*\|\s*getline\b`)...),
+	"r":           literals(`\bsystem2?\s*\(\s*`),
+	"applescript": literals(`\bdo shell script\s+`),
+}
+
+// literals are the patterns of a string in double or single quotes after
+// the pattern before (and before the pattern after, if any), the string's
+// text in their last group.
+func literals(before string, after ...string) []*regexp.Regexp {
+	tail := strings.Join(after, "")
+	return []*regexp.Regexp{
+		regexp.MustCompile(before + `"((?:[^"\\]|\\.)*)"` + tail),
+		regexp.MustCompile(before + `'((?:[^'\\]|\\.)*)'` + tail),
+	}
+}
+
+// codeLanguage is the language of environmentReads and shellOuts a program
+// runs code in, or "".
+func codeLanguage(base string) string {
+	b := strings.TrimSuffix(strings.ToLower(filepath.Base(base)), ".exe")
+	switch {
+	case b == "python" || b == "python2" || strings.HasPrefix(b, "python3"):
+		return "python"
+	case b == "node" || b == "nodejs" || b == "deno" || b == "bun":
+		return "js"
+	case b == "perl" || b == "ruby" || b == "php" || b == "jq":
+		return b
+	case b == "awk" || b == "gawk" || b == "mawk" || b == "nawk":
+		return "awk"
+	case b == "rscript" || b == "r":
+		return "r"
+	case b == "osascript":
+		return "applescript"
+	case b == "pwsh" || b == "powershell":
+		return "pwsh"
+	case b == "tclsh":
+		return "tcl"
+	}
+	return ""
+}
+
+// pythonImport is a Python import of environ, which reads nothing.
+var pythonImport = regexp.MustCompile(`\bimport\s+[\w\s,]*$`)
+
+// checkInterpreterCode refuses code that prog, an interpreter, awk or jq,
+// is given (code: its command's text and the here-documents of its line)
+// when it reads the whole environment, or hands a shell a line the guard
+// refuses.
+func checkInterpreterCode(cl *call, prog, code, home, cwd string, depth int, vars lineVars) guardDecision {
+	lang := codeLanguage(prog)
+	if lang == "" {
+		return allow()
+	}
+	r, reads := environmentReads[lang]
+	var whole [][]int
+	if reads {
+		whole = r.whole.FindAllStringIndex(code, -1)
+	}
+	for _, m := range whole {
+		before := code[strings.LastIndexAny(code[:m[0]], "\n;")+1 : m[0]]
+		if lang == "python" && pythonImport.MatchString(before) ||
+			r.named != nil && r.named.MatchString(code[m[1]:]) || r.handed != nil && r.handed.MatchString(before) {
+			continue
+		}
+		return plainFormDeny(fmt.Sprintf("the %s code on the line reads the whole environment (%s)", filepath.Base(prog), strings.TrimSpace(code[m[0]:m[1]])), "read the one variable you need by its name")
+	}
+	for _, p := range shellOuts[lang] {
+		for _, m := range p.FindAllStringSubmatch(code, -1) {
+			if depth >= guardDepth {
+				return tooDeep()
+			}
+			text := strings.NewReplacer(`\"`, `"`, `\'`, `'`, `\\`, `\`).Replace(m[len(m)-1])
+			if d := checkShellIn(cl, text, home, cwd, depth+1, vars); d.Deny {
+				return d
+			}
+		}
+	}
+	return allow()
+}
+
+// Readings of a value the guard cannot know whole: what a variable may
+// hold, read where the variable is used.
+
+// partVar is the note that holds, for a variable whose value the guard
+// cannot know whole, the readings of it that it can: a value with a part
+// it cannot know, read with that part as itself and as empty, and the
+// words a command output prints. A read of the variable checks them; the
+// value stays unknown, so it is no known program.
+func partVar(name string) string { return "\x00part " + name }
+
+// addReadings adds vals to the readings of name's unknown value.
+func (v lineVars) addReadings(name string, vals []string) {
+	all := slices.Clone(v[partVar(name)])
+	for _, x := range vals {
+		if x != "" && !slices.Contains(all, x) && len(all) < maxValues {
+			all = append(all, x)
+		}
+	}
+	if len(all) > 0 {
+		v[partVar(name)] = all
+	}
+}
+
+// printedReadings are the texts a command output's body may print when it
+// is one name printer (echo, printf, ls and the like) and nothing else: its
+// named words, each read as a word of the line is (~ and variables),
+// joined by blanks.
+func (v lineVars) printedReadings(cl *call, body, home, cwd string) []string {
+	words := strings.Fields(namedWords(body))
+	if len(words) == 0 || strings.ContainsAny(body, "|;&<>`\n") || strings.Contains(body, "$(") {
+		return nil
+	}
+	return v.wordReadings(cl, words, home, cwd)
+}
+
+// printfReadings are the texts printf -v NAME FORMAT ARGS, or zsh's
+// print -v NAME ARGS, may set NAME to: the words after the format (all of
+// print's, and printf's format when it has no %), read as printedReadings
+// reads them.
+func (v lineVars) printfReadings(cl *call, prog string, args []string, home, cwd string) []string {
+	i := 0
+	for ; i < len(args) && strings.HasPrefix(args[i], "-") && args[i] != "--"; i++ {
+		if k := strings.IndexByte(args[i], 'v'); k > 0 && args[i][k+1:] == "" {
+			i++ // -v NAME
+		}
+	}
+	if i < len(args) && args[i] == "--" {
+		i++
+	}
+	if i >= len(args) {
+		return nil
+	}
+	words := args[i:]
+	if prog == "printf" && strings.Contains(args[i], "%") {
+		words = args[i+1:]
+	}
+	return v.wordReadings(cl, words, home, cwd)
+}
+
+// wordReadings are the texts words may print: each word read as a word of
+// the line is (~ and variables), joined by blanks, at most maxValues.
+func (v lineVars) wordReadings(cl *call, words []string, home, cwd string) []string {
+	if len(words) == 0 {
+		return nil
+	}
+	readings := []string{""}
+	for _, w := range words {
+		x, _ := v.expand(cl, w, home, cwd)
+		var next []string
+		for _, r := range readings {
+			for _, y := range x {
+				if len(next) < maxValues {
+					next = append(next, strings.TrimSpace(r+" "+y))
+				}
+			}
+		}
+		readings = next
+	}
+	return readings
+}
+
+// printedBody is the body of a command output as namedWords reads it: the
+// body of the function line defines, when the body is that function's
+// name alone.
+func printedBody(line, body string) string {
+	name := strings.TrimSpace(body)
+	if !varName.MatchString(name) {
+		return body
+	}
+	def := regexp.MustCompile(`(?:^|[;&|\n(){}]\s*)(?:function\s+` + name + `(?:\s*\(\s*\))?|` + name + `\s*\(\s*\))\s*\{\s*([^{}]*?)\s*;?\s*\}`)
+	if m := def.FindStringSubmatch(line); m != nil {
+		return m[1]
+	}
+	return body
+}
+
+// valueSetters are the builtins that set a variable without an assignment
+// whose value the guard can read from the line: printf -v, print -v, read,
+// mapfile and readarray.
+var valueSetters = map[string]bool{"printf": true, "print": true, "read": true, "mapfile": true, "readarray": true}
+
+// checkWithOutputs reads the line again with its command outputs written
+// in (outputEdits), so each word with a command output in it is checked
+// whole: splitShell cuts it where the command starts. The copy is made in
+// the raw line, so the bodies of its quoted here-documents go with it.
+// There an assigned output is split into the words it prints, which stand
+// where the shell sees no word, so the plain-form checks of the program
+// word stay off (splitOutputsVar); when the line assigns an output the
+// guard cannot compute, it is read once more with each assigned output one
+// word (wholeAssigned), as the shell gives it to the variable, and every
+// check runs.
+func checkWithOutputs(cl *call, prep preparedLine, raw, home, cwd string, depth int, vars lineVars) guardDecision {
+	line := prep.text
+	outs := outputEdits(cl, line, vars, 0)
+	if applyEdits(line, outs) == line {
+		return allow()
+	}
+	if depth >= guardDepth {
+		return tooDeep()
+	}
+	readings := []lineVars{vars}
+	whole := wholeAssigned(line, outs)
+	if applyEdits(line, whole) != applyEdits(line, outs) {
+		readings = []lineVars{withSplitOutputs(vars), vars}
+	}
+	for i, v := range readings {
+		edits := outs
+		if i == 1 {
+			edits = whole
+		}
+		if d := checkShellIn(cl, applyEdits(raw, prep.rawEdits(edits)), home, cwd, depth+1, v); d.Deny {
+			if d.named && !strings.Contains(d.Reason, komandoValueHint) {
+				d.Reason += komandoValueHint // the command output is an expansion the nested check cannot see
+			}
+			return d
+		}
+	}
+	return allow()
+}
+
+// wholeAssigned is outs, the edits of outputEdits for line, with each
+// output in an assignment the shell does not split (inAssignment) one
+// word: its value when the guard knows it, else the mark of an output.
+func wholeAssigned(line string, outs []textEdit) []textEdit {
+	whole := slices.Clone(outs)
+	for i, s := range commandOutputs(line) {
+		if i >= len(whole) || s.quoted || !inAssignment(line, s.start) || strings.HasPrefix(whole[i].with, `"`) {
+			continue
+		}
+		if strings.HasPrefix(whole[i].with, unknownOutput) {
+			whole[i].with = `"` + unknownOutput + `"`
+		} else {
+			whole[i].with = `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", "$", "\\$").Replace(whole[i].with) + `"`
+		}
+	}
+	return whole
+}
+
+// splitOutputsVar marks the line read again with each assigned output
+// split into the words it prints (checkWithOutputs): the plain-form checks
+// of the program word stay off there.
+const splitOutputsVar = "\x00split-outputs"
+
+// withSplitOutputs is a copy of vars with splitOutputsVar set.
+func withSplitOutputs(vars lineVars) lineVars {
+	v := maps.Clone(vars)
+	if v == nil {
+		v = lineVars{}
+	}
+	v[splitOutputsVar] = nil
+	return v
+}
+
+// inAssignment says whether the command output at line[at] stands in a
+// word that assigns a variable where the shell splits nothing of the word,
+// as the shell's grammar places such words: in front of a command's
+// program, also after redirections (a redirection and its target are no
+// word of the command) and other assignments, after a keyword (time with
+// its options, coproc, zsh's nocorrect), or as an operand of a declaration
+// builtin (export, local, declare, typeset, readonly). After a program such
+// as sudo or env the word is an argument, which the shell splits. After
+// zsh's noglob zsh splits it too (it is the program word there), but the
+// word is taken as one: the line is then read both ways (fail closed).
+// Both readings of checkWithOutputs decide by it.
+func inAssignment(line string, at int) bool {
+	outs := commandOutputs(line)
+	start, ok, decl, target, opts := 0, true, false, false, false
+	word := func(end int) {
+		w, after := line[start:end], opts
+		opts = false
+		switch {
+		case w == "":
+			opts = after
+		case decl:
+		case target: // the file of the redirection before
+			target = false
+		case redirection.MatchString(w):
+			target = redirection.FindStringSubmatch(w)[1] == ""
+		case after && strings.HasPrefix(w, "-"): // time -p
+			opts = true
+		case assignKeyword[w]:
+			ok, opts = true, w == "time"
+		case ok && declarationBuiltin[w]:
+			decl = true
+		case ok && assignStart.MatchString(w):
+		default:
+			ok = false
+		}
+	}
+	var q byte
+	for i := 0; i < at; i++ {
+		if k := slices.IndexFunc(outs, func(s span) bool { return s.start == i }); k >= 0 {
+			i = outs[k].end - 1 // a command output is part of its word
+			continue
+		}
+		switch c := line[i]; {
+		case q == '\'':
+			if c == '\'' {
+				q = 0
+			}
+		case c == '\\':
+			i++
+		case c == '$' && i+1 < at && line[i+1] == '{':
+			if k := strings.IndexByte(line[i:at], '}'); k > 0 {
+				i += k // ${...} is part of its word
+			}
+		case q == '"':
+			if c == '"' {
+				q = 0
+			}
+		case c == '\'' || c == '"':
+			q = c
+		case c == ' ' || c == '\t':
+			word(i)
+			start = i + 1
+		case (c == '&' || c == '|') && i > 0 && strings.IndexByte("<>", line[i-1]) >= 0,
+			c == '&' && i+1 < at && line[i+1] == '>':
+			// part of a redirection: 2>&1, >|, &>
+		case strings.IndexByte("\n;&|(){}", c) >= 0:
+			start, ok, decl, target, opts = i+1, true, false, false, false
+		}
+	}
+	return (ok || decl) && assignStart.MatchString(line[start:at])
+}
+
+// assignKeyword are the keywords after which a word may still assign a
+// variable in front of a command. redirection is a redirection word, with
+// its file glued to it or not (then the next word is the file).
+// assignStart starts a word that assigns a
+// variable: NAME=, NAME[i]= or NAME+=. declarationBuiltin are the builtins
+// whose operands are such words.
+var (
+	assignKeyword      = map[string]bool{"!": true, "{": true, "if": true, "then": true, "else": true, "elif": true, "do": true, "while": true, "until": true, "time": true, "coproc": true, "noglob": true, "nocorrect": true}
+	redirection        = regexp.MustCompile(`^[0-9]*(?:<<<|<<-?|<>|>>|>&|<&|>\||&>>|&>|<|>)(.*)$`)
+	assignStart        = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=`)
+	declarationBuiltin = map[string]bool{"export": true, "local": true, "declare": true, "typeset": true, "readonly": true}
+)

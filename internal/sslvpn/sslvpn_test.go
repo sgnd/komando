@@ -15,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/sgnd/komando/internal/loginq"
 )
 
 // fakeGateway serves HTTPS for the login; a request whose first line
@@ -105,9 +107,12 @@ func TestAnyConnect(t *testing.T) {
 		t.Fatalf("an OTP without a person: %v", err)
 	}
 	step = 0
-	o.Prompt = func(label string, secret bool) (string, error) {
-		if label != "OTP:" || !secret {
-			t.Errorf("prompt %q %v", label, secret)
+	o.Ask = func(q loginq.Question) (string, error) {
+		// the field's own label is the server's words; its type decides the kind
+		// (a password field: komando cannot tell a code from a second password) and
+		// that it is hidden
+		if q.Kind != loginq.Password || q.Text != "OTP:" || q.Label != "" || !q.Hidden {
+			t.Errorf("asked %+v", q)
 		}
 		return "123456", nil
 	}
@@ -233,7 +238,12 @@ func TestFortinet(t *testing.T) {
 		pppPeer(t, read, write)
 	})
 	o.User, o.Password = "e2e", "s3cret"
-	o.Prompt = func(string, bool) (string, error) { return "999", nil }
+	o.Ask = func(q loginq.Question) (string, error) {
+		if q.Kind != loginq.Code || q.Label != "Token code" || q.Text != "" || q.Hidden {
+			t.Errorf("asked %+v", q)
+		}
+		return "999", nil
+	}
 	cookie, err := FortinetLogin(context.Background(), o)
 	if err != nil || cookie != "FORTI1" {
 		t.Fatalf("login: %q %v", cookie, err)
@@ -249,7 +259,7 @@ func TestFortinet(t *testing.T) {
 	}
 	echoIP(t, tun)
 
-	o.Password, o.Prompt = "wrong", nil
+	o.Password, o.Ask = "wrong", nil
 	var le *LoginError
 	if _, err := FortinetLogin(context.Background(), o); !errors.As(err, &le) {
 		t.Errorf("wrong password: %v", err)
@@ -306,9 +316,9 @@ func TestGlobalProtect(t *testing.T) {
 	if _, err := GlobalProtectLogin(context.Background(), o); !errors.Is(err, ErrNeedsPerson) {
 		t.Fatalf("a challenge without a person: %v", err)
 	}
-	o.Prompt = func(label string, _ bool) (string, error) {
-		if label != "Enter the code" {
-			t.Errorf("prompt %q", label)
+	o.Ask = func(q loginq.Question) (string, error) {
+		if q.Kind != loginq.Code || q.Text != "Enter the code" || q.Label != "" || q.Hidden {
+			t.Errorf("asked %+v", q)
 		}
 		return "4242", nil
 	}

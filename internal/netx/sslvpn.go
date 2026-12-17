@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sslvpn"
 	"github.com/sgnd/komando/internal/store"
@@ -52,16 +53,17 @@ func BuiltinSSLFor(v *store.Vpn) bool {
 	return BuiltinSSL(v.Kind) || v.Kind == "globalprotect" && v.User == ""
 }
 
-func sslOptions(v *store.Vpn, password string, prompt func(string, bool) (string, error)) sslvpn.Options {
-	return sslvpn.Options{Portal: v.Portal, User: v.User, Password: password, Prompt: prompt}
+func sslOptions(v *store.Vpn, password string, ask loginq.Ask) sslvpn.Options {
+	return sslvpn.Options{Portal: v.Portal, User: v.User, Password: password, Ask: ask, Group: v.AuthGroup}
 }
 
 // SSLVPNLogin logs in at the terminal and returns the session cookie.
 // browser shows a sign-in page to the person (GlobalProtect with SAML);
-// nil, like a nil prompt, means nobody is there. notices gets what the
-// browser sign-in tells the person (the stderr of the command that logs
-// in); nil writes them nowhere.
-func SSLVPNLogin(ctx context.Context, v *store.Vpn, prompt func(label string, secret bool) (string, error),
+// nil, like a nil ask, means nobody is there. waiting tells the person the
+// server holds their last answer (nil: nobody to tell). notices gets what
+// the browser sign-in tells the person (the stderr of the command that
+// logs in); nil writes them nowhere.
+func SSLVPNLogin(ctx context.Context, v *store.Vpn, ask loginq.Ask, waiting func(),
 	browser func(context.Context, sslvpn.BrowserPage) (string, error), notices io.Writer) (string, error) {
 	password := ""
 	if v.KeyRef != "" {
@@ -69,16 +71,13 @@ func SSLVPNLogin(ctx context.Context, v *store.Vpn, prompt func(label string, se
 		if password, err = secret(v, v.KeyRef); err != nil {
 			return "", err
 		}
-	} else if prompt != nil && v.Kind != "globalprotect" { // GlobalProtect asks only when the portal wants a password
+	} else if ask != nil && v.Kind != "globalprotect" { // GlobalProtect asks only when the portal wants a password
 		var err error
-		if password, err = prompt("Password for "+v.User, true); err != nil {
+		if password, err = ask(loginq.Question{Kind: loginq.Password, Label: "Password for " + v.User, Hidden: true, Server: sslvpn.PortalHost(v.Portal)}); err != nil {
 			return "", err
 		}
 	}
-	o := sslOptions(v, password, prompt)
-	if o.Browser = browser; browser != nil {
-		o.Notice = signInNotice(notices)
-	}
+	o := loginOptions(v, password, ask, waiting, browser, notices)
 	switch v.Kind {
 	case "anyconnect":
 		c, err := sslvpn.AnyConnectLogin(ctx, o)
@@ -97,6 +96,19 @@ func SSLVPNLogin(ctx context.Context, v *store.Vpn, prompt func(label string, se
 		return c, sslErr(v, err)
 	}
 	return "", fmt.Errorf("%s is not built in", v.Kind)
+}
+
+// loginOptions are the options of a login a start runs: the saved VPN's,
+// the password, who answers its questions, who is told the server holds an
+// answer, and the browser sign-in with its notices (only with a browser).
+func loginOptions(v *store.Vpn, password string, ask loginq.Ask, waiting func(),
+	browser func(context.Context, sslvpn.BrowserPage) (string, error), notices io.Writer) sslvpn.Options {
+	o := sslOptions(v, password, ask)
+	o.Waiting = waiting
+	if o.Browser = browser; browser != nil {
+		o.Notice = signInNotice(notices)
+	}
+	return o
 }
 
 // signInNotice writes what a browser sign-in tells the person to w, one
@@ -118,14 +130,14 @@ func signInNotice(w io.Writer) func(string) {
 
 func openSSLVPN(ctx context.Context, v *store.Vpn, timeout time.Duration) (Dialer, io.Closer, error) {
 	cookie := SessionSecret
-	ctx, cancel := context.WithTimeout(ctx, max(timeout, 60*time.Second))
+	ctx, cancel := context.WithTimeout(ctx, ConnectLimit(timeout))
 	defer cancel()
 	if cookie == "" { // no person: only a stored password can log in
 		if v.MFA {
 			return nil, nil, LoginRequired(v)
 		}
 		var err error
-		if cookie, err = SSLVPNLogin(ctx, v, nil, nil, nil); err != nil {
+		if cookie, err = SSLVPNLogin(ctx, v, nil, nil, nil, nil); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -159,8 +171,15 @@ func sslErr(v *store.Vpn, err error) error {
 	if err == nil {
 		return nil
 	}
+	var np *sslvpn.NeedsPersonError
+	if errors.As(err, &np) {
+		return LoginRequiredAsking(v, np.Kind) // says which kind of question the server asked
+	}
 	if errors.Is(err, sslvpn.ErrNeedsPerson) {
 		return LoginRequired(v)
+	}
+	if errors.Is(err, sslvpn.ErrAnswerHeld) {
+		return LoginFailed(v, "timeout", sslvpn.ErrAnswerHeld.Error(), "start it again and approve the sign-in sooner: `komando vpn "+v.Kind+" start "+v.Name+"`")
 	}
 	// a login question's own error (Ctrl-C, an answer pasted with more
 	// than one line): the VPN is not down, say what it is

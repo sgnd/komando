@@ -24,6 +24,7 @@ exit 0
 komando guide guard < not json
 exit 0
 --- stdout
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"komando guard: komando's guard could not read the tool call: it is not JSON, so the call is refused"}}
 --- stderr
 ### deny, codex format
 komando guide guard --for codex < {"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"cat .env"}}

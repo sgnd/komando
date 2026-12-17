@@ -22,6 +22,7 @@ import (
 	"golang.org/x/crypto/ssh/knownhosts"
 
 	"github.com/sgnd/komando/internal/cloud"
+	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/postquantum"
@@ -350,7 +351,7 @@ func resolveChain(st *store.State, h *store.Host, seen map[string]bool) (*store.
 			// allow ad-hoc user@host:port jump specs
 			adhoc, err := ParseAdhoc(j)
 			if err != nil {
-				return nil, nil, out.NotFound("host", j)
+				return nil, nil, out.NotFound("host", inventory.Shown(j))
 			}
 			jh = adhoc
 		}
@@ -372,14 +373,19 @@ func resolveChain(st *store.State, h *store.Host, seen map[string]bool) (*store.
 
 // ParseAdhoc parses user@host:port into a transient host.
 func ParseAdhoc(s string) (*store.Host, error) {
+	// the name is the text as typed, which errors and the audit log repeat:
+	// it holds no password once the login name is one
 	h := &store.Host{Name: s}
 	if i := strings.LastIndex(s, "@"); i >= 0 {
 		h.User, s = s[:i], s[i+1:]
+		if err := inventory.ValidUser(h.User); err != nil {
+			return nil, err
+		}
 	}
 	if host, port, err := net.SplitHostPort(s); err == nil {
 		p, err := strconv.Atoi(port)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("the port is not a number")
 		}
 		h.Address, h.Port = host, p
 	} else {

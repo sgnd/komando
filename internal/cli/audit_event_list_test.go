@@ -16,9 +16,9 @@ import (
 func TestAuditEventOutsideTheListRecorded(t *testing.T) {
 	invHome(t)
 	noAgent(t)
-	saved := auditEventBug
-	t.Cleanup(func() { auditEventBug = saved })
-	auditEventBug = func(string) {}
+	saved, savedKey := auditEventBug, auditKeyBug
+	t.Cleanup(func() { auditEventBug, auditKeyBug = saved, savedKey })
+	auditEventBug, auditKeyBug = func(string) {}, func(string) {} // the extra field "x" is made up too
 	before := len(auditRecords(t))
 	var e strings.Builder
 	savedErr := tcl.out.Err

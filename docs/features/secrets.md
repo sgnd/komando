@@ -82,14 +82,14 @@ komando host ssh exec web1 --env DB_PASS=credential:prod-db-pass -- ./migrate.sh
 
 A credential flag takes the name of a saved credential and nothing else:
 a reference to another store (`env:VAR`, `op://`) there is refused with
-`USAGE`, and the value is not repeated. For one command (`--env`),
-a reference can also read a password your team keeps elsewhere: `env:VAR`,
-`file:PATH`, HashiCorp Vault or OpenBao (`vault:PATH#FIELD`), AWS, Google
-and Azure secret managers (`aws-sm:`, `gcp-sm:`, `azure-kv:`), 1Password
-Connect (`op://`), Bitwarden or Vaultwarden (`bw://`) and KeePass files
-(`kdbx:`). See [Passwords from your password manager](servers.md#passwords-from-your-password-manager)
-for each one and the login it uses. komando reads such a value only when it
-needs it and never stores it.
+`USAGE`, and the value is not repeated. The same holds for one command
+(`--env`): it takes a written value or `credential:NAME`, and a value that
+starts like a reference to another store (`env:`, `file:`, `vault:`, `aws-sm:`,
+`gcp-sm:`, `azure-kv:`, `op://`, `bw://`, `kdbx:`) is refused with `USAGE`,
+because komando does not read it there and the program would get that text.
+Outside password managers are meant to come in as read-only providers under
+`credential`; that is not built yet (see
+[Passwords from your password manager](servers.md#passwords-from-your-password-manager)).
 
 ## Run a program on this computer with one
 
@@ -304,8 +304,6 @@ from its own context (then the key is in the transcript) or from a file
   safe side: the value never shows. `credential password add`, `import`, `vpn KIND add` and
   `doctor` warn about a value of only letters shorter than 10 characters,
   or a common password; use a longer value, or add digits or symbols.
-- A secret from a password manager (`vault:`, `op://` ...) is read when
-  needed and never stored, so that manager must be reachable each time.
 - A vault whose key is in the keychain opens only where that keychain is
   unlocked. A copied folder opens its secrets only with a passphrase (see
   [Move to another computer](import.md#copy-the-folder-everything-with-passwords)).

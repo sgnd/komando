@@ -37,10 +37,10 @@ office   wireguard      -     -       db1       connects for each command
 | `openvpn` | OpenVPN and Pritunl profiles | inside komando | no |
 | `anyconnect` | Cisco AnyConnect and ocserv | inside komando | no |
 | `tailscale` | Tailscale, or your own Headscale server (`--server URL`) | inside komando | no |
-| `fortinet` | Fortinet SSL VPN (FortiClient) | inside komando, experimental (see below) | no |
-| `globalprotect` | Palo Alto GlobalProtect | inside komando; tried on Prisma Access (see below) | no |
-| `f5` | F5 BIG-IP SSL VPN | inside komando, experimental | no |
-| `pulse` | Pulse Secure / Ivanti Connect Secure | inside komando, experimental | no |
+| `fortinet` | Fortinet SSL VPN (FortiClient) | `openconnect` and `ocproxy` when installed, else inside komando (experimental, see below) | no |
+| `globalprotect` | Palo Alto GlobalProtect | inside komando without `--user` (the browser sign-in); with `--user`, `openconnect` and `ocproxy` when installed; tried on Prisma Access (see below) | no |
+| `f5` | F5 BIG-IP SSL VPN | `openconnect` and `ocproxy` when installed, else inside komando (experimental) | no |
+| `pulse` | Pulse Secure / Ivanti Connect Secure | `openconnect` and `ocproxy` when installed, else inside komando (experimental) | no |
 | `l2tp` | L2TP/IPsec with a pre-shared key (Windows Server, MikroTik, strongSwan + xl2tpd, many routers) | inside komando | no |
 | `ipsec` | Cisco-style IPsec: group name and password, then your login (XAUTH): Cisco ASA/IOS, MikroTik, strongSwan; the "IPSec" type of macOS and iOS | inside komando | no |
 | `ikev2` | IKEv2/IPsec, with a pre-shared key or a user login (EAP-MSCHAPv2) checked against the server's certificate | inside komando | no |
@@ -88,7 +88,9 @@ komando vpn proxy add office --proxy-address proxy.corp.example:3128
   or HTTP proxy VPN is checked by connecting to the proxy itself.
 - `--config` takes the WireGuard `.conf` or OpenVPN `.ovpn` file. komando
   stores it in the vault, together with its keys. The original file
-  still holds the private key, so delete it if you no longer need it.
+  still holds the private key: delete it yourself if you no longer need
+  it. komando's guard keeps an AI agent away from a file of keys, so an
+  agent that added the VPN asks you to delete the file by hand.
   The vault secrets are named after the VPN: `NAME-key` and `NAME-psk`
   (WireGuard) or `NAME-config` (OpenVPN). If a secret of that name exists
   already, `vpn KIND add` stops with `SECRET_EXISTS` and saves nothing, so it
@@ -115,6 +117,9 @@ komando vpn proxy add office --proxy-address proxy.corp.example:3128
   the references and the server (`SECRET_DESTINATION`).
 - `--portal` is the VPN server for `anyconnect`, `fortinet`,
   `globalprotect`, `f5` and `pulse`.
+- `--auth-group` (`anyconnect` only) is the group to sign in to when the
+  server offers more than one. See
+  [AnyConnect and the other SSL VPNs](#anyconnect-and-the-other-ssl-vpns).
 - `--server` is the VPN server for `l2tp`, `ipsec` and `ikev2`, and
   `--psk-credential` its pre-shared key ("shared secret"; for `ipsec` the group
   password), as a reference like `--credential`. See
@@ -233,7 +238,18 @@ komando vpn socks edit tag:prod --protected        # mark VPNs protected (like h
   unused tunnel); `dead` (also `tunnel_dead: true`) when there was no
   handshake for 3 minutes although something was sent or a
   `PersistentKeepalive` is set. Check a dead one with
-  `komando vpn KIND test NAME`.
+  `komando vpn KIND test NAME`. Each VPN also says `needs_login`: whether
+  connecting it needs a person to log in (MFA or a browser sign-in, or a
+  user with no saved password). While such a VPN is down, a command behind
+  it stops with `VPN_LOGIN_REQUIRED`. `needs_login` is what komando can know
+  from what is saved: it cannot know that a server will ask a question the
+  VPN's settings do not show. An SSL VPN saved with a password, or an
+  OpenVPN profile with a challenge, says `needs_login: false` and still ends a
+  script's connect with `VPN_LOGIN_REQUIRED` when the server asks for a code:
+  the stop says which kind of question it was (`details.reason` is `prompt`,
+  `details.asks` is `code`, `password`, `text`, `choice` or `notice`, or
+  `browser` for a browser sign-in), never the server's words. A person then connects it once with
+  `komando vpn KIND start NAME`.
 - `vpn KIND remove` refuses a VPN that is still on a `--via` path (`VPN_IN_USE`, also
   with `--dry-run`). Change those `--via` paths first. Its answer lists the
   VPNs it removed (`removed`, always a list); `--dry-run` lists them as
@@ -269,7 +285,9 @@ komando vpn socks edit tag:prod --protected        # mark VPNs protected (like h
 
 komando has its own OpenVPN client. It supports UDP and TCP, `tls-auth` and
 `tls-crypt`, AES-GCM, ChaCha20-Poly1305 and AES-CBC, and logging in with
-certificates, a user name and password, or both.
+a user name and password, with a client certificate, or both. The
+certificate and its key must be inline in the profile and the key must have
+no passphrase: an encrypted key, `pkcs12` and smart cards are refused.
 
 - The profile is checked when you add it. An option the client does not
   understand is refused by name (`OVPN_UNSUPPORTED`), and what a person
@@ -297,9 +315,40 @@ certificates, a user name and password, or both.
   before encrypting leaks data (the VORACLE attack). `comp-lzo no` and
   `compress stub-v2` are fine.
 - With `auth-user-pass` in the profile, give `--user` and either
-  `--credential`, or `--mfa` to type the password (with a PIN or one-time
-  code, for Pritunl) at `komando vpn KIND start`. Plain OpenVPN profiles exported
-  from Pritunl work.
+  `--credential`, or no `--credential`: komando then sets `--mfa` itself, and
+  a person types the password (with a PIN or one-time code, for Pritunl) at
+  `komando vpn KIND start`. `--mfa` with `--credential` only marks the VPN as
+  one a person must connect: the saved password is sent, and nothing is
+  asked unless the server asks. Plain OpenVPN profiles exported from Pritunl
+  work.
+- A server that asks for a code after the user name and password is answered
+  by a person at `komando vpn KIND start`, in the two ways OpenVPN has:
+  - a profile with `static-challenge "question" 0` (or `1`, the answer is
+    shown as it is typed) asks the question first, and the answer goes to
+    the server with the password;
+  - a server that refuses the login with a challenge (`CRV1`) is asked again
+    on a new connection: the question is shown, and the answer goes back
+    with the user name the server named, without the password. At most 8
+    questions are asked in one login; a challenge that asks for no answer is
+    a refused login.
+
+  The server's words are shown as the server's, and what you type is never
+  printed, logged, audited or kept. A script, an agent or an app that meets
+  such a question stops with `VPN_LOGIN_REQUIRED`, which says the server asks
+  for a code (`details.asks` is `code`). A profile with `static-challenge` but
+  no `auth-user-pass` ignores it and says so in `warnings`.
+- A push approval (Duo, Okta, an authenticator app) that the server holds
+  its answer for works as long as the server answers within about 60
+  seconds of the connection: komando's client gives each connection 60
+  seconds to finish its login (the `connect_timeout` setting, when it is
+  longer), which is also OpenVPN's own default for the server
+  (`hand-window`). The time you take to answer a question between two
+  connections is not counted: `komando vpn openvpn start` waits for you, and
+  each answer starts its wait again. Once the answer went out, komando does not send the login
+  again; it only repeats `PUSH_REQUEST` every 3 seconds until the options
+  arrive. After 3 seconds without an answer it tells you to approve on your
+  phone. komando does not speak `AUTH_PENDING`, so a server that needs longer
+  than 60 seconds ends the login.
 - Each session's local port needs a login only komando knows, so other users
   of your computer cannot use it.
 - komando reads the `.ovpn` and refuses anything it and OpenVPN could read
@@ -311,6 +360,20 @@ certificates, a user name and password, or both.
 
 `anyconnect` runs inside komando. Traffic goes over DTLS (UDP, faster) when
 the server offers it, and falls back to TLS when UDP is blocked.
+
+A server that offers more than one group to sign in to (the group list of
+the Cisco client) is asked: `komando vpn anyconnect start NAME` shows the
+groups and you choose one. komando never takes the first group silently.
+To connect from a script or an agent, save the group with
+`--auth-group NAME` on `vpn anyconnect add` or `edit` (the group's value,
+or its name as the list shows it: a value is matched first, and a name
+must name one group only); `vpn anyconnect show` says it as `auth_group`,
+and `--unset auth-group` clears it. Without a saved group, a start with
+nobody to choose stops with `VPN_LOGIN_REQUIRED` (`details.reason` is
+`prompt`, `details.asks` is `choice`). A saved group the server does not
+offer ends the login, also when the server offers one group only: komando
+never signs in to another group in its place. Clear the saved group and
+choose again at `komando vpn anyconnect start`.
 
 `fortinet`, `globalprotect`, `f5` and `pulse` also have their own clients in
 komando. `globalprotect` has been tried against a real Prisma Access portal
@@ -356,13 +419,114 @@ the page.
 - A gateway that does not take the portal's login has a sign-in of its
   own. komando says so and shows it in the same window; whether you type
   your password again there is up to your company's sign-in.
+- A VPN saved with a user (`--user`) takes only a sign-in for that user,
+  in komando's own window, by a pasted address and through the app alike:
+  `CORP\ana`, `ana@corp.example` and `ANA` are `ana`; with `--user` holding
+  an `@` or a `\` the whole name must match. Another user stops the start
+  with `VPN_LOGIN_FAILED`. A VPN saved without a user compares nothing.
 - To sign in only once, give a gateway's own address as `--portal`
   (`komando vpn globalprotect edit corp --portal gw1.example.com`): komando then
   skips the portal.
 - With none of those browsers, the sign-in opens in your own browser. The
   last page has a link or button that opens GlobalProtect: copy that
   link's address (it starts with `globalprotectcallback:`) and paste it
-  into the terminal.
+  into the terminal. komando prints the address it opened
+  (`komando: sign in at ...`). A portal that starts the sign-in with a form
+  rather than an address gets one on `127.0.0.1`, which shows that form
+  once, as a page with an origin of its own (it cannot reach another
+  service's cookies on `127.0.0.1`). The form holds no password. While
+  your browser opens it, another user of this computer can see the
+  address in the list of running programs and open it first. You then
+  see "already opened": run the command again.
+- Over SSH, or on Linux with no display, komando opens no window and
+  starts no browser: either would be on a screen you do not see. Open the
+  printed address in your own browser and paste the result. An address on `127.0.0.1` is on
+  the computer you are connected to: forward its port first
+  (`ssh -L PORT:127.0.0.1:PORT` to it).
+
+### A sign-in shown by the desktop app
+
+`komando vpn KIND start NAME --sign-in-to-app` is for the desktop app on
+macOS, not for a terminal: the app shows the sign-in in its own window and
+asks the VPN server's questions in its own sheet, instead of komando
+opening a window or asking at a terminal. It is taken by `anyconnect`,
+`fortinet`, `f5`, `globalprotect`, `pulse`, `openvpn`, `ipsec`, `l2tp` and
+`ikev2`. Nothing changes without it.
+
+- The app passes one end of a stream socketpair as descriptor 3. komando
+  writes one JSON line per message on it, and reads one line back for a
+  page or a question. stdin is not read. komando's own secrets (a saved
+  password, the vault's passphrase, a session cookie) never travel on it:
+  a saved password goes to the server from komando, and the app is asked
+  only what is left.
+- A **page** (`"type":"page"`, GlobalProtect's browser sign-in): `vpn`,
+  `step`, `server` (the VPN's host it is for), an https `url` or a form as
+  `html`, `answer_prefix`. The line back is the address the sign-in ended
+  on. A portal and then a gateway are steps 1 and 2; a third is refused.
+- A **question** (`"type":"question"`): `vpn`, `step` and `round` (the
+  server step, 1 the portal or the VPN's one server and 2 a gateway, and
+  the question within it), `kind` (`password`, `code`, `text`, `choice` or
+  `notice`), `server` (the host the answer goes to), `text` (the server's
+  words, cleaned of control and direction characters, about 200 characters,
+  2000 for a notice), `label` (komando's own words), `hidden` and, for a
+  choice, `options`. komando sets the kind, `hidden`, the label and the
+  server, never from the server's words; a password is always hidden. The
+  line back is the answer (at most 4 KiB), one of the `options` as sent for
+  a choice, `accept` or `decline` for a notice.
+- **Waiting** (`"type":"waiting"`, with `vpn` and `server`): the server
+  has held the last answer for 3 seconds, as it does while the person
+  approves the login on a phone. It comes once per answer.
+- A request that carries an answer may be held up to 120 seconds and is
+  never sent again, also when it times out or its connection breaks: a
+  second send would be a second push on the phone. When a person answers
+  the login (through the app or at the terminal), OpenVPN waits up to 120
+  seconds for the server's options after the login (the server's own
+  `hand-window` may end it sooner); with nobody to approve a push, the
+  limits stay as they were.
+- The limits end the start with `VPN_LOGIN_FAILED`. Its details give the
+  `reason` as a fixed word, so an app never reads the text: `closed` (the
+  channel's end), `timeout` (no answer to a page in 10 minutes or to a
+  question in 5, or a held answer past 120 seconds), `not_taken` (the app
+  did not take a message in 10 seconds), `bad_answer` (a line before its
+  page or question, an answer too long or with a control character, not a
+  GlobalProtect login, not one of the options, more than 8 questions in a
+  step or a question from a third server), `bad_server_choice` (a kind
+  komando does not show, or options that look the same once cleaned),
+  `declined` (a declined notice), `stopped` (the command was stopped) or
+  `wrong_user` (below). Nothing is asked or sent again.
+- A server that asks for a new password (an expired one) stops the start
+  with `VPN_LOGIN_REQUIRED`, `reason: password_change`: change it at a
+  terminal, then save the new one with `komando credential password add NAME`.
+  Pulse reaches it when its server says the password expired, AnyConnect
+  when its form asks for a new password (a password field named
+  `new_password`, `verify_password` or the like) or a token's new PIN
+  (`new_pin`, `new_secondary_password` ...: set it at a terminal; nothing
+  is saved for it). The app is never asked for one.
+- A locked vault stops the start before anything is sent, with
+  `AUDIT_UNAVAILABLE`, `reason: vault_locked` (the store, which keeps the
+  audit log, shares the vault's key). The app never asks for the vault's
+  passphrase.
+- A question of the VPN's session after it is up (a reconnect) has no app
+  to go to: it ends the session, and the next command behind the VPN stops
+  with `VPN_LOGIN_REQUIRED`.
+- It is refused for an AI agent (`VPN_LOGIN_REQUIRED`, `reason: agent`), at
+  a terminal, on Windows and Linux, for a kind whose login asks nothing
+  (WireGuard, Tailscale, the proxies, `system`), and for an SSL VPN that
+  signs in through `openconnect`, which asks its questions at a terminal
+  (USAGE): a GlobalProtect VPN saved with a user, or a `fortinet`, `f5` or
+  `pulse` VPN, when openconnect is installed and
+  `KOMANDO_EXPERIMENTAL_VPN` does not name the kind. Connect those in a
+  terminal, or choose komando's own client with
+  `KOMANDO_EXPERIMENTAL_VPN=KIND`. komando's own programs never get the
+  descriptor.
+- Whether a komando has it: `features` of `komando version -o json` lists
+  `sign_in_to_app` (the page) and `sign_in_to_app_questions` (the
+  questions), on macOS only.
+- The audit's record of a start says how its sign-in was shown: `sign_in`
+  is `app`, `window` (komando's own), `paste` or `none`. Through the app it
+  also lists `questions`: the kinds asked, in order. Never a text, an
+  option or an answer; an answer typed hidden is hidden in every error
+  text of the command.
 
 ## L2TP/IPsec, IPsec and IKEv2 details
 
@@ -390,7 +554,18 @@ komando test office
 ```
 
 - Without `--credential`, a person types the password at
-  `komando vpn KIND start NAME` (a password with a one-time code works too).
+  `komando vpn KIND start NAME` (a password with a one-time code works too,
+  as one joined string, where the server takes it that way).
+- An `ipsec` server (XAUTH) that asks a question after the password, such as
+  a one-time code, an answer or the next code of a token, asks it of a
+  person at `komando vpn ipsec start NAME`: the server's words are shown and
+  what is typed goes to the server, never to a log or to the audit. A script
+  or an agent that meets such a question stops with `VPN_LOGIN_REQUIRED`,
+  which says the server asked for a code or an answer (`details.reason` is
+  `prompt`, `details.asks` the kind). On Windows a VPN's background session
+  cannot hand a question to the command that started it, so there such a
+  question is not asked, and the stop is the same: type the code joined to
+  the password, where the server takes it that way.
 - `l2tp` logs in to PPP with MS-CHAPv2, and checks the server's proof
   that it knows your password too. With a shared pre-shared key anyone who
   knows that key can pretend to be the server, so a server that asks for a
@@ -454,6 +629,56 @@ komando test office
   routes before and after, and warns when two networks claim the same
   addresses.
 
+### What a route's proxy does not connect to
+
+The SOCKS proxy komando serves for a route (a tunnel started with `-D`, or a VPN's
+own session) does not connect a client to this computer's own addresses:
+`localhost`, this computer's name, a loopback, interface or link-local address, a
+zone, and a name that resolves to one. It refuses with `OWN_ADDRESS_DENIED`, and
+the client gets "connection not allowed".
+
+Where the route has a far end of its own, the proxy also does not connect a
+client to that far end's own addresses: its loopback (`127.0.0.0/8`, `::1`),
+`0.0.0.0` and `::`, its own link (`169.254.0.0/16`, `fe80::/10`, a zone), a cloud
+metadata address (`169.254.169.254`, `fd00:ec2::254` and the like), multicast and
+broadcast, an IPv6 address that carries one of those (`::ffff:127.0.0.1`), and
+`localhost` or a number in another form (`127.1`). A name is resolved there, where
+the connection would be made; one answer of that kind refuses the name, and the
+proxy connects to the address it judged, never to the name again. It refuses with
+`FAR_OWN_ADDRESS_DENIED`, the client gets "connection not allowed", and the words
+do not repeat the destination. On a tunnel over an SSH server the server's other
+addresses count as its own too: its LAN and public addresses, a bridge such as
+`172.17.0.1`, and their broadcast addresses, so a service bound to every address
+behind the server's firewall stays closed to a client. The proxy reads them from
+the server (`ip -o addr show`, else `ifconfig -a`) on the first client's
+connection, and again after 10 minutes or a new connection to the server. Other
+private addresses of the far network (`10.x`, `192.168.x`) are what a route is
+for and stay allowed. A site saved through the server (`komando site web add
+NAME URL --via web-1`) is reached at its address and port, also on the server's
+LAN or public address; never on its loopback, link-local or metadata addresses. To reach a service on a server's own loopback, save a forward:
+`komando host ssh tunnel start web-1 -L 8080:127.0.0.1:8080`.
+
+Which routes are checked:
+
+| Route | This computer's own addresses | The far end's own addresses |
+|---|---|---|
+| `system` VPN | every destination, by the addresses a name resolves to | (the far end is this computer: the left column) |
+| `tailscale` VPN | every destination, by the addresses a name resolves to: the tailnet's own DNS first, then this computer's resolver for a name the tailnet cannot answer. A session that an older komando started has no check: a tunnel that asks for it stops that session and starts a new one | (the left column holds them) |
+| `socks` or `proxy` VPN whose address is on this computer | the destination as written (no lookup): an address of this computer, `localhost`, a zone. What the local proxy does with any other name is its own | (the left column holds them) |
+| `socks` or `proxy` VPN elsewhere | not checked: an address of this computer is the far side's | only as written (no lookup): an address, `localhost`, a number in another form. The outer proxy resolves a name itself, so a name it resolves to its own loopback is not seen here |
+| WireGuard, OpenVPN, IPsec, L2TP, IKEv2, AnyConnect, GlobalProtect, Fortinet, Pulse, F5 | not checked: they connect inside their own network | every destination, by what the VPN's own DNS answers. A session that an older komando started does not check it: a `-D` tunnel that asks for it stops that session and starts a new one |
+| a tunnel over an SSH server (`-D`) | not checked: the server connects, not this computer | every destination, by what the server answers (`getent ahosts`, its own resolver), and the server's own other addresses. Where the server runs no command for komando, every name is refused and only the addresses above are judged ([Tunnels](tunnels.md#limits)) |
+
+A name that does not resolve is not refused: the client gets "host unreachable". A
+forward (`-L`) goes to its target as the person saved it: over a `system` or
+`tailscale` VPN it is checked against this computer the same way, never against
+the far end. A session that komando 0.31 or older started does not check the far
+end at all, so a forward through it goes on as before and the session is kept;
+only a `-D` tunnel stops and starts it. A VPN's `--check` address, written as an address and a port, is let through
+for a client unless it is the far end's loopback, link-local or metadata address. Each refusal is in the audit log
+(event `proxy.refused`, with the route and the code, never the destination), at
+most once a minute per code.
+
 ## Troubleshooting
 
 | Code | What it means | What to do |
@@ -464,6 +689,8 @@ komando test office
 | `VPN_CLIENT_MISSING` (exit 3) | `openconnect` or `ocproxy` is not installed | install the program the message names |
 | `VPN_IN_USE` (exit 8) | `vpn KIND remove` on a VPN still on a `--via` path | change those `--via` paths first |
 | `VPN_KEY_IN_USE` (exit 8) | another komando session runs the same WireGuard key (another home, or one that does not answer) | stop it with the `vpn KIND stop` command the hint names, or give this VPN its own key |
+| `OWN_ADDRESS_DENIED` (exit 5) | the proxy of a route was asked for an address of this computer (see above) | reach that service directly, not through the VPN |
+| `FAR_OWN_ADDRESS_DENIED` (exit 5) | the proxy of a route was asked for the far end's own address, or for a name a server without `getent` cannot resolve (see above) | save a forward for that service (`-L PORT:127.0.0.1:PORT`), or give an address |
 | `VPN_CONFIG` (exit 2) | the stored settings or config file are wrong | fix them with `komando vpn wireguard add NAME ... --overwrite` |
 | `OVPN_UNSUPPORTED` (exit 2) | the OpenVPN profile has an option komando's client does not support | change the profile; the message names the option |
 | `SECRET_EXISTS` (exit 8) | a vault secret with the VPN's name exists already | pick another VPN name, or move the secret away first |

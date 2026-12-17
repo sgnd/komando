@@ -22,8 +22,10 @@ import (
 // is not changed.
 
 func ipsecOptions(v *store.Vpn) (ipsec.Options, error) {
+	// Ask is how the server's XAUTH question (a code, an answer, the next
+	// code) reaches a person; nil when nobody is there to answer
 	o := ipsec.Options{Server: v.Server, User: v.User, ID: v.LocalID, RemoteID: v.RemoteID, CA: []byte(v.CA),
-		LegacyCrypto: v.LegacyCrypto, Log: func(f string, a ...any) { log.Printf(f, a...) }}
+		LegacyCrypto: v.LegacyCrypto, Ask: Ask, Log: func(f string, a ...any) { log.Printf(f, a...) }}
 	if v.PSKRef != "" {
 		psk, err := secret(v, v.PSKRef)
 		if err != nil {
@@ -57,7 +59,7 @@ func openIPsec(ctx context.Context, v *store.Vpn, timeout time.Duration) (Dialer
 	if err != nil {
 		return nil, nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, max(timeout, 60*time.Second))
+	ctx, cancel := context.WithTimeout(ctx, ConnectLimit(timeout))
 	defer cancel()
 	switch v.Kind {
 	case "l2tp":
@@ -111,7 +113,10 @@ func ipsecErr(v *store.Vpn, err error) error {
 	var ae *ipsec.AuthError
 	var pe *ppp.AuthError
 	var le *ipsec.LegacyCryptoError
+	var np *ipsec.NeedsPersonError
 	switch {
+	case errors.As(err, &np):
+		return LoginRequiredAsking(v, np.Kind)
 	case errors.Is(err, ipsec.ErrNeedsPerson):
 		return LoginRequired(v)
 	case errors.As(err, &le):

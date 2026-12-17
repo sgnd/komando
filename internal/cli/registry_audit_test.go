@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -77,5 +78,29 @@ func TestCutList(t *testing.T) {
 	}
 	if l, cut := cutList([]string{"a", "b", "c"}, 2); len(l) != 2 || !cut {
 		t.Errorf("cut: %v %v", l, cut)
+	}
+}
+
+// An AI agent's dry run of a registry change that needs a person reaches
+// no registry and still writes its audit line, as the cache, queue and
+// storage commands do.
+func TestRegistryHeldDryRunIsAudited(t *testing.T) {
+	invHome(t)
+	ct := newCountingTarget(t)
+	mustRun(t, "registry", "oci", "add", "r", fmt.Sprintf("registry://127.0.0.1:%d?tls=false", ct.port()), "--protected")
+	n := asAgent(t, true, true)
+	before := len(auditRecords(t))
+	if _, e := invRun(t, "registry", "oci", "image", "delete", "r", "shop/api:1.2.3", "--dry-run"); e != nil {
+		t.Fatalf("the dry run: %v", e)
+	}
+	if got := ct.n.Load(); got != 0 {
+		t.Errorf("%d connections to the registry", got)
+	}
+	if *n != 0 {
+		t.Errorf("%d windows", *n)
+	}
+	recs := auditRecords(t)
+	if len(recs) != before+1 || recs[len(recs)-1]["dry_run"] != true {
+		t.Errorf("audit records %d (want %d), last %v", len(recs), before+1, recs[len(recs)-1])
 	}
 }

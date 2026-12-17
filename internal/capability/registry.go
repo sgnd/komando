@@ -10,7 +10,7 @@ var imageVerbs = []areaVerb{
 	{"image", "delete", "registry.rm"}, {"image", "prune", "registry.prune"},
 }
 
-var registryLeaves = each(registryProviders, func(p provider) []Leaf {
+var registryLeaves = connecting(each(registryProviders, func(p provider) []Leaf {
 	out := conns("registry", "registry.add").leaves(p)
 	for _, v := range imageVerbs {
 		l := areaLeaf("registry", p.name, v.area, v.verb, v.today)
@@ -18,7 +18,7 @@ var registryLeaves = each(registryProviders, func(p provider) []Leaf {
 		out = append(out, l)
 	}
 	return out
-})
+}))
 
 // completeImage gives an image leaf the arguments, options and texts of
 // the command of today it keeps.

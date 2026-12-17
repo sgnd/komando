@@ -59,7 +59,7 @@ var vpnFlagHint = map[string]string{
 }
 
 func vpnAddCmd() *cobra.Command {
-	var config, address, portal, service, server, user, passwordRef, check, notes, pskRef, localID, remoteID, ca string
+	var config, address, portal, service, server, user, passwordRef, check, notes, pskRef, localID, remoteID, ca, authGroup string
 	var groups, tags []string
 	var overwrite, mfa, legacyCrypto, allowPAP, askPw, askPsk bool
 	var inv vpnEditFlags // --label, --protected
@@ -96,7 +96,7 @@ step.`,
 				return err
 			}
 			v := &store.Vpn{Name: name, Kind: kind, Check: check, User: user, KeyRef: passwordRef, MFA: mfa, Protected: inv.protected,
-				Groups: dedupe(groups), Tags: dedupe(tags), Notes: notes}
+				Groups: dedupe(groups), Tags: dedupe(tags), Notes: notes, AuthGroup: authGroup}
 			if err := vpnAddFlagChecks(v, pskRef, inv.labels); err != nil {
 				return err
 			}
@@ -191,7 +191,10 @@ step.`,
 					return out.Errf(out.ExitUsage, "OVPN_UNSUPPORTED", "change the profile, or report the option you need at "+releaseSite+"/issues", "%s: %v", config, err)
 				}
 				if p.AuthUserPass && user == "" {
-					return out.Usage("%s logs in with a user name and password (auth-user-pass): add --user, and --credential (or --mfa to type it at `vpn openvpn start`)", config)
+					return out.Usage("%s logs in with a user name and password (auth-user-pass): add --user (and --credential, or leave it out to type the password at `vpn openvpn start`)", config)
+				}
+				if v.User != "" && v.KeyRef == "" {
+					v.MFA = true // a person types the password at start, as for the other kinds
 				}
 				ovpnWarn = p.Warnings
 				v.ConfigRef = "credential:" + name + "-config"
@@ -239,13 +242,13 @@ step.`,
 			warnings = vpnKeepMark(cmd, v, kind, inv.protected, kept, warnings)
 			audit(cl, nil, "vpn.add", []string{name}, "", true, map[string]any{"kind": kind, "mfa": v.MFA})
 			res := map[string]any{"vpn": v, "next": vpnPath(kind, "start") + " " + name}
-			if notes := vpnAddNotes(v, config, ovpnHasKeys(secrets[name+"-config"])); len(notes) > 0 {
+			if notes := vpnAddNotes(v, config, ovpnHasKeys(secrets[name+"-config"]), cl.isAgent()); len(notes) > 0 {
 				res["notes"] = notes
 			}
 			if len(warnings) > 0 {
 				res["warnings"] = warnings
 			}
-			cl.out.Print("vpn.add", textAs{res, vpnChangeText{verb: "added", v: v, notes: vpnAddNotes(v, config, ovpnHasKeys(secrets[name+"-config"])), warnings: warnings}}, nil)
+			cl.out.Print("vpn.add", textAs{res, vpnChangeText{verb: "added", v: v, notes: vpnAddNotes(v, config, ovpnHasKeys(secrets[name+"-config"]), cl.isAgent()), warnings: warnings}}, nil)
 			return nil
 		}),
 	}
@@ -256,9 +259,7 @@ step.`,
 	f.StringVar(&service, "service", "", "System VPN: its name in your computer's settings, so 'vpn up' can connect it")
 	f.StringVar(&server, "server", "", "L2TP, IPsec, IKEv2: the VPN server (host or host:port); Tailscale: a Headscale login server URL")
 	f.StringVar(&pskRef, "psk-ref", "", "L2TP, IPsec, IKEv2: the pre-shared key (IPsec: the group password), as a reference like --credential")
-	f.StringVar(&localID, "id", "", "IPsec: the group name; IKEv2: your identity (default: --user, or your address)")
-	f.StringVar(&remoteID, "remote-id", "", "IKEv2: the server's identity, if not its --server name")
-	f.StringVar(&ca, "ca", "", "IKEv2: the CA certificate (PEM) that signed the server's certificate, if not a public one")
+	bindVpnIDFlags(f, &localID, &remoteID, &authGroup, &ca)
 	f.StringVar(&user, "user", "", "user name for the VPN login")
 	f.StringVar(&passwordRef, "password-ref", "", "where the password is (Tailscale: the auth key): credential:NAME (saved with komando credential password add NAME)")
 	askPasswordFlag(c, &askPw)
@@ -545,12 +546,22 @@ func readVpnCA(cl *call, path string) (string, error) {
 	return string(certs), nil
 }
 
+// leftoverDelete says who deletes the file p that still holds a secret
+// komando now keeps: the person, also when an AI agent ran the command.
+func leftoverDelete(p string, agent bool) string {
+	if agent {
+		return "tell the person to delete " + p + " by hand if they no longer need it"
+	}
+	return "delete " + p + " yourself if you no longer need it"
+}
+
 // vpnAddNotes are vpn add's notes on the VPN v it added from the file
-// config; keysInFile: that file holds keys now kept in the vault.
-func vpnAddNotes(v *store.Vpn, config string, keysInFile bool) []string {
+// config; keysInFile: that file holds keys now kept in the vault. agent:
+// an AI agent added it, and a person deletes the file.
+func vpnAddNotes(v *store.Vpn, config string, keysInFile, agent bool) []string {
 	var notes []string
 	if v.Kind == "wireguard" || v.Kind == "openvpn" && keysInFile {
-		notes = append(notes, config+" still holds the keys that are now in the vault; delete it if you no longer need it")
+		notes = append(notes, config+" still holds the keys that are now in the vault; "+leftoverDelete(config, agent))
 	}
 	if v.Check == "" && (v.Kind == "socks" || v.Kind == "proxy") {
 		notes = append(notes, "without --check, `"+vpnPath(v.Kind, "start")+"` and `komando test` only see whether the proxy answers; add an address behind it with `komando vpn "+v.Kind+" edit "+v.Name+" --check HOST:PORT`")
@@ -696,7 +707,7 @@ func (t vpnChangeText) Text() string {
 	field("kind", v.Kind)
 	for _, kv := range [][2]string{{"address", v.Address}, {"portal", v.Portal}, {"server", v.Server}, {"service", v.Service},
 		{"user", v.User}, {keyLabel, v.KeyRef}, {"pre-shared key", v.PSKRef}, {"profile", v.ConfigRef}, {"id", v.LocalID},
-		{"remote id", v.RemoteID}, {"check", v.Check}, {"groups", strings.Join(v.Groups, ", ")}, {"tags", strings.Join(v.Tags, ", ")}, {"notes", v.Notes}} {
+		{"remote id", v.RemoteID}, {"auth group", v.AuthGroup}, {"check", v.Check}, {"groups", strings.Join(v.Groups, ", ")}, {"tags", strings.Join(v.Tags, ", ")}, {"notes", v.Notes}} {
 		field(kv[0], kv[1])
 	}
 	if len(v.Labels) > 0 {

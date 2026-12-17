@@ -87,6 +87,7 @@
         "max_output_bytes": "number",
         "parallel": "number",
         "prompt_style": "string",
+        "update_notice": "string",
         "vpn_idle": "string"
       }
     },
@@ -234,6 +235,26 @@
     },
     "ok": "bool"
   },
+  "database postgres backup pg --to shape-backup.sql.gz --dry-run": {
+    "command": "string",
+    "data": {
+      "bytes": "number",
+      "conn": "string",
+      "dry_run": "bool",
+      "file": "string",
+      "runs_on": "string",
+      "tool": [
+        "string"
+      ]
+    },
+    "meta": {
+      "contract": "number",
+      "dry_run": "bool",
+      "duration_ms": "number",
+      "version": "string"
+    },
+    "ok": "bool"
+  },
   "database postgres remove pg --dry-run": {
     "command": "string",
     "data": {
@@ -252,6 +273,35 @@
     },
     "ok": "bool"
   },
+  "database postgres restore pg --from shape-restore.sql --dry-run": {
+    "command": "string",
+    "data": {
+      "bytes": "number",
+      "conn": "string",
+      "dry_run": "bool",
+      "file": "string",
+      "runs_on": "string",
+      "tool": [
+        "string"
+      ]
+    },
+    "meta": {
+      "body_sha256": "string",
+      "contract": "number",
+      "dry_run": "bool",
+      "duration_ms": "number",
+      "version": "string",
+      "would_be_blocked": {
+        "code": "string",
+        "hint": "string",
+        "message": "string"
+      },
+      "would_need": [
+        "string"
+      ]
+    },
+    "ok": "bool"
+  },
   "database postgres show pg": {
     "command": "string",
     "data": {
@@ -267,6 +317,54 @@
       "contract": "number",
       "duration_ms": "number",
       "version": "string"
+    },
+    "ok": "bool"
+  },
+  "database postgres user add pg shape_user --credential pg-pass --dry-run": {
+    "command": "string",
+    "data": {
+      "conn": "string",
+      "dry_run": "bool",
+      "sql": "string",
+      "user": "string"
+    },
+    "meta": {
+      "contract": "number",
+      "dry_run": "bool",
+      "duration_ms": "number",
+      "version": "string",
+      "would_be_blocked": {
+        "code": "string",
+        "hint": "string",
+        "message": "string"
+      },
+      "would_need": [
+        "string"
+      ]
+    },
+    "ok": "bool"
+  },
+  "database postgres user edit pg shape_user --credential pg-pass --dry-run": {
+    "command": "string",
+    "data": {
+      "conn": "string",
+      "dry_run": "bool",
+      "sql": "string",
+      "user": "string"
+    },
+    "meta": {
+      "contract": "number",
+      "dry_run": "bool",
+      "duration_ms": "number",
+      "version": "string",
+      "would_be_blocked": {
+        "code": "string",
+        "hint": "string",
+        "message": "string"
+      },
+      "would_need": [
+        "string"
+      ]
     },
     "ok": "bool"
   },
@@ -324,6 +422,7 @@
         "max_output_bytes": "string",
         "parallel": "string",
         "prompt_style": "string",
+        "update_notice": "string",
         "vpn_idle": "string"
       },
       "vpns": []
@@ -590,6 +689,7 @@
       "count": "number",
       "targets": [
         {
+          "created_at": "string",
           "groups": [
             "string"
           ],
@@ -600,6 +700,7 @@
           "tags": [
             "string"
           ],
+          "transport": "string",
           "where": "string"
         }
       ]
@@ -721,6 +822,7 @@
       "count": "number",
       "targets": [
         {
+          "created_at": "string",
           "groups": [
             "string"
           ],
@@ -731,6 +833,7 @@
           "tags": [
             "string"
           ],
+          "transport": "string",
           "where": "string"
         }
       ]
@@ -1113,6 +1216,9 @@
   "version": {
     "command": "string",
     "data": {
+      "features": [
+        "string"
+      ],
       "home": "string",
       "version": "string"
     },

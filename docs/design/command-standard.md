@@ -122,7 +122,7 @@ uses for a noun (S-2.3) always resolves as that noun.
 | `snippet` | a ready-made or saved command | snippets |
 | `policy` | your own block rules | policies |
 | `config` | komando settings | |
-| `database`, `cache`, `queue`, `storage`, `cluster`, `registry` | conn families: each holds providers (`database postgres`, `cache redis`) | databases, caches, queues, clusters, registries |
+| `database`, `cache`, `queue`, `storage`, `cluster`, `registry`, `site` | conn families: each holds providers (`database postgres`, `cache redis`, `site web`) | databases, caches, queues, clusters, registries, sites |
 
 **S-2.2** A noun is a category in human words. Product names are aliases.
 
@@ -201,7 +201,7 @@ config words are `configWords` in `verbs.go`]
 (`database postgres`, `cache redis`). `remove` takes the item out of komando and
 never touches the thing; it is a change. `delete` deletes on the target and is
 dangerous. No node has a verb that does both. A family noun (`database`,
-`cache`, `queue`, `storage`, `cluster`, `registry`) holds providers only, and a
+`cache`, `queue`, `storage`, `cluster`, `registry`, `site`) holds providers only, and a
 provider's other verbs act on what is inside the entry (`query`, `object list`).
 `test TARGET` and `list` at the top reach every type. `<family> PROVIDER add`
 typed alone asks that kind's own questions
@@ -479,7 +479,7 @@ command's Use words. [code]
 Inventory, Setup. They come from one list in the code (`menuGroups`), which
 `komando --help`, `komando` alone and the first screen of the interactive
 mode all read, so the three show the same groups in the same order.
-Servers: host, cluster, registry, copy, snippet. Data: database, cache,
+Servers: host, cluster, registry, site, copy, snippet. Data: database, cache,
 queue, storage. Access: credential, login, logout, vpn. Check: test,
 status, doctor, audit. Inventory: list, group, import, export. Setup:
 config, policy, agent, update. `--help` also lists, under Setup,

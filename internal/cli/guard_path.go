@@ -377,7 +377,7 @@ func (v lineVars) expandWord(cl *call, w, home, cwd string) (words []string, kno
 		if !ok {
 			known = false
 			walk(s, end, n+1)
-			vals = []string{""}
+			vals = append([]string{""}, vals...) // empty, and the readings of its known parts
 		}
 		for _, val := range vals {
 			walk(s[:start]+val+s[end:], start+len(val), n+1)
@@ -594,13 +594,22 @@ func splitAt(val, seps string) []string {
 // the guard knows them: what the line set it to, the shell's own numbers,
 // $PWD, the home folders and the environment.
 func (v lineVars) values(cl *call, name, home, cwd string) ([]string, bool) {
+	if i := strings.IndexByte(name, '['); i > 0 && strings.HasSuffix(name, "]") && varName.MatchString(name[:i]) {
+		return v.values(cl, name[:i], home, cwd) // ${NAME[i]}: an element of NAME, read with NAME's value
+	}
+	if base := strings.TrimLeft(name, "=~^"); base != name && varName.MatchString(base) {
+		return v.values(cl, base, home, cwd) // zsh's ${=NAME}, ${~NAME}, ${^NAME}: NAME's value, split or as a glob
+	}
 	if i := strings.IndexByte(name, '?'); i > 0 { // ${NAME:?WORD}: NAME's value, or the line stops
 		if base := strings.TrimSuffix(name[:i], ":"); varName.MatchString(base) {
 			return v.values(cl, base, home, cwd)
 		}
 	}
 	if vals, ok := v[name]; ok {
-		return vals, vals != nil
+		if vals == nil {
+			return v[partVar(name)], false // unknown, with the readings of its parts the guard knows
+		}
+		return vals, true
 	}
 	if _, ok := v[anyVar]; ok && !shellNumbers[name] {
 		return nil, false
@@ -651,6 +660,7 @@ func (v lineVars) set(cl *call, name string, vals []string, known, sure bool, ho
 	}
 	if old == nil || !known {
 		v[name] = nil
+		v.addReadings(name, vals)
 		return
 	}
 	all := slices.Clone(old)

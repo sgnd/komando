@@ -91,7 +91,7 @@ func TestDoctorVaultLineNamesTheLimit(t *testing.T) {
 	vault.ReadPassStdin(strings.NewReader("test-passphrase-long-enough"))
 	for _, s := range []vault.Strength{{Mode: "keychain"}, {Mode: "keyfile"}, {Mode: "passphrase"}} {
 		var cs []securityCheck
-		sealedStoreCheck(collect(&cs), s)
+		sealedStoreCheck(tcl, collect(&cs), s)
 		if len(cs) != 1 || !strings.Contains(cs[0].Detail, "a program that runs as your user, an AI agent too, can read") {
 			t.Errorf("%s: %+v", s.Mode, cs)
 		}

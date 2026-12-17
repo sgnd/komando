@@ -56,12 +56,12 @@ func SafeText(s string) string {
 // emoji need it.
 func noteText(s string) string {
 	s = strings.NewReplacer("\x1b", `\e`, "\r", `\r`).Replace(SafeText(s))
-	if !strings.ContainsFunc(s, invisibleFormat) {
+	if !strings.ContainsFunc(s, InvisibleFormat) {
 		return s
 	}
 	var b strings.Builder
 	for _, r := range s {
-		if invisibleFormat(r) {
+		if InvisibleFormat(r) {
 			fmt.Fprintf(&b, `\u%04x`, r)
 			continue
 		}
@@ -70,10 +70,11 @@ func noteText(s string) string {
 	return b.String()
 }
 
-// invisibleFormat: format characters with no width that a message has no
-// use for.
-func invisibleFormat(r rune) bool {
-	return r == 0x061c || r == 0x200b || r == 0x200c || r == 0x200e || r == 0x200f ||
+// InvisibleFormat: format characters with no width that a message has no
+// use for (nor a server's words, nor a saved name): zero-width spaces and
+// marks, word joiners, the byte order mark, a soft hyphen, tags.
+func InvisibleFormat(r rune) bool {
+	return r == 0x00ad || r == 0x061c || r == 0x200b || r == 0x200c || r == 0x200e || r == 0x200f ||
 		r >= 0x2060 && r <= 0x2064 || r == 0xfeff || r >= 0xe0000 && r <= 0xe007f
 }
 

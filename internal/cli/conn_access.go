@@ -43,9 +43,11 @@ func openAccess(cl *call, ctx context.Context, st *store.State, c *store.Conn) (
 	if err := guardConnFile(cl, c); err != nil {
 		return nil, err
 	}
-	password, err := resolvePassword(cl, st, c)
-	if err != nil {
-		return nil, err
+	password := ""
+	if t.Kind.Name != "web" { // a page logs in with nothing komando sends: the login a site names is its own
+		if password, err = resolvePassword(cl, st, c); err != nil {
+			return nil, err
+		}
 	}
 	a := &access{Target: t, Password: password}
 	// ?resolve=IP: connections to the URL's address go to that IP, from the
@@ -63,6 +65,9 @@ func openAccess(cl *call, ctx context.Context, st *store.State, c *store.Conn) (
 		d, closer, err := netx.Open(ctx, vpn, sshOpts(cl, st).ConnectTimeout)
 		if err != nil {
 			return nil, err
+		}
+		if cl.gated() {
+			d = gateDialThroughVPN(d) // the gate's check for this computer applies through a VPN too
 		}
 		a.Dial, a.vpn = d, closer
 		return a, nil

@@ -46,14 +46,17 @@ var commandKinds = map[safetyKey]cmdKind{
 	{"audit", "", "list"}:  reads,
 	{"audit", "", "check"}: reads,
 
-	{"cache", "", ""}:       reads,
-	{"cache", "", "raw"}:    dependsOn(unlessWrite),
-	{"cache", "", "edit"}:   changes,
-	{"cache", "", "list"}:   reads,
-	{"cache", "", "remove"}: changes,
-	{"cache", "", "rename"}: changes,
-	{"cache", "", "show"}:   reads,
-	{"cache", "", "test"}:   reads,
+	{"cache", "", ""}:        reads,
+	{"cache", "", "raw"}:     dependsOn(unlessWrite),
+	{"cache", "key", ""}:     reads,
+	{"cache", "key", "list"}: reads,
+	{"cache", "key", "read"}: reads,
+	{"cache", "", "edit"}:    changes,
+	{"cache", "", "list"}:    reads,
+	{"cache", "", "remove"}:  changes,
+	{"cache", "", "rename"}:  changes,
+	{"cache", "", "show"}:    reads,
+	{"cache", "", "test"}:    reads,
 
 	{"queue", "", ""}:              reads,
 	{"queue", "", "edit"}:          changes,
@@ -101,6 +104,7 @@ var commandKinds = map[safetyKey]cmdKind{
 	{"storage", "", "add"}:  changes,
 	{"cluster", "", "add"}:  changes,
 	{"registry", "", "add"}: changes,
+	{"site", "", "add"}:     changes,
 
 	{"", "", "copy"}: dependsOn("changes the destination: a server or bucket when it is the DESTINATION, only this computer when it is the SOURCE"),
 
@@ -196,6 +200,14 @@ var commandKinds = map[safetyKey]cmdKind{
 	{"registry", "image", "list"}:   reads,
 	{"registry", "image", "prune"}:  changes,
 	{"registry", "image", "delete"}: changes,
+
+	{"site", "", ""}:       reads,
+	{"site", "", "edit"}:   changes,
+	{"site", "", "list"}:   reads,
+	{"site", "", "remove"}: changes,
+	{"site", "", "rename"}: changes,
+	{"site", "", "show"}:   reads,
+	{"site", "", "test"}:   reads,
 
 	{"", "", "schema"}: reads,
 

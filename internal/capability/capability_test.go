@@ -13,9 +13,9 @@ var specVerbs = strings.Fields(`add create edit list show rename remove delete t
 	exec run raw query shell backup restore read move link copy prune info start stop status
 	install uninstall trust discover get set export import update version schema doctor`)
 
-// The 26 top-level names.
+// The 27 top-level names.
 var specTop = strings.Fields(`list test config update version schema
-	host database cache queue storage cluster registry vpn cloud
+	host database cache queue storage cluster registry site vpn cloud
 	credential group policy snippet copy import export status agent audit doctor`)
 
 func TestVerbsClosed(t *testing.T) {
@@ -50,7 +50,7 @@ func TestKeysUnique(t *testing.T) {
 func TestTopLevelClosed(t *testing.T) {
 	got := slices.DeleteFunc(Children(), func(w string) bool { return w == "ssh-gate" }) // kept until the phone engine (C369)
 	if !sameSet(got, specTop) {
-		t.Errorf("Children() = %v, want the 26 top-level names %v", got, specTop)
+		t.Errorf("Children() = %v, want the 27 top-level names %v", got, specTop)
 	}
 }
 

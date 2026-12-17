@@ -127,8 +127,8 @@ func keyGenCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				if _, ok := st.Keys[name]; ok {
-					return keyExists(name)
+				if err := keyNameFree(st, name); err != nil {
+					return err
 				}
 				// where and what the real run makes, without making a key
 				k := &store.Key{Name: name, Path: store.SealedKeyPrefix, Type: sshKeyType(typ, bits), Managed: true}
@@ -149,8 +149,8 @@ func keyGenCmd() *cobra.Command {
 			}
 			var k *store.Key
 			err = storeUpdate(cl, func(s *store.State) error {
-				if _, ok := s.Keys[name]; ok {
-					return keyExists(name)
+				if err := keyNameFree(s, name); err != nil {
+					return err
 				}
 				pubLine := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(pub))) + " " + comment
 				// the key is a store record, and its path says so
@@ -174,10 +174,6 @@ func keyGenCmd() *cobra.Command {
 	c.Flags().IntVarP(&bits, "bits", "b", 0, "key size: RSA 3072-16384 (default 4096), ECDSA 256|384|521")
 	c.Flags().StringVarP(&comment, "comment", "C", "", "public key comment (default komando-NAME)")
 	return c
-}
-
-func keyExists(name string) error {
-	return out.Errf(out.ExitConflict, "KEY_EXISTS", "choose another name, or `komando credential key remove "+name+"` first", "key %q already exists", name)
 }
 
 // isPublicKey reports whether b is a public key (a .pub file).

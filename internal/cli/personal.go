@@ -24,7 +24,8 @@ import (
 // personalCmds are the command IDs (as in commandKinds) whose output
 // carries data read from a server or resource.
 var personalCmds = map[string]bool{
-	"cache run":    true, // moveType moves cache run to each provider's raw
+	"cache run":            true,                               // moveType moves cache run to each provider's raw
+	"cache redis key list": true, "cache redis key read": true, // key names and values may hold personal data
 	"cluster exec": true, "cluster run": true,
 	"db query": true,
 	"cp":       true, "download": true, "exec": true, "recipe run": true, "sync": true,

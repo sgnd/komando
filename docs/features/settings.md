@@ -40,6 +40,7 @@ In JSON, `config show` gives each setting in `data.keys`.
 | `login_for` | how long `komando test TARGET` keeps a server's login for later commands, an AI agent's too | a duration, such as `2h`; an AI agent needs a person's yes to make it longer | `8h` |
 | `approval_language` | the language of the approval window (see [Safety](safety.md#the-approval-window-in-indonesian)) | `auto` (Indonesian when your system language is Indonesian, else English), `en`, `id` | `auto` |
 | `prompt_style` | how komando asks a person. `komando` alone opens a keyboard menu for people at a terminal (never for AI agents, scripts, pipes or CI); `lines` keeps the questions komando asks one line at a time, which a screen reader reads in order | `auto` (the screen opens where the terminal can carry it), `lines` (never the screen) | `auto` |
+| `update_notice` | a line under the first line of `komando` alone when a newer release is out, `newest` in `komando version -o json`, and the daily request for the newest release's tag ([Install](install.md#when-a-newer-release-is-out)) | `on`, `off` (no request, no line) | `on` |
 | `vpn_idle` | close a VPN that komando started after this long with no command and no open connection through it | a duration; `0` = never close. Making it longer, or `0`, asks first (an AI agent needs a person's yes) | `30m` |
 
 A change that turns a check off asks you first at your terminal
@@ -137,13 +138,15 @@ run the command yourself (see [Safety](safety.md#seatbelts-for-ai-agents)).
 | Variable | What it does |
 |----------|--------------|
 | `KOMANDO_HOME` | where komando keeps its data (default `~/.komando`, on Windows `%USERPROFILE%\.komando`). For an AI agent, every command with another folder stops, a dry run too (see [Safety](safety.md#seatbelts-for-ai-agents)); if you keep the data elsewhere, make `~/.komando` a link to it instead |
-| `KOMANDO_VAULT_PASS` | optional: the vault's passphrase, instead of a key in the keychain or in `store.key`. A new vault takes it at your first secret; `komando config vault passphrase` adds or changes it later (see [below](#a-passphrase-instead-of-the-keychain)). Set it only in a terminal no AI agent uses ([Limits](#limits)) |
-| `KOMANDO_KEYCHAIN` | `off`: komando uses no keychain, and a new vault keeps its key in `store.key` (CI runners, containers, test runs). On a Mac, a path to a keychain file to use instead of the login keychain, for the store's key and its change count. An AI agent cannot move the keychain: its `off` does not move the change count (the old-copy check), and its path is not used at all, so an agent's call keeps the key and the count in the login keychain. komando opens a store whose key is in your own keychain file only for your commands, never for an agent's; other programs of yours can still read that file's items while it is unlocked. The other way round, a store an agent made keeps its key in the login keychain, so your commands with `KOMANDO_KEYCHAIN` set to a file do not find it there |
+| `KOMANDO_VAULT_PASS` | optional: the vault's passphrase, instead of a key in the keychain or in `store.key`. A new vault takes it at its first change, when komando makes the store; `komando config vault passphrase` adds or changes it later (see [below](#a-passphrase-instead-of-the-keychain)). Set it only in a terminal no AI agent uses ([Limits](#limits)) |
+| `KOMANDO_KEYCHAIN` | `off`: komando uses no keychain, and a new vault keeps its key in `store.key`, unless a person at a terminal chooses a passphrase when the store is made (CI runners, containers, test runs). On a Mac, a path to a keychain file to use instead of the login keychain, for the store's key and its change count. An AI agent cannot move the keychain: its `off` does not move the change count (the old-copy check), and its path is not used at all, so an agent's call keeps the key and the count in the login keychain. komando opens a store whose key is in your own keychain file only for your commands, never for an agent's; other programs of yours can still read that file's items while it is unlocked. The other way round, a store an agent made keeps its key in the login keychain, so your commands with `KOMANDO_KEYCHAIN` set to a file do not find it there |
 | `KOMANDO_ACTOR` | the name recorded in `komando audit list` (for example `claude`); without it `USER` (`USERNAME` on Windows), else your computer account (launchd, cron) |
 | `KOMANDO_OUTPUT` | default output: `json` or `text` |
 | `KOMANDO_AGENT`, `AI_AGENT` | mark the caller as an AI agent, for agents komando does not know by their own variables: output hides secrets and `--yes`, `--allow-dangerous` and `--reveal` need a person to allow them (see [Safety](safety.md#seatbelts-for-ai-agents)). Any value counts, also `0` or empty |
 | `KOMANDO_NO_DIALOG` | any value: never show the approval window, as over SSH. An AI agent's `--yes`, `--allow-dangerous` or `--reveal` is then refused, and the agent asks you to run the command in your own terminal |
-| `CI` | a CI job (any value but `false` or `0`): komando never asks anything, even on a terminal |
+| `CI` | a CI job (any value but `false` or `0`): komando never asks anything, even on a terminal, and never asks for the newest release |
+| `KOMANDO_UPDATE_NOTICE` | `off` (also `0` or `false`): no daily request for the newest release's tag and no line about it, whatever `update_notice` says ([Install](install.md#when-a-newer-release-is-out)) |
+| `KOMANDO_UPDATE_CHECK` | `1`: `komando version` may start the daily request for the newest release's tag, for an app that shows `newest` (without it only a person at a terminal starts it) |
 | `KOMANDO_EXPERIMENTAL` | turn on features still being tested, by name (`ssm`: komando's own AWS Session Manager client, see [Servers](servers.md)) |
 | `KOMANDO_EXPERIMENTAL_VPN` | turn on VPN kinds still being tested (`fortinet,pulse`, or `all`; see [VPNs](vpn.md)) |
 | `KOMANDO_IPSEC_DEBUG` | `1` writes the IPsec exchange to the VPN's log, to find why a server does not answer |
@@ -180,6 +183,9 @@ komando keeps your data sealed in one file:
 | `store.made` | a note that this folder has had a store. komando writes it with the store and keeps it, so a lost `store.db` is noticed (below). It holds no secret |
 | `runtime.json` | the exec sessions, tunnels, server logins and VPN sessions komando started (sealed with the runtime key, made from the store's key; it opens only with the mark store.db keeps for it, so an old copy put back reads as empty) |
 | `runtime.pids` | only the process IDs of komando's own background work, so it can tell whether they still run without opening the store |
+| `newest.json` | the newest release's tag komando last heard of, and when it asked ([Install](install.md#when-a-newer-release-is-out)). It holds no secret |
+| `newest.notice` | `on` or `off`: a copy of `update_notice`, so the notice reads it without the store. `config set` writes it, and any command that reads the store writes it again when it differs. It holds no secret |
+| `newest.lock` | there only while the daily request runs, so two commands at once start one |
 | `vpn/`, `tunnels/`, `login/` | VPN, tunnel and server login logs (one that nothing running uses is removed after a week), and the state of built-in VPN clients |
 
 Copy `store.db` only with komando running nothing, or a copy taken during a
@@ -211,6 +217,30 @@ because its servers, rules, secrets or pinned host keys may be old.
 nothing into the old copy, and never start a new store where `store.db`
 is missing. If you restored the folder on purpose, run
 `komando doctor --accept-old-copy` in your own terminal.
+
+Keys, passwords and tokens share one list of names. komando v0.18.0 to
+v0.26.0 could make a key with the name of a password or a token; such a
+pair stops every command with `STATE_CORRUPT`, which names the two
+records by ID, never the name. In your own terminal,
+`komando doctor --credential-duplicates` lists every name two records
+share, which record is newer (of a key and a password or a token, the
+key; else the one changed last), and which entries reach each record (a
+server by the record's ID, everything else by the name).
+`--rename RECORD-ID=NEW-NAME`, once for each pair (`--dry-run` shows the
+plan first), copies `store.db` to `store.db.before-credential-rename-TIME`,
+reads every record of the copy back, then gives the newer records their
+new names in one write step with its audit record. The older record keeps
+the name, so what uses the name reaches it as before; a server that
+reached the newer record by its ID follows it; a value is sealed again
+under its new name. Nothing is deleted. The copy holds every secret of
+the store, sealed as `store.db` is: komando never removes it on its own.
+Once komando works again, `komando doctor --remove-old-copies` in your own
+terminal shows each old copy with its size and age and removes them after
+your yes (`--dry-run` shows them only). It removes none while the store
+does not open, or `store.db` is missing (`STORE_REPAIR_REQUIRED`): after a repair
+that went wrong, an old copy may be the only way back, so repair the store
+with `komando doctor` first. `komando doctor` names each one
+with its age, that command and the line that removes that one file.
 
 With the key in `store.key` or a passphrase, the store is compared only
 when the keychain keeps a count for this folder: then it is a backup from
@@ -297,7 +327,7 @@ not open the vault:
   computer only (it does not roam to other computers).
 
 komando never looks for the keychain's tools in `PATH`. It makes the key at your
-first secret, reads it back, and only then counts on it. A key the keychain
+first change, reads it back, and only then counts on it. A key the keychain
 already holds for this folder (from a vault you moved aside) is used, never
 replaced.
 
@@ -353,7 +383,7 @@ answer within a second):
   aside.
 
 A vault whose key is in `store.key` keeps it there until you move it: run
-`komando config vault keychain`. It works before or after your first secret: the
+`komando config vault keychain`. It works before or after your first change: the
 vault gets a new key as it moves, kept only in the keychain, so a copy of
 `store.key` made before (in a backup or a synced folder's history) opens
 nothing, not even the secrets you had then (`--off` moves the key back into
@@ -376,7 +406,7 @@ with `KEYCHAIN_SLOW`. Try again in a moment.
 
 `KOMANDO_VAULT_PASS` is the other way to protect the vault, mainly for a
 computer without a keychain (a Linux server without `secret-tool`). A new
-vault takes its mode at your first secret: with the variable set to 15 or
+vault takes its mode at its first change: with the variable set to 15 or
 more characters, it gets that passphrase. Setting or changing the variable
 on its own does nothing to a vault that exists already;
 `komando config vault passphrase` does that. A passphrase vault needs the
@@ -384,6 +414,18 @@ passphrase in every shell that runs komando (komando hands it to the
 background processes it starts). Set it only in a terminal no AI agent
 uses, and not in a shell profile, which every shell reads: an agent and
 every program it starts can read its shell's variables ([Limits](#limits)).
+
+Where komando cannot use a keychain (there is none, or it could not be
+read), and without the variable, komando asks a person at a terminal, when
+the first change makes the store, whether to protect it with a passphrase
+instead of `store.key`. The
+question says what that costs: with a passphrase, every script, cron job
+and CI run on that computer needs `KOMANDO_VAULT_PASS` set. No (the
+default, Enter) keeps the key file. An AI agent, a script, CI and `--yes`
+are never asked. Whenever a new store gets its key in
+`store.key`, the command that made it says so once, in the words
+`komando doctor` uses: a person is told to run
+`komando config vault passphrase`, an AI agent to ask you to.
 
 To change the passphrase, or to give a passphrase to a vault whose key is in
 `store.key` or the keychain, run `komando config vault passphrase` in your terminal.
@@ -474,6 +516,8 @@ wherever komando keeps it:
 |-------|---------------|------------|
 | `SAFETY_SETTING` (exit 6) | the change turns one of komando's checks off | at your terminal komando asks first; an AI agent or a script adds `--yes` after a person agrees |
 | `STORE_OLD_COPY` (exit 6) | an older copy of `store.db` was put back, `store.db` is missing while the keychain remembers its change count, or the keychain cannot say whether it does | if you restored it on purpose, run `komando doctor --accept-old-copy` in your own terminal; otherwise find out who put it back |
+| `STATE_CORRUPT` (exit 1) naming two credential records | two credentials share one name, which komando v0.18.0 to v0.26.0 could leave after making a key | `komando doctor --credential-duplicates` in your own terminal (see [Where komando keeps its data](#where-komando-keeps-its-data)) |
+| `CREDENTIAL_EXISTS` (exit 8) | a key, a password or a token already has the name | choose another name: they share one list of names (`komando credential list`) |
 | `STATE_CORRUPT` (exit 1) | `store.db` is missing in a folder that had a store, or does not open with the key, or its settings row was changed outside komando; or `runtime.json` does not open | for `store.db`: put the folder back from a backup, then `komando doctor --accept-old-copy` in your own terminal; for `runtime.json`: move it away and connect again (it holds only running VPNs, logins, exec sessions and tunnels); for a changed settings row: `komando doctor --reseal-meta` in your own terminal (see [Import](import.md)) |
 | `POLICY_MAC_FAILED` (exit 1) | a safety row (a protection, deny rule, safety setting, pinned host key, host CA or the settings row's sealed copy) was changed outside komando, or the store lost its policy MAC; the message names the row | find out what changed it, then put the folder back from a backup made before the change (see [Safety rows](#safety-rows)) |
 | `KEYCHAIN_SLOW` (exit 1) | the keychain did not answer in time, so nothing was changed | run it again in a moment; `komando doctor` if it keeps happening |

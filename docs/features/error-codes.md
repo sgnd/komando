@@ -24,9 +24,9 @@ This page is made from the code (`komando schema` lists the same under
 | `BUCKET_NOT_FOUND` | 3 | container does not exist | check the container name in the conn URL (`komando storage azblob show NAME`) |
 | `BUILTIN_RULE` | 2 | … is a built-in rule and cannot be removed | a built-in rule cannot be removed; switch it off with `komando policy edit RULE --off` |
 | `CACHE_AUTH` | 4 | memcached refused the login: … | check the user in the URL and the password reference (`komando cache memcached show NAME`) |
-| `CACHE_CONNECT` | 4 | cannot connect to …: … | the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando cache PROVIDER edit NAME --via HOST --url ...`) |
+| `CACHE_CONNECT` | 4 | cannot connect to …: … | the server's certificate could not be checked against this computer's CAs: give the CA that signed it with ?ca=credential:NAME (`komando credential token add NAME < ca.pem`), or reach the server --via an SSH server with the plain scheme (redis://, memcached://) instead (`komando cache PROVIDER edit TARGET --via HOST --url ...`) |
 | `CACHE_ERROR` | 5 | this memcached cannot list keys: … | start memcached with the LRU crawler on (the default since 1.5); `komando cache memcached raw NAME -- get KEY` works without it |
-| `CACHE_KEY_NOT_FOUND` | 3 | no cache key named … | list keys with `komando cache redis raw NAME -- SCAN 0 MATCH 'pattern*'` |
+| `CACHE_KEY_NOT_FOUND` | 3 | no cache key named … | list keys with `komando cache redis key list NAME --pattern 'pattern*'` |
 | `CANCELLED` | 1 | interrupted | it stopped before the end (Ctrl-C or a signal); check what it left, then run it again |
 | `CASE_NAME_CONFLICT` | 8 | … holds … and …, names that differ only by case, accent spelling or a dot or space at the end of a part; … does not tell them apart, so one would replace the o… | rename one of them on the source, or leave one out with --exclude, then run `komando copy SOURCE DESTINATION --sync --dry-run` again |
 | `CA_EXISTS` | 8 | server CA … already exists | choose another name, or `komando credential certificate remove …` first |
@@ -45,6 +45,7 @@ This page is made from the code (`komando schema` lists the same under
 | `CONN_UNREACHABLE` | 4 | cannot reach …: … | check the address and port with `komando test …`; if it is only reachable from a server, set --via SERVER with `…` |
 | `CONSUMER_GROUP_NOT_FOUND` | 3 | no consumer group named … | list consumer groups with `komando queue kafka consumer list NAME` |
 | `CONSUMER_NOT_FOUND` | 3 | no consumer named … | list consumers with `komando queue nats consumer list NAME`; name one as STREAM/CONSUMER |
+| `CREDENTIAL_EXISTS` | 8 | a … credential already has this name | choose another name: keys, passwords and tokens share one list of names (`komando credential list`) |
 | `CREDENTIAL_IN_USE` | 8 | …: changing … would change credential …, which these entries use: …; nothing was changed | give this entry its own: `komando credential password add NAME`, then pass --credential NAME |
 | `DB_AUTH` | 4 | bigquery: the stored key is not a service account key: … | the --credential of a bigquery conn holds a service account key (the JSON file from the console), or leave it out to use gcloud's login |
 | `DB_BYTES_LIMIT` | 6 | the query would read …, more than --max-bytes …, so it did not run | BigQuery bills by the bytes a query reads: select fewer columns, filter on the partition or cluster columns, or, if that cost is intended (ask the user), raise --max-bytes |
@@ -70,6 +71,7 @@ This page is made from the code (`komando schema` lists the same under
 | `EMPTY_FOLDER_CONFIRM_REQUIRED` | 6 | … lists no files in …, so --delete would remove … there in …; nothing was deleted | see what would go with `komando copy SOURCE DESTINATION --sync --delete --dry-run`, ask the user; once they agree, run it again with --allow-dangerous (komando then asks them in a window on their screen) |
 | `ENCODED_SECRET_INVALID` | 2 | the script or command holds a private key; komando does not send one this way | put the key in the vault and pass it with credential run: `komando credential token add NAME < key`, then `komando credential run --env KEY=credential:NAME -- …`; to search for keys, quote only 'PRIVATE KEY-----', not the whole BEGIN line |
 | `ERROR` | 1 | an error with no more specific code (read the message) | read the message; `komando doctor` checks this computer's setup |
+| `FAR_OWN_ADDRESS_DENIED` | 5 | the proxy does not connect a client to the far end's own addresses (loopback, its own link, unspecified) | the far end's own services are reached through a forward you save: `komando host ssh tunnel start TARGET -L PORT:127.0.0.1:PORT` |
 | `FILE_CHANGED` | 8 | … …; nothing was added | run the same command again (`komando copy SOURCE DESTINATION --continue`): komando reads the file's length again |
 | `FILE_ERROR` | 1 | a file on this computer cannot be read or written | check that the folder exists and is writable |
 | `FILE_EXISTS` | 8 | … already exists on this computer | choose another DESTINATION, remove the file, or pass --overwrite |
@@ -144,6 +146,7 @@ This page is made from the code (`komando schema` lists the same under
 | `OPTION_LIKE_VAR` | 2 | the value of … may not start with '-' (… would be read as an option) | for a path that starts with -, write ./… |
 | `OUTPUT_TRUNCATED` | 1 | the rows are more than the output size cap (--max-output) allows; nothing was printed | raise --max-output (bytes, for example --max-output 104857600), or narrow the SQL with WHERE or LIMIT; a whole database copies with `komando database … backup …` |
 | `OVPN_UNSUPPORTED` | 2 | the OpenVPN profile has an option komando's own client does not support (the message names it) | change the profile, or report the option you need at …/issues |
+| `OWN_ADDRESS_DENIED` | 5 | the proxy does not connect to this computer's own addresses, and … is one | reach a service on this computer directly, not through a VPN's proxy; `komando vpn --help` lists the kinds of VPN |
 | `PARTIAL_FAILURE` | 1 | some targets failed and some worked (see each result) | each server's result has its own exit code and error output (data.results in -o json) |
 | `PARTIAL_TRANSFER` | 5 | … could not be copied; the other files were copied | fix the listed ones (permissions?) and run it again |
 | `PARTITION_NOT_FOUND` | 3 | topic … has no partition … (it has …) | partitions are numbered from 0; see them with `komando queue kafka topic show NAME …` |
@@ -220,6 +223,7 @@ This page is made from the code (`komando schema` lists the same under
 | `SHARED_FOLDER_CONFLICT` | 8 | … can be changed by …, not only by root and the SSH user: as root, komando does not write … there (that user could swap it for a link while root writes) | write it as … instead, for example `komando host ssh exec TARGET --sudo-user … --stdin-file FILE -c …` |
 | `SHELL_IDLE_TIMEOUT` | 7 | the shell on … ended after … with no input and no output | connect again (ssh -t HOST komando host ssh shell …); run long work in a session: `komando host ssh exec … -- COMMAND` goes on there when the connection drops |
 | `SHORTER_SCRIPT_REQUIRED` | 6 |  | split it into shorter pieces (the hint names the command for a script, SQL or a file) or ask the user to run it in their own terminal; e.g. `komando host ssh exec TARGET --script FILE` for a script |
+| `SITE_URL_INVALID` | 2 |  | give the page's address as https://HOST[:PORT][/PATH], with no user name or password in it, for example `komando site web add NAME https://app.example.com/` |
 | `SIZE_CONFLICT` | 8 | --size said … bytes, and stdin sent …; nothing was put into place | send the whole file again: `komando copy - DESTINATION --size N` |
 | `SKIPPED` | 1 | skipped: another server failed first, and --fail-fast is on | run without --fail-fast to reach every server |
 | `SNIPPET_BUILTIN` | 8 | … is a built-in snippet | pick another name; see `komando snippet list` |
@@ -233,7 +237,7 @@ This page is made from the code (`komando schema` lists the same under
 | `SOURCE_BUILD` | 8 | this komando was built from source (version …), so update does not replace it | build it again (git pull, then make build), or install a release with the install line: https://github.com/sgnd/komando#install |
 | `SOURCE_EMPTY` | 3 | … has no files to sync, so --delete would remove everything in …; nothing was deleted | check the source path |
 | `SQL_HIDDEN_CODE` | 2 | -- is followed by a non-ASCII byte | put a space after -- to start a comment: whether this one starts a comment depends on the server's character set |
-| `SQL_SAFE_SETTINGS_REQUIRED` | 6 | this user's queries are read as …, not ClickHouse SQL | komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando database clickhouse edit NAME --url URL`) |
+| `SQL_SAFE_SETTINGS_REQUIRED` | 6 | this user's queries are read as …, not ClickHouse SQL | komando checks ClickHouse SQL; use a user whose settings profile keeps dialect = 'clickhouse' (`komando database clickhouse edit TARGET --url URL`) |
 | `SQL_STRING_RULES` | 2 | changing … is not allowed in komando database query | leave this setting alone: komando checks SQL with the server's default string rules |
 | `SQL_TX_CHECK_REQUIRED` | 6 | statement … (…) ended komando's transaction, so komando stopped (…) | leave transactions to komando, and tell the user: what ran before this point may have been committed; look at the data with `komando database KIND query NAME -- SELECT ...` |
 | `SQL_TX_CONTROL` | 2 | … is not allowed in komando database query | leave transactions to komando: without --write it runs a read-only transaction, with --write one transaction that --dry-run rolls back |
@@ -258,6 +262,7 @@ This page is made from the code (`komando schema` lists the same under
 | `STORE_NEWER` | 1 | … was made by a newer komando | a newer komando made or changed this store; update this one: `komando update` |
 | `STORE_OLD_COPY` | 6 | … …: servers, rules, secrets or pinned host keys may be old | if the komando folder was restored from a backup on purpose, a person runs `komando doctor --accept-old-copy` in their own terminal; otherwise find out who put an old copy back or changed the keychain |
 | `STORE_REFERENCE_UNSUPPORTED` | 2 | … …: field … still names a secret the old way | point the field at a saved secret again with komando …, then run `komando doctor` |
+| `STORE_REPAIR_REQUIRED` | 6 | …, so no old copy was removed: one may be the only way back to your secrets | run `komando doctor` first and repair the store; remove the old copies once it opens |
 | `STREAM_EXISTS` | 8 | stream … already exists | pick another name, or see it with `komando queue nats topic show NAME …` |
 | `STREAM_NOT_FOUND` | 3 | no stream named … | list streams with `komando queue nats topic list NAME` |
 | `SUBSCRIPTION_EXISTS` | 8 | subscription … already exists | pick another name, or see it with `komando queue pubsub topic show NAME subscriptions/…` |
@@ -301,6 +306,7 @@ This page is made from the code (`komando schema` lists the same under
 | `VPN_EXISTS` | 8 | … … already exists | use `komando …` or pass --overwrite to replace it |
 | `VPN_IN_USE` | 8 | VPN … is on the --via path of … | change their --via first: `komando host ssh edit TARGET --via OTHER` |
 | `VPN_KEY_IN_USE` | 8 | VPN …: its WireGuard key is in use by komando process … (VPN …, komando home …) | one WireGuard key runs in one session at a time: stop the other with `…`, or give this VPN a key of its own with `komando vpn wireguard add … --config FILE` |
+| `VPN_LOGIN_FAILED` | 1 | VPN …: the sign-in failed: it was for another user than … | sign in as …, or change the VPN's user with `komando vpn … edit … --user NAME` |
 | `VPN_LOGIN_REQUIRED` | 4 | VPN … is not connected and needs a person to log in | ask a person to run `komando vpn … start …` (it needs their login); then run it again |
 | `VPN_STOP_FAILED` | 1 | could not disconnect …: … | run `komando vpn … stop …` again; if it still fails, end process … yourself |
 | `WEAK_PASSPHRASE` | 2 | …; nothing was changed | run it again with another passphrase |

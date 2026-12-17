@@ -16,8 +16,10 @@ import (
 	"github.com/spf13/cobra"
 	"golang.org/x/crypto/ssh"
 
+	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/inventory"
+	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -43,7 +45,7 @@ import (
 // their Use line says (gateUseTargets). VPNs are no target.
 var gateTargetArgs = map[safetyKey]func(cl *call, args []string) []string{
 	{"snippet", "", "exec"}: argAt(1), {"credential", "key", "install"}: argAt(1), {"credential", "key", "uninstall"}: argAt(1),
-	{"", "", "copy"}: gateRemoteSides, {"registry", "image", "copy"}: gateRemoteSides,
+	{"", "", "copy"}: gateRemoteSides, {"registry", "image", "copy"}: gateRegistrySides,
 	{"vpn", "", "start"}: argAt(-1), {"vpn", "", "stop"}: argAt(-1),
 }
 
@@ -58,6 +60,18 @@ func gateRemoteSides(cl *call, args []string) []string {
 	for _, a := range args {
 		if t, _, remote := splitArg(cl, a); remote {
 			res = append(res, t)
+		}
+	}
+	return res
+}
+
+// gateRegistrySides are the CONN of each CONN:IMAGE argument of registry
+// image copy, cut at the first colon as runRegistryCopy cuts it.
+func gateRegistrySides(_ *call, args []string) []string {
+	var res []string
+	for _, a := range args {
+		if name, _, ok := strings.Cut(a, ":"); ok && name != "" && !strings.Contains(name, "/") {
+			res = append(res, name)
 		}
 	}
 	return res
@@ -91,6 +105,67 @@ func gateUseTargets(c *cobra.Command, args []string) []string {
 	return res
 }
 
+// gateConnects are the commands that connect to the saved entry their first
+// argument names (capability.Leaf.Connects), by key, whatever the Use line
+// calls that argument. The gate reads their target from it, so a command added
+// to a table of saved entries is checked for a target on this computer without
+// a line of its own here.
+var gateConnects, gateEntryKeys = func() (connects, entry map[safetyKey]bool) {
+	connects, entry = map[safetyKey]bool{}, map[safetyKey]bool{}
+	for _, l := range capability.All() {
+		k := safetyKey{l.Type, l.Area, l.Verb}
+		switch {
+		case l.Connects:
+			connects[k] = true
+		case l.Entry:
+			entry[k] = true
+		}
+	}
+	return
+}()
+
+// gateOwnTypes are the types whose commands work on komando's own records
+// or settings, so a command of them with no target is not a command that
+// connects. Any other type without a target is refused (gateNoTarget).
+var gateOwnTypes = map[string]string{
+	"":           "top-level commands (list, status, version, doctor, schema, guide ...) work on komando's own records, or read them",
+	"agent":      "the skill files of an AI agent on this computer",
+	"audit":      "komando's own audit log",
+	"completion": "prints shell completion text",
+	"config":     "komando's own settings",
+	"credential": "komando's own saved credentials",
+	"group":      "komando's own groups of entries",
+	"login":      "cloud logins, kept by komando",
+	"logout":     "cloud logins, kept by komando",
+	"policy":     "komando's own rules",
+	"snippet":    "komando's own snippets",
+	"ssh-gate":   "komando's own gate keys",
+}
+
+// gateNoTargetOK are commands of the other types that name no target, each
+// with why: they work on komando's own records, or on a VPN it keeps.
+var gateNoTargetOK = map[safetyKey]string{
+	{"host", "tunnel", "list"}: "lists the tunnels komando keeps",
+	{"vpn", "", "status"}:      "reads the state of the VPNs komando keeps",
+	{"vpn", "", "start"}:       "connects a VPN komando keeps, by name: the VPN is no target (a key may start one, OD-13)",
+	{"vpn", "", "stop"}:        "disconnects a VPN komando keeps",
+}
+
+// gateNoTarget says why a command that names no target is refused: a
+// command that is not on komando's own records must name where it connects, or
+// the gate cannot tell whether that is this computer. "" for a command on its
+// own records (a group that prints its help, the verbs on an entry's own
+// record, the types above).
+func gateNoTarget(c *cobra.Command, key safetyKey) string {
+	if c.HasSubCommands() || gateEntryKeys[key] || gateNoTargetOK[key] != "" {
+		return ""
+	}
+	if _, own := gateOwnTypes[key.typ]; own {
+		return ""
+	}
+	return "the gate cannot tell where this command connects, so a key does not run it"
+}
+
 // gateTargetWords are the Use words that name where a command acts.
 var gateTargetWords = map[string]bool{"TARGET": true, "SERVER": true, "CONN": true}
 
@@ -102,11 +177,11 @@ func gateLocalTarget(c *cobra.Command, name string) string {
 	targets := gateUseTargets(c, args)
 	if f, ok := gateTargetArgs[cmdKeys[name]]; ok {
 		targets = f(cl, args)
-	} else if change && len(targets) == 0 {
+	} else if len(targets) == 0 && (change || gateConnects[cmdKeys[name]]) {
 		targets = argAt(0)(cl, args)
 	}
 	if len(targets) == 0 {
-		return ""
+		return gateNoTarget(c, cmdKeys[name])
 	}
 	st, err := store.Load()
 	if err != nil {
@@ -163,9 +238,7 @@ func gateURLHosts(raw string) []string {
 	if _, rest, ok := strings.Cut(raw, "://"); ok {
 		auth, _, _ := strings.Cut(rest, "/")
 		auth, _, _ = strings.Cut(auth, "?")
-		if at := strings.LastIndex(auth, "@"); at >= 0 {
-			auth = auth[at+1:]
-		}
+		auth = auth[strings.LastIndex(auth, "@")+1:]
 		hosts = strings.Split(auth, ",")
 	}
 	if u, err := url.Parse(raw); err == nil {
@@ -257,80 +330,25 @@ var errGateNoAddress = errors.New("the name has no address")
 
 // gateLookup resolves a name for the gate (gateLocalAddr, gateDial); tests
 // answer for it.
-var gateLookup = func(ctx context.Context, host string) ([]net.IP, error) {
+var gateLookup = systemGateLookup
+
+func systemGateLookup(ctx context.Context, host string) ([]net.IP, error) {
 	return net.DefaultResolver.LookupIP(ctx, "ip", host)
 }
 
 // gateLocalIP is gateHereIP; tests whose servers listen on loopback swap it.
 var gateLocalIP = gateHereIP
 
-// gateHereIP: ip is this computer: loopback, unspecified, one of its
-// network addresses, an address that reaches it too (gateGroupIP), one
-// only its own link or cloud answers (gateNearIP), an IPv6 address that
-// carries such an IPv4 address, or one whose IPv4 address the gate cannot
-// read (gateOpaqueIP).
+// gateHereIP: ip is this computer: what is itself on any computer
+// (netx.SelfIP: loopback, unspecified, its own link, a cloud's metadata,
+// multicast and broadcast, an IPv6 address that carries one of those or whose
+// IPv4 cannot be read), one of its network addresses, or an IPv6 address that
+// carries one of those.
 func gateHereIP(ip net.IP) bool {
-	if v4 := gateCarriedIPv4(ip); v4 != nil && gateHereIP(v4) {
+	if v4 := netx.CarriedIPv4(ip); v4 != nil && gateOwnIP(v4) {
 		return true
 	}
-	return ip.IsLoopback() || ip.IsUnspecified() || gateNearIP(ip) || gateGroupIP(ip) || gateOpaqueIP(ip) || gateOwnIP(ip)
-}
-
-// gateCarriedIPv4 is the IPv4 address a translator connects to for ip:
-// NAT64's well-known prefix (64:ff9b::/96) or SIIT (::ffff:0:0/96); nil
-// for any other address.
-func gateCarriedIPv4(ip net.IP) net.IP {
-	ip16 := ip.To16()
-	if ip16 == nil || ip.To4() != nil {
-		return nil
-	}
-	if p := [12]byte(ip16[:12]); p == [12]byte{0, 0x64, 0xff, 0x9b} || p == [12]byte{8: 0xff, 9: 0xff} {
-		return net.IPv4(ip16[12], ip16[13], ip16[14], ip16[15])
-	}
-	return nil
-}
-
-// gateOpaqueIP: ip leads to an IPv4 address the gate cannot read: 6to4
-// (2002::/16) and Teredo (2001::/32) go through a relay, and local NAT64
-// (64:ff9b:1::/48) puts it where only its network's prefix length says.
-func gateOpaqueIP(ip net.IP) bool {
-	ip16 := ip.To16()
-	if ip16 == nil || ip.To4() != nil {
-		return false
-	}
-	return [2]byte(ip16[:2]) == [2]byte{0x20, 0x02} || [4]byte(ip16[:4]) == [4]byte{0x20, 0x01} ||
-		[6]byte(ip16[:6]) == [6]byte{0, 0x64, 0xff, 0x9b, 0, 1}
-}
-
-// gateNearIP: ip answers only on this computer's own link (169.254.0.0/16,
-// fe80::/10), or is a cloud's metadata service, which hands out this
-// machine's own credentials: for a key both are here.
-func gateNearIP(ip net.IP) bool {
-	return ip.IsLinkLocalUnicast() || gateAWSNet.Contains(ip) || slices.ContainsFunc(gateMetadataIPs, ip.Equal)
-}
-
-// gateAWSNet is AWS's own IPv6 services on the instance (metadata at ::254,
-// the EKS Pod Identity agent at ::23, "Set up the Amazon EKS Pod Identity
-// Agent", and the rest of the range).
-var gateAWSNet = &net.IPNet{IP: net.ParseIP("fd00:ec2::"), Mask: net.CIDRMask(32, 128)}
-
-// gateMetadataIPs are the other cloud metadata services outside
-// 169.254.0.0/16: Google over IPv6, Oracle over IPv6 (its own pages name
-// only 169.254.169.254: refused as a precaution), Alibaba, Azure's wire
-// server, Oracle's older one.
-var gateMetadataIPs = []net.IP{
-	net.ParseIP("fd20:ce::254"), net.ParseIP("fd00:c1::a9fe:a9fe"),
-	net.ParseIP("100.100.100.200"), net.ParseIP("168.63.129.16"), net.ParseIP("192.0.0.192"),
-}
-
-// gateGroupIP: ip is no one server's: multicast and broadcast reach this
-// computer too, 0.0.0.0/8 is this network, and an IPv4-compatible
-// address (::127.0.0.1) is read as its IPv4 address by some systems.
-func gateGroupIP(ip net.IP) bool {
-	if ip4 := ip.To4(); ip4 != nil {
-		return ip4[0] == 0 || ip4.IsMulticast() || ip4.Equal(net.IPv4bcast)
-	}
-	return ip.IsMulticast() || len(ip) == net.IPv6len && [12]byte(ip[:12]) == [12]byte{}
+	return netx.SelfIP(ip) || gateOwnIP(ip)
 }
 
 // gateLocalAsWritten is gateLocalAddr without resolving the name. An
@@ -397,14 +415,20 @@ func (i gateIface) broadcasts(ip net.IP) bool {
 
 // gateInterfaces lists this computer's network interfaces and their
 // addresses; tests answer for it.
-var gateInterfaces = func() ([]gateIface, error) {
-	ifs, err := net.Interfaces()
+var gateInterfaces = func() ([]gateIface, error) { return systemGateInterfaces(net.Interfaces, netInterfaceAddrs) }
+
+func netInterfaceAddrs(i net.Interface) ([]net.Addr, error) { return i.Addrs() }
+
+// systemGateInterfaces reads the interfaces through list and addrs, which a
+// test makes fail: the gate must not read a failed lookup as "no address".
+func systemGateInterfaces(list func() ([]net.Interface, error), addrOf func(net.Interface) ([]net.Addr, error)) ([]gateIface, error) {
+	ifs, err := list()
 	if err != nil {
 		return nil, err
 	}
 	res := make([]gateIface, 0, len(ifs))
 	for _, i := range ifs {
-		addrs, err := i.Addrs()
+		addrs, err := addrOf(i)
 		if err != nil {
 			return nil, err
 		}
@@ -432,22 +456,13 @@ var sshdHostKeys = "/etc/ssh/ssh_host_*_key.pub"
 // and is judged by its address alone.
 func gateSameHostKey(h *store.Host) bool {
 	files, _ := filepath.Glob(sshdHostKeys)
-	if len(files) == 0 {
-		return false
-	}
 	pins, err := sshx.PinnedKeys(net.JoinHostPort(h.Address, strconv.Itoa(h.EffectivePort())))
 	if err != nil || len(pins) == 0 {
 		return false
 	}
 	for _, f := range files {
-		b, err := os.ReadFile(f)
-		if err != nil {
-			continue
-		}
-		own, _, _, _, err := ssh.ParseAuthorizedKey(b)
-		if err != nil {
-			continue
-		}
+		b, _ := os.ReadFile(f)
+		own, _, _, _, _ := ssh.ParseAuthorizedKey(b) // a file that cannot be read or holds no key gives nil, which SameKey never matches
 		for _, p := range pins {
 			if sshx.SameKey(p, own) {
 				return true

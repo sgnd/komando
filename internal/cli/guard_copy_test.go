@@ -186,10 +186,12 @@ func TestGuardProgramValueWithASeparatorIsAnyProgram(t *testing.T) {
 		`L="less -o"; read h < /tmp/n; "$L" $h`,
 		// a value that may be empty leaves the next word as the program
 		`true && S=/tmp/x/run.sh; $S --size=4`,
-		`E=; $E $E ls`,
 		// a program written on the line is its name, an escaped ` in it too
 		"cat >f <<EOF\n(2) \\`service.ts\\` ~128-149: price check\nEOF",
 	}, false)
+	// a value left as the program after empty values is one the guard
+	// cannot read: an agent writes the program's name
+	checkRefusedBy(t, home, repo, []string{`E=; $E $E ls`}, plainFormLead)
 }
 
 // A wrapper held in a value (nohup, env, xargs) runs the program after it,
@@ -224,16 +226,20 @@ func TestGuardRunnerInAValueReadsItsScript(t *testing.T) {
 		`E=eval; $E 'rm -rf ~'`,
 		`S=bash; $S -c 'rm -rf ~'`,
 		`W=nohup; $W bash -c 'rm -rf ~'`,
+	}, treeRefusal)
+	// a value the guard cannot read as the program, also after a wrapper
+	// held in a value, is refused for an agent before its words are read
+	checkRefusedBy(t, home, home, []string{
 		`W=nohup; S=bash; $W $S -c 'rm -rf ~'`,
 		`read X < /tmp/n; $X 'rm -rf ~'`,
-	}, treeRefusal)
+		`read X < /tmp/n; $X "fix the build"`,
+	}, plainFormLead)
 	checkRefusedBy(t, home, home, []string{`F=find; $F ~ -name settings.json -delete`}, "find -delete removes files under")
 	checkRefusedBy(t, home, home, []string{`G=grep; $G -r x ~`}, "and grep reads all of it")
 	checkLines(t, home, repo, []string{
 		`W=nohup; $W go test ./...`,
 		`S=bash; $S -c 'go test ./...'`,
 		`G=grep; $G -r x ./src`,
-		`read X < /tmp/n; $X "fix the build"`,
 	}, false)
 }
 

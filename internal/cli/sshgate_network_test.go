@@ -137,10 +137,12 @@ func TestGateNoNetworkFailsClosed(t *testing.T) {
 	c := &cobra.Command{Use: "brand-new", Run: func(*cobra.Command, []string) {}}
 	root.AddCommand(c)
 	fakeKind(t, "brand-new", reads)
-	if _, e := gateRule(c, "brand-new", readKey); e == nil || e.Code != "SSH_GATE_NETWORK_REQUIRED" {
+	if _, e := gateRule(c, "brand-new", readKey); e == nil || !strings.Contains(e.Message, "cannot tell where this command connects") {
 		t.Errorf("a new read, read key: %+v", e)
 	}
-	if _, e := gateRule(c, "brand-new", netReadKey); e != nil {
+	// with --network the network class is no longer the question, but a read
+	// that names no target is still refused: the gate cannot tell where it connects
+	if _, e := gateRule(c, "brand-new", netReadKey); e == nil || !strings.Contains(e.Message, "cannot tell where this command connects") {
 		t.Errorf("a new read, read key with --network: %+v", e)
 	}
 }

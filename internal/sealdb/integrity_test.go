@@ -513,3 +513,33 @@ func TestIndexDamaged(t *testing.T) {
 		}
 	}
 }
+
+// Verify reads every record: a whole store gives its count, and one row
+// rolled back to an old copy stops it with ErrTampered, as a copy that
+// does not read back must stop a repair.
+func TestVerifyReadsEveryRecord(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "store.db")
+	d := open(t, path)
+	id := put(t, d, "server", "", "protected=false")
+	put(t, d, "credential", "", "made-up")
+	n, err := d.Verify(ctx)
+	if err != nil || n < 2 {
+		t.Fatalf("a whole store: %d, %v", n, err)
+	}
+	raw := rawDB(t, path)
+	var (
+		ver  int64
+		mt   int64
+		data []byte
+	)
+	if err := raw.QueryRow(`SELECT version,mtime,data FROM records WHERE id=?`, id).Scan(&ver, &mt, &data); err != nil {
+		t.Fatal(err)
+	}
+	put(t, d, "server", id, "protected=true")
+	if _, err := raw.Exec(`UPDATE records SET version=?,mtime=?,data=? WHERE id=?`, ver, mt, data, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Verify(ctx); !errors.Is(err, ErrTampered) {
+		t.Errorf("a rolled-back row: %v", err)
+	}
+}

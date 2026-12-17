@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/sgnd/komando/internal/loginq"
 )
 
 // F5 BIG-IP Access Policy Manager: a form login (/my.policy, MRHSession
@@ -25,6 +27,7 @@ import (
 
 // F5Login logs in and returns "MRHSession|resource|Z".
 func F5Login(ctx context.Context, o Options) (string, error) {
+	o = o.withHeld()
 	u, err := portalURL(o.Portal)
 	if err != nil {
 		return "", err
@@ -58,10 +61,7 @@ func F5Login(ctx context.Context, o Options) (string, error) {
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 		resp.Body.Close()
 		if strings.Contains(string(b), `name="_F5_challenge"`) || strings.Contains(string(b), "otp") && strings.Contains(string(b), "<form") {
-			if o.Prompt == nil {
-				return "", ErrNeedsPerson
-			}
-			code, err := o.Prompt("One-time code", false)
+			code, err := o.ask(loginq.Question{Kind: loginq.Code, Label: "One-time code"})
 			if err != nil {
 				return "", err
 			}

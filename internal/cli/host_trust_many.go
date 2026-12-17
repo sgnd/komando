@@ -11,6 +11,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/sgnd/komando/internal/capability"
+	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
@@ -432,7 +433,7 @@ func hostAddressOfProvider(in *leafInput, provider string) error {
 		case provider == "winrm" && !isWinRMAddress(a):
 			return "winrm://" + a, nil
 		case provider == "ssh" && isWinRMAddress(a):
-			return "", out.Errf(out.ExitUsage, "WRONG_KIND", "use `komando host winrm add`", "%s is a WinRM address, not an SSH one", a)
+			return "", out.Errf(out.ExitUsage, "WRONG_KIND", "use `komando host winrm add`", "%s is a WinRM address, not an SSH one", inventory.SafeAddress(a))
 		}
 		return a, nil
 	}

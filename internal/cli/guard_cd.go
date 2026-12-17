@@ -16,26 +16,12 @@ import (
 func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) guardDecision {
 	prep := prepareLine(raw)
 	line := prep.text
-	if d := checkWholeLine(line); d.Deny {
-		return d
-	}
-	if d := checkGlobForms(line); d.Deny {
-		return d
-	}
 	vars := startVars(line, outer)
-	// each word with a command output in it is checked whole: splitShell
-	// below cuts it where the command starts. The copy is made in the raw
-	// line, so the bodies of its quoted here-documents go with it.
-	if outs := outputEdits(cl, line, vars, 0); applyEdits(line, outs) != line {
-		if depth >= guardDepth {
-			return tooDeep()
-		}
-		if d := checkShellIn(cl, applyEdits(raw, prep.rawEdits(outs)), home, cwd, depth+1, vars); d.Deny {
-			if d.named && !strings.Contains(d.Reason, komandoValueHint) {
-				d.Reason += komandoValueHint // the command output is an expansion the nested check cannot see
-			}
-			return d
-		}
+	if d := firstDeny(checkWholeLine(line), checkReadWhole(raw), checkGlobForms(line), checkArithmeticIndex(line), checkNestedBackquotes(cl, line, home, cwd, depth, vars)); d.Deny {
+		return d
+	}
+	if d := checkWithOutputs(cl, prep, raw, home, cwd, depth, vars); d.Deny {
+		return d
 	}
 	// the checks of reads look at the words a command output names
 	rline := strings.ReplaceAll(line, unknownOutput, "")
@@ -55,19 +41,25 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 		dirs = addDir(dirs, lostDir)
 	}
 	feeds := &feedReader{prep: prep, raw: raw} // the hidden shells fed text, read as sh at the end
-	segs, _, starts := shellCuts(line)
+	segs, ends, starts := shellCuts(line)
+	startsCmd := commandStarts(line, ends, starts)
 	for k, seg := range segs {
 		if len(dirs) > maxDirs { // a command runs after them: one check for each folder is too many
 			return deny("the line moves between folders in more ways than komando's guard follows (more than %d); run its commands as separate lines", maxDirs)
 		}
 		end := starts[k] + len(seg)
 		mwords, _ := shellWordsGlob(dropRedirects(seg))
+		bodies := func() []string { return segmentBodies(prep, raw, starts[k], end) }
+		if d := firstDeny(plainSegment(cl, segmentCode(prep, raw, starts[k], end), seg, mwords, startsCmd(k), home, oneDir(dirs), depth, vars),
+			vars.checkReadInput(cl, line, seg, end, mwords, bodies, home, oneDir(dirs))); d.Deny {
+			return d
+		}
 		inFront.addShellPrefix(cl, mwords, vars, home, oneDir(dirs))
 		if d := feeds.add(cl, line, seg, starts[k], mwords, vars, home, oneDir(dirs)); d.Deny {
 			return d
 		}
 		vars.aliasesFrom(line, end-len(seg))
-		vars.learn(cl, line, seg, end, home, oneDir(dirs), mwords)
+		vars.learn(cl, line, seg, end, home, oneDir(dirs), mwords, bodies)
 		segs, ok := wrapperReadings(seg)
 		if !ok {
 			return deny("komando's guard cannot tell which word is the program: a wrapper on the line has options it does not know (more than %d ways to read them); write each as --name=value, or run the program without the wrapper", maxReadings)
@@ -76,7 +68,7 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 		for _, cwd := range dirs {
 			after := cwd
 			for i, s := range segs {
-				n, d := checkSimple(cl, rline, s, vars, home, cwd, depth, own)
+				n, d := checkSimple(cl, rline, s, vars, home, cwd, depth, own, startsCmd(k))
 				if d.Deny {
 					return d
 				}
@@ -678,4 +670,101 @@ func (f *feedReader) check(cl *call, home, cwd string, depth int, vars lineVars,
 		return allow()
 	}
 	return checkHandedText(cl, applyEdits(f.raw, f.prep.rawEdits(f.edits)), home, cwd, depth, vars, own)
+}
+
+// notCommandSpans are the spans of line (prepareLine's text) that hold no
+// command of their own: the bodies of here-documents that are data, and
+// arithmetic as the shell reads it (arithSpans).
+func notCommandSpans(line string) [][2]int {
+	var spans [][2]int
+	for _, h := range heredocs(line) {
+		if !h.script {
+			spans = append(spans, [2]int{h.body, h.end})
+		}
+	}
+	return append(spans, arithSpans(line)...)
+}
+
+// startsCommand says whether the k-th cut of shellCuts (ends, starts) of
+// line starts a command, so its first word is a program word: commandScan
+// says it for a cut after a ) or a backquote; the cut of a $( ) opens a
+// command, also in a span of notCommandSpans, where no other cut does.
+// With ends nil the cuts are at every operator and quote, escaped or not.
+func startsCommand(line string, ends []byte, starts []int, k int, spans [][2]int, sc commandScan) bool {
+	if k > 0 {
+		at := starts[k] - 1
+		switch {
+		case line[at] == ')':
+			if !sc.failed && sc.closes[at] {
+				return false
+			}
+		case line[at] == '`':
+			opens, ok := sc.ticks[at]
+			// a backquote the reading found to close an output, or escaped, starts none;
+			// one it did not place at all does (fail closed)
+			return sc.failed || opens || !ok && !escapedAt(line, at)
+		case ends != nil && ends[k-1] == '$':
+			return true // the command of a $( )
+		case ends == nil && (line[at] == '"' || line[at] == '\''):
+			return false
+		}
+	}
+	for _, s := range spans {
+		if starts[k] >= s[0] && starts[k] < s[1] {
+			return false
+		}
+	}
+	return true
+}
+
+// escapedAt says whether line[at] follows an odd run of backslashes.
+func escapedAt(line string, at int) bool {
+	n := 0
+	for at-n-1 >= 0 && line[at-n-1] == '\\' {
+		n++
+	}
+	return n%2 == 1
+}
+
+// commandStarts is startsCommand for the cuts of line (ends, starts), with
+// line's spans of notCommandSpans and its commandScan read once.
+func commandStarts(line string, ends []byte, starts []int) func(k int) bool {
+	spans, sc := notCommandSpans(line), scanCommands(line)
+	return func(k int) bool { return startsCommand(line, ends, starts, k, spans, sc) }
+}
+
+// plainSegment refuses seg, a cut of the line raw with words mwords, when
+// it reads a variable by a name the line builds or, where it starts a
+// command (cmd), runs interpreter or awk code that reads the whole
+// environment.
+func plainSegment(cl *call, code, seg string, mwords []string, cmd bool, home, cwd string, depth int, vars lineVars) guardDecision {
+	prog, _ := program(mwords)
+	if d := firstDeny(checkIndirection(seg, prog), checkRenamedCommand(seg), checkArrayPart(seg, vars)); d.Deny {
+		return d
+	}
+	if cmd && prog != "" {
+		return checkInterpreterCode(cl, prog, code, home, cwd, depth, vars)
+	}
+	return allow()
+}
+
+// segmentCode is the text of the cut line[start:end] in raw, and the bodies
+// of the here-documents of its line: the code a program there is given on
+// the line or on its input.
+func segmentCode(prep preparedLine, raw string, start, end int) string {
+	rs, re := prep.rawSpan(start, end)
+	return strings.Join(append([]string{raw[rs:re]}, segmentBodies(prep, raw, start, end)...), "\n")
+}
+
+// segmentBodies are the bodies, in raw, of the here-documents of the line
+// that holds the cut line[start:end].
+func segmentBodies(prep preparedLine, raw string, start, end int) []string {
+	rs, re := prep.rawSpan(start, end)
+	var bodies []string
+	for _, h := range heredocs(raw) {
+		if h.cmd < re && h.cmdEnd >= rs {
+			bodies = append(bodies, raw[h.body:h.end])
+		}
+	}
+	return bodies
 }

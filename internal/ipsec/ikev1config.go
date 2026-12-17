@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/sgnd/komando/internal/loginq"
 )
 
 // XAUTH and Mode Config.
@@ -82,14 +84,16 @@ func (k *ikeV1) xauth(ctx context.Context) error {
 				case xauthPass:
 					reply = append(reply, attrTLV(xauthPass, []byte(k.o.Password))...)
 				case xauthCode, xauthAnswer, xauthNext:
-					if k.o.Prompt == nil {
-						return ErrNeedsPerson
+					// the kind and whether it is hidden come from the attribute that
+					// asks, never from the server's words
+					kind := loginq.Code
+					if a.t == xauthAnswer {
+						kind = loginq.Text
 					}
-					label := "One-time code"
-					if msg := attrString(as, xauthMsg); msg != "" {
-						label = msg
+					if k.o.Ask == nil {
+						return &NeedsPersonError{Kind: kind}
 					}
-					code, err := k.o.Prompt(label, a.t != xauthNext)
+					code, err := k.o.Ask(loginq.Question{Kind: kind, Text: attrString(as, xauthMsg), Label: "One-time code", Hidden: a.t != xauthNext, Server: k.o.Server})
 					if err != nil {
 						return err
 					}

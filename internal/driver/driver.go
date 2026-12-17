@@ -50,7 +50,7 @@ type Verdict struct {
 // Kind is a resource type komando knows.
 type Kind struct {
 	Name        string   `json:"name"`
-	Family      string   `json:"family"` // the command that works with it: db | cache | queue | storage | cluster | registry
+	Family      string   `json:"family"` // the command that works with it: db | cache | queue | storage | cluster | registry | site
 	Schemes     []string `json:"schemes"`
 	DefaultPort int      `json:"default_port,omitempty"`
 	File        bool     `json:"file,omitempty"` // a local file, not a network service
@@ -98,6 +98,8 @@ func init() {
 		Example: "k8s://api.cluster.example:6443 (the kubeconfig goes to the vault: `komando import kubeconfig`)"})
 	register(Kind{Name: "registry", Family: "registry", Schemes: []string{"registry", "oci"}, DefaultPort: 443,
 		Example: "registry://myuser@ghcr.io (Docker Hub: registry://myuser@docker.io; private CA: ?ca=credential:NAME; self-signed: ?tls=skip-verify; no TLS: ?tls=false; wrong or missing DNS: ?resolve=IP)"})
+	register(Kind{Name: "web", Family: "site", Schemes: []string{"https", "http"}, DefaultPort: webHTTPS,
+		Example: "https://grafana.corp.example/d/overview (a page komando saves: no user name or password in it; the port is 443 for https and 80 for http; --via names the route to it)"})
 	register(Kind{Name: "s3", Family: "storage", Schemes: []string{"s3"},
 		Example: "s3://ACCESS_KEY_ID@my-bucket/backups?endpoint=https://minio.internal:9000&region=us-east-1 (wrong or missing DNS: &resolve=IP)"})
 	register(Kind{Name: "ftps", Family: "storage", Schemes: []string{"ftps"}, DefaultPort: 21,
@@ -198,7 +200,7 @@ func (t Target) Where() string {
 var urlParsers = map[string]func(*url.URL, Target) (Target, error){
 	"s3": parseS3, "ftp": parseFiles, "ftps": parseFiles, "sftp": parseFiles, "gcs": parseGCS, "azblob": parseAzure,
 	"webdav": parseWebDAV, "mongodb": parseMongo, "rabbitmq": parseAMQP, "sqs": parseSQS,
-	"pubsub": parsePubsub, "smb": parseSMB,
+	"pubsub": parsePubsub, "smb": parseSMB, "web": parseWeb,
 	"sqlserver":  parseSQLServer,
 	"oracle":     parseOracle,
 	"clickhouse": parseClickHouse,
@@ -240,13 +242,19 @@ func parseDrivePath(raw string) (Target, bool) {
 // sqlite:///var/lib/app.db. The kind comes from the scheme. URLs that carry
 // a password are refused: passwords belong in the vault.
 func Parse(raw string) (Target, error) {
+	t, err := parse(raw)
+	return t, hideSecret(err, raw)
+}
+
+func parse(raw string) (Target, error) {
 	if t, ok := parseDrivePath(strings.TrimSpace(raw)); ok {
 		return t, nil
 	}
 	first, brokers := splitHostList(firstMongoHost(strings.TrimSpace(raw)))
 	u, err := url.Parse(first)
 	if err != nil || u.Scheme == "" {
-		return Target{}, out.Usage("komando cannot read the conn URL %q (for example postgres://user@host:5432/db)", raw)
+		// the text is not repeated: a URL that does not parse may hold a password
+		return Target{}, out.Usage("komando cannot read the conn URL (for example postgres://app@10.0.0.5:5432/shop): check the scheme, the address and the port")
 	}
 	var k Kind
 	found := false
@@ -260,7 +268,11 @@ func Parse(raw string) (Target, error) {
 	if !found {
 		return Target{}, out.Usage("unknown conn kind %q (known: %s)", u.Scheme, kindNames())
 	}
-	if _, has := u.User.Password(); has || hasPasswordParam(u.Query()) {
+	if k.Name == "web" && (u.User != nil || hasPasswordParam(u.Query()) || rawQueryHasPassword(u.RawQuery)) {
+		// a page's refusal has its own code and a hint that fits it: no --credential here
+		return Target{}, webURLInvalid("a site address holds no user name, and no password in it or its query")
+	}
+	if _, has := u.User.Password(); has || hasPasswordParam(u.Query()) || rawQueryHasPassword(u.RawQuery) {
 		return Target{}, out.Errf(out.ExitUsage, "URL_HAS_PASSWORD",
 			"remove the password from the URL, store it with `komando credential password add NAME`, then pass --credential NAME",
 			"a conn URL holds no password")
@@ -355,7 +367,7 @@ func parseRegistryOptions(q url.Values, t *Target) error {
 	default:
 		return out.Errf(out.ExitUsage, "USAGE",
 			"leave tls out to check the certificate; for a private CA add ?ca=credential:NAME; ?tls=skip-verify turns the check off; ?tls=false is plain HTTP",
-			"the registry tls option takes skip-verify or false, not %q", t.TLS)
+			"the registry tls option takes skip-verify or false")
 	}
 	if t.CA == "" {
 		if q.Has("ca") {
@@ -367,7 +379,7 @@ func parseRegistryOptions(q url.Values, t *Target) error {
 	if !ok || name == "" {
 		return out.Errf(out.ExitUsage, "USAGE",
 			"store the CA certificate with `komando credential token add NAME < ca.crt`, then use ?ca=credential:NAME",
-			"the registry ca option takes credential:NAME, not %q", t.CA)
+			"the registry ca option takes credential:NAME")
 	}
 	if t.TLS != "" {
 		return out.Usage("registry ca= and tls=%s do not go together: with ca= the certificate is checked against that CA", t.TLS)
@@ -398,7 +410,7 @@ func parseResolve(q url.Values, address string) (string, error) {
 	if err != nil || perr != nil || n < 1 || n > 65535 {
 		return "", out.Errf(out.ExitUsage, "USAGE",
 			"give the IP address to connect to, for example ?resolve=203.0.113.10 or ?resolve=203.0.113.10:8443 (IPv6: ?resolve=[2001:db8::1]:443); TLS keeps using the name in the URL",
-			"the resolve option takes an IP address or IP:PORT, not %q", v)
+			"the resolve option takes an IP address or IP:PORT")
 	}
 	return net.JoinHostPort(ip.String(), port), nil
 }
@@ -518,6 +530,22 @@ func hasPasswordParam(q url.Values) bool {
 		for _, p := range passwordParams {
 			if strings.EqualFold(k, p) {
 				return true
+			}
+		}
+	}
+	return false
+}
+
+// rawQueryHasPassword reads the raw query for a password key the way a
+// driver may: a pair cut at ; as well as at &, which url.Query drops.
+func rawQueryHasPassword(raw string) bool {
+	for _, pair := range strings.FieldsFunc(raw, func(r rune) bool { return r == '&' || r == ';' }) {
+		k, _, _ := strings.Cut(pair, "=")
+		if k, err := url.QueryUnescape(k); err == nil {
+			for _, p := range passwordParams {
+				if strings.EqualFold(k, p) {
+					return true
+				}
 			}
 		}
 	}

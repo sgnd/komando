@@ -16,6 +16,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
+
+	"github.com/sgnd/komando/internal/loginq"
 )
 
 // Palo Alto GlobalProtect. A portal (/global-protect/prelogin.esp says how
@@ -109,7 +112,7 @@ func gpPost(ctx context.Context, hc *http.Client, u *url.URL, path string, form 
 }
 
 // gpAuthPost sends a login form and answers the server's challenges (a
-// one-time code) through o.Prompt. It returns the answer to a login the
+// one-time code) through o.Ask. It returns the answer to a login the
 // server took.
 func gpAuthPost(ctx context.Context, o Options, hc *http.Client, u *url.URL, path string, form url.Values) ([]byte, error) {
 	for round := 0; round < 4; round++ {
@@ -118,10 +121,7 @@ func gpAuthPost(ctx context.Context, o Options, hc *http.Client, u *url.URL, pat
 			return nil, err
 		}
 		if bytes.Contains(b, []byte("Challenge")) {
-			if o.Prompt == nil {
-				return nil, ErrNeedsPerson
-			}
-			code, err := o.Prompt(gpChallengeText(b), false)
+			code, err := o.ask(loginq.Question{Kind: loginq.Code, Text: gpChallengeText(b)})
 			if err != nil {
 				return nil, err
 			}
@@ -258,18 +258,12 @@ func gpAsk(ctx context.Context, o Options, pre gpPrelogin) (gpCred, error) {
 	c := gpCred{User: o.User, Password: o.Password}
 	var err error
 	if c.User == "" {
-		if o.Prompt == nil {
-			return c, ErrNeedsPerson
-		}
-		if c.User, err = o.Prompt("User name", false); err != nil {
+		if c.User, err = o.ask(loginq.Question{Kind: loginq.Text, Label: "User name"}); err != nil {
 			return c, err
 		}
 	}
 	if c.Password == "" {
-		if o.Prompt == nil {
-			return c, ErrNeedsPerson
-		}
-		if c.Password, err = o.Prompt("Password for "+c.User, true); err != nil {
+		if c.Password, err = o.ask(loginq.Question{Kind: loginq.Password, Label: "Password for " + c.User, Hidden: true}); err != nil {
 			return c, err
 		}
 	}
@@ -280,7 +274,7 @@ func gpAsk(ctx context.Context, o Options, pre gpPrelogin) (gpCred, error) {
 // from the address it ends on.
 func gpBrowserLogin(ctx context.Context, o Options, pre gpPrelogin) (gpCred, error) {
 	if o.Browser == nil {
-		return gpCred{}, ErrNeedsPerson
+		return gpCred{}, &NeedsPersonError{Kind: loginq.Browser}
 	}
 	raw, err := base64.StdEncoding.DecodeString(pre.Request)
 	if err != nil {
@@ -299,11 +293,22 @@ func gpBrowserLogin(ctx context.Context, o Options, pre gpPrelogin) (gpCred, err
 	default:
 		return gpCred{}, &LoginError{Msg: "the VPN asks for a kind of browser sign-in komando does not know"}
 	}
+	page.Server = o.askingHost()
 	back, err := o.Browser(ctx, page)
 	if err != nil {
 		return gpCred{}, err
 	}
 	return parseGPCallback(back)
+}
+
+// GPCallbackUser is the user a GlobalProtect sign-in's last address names
+// (un= or saml-username), "" when it names none or is no login.
+func GPCallbackUser(s string) string {
+	c, err := parseGPCallback(s)
+	if err != nil {
+		return ""
+	}
+	return c.User
 }
 
 // GPCallbackOK reports whether s is the address a browser sign-in ends on,
@@ -465,6 +470,7 @@ func (p gpPortal) gateways(region string) []string {
 // answers from its list and logs in there. A host that is no portal is
 // logged in to as a gateway.
 func GlobalProtectLogin(ctx context.Context, o Options) (GPSession, error) {
+	o = o.withHeld()
 	u, err := portalURL(o.Portal)
 	if err != nil {
 		return GPSession{}, err
@@ -478,7 +484,7 @@ func GlobalProtectLogin(ctx context.Context, o Options) (GPSession, error) {
 		return GPSession{}, err
 	}
 	if !portal {
-		return gpGatewayLogin(ctx, o, u, gpCred{}, gpCred{})
+		return gpGatewayLogin(ctx, o, u, gpCred{}, gpCred{}, new(atomic.Bool))
 	}
 	cred, err := gpAsk(ctx, o, pre)
 	if err != nil {
@@ -507,13 +513,25 @@ func GlobalProtectLogin(ctx context.Context, o Options) (GPSession, error) {
 		names = []string{u.Host}
 	}
 	var last error
+	tried := 0
 	for _, name := range names {
+		if tried == gpGatewayTries {
+			return GPSession{}, fmt.Errorf("no gateway of the %d tried could be reached (the portal names %d): %w", tried, len(names), last)
+		}
 		gu, err := portalURL(name)
+		if err == nil && !hostNameOK(gu.Hostname()) {
+			// the host is shown to the person as the one their answer goes
+			// to: a name cut short to fit, or one that is no host name,
+			// would hide where it goes
+			err = errors.New("its name is not a valid server name")
+		}
 		if err != nil {
 			last = fmt.Errorf("the portal names a gateway komando cannot use: %w", err)
 			continue
 		}
-		s, err := gpGatewayLogin(ctx, o, gu, cred, alt)
+		var reached atomic.Bool
+		tried++
+		s, err := gpGatewayLogin(ctx, o, gu, cred, alt, &reached)
 		if err == nil {
 			s.Gateway = gu.Host
 			if v := strings.TrimSpace(cfg.Version); gpVersionOK(v) {
@@ -528,16 +546,22 @@ func GlobalProtectLogin(ctx context.Context, o Options) (GPSession, error) {
 			s.Others = strings.Join(others, ",")
 			return s, nil
 		}
-		// only a gateway that cannot be reached is skipped: a refused login
-		// is not tried again on the next one
-		var ue *url.Error
-		if ctx.Err() != nil || !errors.As(err, &ue) {
+		// only a gateway that nothing of the login reached is skipped,
+		// whatever its error: once a body went out or an answer came, the
+		// login is not tried again on the next one (that could be a second
+		// push on the person's phone)
+		if ctx.Err() != nil || reached.Load() {
 			return GPSession{}, err
 		}
 		last = err
 	}
 	return GPSession{}, last
 }
+
+// gpGatewayTries is how many gateways one login tries when the ones before
+// could not be reached: each may take a request's limit (a firewalled
+// gateway drops the packets), so three keep the wait within a few minutes.
+const gpGatewayTries = 3
 
 // what names a login for a notice, without its value.
 func (c gpCred) what() string {
@@ -556,11 +580,13 @@ func (c gpCred) what() string {
 // gateway refuses cred (alt is never a password). Without a usable cred,
 // or when the gateway refuses both and has a browser sign-in of its own,
 // the person logs in to the gateway itself.
-func gpGatewayLogin(ctx context.Context, o Options, gw *url.URL, cred, alt gpCred) (GPSession, error) {
+func gpGatewayLogin(ctx context.Context, o Options, gw *url.URL, cred, alt gpCred, reached *atomic.Bool) (GPSession, error) {
+	o.asker = gw.Hostname() // the gateway asks its questions itself
 	hc, err := httpClient(o, gw.Hostname())
 	if err != nil {
 		return GPSession{}, err
 	}
+	hc.Transport = &reachRT{rt: hc.Transport, reached: reached}
 	asked := false
 	if !cred.usable() {
 		pre, _, err := gpPreloginAt(ctx, hc, gw, "ssl-vpn")

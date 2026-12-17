@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sealdb"
 	"github.com/sgnd/komando/internal/sealkey"
 	"github.com/sgnd/komando/internal/store"
@@ -126,7 +127,12 @@ func TestVaultTamperedRows(t *testing.T) {
 				tc.add(t)
 				before := vaultBytes(t)
 				err := c.call()
-				if err == nil || tc.tampered && !errors.Is(err, sealdb.ErrTampered) {
+				// a write stops first on two credentials of one name, or one
+				// with no name, with the store's own STATE_CORRUPT that names
+				// the records and the repair
+				var oe *out.Error
+				stateCorrupt := c.write && errors.As(err, &oe) && oe.Code == "STATE_CORRUPT"
+				if err == nil || tc.tampered && !errors.Is(err, sealdb.ErrTampered) && !stateCorrupt {
 					t.Fatalf("got %v, want a refusal", err)
 				}
 				if c.write && !bytes.Equal(before, vaultBytes(t)) {

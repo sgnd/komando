@@ -120,7 +120,7 @@ var entryURLExamples = map[string]string{
 	"storage azblob": "azblob://ACCOUNT@my-container/backups", "storage sftp": "sftp://deploy@files.example.com/uploads",
 	"storage ftp": "ftps://deploy@files.example.com/public_html", "storage smb": "smb://alice@fileserver.corp.lan/team/reports",
 	"storage webdav":     "webdavs://alice@cloud.example.com/remote.php/dav/files/alice",
-	"cluster kubernetes": "k8s://api.cluster.example:6443", "registry oci": "registry://myuser@ghcr.io",
+	"cluster kubernetes": "k8s://api.cluster.example:6443", "registry oci": "registry://myuser@ghcr.io", "site web": "https://grafana.corp.example/d/overview",
 }
 
 var invListHints = map[string]formHint{

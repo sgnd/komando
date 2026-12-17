@@ -39,24 +39,38 @@ type Kind struct {
 	Session  bool
 	Client   []string
 	Protocol string // openconnect --protocol
+	// Dials says where the route's dialer connects from (GuardRoute): the
+	// zero value is this computer's own network, which is guarded in full, so a
+	// new kind is guarded until it says otherwise
+	Dials Dials
 }
+
+// Dials is where a kind's connections to a destination leave from.
+type Dials uint8
+
+const (
+	DialsHere    Dials = iota // this computer's own network stack: a system VPN
+	DialsFar                  // a network of its own (user space, or an outside client's): the far side's addresses
+	DialsProxy                // an outer proxy connects: this computer only when that proxy is on it
+	DialsTailnet              // a tailnet for its own names, this computer's network for the rest
+)
 
 // Kinds are the VPN kinds komando knows.
 var Kinds = map[string]Kind{
-	"wireguard":     {Desc: "WireGuard, run inside komando (no admin rights, many at once)"},
-	"socks":         {Desc: "a SOCKS5 proxy that is already running (`komando host ssh tunnel start TARGET -D`, a company proxy)"},
-	"proxy":         {Desc: "an HTTP proxy (CONNECT), such as a company proxy: every connection is tunneled through it"},
+	"wireguard":     {Desc: "WireGuard, run inside komando (no admin rights, many at once)", Dials: DialsFar},
+	"socks":         {Desc: "a SOCKS5 proxy that is already running (`komando host ssh tunnel start TARGET -D`, a company proxy)", Dials: DialsProxy},
+	"proxy":         {Desc: "an HTTP proxy (CONNECT), such as a company proxy: every connection is tunneled through it", Dials: DialsProxy},
 	"system":        {Desc: "a VPN set up in your computer's settings; --service lets `vpn KIND start` connect it"},
-	"l2tp":          {Desc: "L2TP/IPsec with a pre-shared key, run inside komando (no admin rights)", Session: true},
-	"ipsec":         {Desc: "Cisco-style IPsec (IKEv1, group name and XAUTH login), run inside komando", Session: true},
-	"ikev2":         {Desc: "IKEv2/IPsec (pre-shared key or EAP login with a server certificate), run inside komando", Session: true},
-	"tailscale":     {Desc: "Tailscale or Headscale, run inside komando (no tailscaled, no admin rights)", Session: true},
-	"globalprotect": {Desc: "Palo Alto GlobalProtect", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "gp"},
-	"fortinet":      {Desc: "Fortinet SSL VPN (FortiClient)", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "fortinet"},
-	"anyconnect":    {Desc: "Cisco AnyConnect / ocserv, run inside komando (no openconnect)", Session: true},
-	"pulse":         {Desc: "Pulse Secure / Ivanti Connect Secure", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "pulse"},
-	"f5":            {Desc: "F5 BIG-IP SSL VPN", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "f5"},
-	"openvpn":       {Desc: "OpenVPN, also Pritunl profiles, run inside komando (no openvpn program, Docker or admin rights)", Session: true},
+	"l2tp":          {Desc: "L2TP/IPsec with a pre-shared key, run inside komando (no admin rights)", Session: true, Dials: DialsFar},
+	"ipsec":         {Desc: "Cisco-style IPsec (IKEv1, group name and XAUTH login), run inside komando", Session: true, Dials: DialsFar},
+	"ikev2":         {Desc: "IKEv2/IPsec (pre-shared key or EAP login with a server certificate), run inside komando", Session: true, Dials: DialsFar},
+	"tailscale":     {Desc: "Tailscale or Headscale, run inside komando (no tailscaled, no admin rights)", Session: true, Dials: DialsTailnet},
+	"globalprotect": {Desc: "Palo Alto GlobalProtect", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "gp", Dials: DialsFar},
+	"fortinet":      {Desc: "Fortinet SSL VPN (FortiClient)", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "fortinet", Dials: DialsFar},
+	"anyconnect":    {Desc: "Cisco AnyConnect / ocserv, run inside komando (no openconnect)", Session: true, Dials: DialsFar},
+	"pulse":         {Desc: "Pulse Secure / Ivanti Connect Secure", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "pulse", Dials: DialsFar},
+	"f5":            {Desc: "F5 BIG-IP SSL VPN", Session: true, Client: []string{"openconnect", "ocproxy"}, Protocol: "f5", Dials: DialsFar},
+	"openvpn":       {Desc: "OpenVPN, also Pritunl profiles, run inside komando (no openvpn program, Docker or admin rights)", Session: true, Dials: DialsFar},
 }
 
 // KindNames lists the kinds, sorted.
@@ -86,10 +100,27 @@ func writeFor(ctx context.Context) store.Write {
 	return WriteFor(ctx)
 }
 
+// ConnectLimit is how long one connection of komando's own VPN clients
+// (OpenVPN, IPsec, an SSL VPN's tunnel) may take with timeout set: at
+// least 60 seconds, which a push approval needs. The time a person takes
+// to answer a question between two connections is not part of it.
+func ConnectLimit(timeout time.Duration) time.Duration {
+	return max(timeout, 60*time.Second)
+}
+
 // LoginRequired is the error for a VPN that needs a human to log in.
 func LoginRequired(v *store.Vpn) error {
 	return out.Errf(out.ExitConnect, "VPN_LOGIN_REQUIRED", "ask a person to run `komando vpn "+v.Kind+" start "+v.Name+"` (it needs their login); then run it again",
 		"VPN %s is not connected and needs a person to log in", v.Name)
+}
+
+// LoginFailed is VPN_LOGIN_FAILED: a login that a person started ended
+// without a session, for reason (a fixed word in its details, so a program
+// reads it without the text).
+func LoginFailed(v *store.Vpn, reason, why, hint string) error {
+	e := out.Errf(out.ExitError, "VPN_LOGIN_FAILED", hint, "VPN %s: the sign-in failed: %s", v.Name, why)
+	e.Details = map[string]string{"reason": reason}
+	return e
 }
 
 // LiveSession returns the VPN's background session if it is running and
@@ -179,6 +210,14 @@ func sameProgram(name, exe string, fold bool) bool {
 // ReapIdle closes sessions unused for longer than vpn_idle. It runs at
 // the start of every komando command, so sessions do not stay up forever.
 func ReapIdle() {
+	// the sessions are in runtime.json: a call with none, which is most of
+	// them, reads no inventory for this. A file that is not there yet has no
+	// session to close (a store just moved carries its runtime records into
+	// it at the next read, and they are looked at the call after).
+	rt, err := store.ReadRuntime()
+	if err != nil || len(rt.Sessions) == 0 {
+		return
+	}
 	st, err := store.Load()
 	if err != nil || len(st.Sessions) == 0 {
 		return
@@ -205,10 +244,12 @@ func StopSession(s *store.VpnSession) error {
 	return Terminate(s.PID)
 }
 
-func socksDialer(v *store.Vpn, s *store.VpnSession, timeout time.Duration) (Dialer, error) {
+// socksDialer dials through the session's proxy, logged in as user (the
+// session's user name, with ForwardLogin for what the person saved).
+func socksDialer(v *store.Vpn, s *store.VpnSession, user string, timeout time.Duration) (Dialer, error) {
 	var auth *proxy.Auth
 	if s.SocksUser != "" {
-		auth = &proxy.Auth{User: s.SocksUser, Password: s.SocksPass}
+		auth = &proxy.Auth{User: user, Password: s.SocksPass}
 	}
 	d, err := proxy.SOCKS5("tcp", s.Socks, auth, &net.Dialer{Timeout: timeout})
 	if err != nil {
@@ -226,12 +267,23 @@ func socksDialer(v *store.Vpn, s *store.VpnSession, timeout time.Duration) (Dial
 
 // sessionDialer dials through a running session and keeps the session's
 // LastUsed fresh while the caller holds it (a long `logs --follow` must not
-// look idle), until the closer is closed; w: Preview keeps it as it is.
+// look idle), until the closer is closed; w: Preview keeps it as it is. The
+// dialer is for what the person saved (the forward's login, from a session
+// that takes it); the closer offers a client's (ClientDialer), which the
+// session's own proxy judges as GuardRoute does.
 func sessionDialer(w store.Write, v *store.Vpn, s *store.VpnSession, timeout time.Duration) (Dialer, io.Closer, error) {
 	var d Dialer = (&net.Dialer{Timeout: timeout}).DialContext
+	client := d
 	if s.Socks != "" {
+		user := s.SocksUser
+		if s.Guard >= 2 {
+			user += ForwardLogin
+		}
 		var err error
-		if d, err = socksDialer(v, s, timeout); err != nil {
+		if d, err = socksDialer(v, s, user, timeout); err != nil {
+			return nil, nil, err
+		}
+		if client, err = socksDialer(v, s, s.SocksUser, timeout); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -253,8 +305,20 @@ func sessionDialer(w store.Write, v *store.Vpn, s *store.VpnSession, timeout tim
 			}
 		}
 	}()
-	return d, closerFunc(func() error { close(stop); return nil }), nil
+	return d, sessionCloser{closerFunc(func() error { close(stop); return nil }), client}, nil
 }
+
+// ClientDialer is what a session's closer offers: the dialer for a client of a
+// route's proxy, logged in so that the session's own proxy judges it as a
+// client's (GuardRoute).
+type ClientDialer interface{ ClientDialer() Dialer }
+
+type sessionCloser struct {
+	closerFunc
+	client Dialer
+}
+
+func (c sessionCloser) ClientDialer() Dialer { return c.client }
 
 type closerFunc func() error
 

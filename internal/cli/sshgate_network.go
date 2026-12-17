@@ -43,7 +43,7 @@ type gateKey struct {
 var gateNoNetwork = map[string]func(c *cobra.Command) string{
 	"audit": nil, "audit.verify": nil, "version": nil, "status": nil, "schema": nil, "guide": nil, "doctor": nil,
 	"list": nil, "test": nil, "export": nil, "copy": nil, "ssh-gate.status": nil,
-	"cache": nil, "cache.run": nil,
+	"cache": nil, "cache.run": nil, "cache.redis.key.list": nil, "cache.redis.key.read": nil,
 	"queue": nil, "queue.describe": nil, "queue.groups": nil, "queue.info": nil, "queue.lag": nil, "queue.list": nil, "queue.peek": nil,
 	"cluster": nil, "cluster.run": nil,
 	"config": nil, "config.get": nil, "config.show": nil,

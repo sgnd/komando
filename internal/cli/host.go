@@ -204,11 +204,13 @@ func parseAddressArg(arg string) (*store.Host, error) {
 		return parseWinRMAddress(arg)
 	}
 	if strings.HasPrefix(arg, "@") {
-		return nil, out.Errf(out.ExitUsage, "USAGE", "write user@address, or leave the user out: "+strings.TrimPrefix(arg, "@"), "empty user before @ in %q", arg)
+		return nil, out.Errf(out.ExitUsage, "USAGE", "write user@address, or leave the user out: "+strings.TrimPrefix(arg, "@"), "empty user before @ in %q", inventory.SafeAddress(arg))
 	}
 	a, err := sshx.ParseAdhoc(arg)
 	if err != nil {
-		return nil, out.Errf(out.ExitUsage, "USAGE", "write it as user@address[:port], for example deploy@10.0.0.5:2222", "komando cannot read %q as an address", arg)
+		// what comes before the last @ is not repeated: it may be user:password
+		at := arg[strings.LastIndex(arg, "@")+1:]
+		return nil, out.Errf(out.ExitUsage, "USAGE", "write it as user@address[:port], for example deploy@10.0.0.5:2222", "komando cannot read %q as an address", at)
 	}
 	return a, nil
 }
@@ -308,13 +310,7 @@ func runHostEdit(cmd *cobra.Command, args []string, f *hostFlags, askPw bool) er
 			if err := checkHost(cl, s, h); err != nil {
 				return editErr(err, h.Name, single)
 			}
-			var warnings []string
-			if !h.Protected {
-				if twin := protectedTwinHost(s, h); twin != "" {
-					h.Protected = true
-					warnings = append(warnings, sameTwinWarning("server", h.Name, twin))
-				}
-			}
+			warnings := hostTwinMark(s, olds[h.Name], h, clearsProtection(fl, f.protected, f.unset))
 			after, _ := json.Marshal(h)
 			ch := string(e.before) != string(after)
 			if ch {
@@ -415,19 +411,25 @@ type hostEditResult struct {
 }
 
 func (r hostEditResult) TextFor(pr *out.Printer) string {
+	return editManyText(pr, r.Changed, r.Unchanged, r.Protected, r.Warnings)
+}
+
+// editManyText is the text of an edit of several entries: what changed,
+// what was already as asked, which are protected, and the warnings.
+func editManyText(pr *out.Printer, changed, unchanged, protected, warnings []string) string {
 	verb := "changed"
 	if pr.DryRun {
 		verb = "would change"
 	}
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "%s: %s\n", verb, dash(strings.Join(r.Changed, ", ")))
-	if len(r.Unchanged) > 0 {
-		fmt.Fprintf(&sb, "unchanged: %s\n", strings.Join(r.Unchanged, ", "))
+	fmt.Fprintf(&sb, "%s: %s\n", verb, dash(strings.Join(changed, ", ")))
+	if len(unchanged) > 0 {
+		fmt.Fprintf(&sb, "unchanged: %s\n", strings.Join(unchanged, ", "))
 	}
-	if len(r.Protected) > 0 {
-		fmt.Fprintf(&sb, "protected: %s\n", strings.Join(r.Protected, ", "))
+	if len(protected) > 0 {
+		fmt.Fprintf(&sb, "protected: %s\n", strings.Join(protected, ", "))
 	}
-	for _, w := range r.Warnings {
+	for _, w := range warnings {
 		fmt.Fprintf(&sb, "warning: %s\n", w)
 	}
 	return sb.String()
@@ -529,6 +531,11 @@ func applyHostEdit(h *store.Host, f *hostFlags, fl *pflag.FlagSet) error {
 	h.Tags = dedupe(append(removeFold(h.Tags, f.rmTags), f.addTags...))
 	if err := applyKV(&h.Labels, f.labels); err != nil {
 		return err
+	}
+	if given, err := parseKV(f.env); err == nil { // only what this edit gives: a stored value is left to be fixed by an edit of that key
+		if err := outsideEnvRefs(given); err != nil {
+			return err
+		}
 	}
 	if err := applyKV(&h.Env, f.env); err != nil {
 		return err

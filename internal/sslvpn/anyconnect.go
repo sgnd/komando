@@ -20,6 +20,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/sgnd/komando/internal/loginq"
 )
 
 // AnyConnect speaks the Cisco AnyConnect protocol (as ocserv and Cisco ASA
@@ -39,22 +41,112 @@ type acForm struct {
 			Text string `xml:",chardata"`
 		} `xml:"error"`
 		Form struct {
-			Action string `xml:"action,attr"`
-			Inputs []struct {
-				Type  string `xml:"type,attr"`
-				Name  string `xml:"name,attr"`
-				Label string `xml:"label,attr"`
-				Value string `xml:"value,attr"`
-			} `xml:"input"`
-			Selects []struct {
-				Name    string `xml:"name,attr"`
-				Options []struct {
-					Value string `xml:"value,attr"`
-				} `xml:"option"`
-			} `xml:"select"`
+			Action  string     `xml:"action,attr"`
+			Inputs  []acInput  `xml:"input"`
+			Selects []acSelect `xml:"select"`
 		} `xml:"form"`
 	} `xml:"auth"`
 	SessionToken string `xml:"session-token"`
+}
+
+// acInput is a field of a login form.
+type acInput struct {
+	Type  string `xml:"type,attr"`
+	Name  string `xml:"name,attr"`
+	Label string `xml:"label,attr"`
+	Value string `xml:"value,attr"`
+}
+
+// acSelect is a list a login form offers, such as the group to sign in to
+// (group_list): each option's value goes back to the server, its text is
+// what a person reads.
+type acSelect struct {
+	Name    string `xml:"name,attr"`
+	Label   string `xml:"label,attr"`
+	Options []struct {
+		Value string `xml:"value,attr"`
+		Text  string `xml:",chardata"`
+	} `xml:"option"`
+}
+
+// acGroupList is the name of the select that lists the groups to sign in to.
+const acGroupList = "group_list"
+
+// acChoose picks the option of a form's list: for the group list with a
+// saved group (o.Group), that group, also when the list has one option
+// only; otherwise the only option, or the one a person chooses. With nobody
+// to ask it is ErrNeedsPerson, of kind Choice: komando never takes the
+// first group silently.
+func acChoose(o Options, s acSelect) (string, error) {
+	if len(s.Options) == 0 {
+		return "", nil
+	}
+	names := make([]string, len(s.Options))
+	for i, opt := range s.Options {
+		names[i] = cmp.Or(strings.TrimSpace(opt.Text), opt.Value)
+	}
+	group := strings.EqualFold(s.Name, acGroupList)
+	if group && o.Group != "" {
+		return acSavedGroup(o.Group, s, names)
+	}
+	if len(s.Options) == 1 {
+		return s.Options[0].Value, nil
+	}
+	q := loginq.Question{Kind: loginq.Choice, Text: s.Label, Options: names}
+	if group {
+		q.Label = "Group"
+	}
+	v, err := o.ask(q)
+	if err != nil {
+		return "", err
+	}
+	for i, n := range names {
+		if n == v {
+			return s.Options[i].Value, nil
+		}
+	}
+	return "", &LoginError{Msg: fmt.Sprintf("%q is not one of the VPN's choices (%s)", strings.TrimSpace(v), strings.Join(names, ", "))}
+}
+
+// acSavedGroup finds the saved group in the group list: by an option's
+// value first, then by the text a person reads, which must name one option
+// only (a server cannot put an option whose text is the saved value ahead
+// of the real one). A saved group the list does not hold ends the login;
+// the message does not repeat the server's words.
+func acSavedGroup(saved string, s acSelect, names []string) (string, error) {
+	for _, opt := range s.Options {
+		if opt.Value == saved {
+			return opt.Value, nil
+		}
+	}
+	found := -1
+	for i, n := range names {
+		if n != saved {
+			continue
+		}
+		if found >= 0 {
+			return "", &LoginError{Msg: "the VPN lists the saved group (--auth-group) under more than one value, so komando cannot tell which is meant; save the group's value instead"}
+		}
+		found = i
+	}
+	if found < 0 {
+		return "", &LoginError{Msg: "the VPN does not offer the saved group (--auth-group); clear it with --unset auth-group and choose a group at `komando vpn anyconnect start`"}
+	}
+	return s.Options[found].Value, nil
+}
+
+// acLists is the answer to each list of a form (acChoose), as the fields
+// of an auth-reply.
+func acLists(o Options, sels []acSelect) (string, error) {
+	var b strings.Builder
+	for _, sel := range sels {
+		v, err := acChoose(o, sel)
+		if err != nil {
+			return "", err
+		}
+		b.WriteString("<" + sel.Name + ">" + xmlEscape(v) + "</" + sel.Name + ">")
+	}
+	return b.String(), nil
 }
 
 func acXML(typ string, inner string) []byte {
@@ -75,6 +167,7 @@ func xmlEscape(s string) string {
 // AnyConnectLogin logs in (asking o.Prompt for what a person must answer)
 // and returns the session cookie the tunnel needs.
 func AnyConnectLogin(ctx context.Context, o Options) (string, error) {
+	o = o.withHeld()
 	u, err := portalURL(o.Portal)
 	if err != nil {
 		return "", err
@@ -137,6 +230,10 @@ func AnyConnectLogin(ctx context.Context, o Options) (string, error) {
 			}
 			u = a
 		}
+		lists, err := acLists(o, f.Auth.Form.Selects) // the group is chosen before any code is asked
+		if err != nil {
+			return "", err
+		}
 		var fields strings.Builder
 		for _, in := range f.Auth.Form.Inputs {
 			v := in.Value
@@ -151,10 +248,9 @@ func AnyConnectLogin(ctx context.Context, o Options) (string, error) {
 			case in.Type == "password" && !usedPassword:
 				v, usedPassword = o.Password, true
 			case in.Type == "password" || in.Type == "text":
-				if o.Prompt == nil {
-					return "", ErrNeedsPerson
-				}
-				if v, err = o.Prompt(cmp.Or(in.Label, in.Name), in.Type == "password"); err != nil {
+				// a field after the password is the second factor: the type of the
+				// field says whether it is hidden, never the words of its label
+				if v, err = o.ask(acQuestion(in)); err != nil {
 					return "", err
 				}
 			}
@@ -163,13 +259,7 @@ func AnyConnectLogin(ctx context.Context, o Options) (string, error) {
 			}
 			fields.WriteString("<" + in.Name + ">" + xmlEscape(v) + "</" + in.Name + ">")
 		}
-		for _, s := range f.Auth.Form.Selects {
-			v := ""
-			if len(s.Options) > 0 {
-				v = s.Options[0].Value
-			}
-			fields.WriteString("<" + s.Name + ">" + xmlEscape(v) + "</" + s.Name + ">")
-		}
+		fields.WriteString(lists)
 		opaque := ""
 		if f.Opaque != nil {
 			opaque = "<opaque is-for=\"sg\">" + string(f.Opaque.Inner) + "</opaque>"
@@ -372,4 +462,46 @@ func (t *acTun) keepalive() {
 		}
 		t.frame(cstpDPDReq, nil)
 	}
+}
+
+// fieldKind is the kind of question a form field asks, from its type: komando
+// cannot tell a code in a text field, or in a second password field, from any
+// other answer, and does not pretend to.
+func fieldKind(typ string) loginq.Kind {
+	if typ == "password" {
+		return loginq.Password
+	}
+	return loginq.Text
+}
+
+// acQuestion is the question of a form's field after the password: the
+// field's type says the kind and whether it is hidden, and a password
+// field's name whether it asks for a new secret; the label is the
+// server's words.
+func acQuestion(in acInput) loginq.Question {
+	q := loginq.Question{Kind: fieldKind(in.Type), Text: cmp.Or(in.Label, in.Name), Hidden: in.Type == "password"}
+	if in.Type == "password" {
+		q.NewSecret = acNewSecret(in.Name)
+	}
+	return q
+}
+
+// acNewSecret is what a password field of that name asks to set, or "":
+// loginq.NewPIN for a token's new PIN or new secondary password (new_pin,
+// verify_pin, new_secondary_password ...), loginq.NewPassword for a new
+// password or its confirmation (an expired one being changed:
+// new_password, verify_password, confirm-password ...). Only the field's
+// name is read, never its label.
+func acNewSecret(name string) string {
+	n := strings.NewReplacer("_", "", "-", "").Replace(strings.ToLower(name))
+	if !strings.HasPrefix(n, "new") && !strings.HasPrefix(n, "verify") && !strings.HasPrefix(n, "confirm") {
+		return ""
+	}
+	switch {
+	case strings.Contains(n, "pin") || strings.Contains(n, "secondary"):
+		return loginq.NewPIN
+	case strings.Contains(n, "pass"):
+		return loginq.NewPassword
+	}
+	return ""
 }

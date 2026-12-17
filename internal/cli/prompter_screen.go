@@ -186,10 +186,16 @@ func interactiveStart(cl *call, args []string) ([]string, error) {
 		return nil, nil
 	}
 	if screenWantsLines() { // prompt_style lines, or a setting that cannot be read
+		if _, err := screenStyleOf(); err != nil && len(args) == 0 {
+			storeClosedLine(cl, err)
+		}
 		return nil, nil
 	}
 	forms := &screenForms{cl: cl}
 	if forms.state() == nil { // a store that cannot be read: the line questions say why (a lock or damage between the two reads would leave every row without a form)
+		if len(args) == 0 {
+			storeClosedLine(cl, forms.err)
+		}
 		return nil, nil
 	}
 	o := interactive.Options{Color: colorOK(cl), Banner: screenBanner, Text: interactiveText(cl), Groups: screenGroups(),
@@ -519,7 +525,7 @@ type menuGroup struct {
 }
 
 var menuGroups = []menuGroup{
-	{"servers", "Servers", "Servers and clusters: add them, run commands, copy files", []string{"host", "cluster", "registry", "copy", "snippet"}},
+	{"servers", "Servers", "Servers and clusters: add them, run commands, copy files", []string{"host", "cluster", "registry", "site", "copy", "snippet"}},
 	{"data", "Data", "Databases, caches, queues and buckets", []string{"database", "cache", "queue", "storage"}},
 	{"access", "Access", "Passwords, keys, tokens, cloud logins and VPNs", []string{"credential", "login", "logout", "vpn"}},
 	{"check", "Check", "Test connections, see what is running, read the audit log", []string{"test", "status", "doctor", "audit"}},
@@ -669,4 +675,65 @@ func screenOwnList(words []string) string {
 		return "Takes " + args[0] + " off komando's list. Nothing changes on the server."
 	}
 	return ""
+}
+
+// personHelp is `komando` alone for a person at a terminal: the commands
+// by what they work on, START first, a few examples, and how to learn more.
+func personHelp() string { return personHelpAt(0) }
+
+// personHelpAt is personHelp for a window width columns wide: the lists of
+// commands break at spaces, never inside a word. 0 leaves each line whole.
+func personHelpAt(width int) string { return personHelpLine(width, "") }
+
+// personHelpLine is personHelpAt with notice (the newer-release line, or
+// "") under the first line.
+func personHelpLine(width int, notice string) string {
+	var b strings.Builder
+	const label = 13 // the width of a heading and its gap; wrapped lines hang under the text
+	line := func(head, text string) {
+		textW := 0
+		if width > 0 {
+			textW = max(width-label, 10)
+		}
+		parts := strings.Split(out.Wrap(text, 0, textW), "\n")
+		for i := 1; i < len(parts); i++ {
+			parts[i] = strings.Repeat(" ", label) + strings.TrimPrefix(parts[i], "  ")
+		}
+		fmt.Fprintf(&b, "%-12s %s\n", head, strings.Join(parts, "\n"))
+	}
+	prose := func(text string) string { return out.Wrap(text, 0, width) }
+	b.WriteString(prose("komando: one safe command line for "+tagline) + "\n\n")
+	if notice != "" { // a newer release komando heard of (update_fetch.go)
+		b.WriteString(prose(notice) + "\n\n")
+	}
+	if st, err := loadState(); err == nil && len(st.Hosts) == 0 && len(st.Conns) == 0 && len(st.Vpns) == 0 {
+		b.WriteString(prose("Nothing added yet: komando host ssh add  or  komando import ssh-config") + "\n\n")
+	}
+	line("START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install")
+	for _, g := range menuGroups { // the same groups, order and commands as --help and the first screen
+		line(strings.ToUpper(g.title), strings.Join(g.words, "  "))
+	}
+	b.WriteString(`
+EXAMPLES
+  $ komando host ssh add web1 deploy@10.0.0.5
+  $ komando snippet exec logs web1 --var unit=nginx
+  $ komando database postgres query prod-db "select now()"
+  $ komando copy ./nginx.conf web1:/etc/nginx/nginx.conf --sudo --dry-run
+
+`)
+	b.WriteString(prose("Leave out an argument at a terminal and komando asks for it.") + "\n")
+	line("LEARN MORE", "komando <command> --help · komando guide")
+	return b.String()
+}
+
+// storeClosedLine is the one line komando alone gives a person at a
+// terminal above the help when its saved data does not open, so the help
+// is not taken for an old or empty komando. It names no record and no
+// path, and says which doctor command tells why.
+func storeClosedLine(cl *call, err error) {
+	run := "komando doctor"
+	if store.SharedCredentialName(err) {
+		run = "komando doctor --credential-duplicates"
+	}
+	sayLine(cl, "Note: komando cannot open its saved data, so there is no menu. Nothing is lost by waiting: run `"+run+"` to see why.")
 }

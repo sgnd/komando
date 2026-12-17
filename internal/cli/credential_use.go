@@ -153,11 +153,32 @@ func hostSecretEnv(cl *call, c *sshx.Client) bool {
 }
 
 // secretPlace is what a server or conn sends on every connection: its
-// references (refs) and the place they go to (dest).
+// references (refs) and the place they go to (dest), which says whether it
+// moves. shown, when set, is the place as a message says it and the audit log
+// keeps it: a conn's without its URL's login name and setting values, which
+// were typed and may hold a token.
 type secretPlace struct {
-	refs []string
-	dest string
+	refs  []string
+	dest  string
+	shown string
 }
+
+// connPlaceSettings are the settings of a conn URL whose values say where and
+// how a login goes (a host, a port, a CA, a TLS mode, a SASL mechanism). The
+// approval window and the stop show their values: the person who answers
+// decides on them. Any other setting is shown by its name alone, as its value
+// was typed and may be a token; the stop's text is also what the audit keeps.
+var connPlaceSettings = map[string]bool{
+	"host": true, "hostaddr": true, "port": true, "service": true, "dbname": true, "database": true,
+	"sslmode": true, "sslrootcert": true, "sslcert": true, "ca": true, "tls": true, "insecure": true,
+	"resolve": true, "sentinel": true, "sentinels": true, "sentinel_auth": true, "management": true,
+	"authmechanism": true, "authsource": true, "replicaset": true, "directconnection": true,
+	"endpoint": true, "region": true, "encrypt": true, "trustservercertificate": true,
+	"sasl": true, "mechanism": true, "auth": true, "authentication": true, "security_protocol": true,
+}
+
+// text is the place as a message says it.
+func (p secretPlace) text() string { return cmp.Or(p.shown, p.dest) }
 
 // loginAskRef stands among a server's references for the password a
 // person types for a login-ask server (host add --login ask): komando
@@ -198,7 +219,7 @@ func hostPlace(h *store.Host) secretPlace {
 	if h.ProxyCommand != "" {
 		dest += " through `" + h.ProxyCommand + "`"
 	}
-	return secretPlace{dedupe(refs), dest}
+	return secretPlace{refs: dedupe(refs), dest: dest}
 }
 
 // connPlace: a conn's password and the secrets its URL names go to every
@@ -213,14 +234,31 @@ func connPlace(c *store.Conn) secretPlace {
 	for _, r := range inventory.URLSecretRefs(c.URL) {
 		refs = append(refs, "credential:"+r.Name)
 	}
-	dest := strings.Join(connPlaces(c), ",")
+	places := connPlaces(c)
+	dest := strings.Join(places, ",")
+	shown := make([]string, len(places))
+	for i, p := range places {
+		shown[i] = out.ShownWord(p)
+	}
+	shownDest := strings.Join(shown, ",")
 	if set := connURLSettings(c.URL); len(set) > 0 {
 		dest += " (" + strings.Join(set, "&") + ")"
+		shownSet := make([]string, len(set))
+		for i, kv := range set {
+			if k, v, _ := strings.Cut(kv, "="); !connPlaceSettings[strings.ToLower(k)] {
+				kv = k // a value of another setting was typed and may be a token
+			} else {
+				kv = k + "=" + out.ShownWord(v) // an endpoint is a URL: its scheme and hosts
+			}
+			shownSet[i] = kv
+		}
+		shownDest += " (" + strings.Join(shownSet, "&") + ")"
 	}
 	if c.Via != "" {
 		dest += " via " + c.Via
+		shownDest += " via " + c.Via
 	}
-	return secretPlace{dedupe(refs), dest}
+	return secretPlace{dedupe(refs), dest, shownDest}
 }
 
 // newSends says which references an entry sends to a new place, as a line
@@ -242,7 +280,7 @@ func newSends(label string, old *secretPlace, now secretPlace) (string, error) {
 	if len(send) == 0 {
 		return "", nil
 	}
-	return fmt.Sprintf("%s to %s (%s)", strings.Join(send, ", "), now.dest, label), nil
+	return fmt.Sprintf("%s to %s (%s)", strings.Join(send, ", "), now.text(), label), nil
 }
 
 // weakTLS lists the settings of a conn URL that turn the network
@@ -461,7 +499,7 @@ func behindSends(st *store.State, now []*store.Host, olds map[string]*store.Host
 			if err := reservedRefs(p.refs); err != nil {
 				return err
 			}
-			lines = append(lines, fmt.Sprintf("%s to %s (%s), by way of %s, now at %s", strings.Join(p.refs, ", "), p.dest, label, step, to))
+			lines = append(lines, fmt.Sprintf("%s to %s (%s), by way of %s, now at %s", strings.Join(p.refs, ", "), p.text(), label, step, to))
 			break
 		}
 		return nil
@@ -537,7 +575,7 @@ func vpnPlace(v *store.Vpn, servers string) secretPlace {
 	default: // the SSL VPNs log in at their portal
 		dest = v.Portal
 	}
-	return secretPlace{dedupe([]string{v.KeyRef, v.PSKRef}), dest}
+	return secretPlace{refs: dedupe([]string{v.KeyRef, v.PSKRef}), dest: dest}
 }
 
 // guardTypedLoginMove: a VPN without a stored login gets the one a person
@@ -613,7 +651,7 @@ func vpnBehindSends(st *store.State, name string) ([]string, error) {
 		if err := reservedRefs(p.refs); err != nil {
 			return err
 		}
-		lines = append(lines, fmt.Sprintf("%s to %s (%s), by way of vpn %s, which moves", strings.Join(p.refs, ", "), p.dest, label, name))
+		lines = append(lines, fmt.Sprintf("%s to %s (%s), by way of vpn %s, which moves", strings.Join(p.refs, ", "), p.text(), label, name))
 		return nil
 	}
 	for _, n := range slices.Sorted(maps.Keys(st.Hosts)) {

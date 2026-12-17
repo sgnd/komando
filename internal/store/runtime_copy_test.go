@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"testing"
 
 	"github.com/sgnd/komando/internal/sealdb"
@@ -78,5 +79,40 @@ func TestRuntimeCopyNeverOverridesNewer(t *testing.T) {
 				t.Error("the copy overrode a runtime.json that matches the store")
 			}
 		})
+	}
+}
+
+// A runtime.json that is not there while store.db holds the carried records
+// (a store move that stopped before it wrote the file) is read as not there by
+// ReadRuntime, which the idle-session reaper relies on to read no inventory;
+// the carried records are jobs and exec sessions, never VPN sessions, so the
+// reaper has nothing to close then. The next Load reads the copy and writes
+// runtime.json from it.
+func TestRuntimeCopyWithNoFileIsReadByTheNextLoad(t *testing.T) {
+	migrated(t)
+	rt, err := ReadRuntime()
+	if err != nil {
+		t.Fatal(err)
+	}
+	format3Write(t, func(tx *sealdb.Tx) error {
+		b, _ := json.Marshal(runtimeCopy{Mark: rt.Mark, ExecSessions: map[string]*ExecSession{"carried": {ID: "carried", Host: "web1"}}})
+		_, err := tx.Put(kindRuntimeCopy, runtimeCopyID, b)
+		return err
+	})
+	if err := os.Remove(runtimePath()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadRuntime(); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("ReadRuntime with no file: %v", err)
+	}
+	st, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.ExecSessions["carried"] == nil || len(st.Sessions) != 0 {
+		t.Errorf("Load did not give the carried records and no VPN session: %+v %+v", st.ExecSessions, st.Sessions)
+	}
+	if _, err := os.Stat(runtimePath()); err != nil {
+		t.Errorf("Load did not write runtime.json from the copy: %v", err)
 	}
 }

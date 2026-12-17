@@ -166,6 +166,7 @@ var whenProbes = []string{
 	"host ssh edit web1 --protected=false",
 	"cache redis edit prod-redis --protected=false",
 	"registry oci edit ghcr --protected=false",
+	"site web edit grafana --protected=false",
 	"queue kafka edit prod-kafka --protected=false",
 	"storage s3 edit prod-s3 --protected=false",
 	"database postgres edit prod-db --protected=false",

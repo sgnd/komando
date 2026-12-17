@@ -2,6 +2,7 @@ package sealdb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -65,4 +66,26 @@ func syncFile(path string) error {
 		}
 	}
 	return nil
+}
+
+// Verify reads every record of the store and opens its seal, and returns
+// how many it read: a copy is checked this way before a repair writes to
+// the store it was made from.
+func (d *DB) Verify(ctx context.Context) (int, error) {
+	n := 0
+	err := d.View(ctx, func(tx *Tx) error {
+		n = 0
+		ids, err := tx.recordIDs()
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if _, err := tx.Get(id); err != nil && !errors.Is(err, ErrNotFound) {
+				return err
+			}
+			n++
+		}
+		return nil
+	})
+	return n, err
 }

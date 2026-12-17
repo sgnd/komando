@@ -74,7 +74,7 @@ func dbUserChange(cl *call, ctx context.Context, st *store.State, c *store.Conn,
 		audit(cl, st, name, nil, "", false, map[string]any{"conns": []string{c.Name}, "user": user, "blocked": toErr(err).Code})
 		return err
 	}
-	if err := guardSecretUse(cl, []string{ref}, connPlace(c).dest+" as the password of database user "+user+" (conn "+c.Name+")"); err != nil {
+	if err := guardSecretUse(cl, []string{ref}, connPlace(c).text()+" as the password of database user "+user+" (conn "+c.Name+")"); err != nil {
 		return err
 	}
 	pw, err := vault.Resolve(ref)

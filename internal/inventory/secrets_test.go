@@ -53,3 +53,20 @@ func TestMapURLSecretRefsDrops(t *testing.T) {
 		}
 	}
 }
+
+// A web page's query is the page's own: a value that reads like a reference in
+// it is no reference of komando's, so it is not listed, not renamed and not
+// counted as a use of the secret.
+func TestPageQueryHoldsNoSecretRefs(t *testing.T) {
+	for _, u := range []string{"https://h.example/p?x=credential:pw", "HTTP://h.example/?ca=credential:pw#f"} {
+		if refs := URLSecretRefs(u); len(refs) != 0 {
+			t.Errorf("%s: %v", u, refs)
+		}
+		if got, hit := renameURLSecretRefs(u, "pw", "pw2"); hit || got != u {
+			t.Errorf("%s renamed to %s", u, got)
+		}
+	}
+	if refs := URLSecretRefs("registry://u@h?ca=credential:pw"); len(refs) != 1 {
+		t.Errorf("a registry's ca: %v", refs)
+	}
+}

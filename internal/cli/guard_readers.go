@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -631,6 +632,9 @@ opts:
 			k := j + 1
 			for k < len(expr) && expr[k] != ";" && !(expr[k] == "+" && expr[k-1] == "{}") {
 				k++
+			}
+			if k > j+1 && strings.Contains(expr[j+1], "{}") {
+				return plainFormDeny(fmt.Sprintf("find runs each file it finds as the program (%s %s)", e, expr[j+1]), "name the program find runs on each file")
 			}
 			if k > j+1 {
 				if depth >= guardDepth {

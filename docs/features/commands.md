@@ -491,7 +491,9 @@ With nothing running it says
 - An exec session stays on the list until `komando host ssh exec TARGET --attach ID
   --remove` (or a read to its end by the one who started it) removes it.
   Whether it still runs is known only on its server, which `--attach ID` asks.
-- Agents get the same as JSON (`vpns`, `logins`, `tunnels`, `exec_sessions`).
+- Agents get the same as JSON (`vpns`, `logins`, `aws_logins`, `tunnels`,
+  `exec_sessions`). `status --changed` gives `stamp` alone
+  ([Read again only after a change](#read-again-only-after-a-change)).
 - An idle VPN closes after `vpn_idle` (see [Settings](settings.md)).
 
 ### Show it in your shell prompt
@@ -527,6 +529,48 @@ names, no key, no network, nothing written), prints no JSON and never
 fails, so it is safe to run on every prompt. It is a quick hint: a VPN that
 crashed a moment ago can still show until the next komando command.
 `komando status` is the full check.
+
+### Read again only after a change
+
+`komando status --changed` prints a stamp that moves when komando's records
+(servers, credentials, settings, the audit log) or what runs (VPN sessions,
+tunnels, logins) may have changed. An app or a script that shows komando's
+data keeps the last stamp, runs this often, and reads the rest again only
+when the stamp is new:
+
+```bash
+komando status --changed -o json
+```
+
+```json
+{
+  "ok": true,
+  "command": "status",
+  "data": { "stamp": "3f9c0a61d2e84b7a9c15e2f0b6d47a83" },
+  "meta": { "contract": 3, "version": "…", "duration_ms": 4 }
+}
+```
+
+In text it prints the stamp alone. It is worked out from the files alone
+(the store's file and the file of what runs, and komando's version): it
+never opens the store, so it asks for no key or passphrase and costs about
+one start of komando. A write, a change of what runs, a restore, a store
+move and an update of komando each move it.
+
+It is a hint for redrawing a screen, not a check:
+
+- The same stamp means the records most likely did not change. A write in
+  the same instant with the same file size is the one it can miss, so read
+  again on a slow timer too (for example every five minutes) and whenever
+  the person acts.
+- It does not see a VPN or tunnel process that ended on its own, or an
+  AWS IAM Identity Center login made outside komando (`aws sso login`):
+  `komando status` is the full check.
+- It never says that a value is current or that nobody else changed the
+  store. It tells nothing a process of yours could not read from the
+  files' own times.
+
+`--changed` and `--short` answer different questions: give one of them.
 
 ## Limits
 

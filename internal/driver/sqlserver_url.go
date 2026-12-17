@@ -44,11 +44,11 @@ func ParseSQLServerOptions(q url.Values) (SQLServerOptions, error) {
 			if o.Encrypt != "true" && o.Encrypt != "strict" && o.Encrypt != "false" && o.Encrypt != "disable" {
 				return o, out.Errf(out.ExitUsage, "USAGE",
 					"encrypt=true encrypts everything and checks the certificate; strict is the same with TDS 8.0; false encrypts only the login; disable encrypts nothing",
-					"the sqlserver encrypt option takes true, strict, false or disable, not %q", v)
+					"the sqlserver encrypt option takes true, strict, false or disable")
 			}
 		case "tls":
 			if v != "skip-verify" {
-				return o, out.Usage("the sqlserver tls option takes only skip-verify (encrypt without checking the certificate), not %q", v)
+				return o, out.Usage("the sqlserver tls option takes only skip-verify (encrypt without checking the certificate)")
 			}
 			o.SkipVerify = true
 		case "applicationintent":
@@ -57,7 +57,7 @@ func ParseSQLServerOptions(q url.Values) (SQLServerOptions, error) {
 				o.ReadOnly = true
 			case "readwrite":
 			default:
-				return o, out.Usage("the sqlserver applicationintent option takes readonly or readwrite, not %q", v)
+				return o, out.Usage("the sqlserver applicationintent option takes readonly or readwrite")
 			}
 		case "database":
 			o.Database = v
@@ -110,7 +110,7 @@ func parseSQLServer(u *url.URL, t Target) (Target, error) {
 	if strings.Contains(path, "/") {
 		return Target{}, out.Errf(out.ExitUsage, "USAGE",
 			"give the database after the host (sqlserver://app@host:1433/sales); for a named instance use its port instead of its name",
-			"sqlserver URL path %q has more than a database name", u.Path)
+			"the sqlserver URL path has more than a database name")
 	}
 	o, err := ParseSQLServerOptions(u.Query())
 	if err != nil {
@@ -118,7 +118,7 @@ func parseSQLServer(u *url.URL, t Target) (Target, error) {
 	}
 	switch {
 	case path != "" && o.Database != "" && path != o.Database:
-		return Target{}, out.Usage("the sqlserver URL names two databases (%q in the path, %q in database=): keep one", path, o.Database)
+		return Target{}, out.Usage("the sqlserver URL names two databases, one in the path and one in database=: keep one")
 	case path == "":
 		path = o.Database
 	}

@@ -23,6 +23,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/sgnd/komando/internal/cli/kit/term"
+	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
@@ -85,6 +86,8 @@ func execute(cl *call, ctx context.Context, args []string) int {
 	// them, and an agent's call must count there before they do
 	cl.enter()
 	defer cl.leave()
+	cl.out.HideInErrors(pairWords(args)...)
+	cl.out.ShowInErrors(urlWords(args)...)
 	// errors raised before flag parsing still need the right format; the
 	// command before in this call does not choose it
 	if agent, ok := guardHookArgs(args); ok {
@@ -110,6 +113,9 @@ func execute(cl *call, ctx context.Context, args []string) int {
 		args = filled
 		cl.args = append([]string{cl.args[0]}, filled...) // what the audit and the approval window name
 	}
+	// the words the menu or a form filled in are hidden and shown like typed ones
+	cl.out.HideInErrors(pairWords(args)...)
+	cl.out.ShowInErrors(urlWords(args)...)
 	inheritScreenAsk(cl)
 	// Ctrl-C stops the command only once the questions are answered: one
 	// at a question (or at a preview it offers) stops just that
@@ -256,10 +262,13 @@ func usageErr(cl *call, cmd *cobra.Command, err error) error {
 		// cobra.NoArgs says "unknown command" too, but a leaf has no
 		// commands to list: say it takes no arguments, and where it
 		// filters with --target, how to give one
-		e.Message = fmt.Sprintf("%s takes no arguments (got %q)", cmd.CommandPath(), name)
+		e.Message = fmt.Sprintf("%s takes no arguments (got %q)", cmd.CommandPath(), inventory.Shown(name))
 		e.Hint = commandHint(cmd)
 		if cmd.Flags().Lookup("target") != nil {
 			e.Hint = "pick targets with --target: " + cmd.CommandPath() + " --target " + name
+			if inventory.Shown(name) != name {
+				e.Hint = "pick targets with --target: " + cmd.CommandPath() + " --target NAME"
+			}
 		}
 		return e
 	} else if ok {
@@ -277,32 +286,13 @@ func usageErr(cl *call, cmd *cobra.Command, err error) error {
 		}
 		return unknownCommandErr(cl, cmd, name, rest)
 	}
-	// a flag value's own message and hint (flagHint), without pflag's
-	// "invalid argument ... for ... flag:" around it
 	if strings.HasPrefix(m, "invalid argument ") {
-		if head, own, ok := strings.Cut(m, " flag: "); ok {
-			name := head[strings.LastIndex(head, " ")+1:] // "--warn" or "-n, --namespace"
-			name = strings.Trim(name, `"`)
-			if len(name) == 3 { // a one-letter flag (cluster -n): its short spelling
-				name = name[1:]
-			}
-			msg, hint, hinted := strings.Cut(own, flagHintSep)
-			e.Message = name + ": " + msg
-			switch {
-			case hinted:
-				e.Hint = hint
-			case exampleWith(cmd, name) != "":
-				e.Hint = "for example: " + exampleWith(cmd, name)
-			}
-			return e
+		if fe, ok := flagValueErr(cmd, e, m); ok {
+			return fe
 		}
 	}
 	if rest, ok := strings.CutPrefix(m, "unknown shorthand flag: '"); ok && len(rest) > 1 {
-		_, word, _ := strings.Cut(rest, " in ")
-		if s := shorthandSuggest(cmd, rest[:1], strings.TrimSpace(word)); s != "" {
-			e.Message += "; " + s
-		}
-		return e
+		return noShorthand(cmd, e, rest)
 	}
 	if flag, ok := strings.CutPrefix(m, "unknown flag: "); ok {
 		if n, _, _ := strings.Cut(strings.TrimLeft(flag, "-"), "="); (n == "store" || n == "item") && strings.HasPrefix(cmd.CommandPath(), "komando credential ") {
@@ -390,17 +380,12 @@ func envelopeName(c *cobra.Command) string {
 func commandName(c *cobra.Command) string { return cmdID(c) }
 
 // vaultValues returns every vault secret by name, so output can hide them
-// (a remote .env, a log line). A vault that cannot be opened hides nothing.
+// (a remote .env, a log line), from one read of the vault. A vault that
+// cannot be opened hides nothing.
 func vaultValues() map[string]string {
-	list, err := vault.List()
+	m, err := vault.Values()
 	if err != nil {
 		return nil
-	}
-	m := make(map[string]string, len(list))
-	for _, i := range list {
-		if v, err := vault.Get(i.Name); err == nil {
-			m[i.Name] = v
-		}
 	}
 	return m
 }
@@ -430,6 +415,15 @@ func checkStoreWritable(cmd *cobra.Command) error {
 	var oe *out.Error
 	if err == nil || errors.As(err, &oe) {
 		return err
+	}
+	if errors.Is(err, vault.ErrLocked) {
+		// the store is sealed with the vault's passphrase: its absence is
+		// not a permission to fix. details.reason says so without the text
+		// (an app that started komando reads it)
+		e := out.Errf(out.ExitError, "AUDIT_UNAVAILABLE", toErr(vault.ErrLocked).Hint,
+			"the store, which keeps the audit log, cannot be written: %v; nothing was run", err)
+		e.Details = map[string]string{"reason": "vault_locked"}
+		return e
 	}
 	return out.Errf(out.ExitError, "AUDIT_UNAVAILABLE", "fix the file or folder permissions (`komando doctor` checks them)",
 		"the store, which keeps the audit log, cannot be written: %v; nothing was run", err)
@@ -465,7 +459,8 @@ func startMask(cl *call, cmd *cobra.Command) {
 
 func startChecks(cmd *cobra.Command) error {
 	cl := callOf(cmd)
-	if cmd.Name() != "serve" && !leavesHomeNow(cmd) && !cl.dryRun() {
+	lastSeenNotice.Store(nil) // what an earlier command in this process read is not this one's (update_fetch.go)
+	if cmd.Name() != "serve" && !leavesHomeNow(cmd) && !opensNoStore(cmd) && !cl.dryRun() {
 		netx.ReapIdle() // close VPN sessions nobody used for vpn_idle
 	}
 	if err := checkHostKeyFlag(cl); err != nil {
@@ -538,8 +533,8 @@ func treeOf(cl *call) *cobra.Command {
 			cl.oldCopy.Store(cl.dryRun()) // a dry run may look at an old copy: it changes nothing
 			cl.out.Start = time.Now()
 			vault.Passphrase() // take KOMANDO_VAULT_PASS out of the environment children inherit
-			if leavesHomeNow(cmd) {
-				cl.out.SetSecrets(nil) // its output holds no secrets, and the vault is in ~/.komando
+			if leavesHomeNow(cmd) || opensNoStore(cmd) {
+				cl.out.SetSecrets(nil) // its output holds no secrets, and the vault is in ~/.komando or not to be opened
 			} else {
 				cl.out.SetSecrets(vaultValues)
 			}
@@ -556,6 +551,7 @@ func treeOf(cl *call) *cobra.Command {
 			secretInArgs(cmd, args)
 			return nil
 		},
+		PersistentPostRun: func(*cobra.Command, []string) { syncNotice(cl) }, // the copy of update_notice (update_fetch.go)
 	}
 	// every command of the tree runs in cl (callOf), also before it runs
 	root.SetContext(withCall(context.Background(), cl))
@@ -615,7 +611,7 @@ func addCommands(cl *call, root *cobra.Command) {
 	add(vpnCmd(), loginCmd(cl), logoutCmd(cl), loginHolderCmd(), tunnelCmd())
 	add(statusCmd(), auditCmd(), testCmd(), doctorCmd())
 	add(listCmd(), groupCmd(), importCmd(), exportCmd())
-	add(policyCmd(), guideCmd(), agentCmd(), schemaCmd(root), updateCmd(), versionCmd(), sshGateCmd())
+	add(policyCmd(), guideCmd(), agentCmd(), schemaCmd(root), updateCmd(), versionCmd(), newestCheckCmd(), sshGateCmd())
 	addNounAliases(root)
 }
 
@@ -682,53 +678,12 @@ func printFirstSteps(cmd *cobra.Command, args []string) error {
 		return out.Usage("komando needs a command").WithHint("read `komando guide` first (the playbook for agents); `komando --help` lists the command groups")
 	}
 	if promptable(cl, outputFlag(cl)) { // a person at a terminal: what komando does, by group
-		_, err := fmt.Fprint(cmd.OutOrStdout(), personHelpAt(out.WidthOf(cmd.OutOrStdout())))
+		startNewestCheck(cl) // in the background, at most once a day (update_fetch.go)
+		_, err := fmt.Fprint(cmd.OutOrStdout(), personHelpLine(out.WidthOf(cmd.OutOrStdout()), newerLine(cl)))
 		return err
 	}
 	_, err := fmt.Fprint(cmd.OutOrStdout(), firstSteps)
 	return err
-}
-
-// personHelp is `komando` alone for a person at a terminal: the commands
-// by what they work on, START first, a few examples, and how to learn more.
-func personHelp() string { return personHelpAt(0) }
-
-// personHelpAt is personHelp for a window width columns wide: the lists of
-// commands break at spaces, never inside a word. 0 leaves each line whole.
-func personHelpAt(width int) string {
-	var b strings.Builder
-	const label = 13 // the width of a heading and its gap; wrapped lines hang under the text
-	line := func(head, text string) {
-		textW := 0
-		if width > 0 {
-			textW = max(width-label, 10)
-		}
-		parts := strings.Split(out.Wrap(text, 0, textW), "\n")
-		for i := 1; i < len(parts); i++ {
-			parts[i] = strings.Repeat(" ", label) + strings.TrimPrefix(parts[i], "  ")
-		}
-		fmt.Fprintf(&b, "%-12s %s\n", head, strings.Join(parts, "\n"))
-	}
-	prose := func(text string) string { return out.Wrap(text, 0, width) }
-	b.WriteString(prose("komando: one safe command line for "+tagline) + "\n\n")
-	if st, err := loadState(); err == nil && len(st.Hosts) == 0 && len(st.Conns) == 0 && len(st.Vpns) == 0 {
-		b.WriteString(prose("Nothing added yet: komando host ssh add  or  komando import ssh-config") + "\n\n")
-	}
-	line("START", "host ssh add · database postgres add · import ssh-config · list · test TARGET · agent skill install")
-	for _, g := range menuGroups { // the same groups, order and commands as --help and the first screen
-		line(strings.ToUpper(g.title), strings.Join(g.words, "  "))
-	}
-	b.WriteString(`
-EXAMPLES
-  $ komando host ssh add web1 deploy@10.0.0.5
-  $ komando snippet exec logs web1 --var unit=nginx
-  $ komando database postgres query prod-db "select now()"
-  $ komando copy ./nginx.conf web1:/etc/nginx/nginx.conf --sudo --dry-run
-
-`)
-	b.WriteString(prose("Leave out an argument at a terminal and komando asks for it.") + "\n")
-	line("LEARN MORE", "komando <command> --help · komando guide")
-	return b.String()
 }
 
 // tagline is what komando works with, said the same way in `komando`
@@ -755,6 +710,13 @@ func versionCmd() *cobra.Command {
 		Short: "Print the komando version and its home folder",
 		Args:  cobra.NoArgs,
 		RunE: inCall(func(cl *call, cmd *cobra.Command, _ []string) error {
+			if versionStartsCheck(cl) {
+				startNewestCheck(cl) // in the background, at most once a day (update_fetch.go)
+			}
+			if cl.out.Format == "json" {
+				cl.out.Print("version", versionAnswer(cl), nil) // data.newest for an app (update_fetch.go)
+				return nil
+			}
 			cl.out.Print("version", map[string]string{"version": version.Version, "home": store.Home()}, nil)
 			return nil
 		}),

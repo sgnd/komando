@@ -82,7 +82,7 @@ func resolveSelection(cl *call, st *store.State, expr string) (selection, error)
 		} else {
 			near = closestSelector(st, expr)
 		}
-		msg := fmt.Sprintf("target %q matched nothing", expr)
+		msg := fmt.Sprintf("target %q matched nothing", inventory.Shown(expr))
 		if e := strings.TrimSpace(expr); !strings.Contains(e, ",") {
 			if gr, ok := strings.CutPrefix(e, "@"); ok {
 				msg = fmt.Sprintf("no group named %q", gr)
@@ -320,7 +320,7 @@ func matchPattern[T any](items []T, attrs func(T) selAttrs, sel string) (res []T
 // when a host, conn, group or tag is spelled almost the same.
 func targetNotFound(cl *call, st *store.State, sel string) error {
 	names := allNames(st)
-	e := out.Errf(out.ExitNotFound, "TARGET_NOT_FOUND", "run `komando list` to see servers, conns and VPNs", "no server, conn or VPN named %q", sel)
+	e := out.Errf(out.ExitNotFound, "TARGET_NOT_FOUND", "run `komando list` to see servers, conns and VPNs", "no server, conn or VPN named %q", inventory.Shown(sel))
 	if s := closest(sel, names); s != "" {
 		suggest(cl, e, sel, s)
 	}

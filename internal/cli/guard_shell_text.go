@@ -23,6 +23,9 @@ import (
 func checkHandedText(cl *call, raw, home, cwd string, depth int, vars lineVars, own ownTexts) guardDecision {
 	texts, ok := policy.HandedText(raw)
 	if !ok {
+		// for checkShellIn's own line checkReadWhole stopped first: each case
+		// that fails HandedText leaves policy.CommandNames not whole. The
+		// feed reader's line, written with the text fed in, is read here only
 		return deny("komando's guard cannot read the text this line hands to a shell to run (a lone carriage return, a here-document whose end is unclear, or text that grows past what it reads); write the commands on the line itself")
 	}
 	texts = append(texts, ranBodies(raw)...)
@@ -449,6 +452,7 @@ func commandView(cl *call, seg string, vars lineVars, home, cwd string) (string,
 	for name := range differ {
 		vals, known := vars.values(cl, name, home, cwd)
 		if !known {
+			outer[partVar(outerName+name)], child[partVar(outerName+name)] = vals, vals // the readings it has
 			vals = nil
 		}
 		outer[outerName+name], child[outerName+name] = vals, vals
@@ -566,7 +570,7 @@ var posixKeeps = map[string]bool{":": true, ".": true, "eval": true, "exec": tru
 // by the model written above outerName. seg ends at line[end:]; words are
 // its words. In NAME=$(mktemp) the shell line is cut where the command
 // output starts: seg ends at NAME=.
-func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, words []string) {
+func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, words []string, bodies func() []string) {
 	prog, args := program(words)
 	if v.runsRedefining(cl, prog, args, home, cwd) {
 		v[redefinedVar] = nil
@@ -605,6 +609,9 @@ func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, w
 					ok = ok && (rest == "" || strings.ContainsRune(" \t\n;&|)", rune(rest[0])))
 				}
 				v.set(cl, name, []string{out}, ok, sure, home, cwd)
+				if !ok && len(commandOutputs(after)) > 0 {
+					v.addReadings(name, v.printedReadings(cl, printedBody(line, commandOutputs(after)[0].body), home, cwd))
+				}
 				return
 			}
 		}
@@ -650,8 +657,11 @@ func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, w
 			}
 		}
 	default:
-		for _, w := range setNames(prog, args) {
+		for _, w := range readNames(prog, args) {
 			switch n := setName(w); {
+			case n != "" && valueSetters[prog]:
+				v.set(cl, n, nil, false, false, home, cwd)
+				v.addReadings(n, v.setReadings(cl, prog, args, words, n, line, seg, end, bodies, home, cwd))
 			case n != "":
 				v.set(cl, n, nil, false, false, home, cwd)
 			case strings.ContainsAny(w, "$`"):

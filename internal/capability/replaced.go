@@ -46,15 +46,15 @@ const (
 	valueNoRule = "the leaf rates the text itself (by value): dangerous"
 
 	readLost         = "read it with `host ssh exec`; text output, no shape (no built-in snippet, Audit point 1)"
-	o24Lost          = "validate, back up and undo, O-24 (Audit K4); accepted as a loss at v0.18.0: nothing writes a credential reference into a config line and an agent cannot change a [hidden] line; a ready-made change snippet is planned after v0.18.0 (row C374)"
+	o24Lost          = "validate, back up and undo, O-24 (Audit K4); accepted as a loss at v0.18.0: nothing writes a credential reference into a config line and an agent cannot change a [hidden] line; a ready-made change snippet is planned after v0.18.0"
 	keyLost          = "the safe key write of --key: the key went in as the user, so a link in their home could not point the write at a root file; write authorized_keys as the user (`su USER -c ...`)"
-	memcachedSetLost = "memcached: a store command needs a data block and `cache memcached raw` does not send one, so a memcached value cannot be set (Redis SET works through raw); found when D4 removed cache set (row C496)"
-	manyClustersLost = "one row per cluster for a group (@prod): raw runs on one cluster at a time; run it on each (found when D4 removed it, row C496)"
-	swarmStackLost   = "Swarm: the stack file went over standard input; raw cannot, so the file must be on the manager and `stack deploy -c FILE` reads it there (found when D4 removed it, row C496)"
-	helmLost         = "a Secret read through raw is masked, so the Helm releases are read by the built-in snippets helm-list and helm-release, which decode them (row C631)"
-	typedLost        = "the typed-name confirm of a person (the raw path asks only for --allow-dangerous); pin: protected --yes through guardConns, a test per type (row C363) (Audit K4)"
+	memcachedSetLost = "memcached: a store command needs a data block and `cache memcached raw` does not send one, so a memcached value cannot be set (Redis SET works through raw); found when D4 removed cache set"
+	manyClustersLost = "one row per cluster for a group (@prod): raw runs on one cluster at a time; run it on each (found when D4 removed it)"
+	swarmStackLost   = "Swarm: the stack file went over standard input; raw cannot, so the file must be on the manager and `stack deploy -c FILE` reads it there (found when D4 removed it)"
+	helmLost         = "a Secret read through raw is masked, so the Helm releases are read by the built-in snippets helm-list and helm-release, which decode them"
+	typedLost        = "the typed-name confirm of a person (the raw path asks only for --allow-dangerous); pin: protected --yes through guardConns, a test per type (Audit K4)"
 	grantTypedLost   = "the typed name of the user: a person at the terminal now types the conn's name; the dangerous tier and protected --yes stay (guardConns)"
-	explainLost      = "a plan without running the statement on SQL Server and Oracle (SET SHOWPLAN_TEXT, STATISTICS PROFILE, EXPLAIN PLAN), BigQuery's plan table, and MariaDB's ANALYZE for EXPLAIN ANALYZE: read the plan of a statement that ran (sys.dm_exec_query_plan, V$SQL_PLAN), or BigQuery's --dry-run (row C687)"
+	explainLost      = "a plan without running the statement on SQL Server and Oracle (SET SHOWPLAN_TEXT, STATISTICS PROFILE, EXPLAIN PLAN), BigQuery's plan table, and MariaDB's ANALYZE for EXPLAIN ANALYZE: read the plan of a statement that ran (sys.dm_exec_query_plan, V$SQL_PLAN), or BigQuery's --dry-run"
 )
 
 // execPlain is an exec ID with no rule; lost is "" or the plan's words.

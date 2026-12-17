@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -179,13 +180,13 @@ point your database app or psql at the local address it prints. With a server, g
 				cl.out.Print("tunnel.start", tunnelInfo{Host: hostName, Via: via, Conn: conn, Kind: kind, Spec: spec, Target: ts.TargetAddr, would: true}, nil)
 				return nil
 			}
-			if kind != "remote" {
-				// a port already taken here: say so before starting anything
-				ln, err := net.Listen("tcp", ts.BindAddr)
-				if err != nil {
-					return portInUse(ts.BindAddr, "this computer", err)
-				}
-				ln.Close()
+			if err := localPortFree(kind, ts.BindAddr); err != nil {
+				return err
+			}
+			if vpn != nil && netx.RestartUnguarded(cmd.Context(), vpn, kind == "dynamic") {
+				fmt.Fprintf(cl.out.Err, "komando: VPN %s has a session an older komando started.\n", vpn.Name)
+				fmt.Fprintln(cl.out.Err, "komando: Its proxy does not check every destination a client asks for, so")
+				fmt.Fprintln(cl.out.Err, "komando: it was stopped, and a new one starts now.")
 			}
 			logins, err := pathLogins(cl, st, h) // tunnel serve asks nobody: typed now
 			if err != nil {
@@ -489,14 +490,17 @@ func tunnelServeCmd() *cobra.Command {
 				return fail(err)
 			}
 			ctx := cmd.Context()
-			cm := &connMgr{cl: cl, ctx: ctx, st: st, h: h}
+			cm := &connMgr{cl: cl, ctx: ctx, st: st, h: h, proxy: proxySide{route: cmp.Or(t.Host, t.Via, t.ID), far: farEnd{sites: sitesThrough(st, h), log: logger}}}
 			if vpn != nil {
-				d, closer, err := netx.Open(ctx, vpn, sshOpts(cl, st).ConnectTimeout)
+				if netx.RestartUnguarded(ctx, vpn, spec.Kind == "dynamic") {
+					logger.Printf("the session of VPN %s was started by an older komando, whose proxy does not check every destination a client asks for: it was stopped, and a new one starts now", vpn.Name)
+				}
+				d, closer, err := openRoute(ctx, vpn, sshOpts(cl, st).ConnectTimeout)
 				if err != nil {
 					return fail(err)
 				}
 				defer closer.Close()
-				cm.vpnDial = d
+				cm.vpnDial, cm.proxy.vpnClient = guardedRoute(vpn, d, closer)
 			} else if _, err := cm.get(); err != nil {
 				return fail(err)
 			}
@@ -602,7 +606,8 @@ type connMgr struct {
 	st      *store.State
 	h       *store.Host
 	c       *sshx.Client
-	vpnDial netx.Dialer // set when the path is only a VPN
+	vpnDial netx.Dialer // set when the path is only a VPN: what the person saved
+	proxy   proxySide   // what the route's proxy judges a client by (vpn_serve.go)
 }
 
 func (m *connMgr) get() (*sshx.Client, error) {
@@ -689,6 +694,7 @@ func socks5Auth(conn net.Conn, cm *connMgr, logger *log.Logger, user, pass strin
 	if _, err := io.ReadFull(r, methods); err != nil {
 		return
 	}
+	forward := false
 	if user == "" {
 		conn.Write([]byte{5, 0})
 	} else {
@@ -713,7 +719,8 @@ func socks5Auth(conn net.Conn, cm *connMgr, logger *log.Logger, user, pass strin
 		if _, err := io.ReadFull(r, p); err != nil {
 			return
 		}
-		if subtle.ConstantTimeCompare(u, []byte(user)) != 1 || subtle.ConstantTimeCompare(p, []byte(pass)) != 1 {
+		forward = subtle.ConstantTimeCompare(u, []byte(user+netx.ForwardLogin)) == 1 // what the person saved (netx.ForwardLogin)
+		if subtle.ConstantTimeCompare(u, []byte(user)) != 1 && !forward || subtle.ConstantTimeCompare(p, []byte(pass)) != 1 {
 			conn.Write([]byte{1, 1})
 			return
 		}
@@ -760,10 +767,9 @@ func socks5Auth(conn net.Conn, cm *connMgr, logger *log.Logger, user, pass strin
 		return
 	}
 	addr := net.JoinHostPort(host, strconv.Itoa(int(binary.BigEndian.Uint16(pb))))
-	rc, err := cm.dial(addr)
+	rc, err := cm.dialFor(forward, addr)
 	if err != nil {
-		logger.Printf("socks dial %s: %v", addr, err)
-		conn.Write([]byte{5, 5, 0, 1, 0, 0, 0, 0, 0, 0})
+		refuseClient(conn, cm, logger, addr, err)
 		return
 	}
 	_ = conn.SetDeadline(time.Time{}) // the stream itself may stay idle

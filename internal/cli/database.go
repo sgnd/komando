@@ -318,8 +318,8 @@ func runSQL(cl *call, ctx context.Context, name, connExpr, query string, f dbFla
 		if err := GuardConns(cl, st, []*store.Conn{c}, v); err != nil {
 			return fail(err)
 		}
-		if cl.dryRun() && cl.out.Blocked() != nil {
-			// the real run would stop here: run nothing, since the
+		if cl.dryRun() && (cl.out.Blocked() != nil || cl.dryRunHeld()) {
+			// the real run would stop here or ask a person: run nothing, since the
 			// rollback of a dry run does not undo every statement (a
 			// killed session, COPY ... PROGRAM, code inside DO)
 			res := &dbx.Result{Results: []dbx.StatementResult{}}

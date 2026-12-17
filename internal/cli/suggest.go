@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
 )
 
@@ -82,11 +83,86 @@ func swappedLine(args []string, wrong, right string) (string, bool) {
 	if i := slices.Index(w, "--"); i >= 0 {
 		w = append(w[:i:i], "--", "…")
 	}
+	// an argument that holds a login name with a password, or a URL with a login
+	// name or a query (inventory.Shown), gives no line: the hint would repeat it
+	if slices.ContainsFunc(w, argHoldsPair) || slices.ContainsFunc(w, argNotRepeated) {
+		return "", false
+	}
 	w, ok := withoutSecretArgs(w)
 	if !ok {
 		return "", false
 	}
 	return commandLineOf(w), true
+}
+
+// pairWords are the words of args that hold a login name with a password, and
+// the pieces of the password: an error, a hint or a warning that repeats one
+// of them, whole or in part, shows [hidden] in its place. They are the words
+// as the shell gave them (a quoted word with a space is one), not the text
+// cut again.
+// urlWords are the URLs of args, whole or after a flag's =, up to --: an error,
+// a hint, a warning or an audit record that repeats one shows it by its scheme
+// and hosts (out.ShowInErrors), as a URL may hold a login name and a token.
+func urlWords(args []string) []string {
+	var words []string
+	for _, a := range args {
+		if a == "--" {
+			break // the words after it are the remote command's own
+		}
+		for _, w := range []string{a, a[strings.Index(a, "=")+1:]} {
+			if out.SchemeOf(w) != "" && !slices.Contains(words, w) {
+				words = append(words, w)
+			}
+		}
+	}
+	return words
+}
+
+func pairWords(args []string) []string {
+	var words []string
+	for _, a := range args {
+		if a == "--" {
+			break // the words after it are the remote command's own
+		}
+		for _, w := range []string{a, a[strings.Index(a, "=")+1:]} {
+			if !inventory.HoldsPairAt(w) {
+				continue
+			}
+			words = append(words, w)
+			rest := w[len(out.SchemeOf(w)):]
+			at := strings.LastIndex(rest, "@")
+			if at < 0 {
+				continue
+			}
+			if _, pw, ok := strings.Cut(rest[:at], ":"); ok {
+				if len(pw) >= 3 { // a shorter one would hide every copy of its letters; the pair pattern hides it
+					words = append(words, pw)
+				}
+				for _, piece := range strings.FieldsFunc(pw, func(r rune) bool { return strings.ContainsRune(" @/?#&:", r) }) {
+					if len(piece) >= 3 {
+						words = append(words, piece)
+					}
+				}
+			}
+		}
+	}
+	return words
+}
+
+// argNotRepeated: a (or a part of it, in a list or after =) is a word an error
+// shows otherwise (inventory.Shown): a URL with a login name, a path or a query.
+func argNotRepeated(a string) bool {
+	return slices.ContainsFunc(append(strings.FieldsFunc(a, func(r rune) bool { return r == ',' || r == '=' }), a),
+		func(p string) bool { return inventory.Shown(p) != p })
+}
+
+// argHoldsPair: a (or a part of it, in a list or after =) holds or may hold a
+// login name with a password.
+func argHoldsPair(a string) bool {
+	if inventory.HoldsSecretPair(a) {
+		return true
+	}
+	return slices.ContainsFunc(strings.FieldsFunc(a, func(r rune) bool { return r == ',' || r == '=' }), inventory.HoldsSecretPair)
 }
 
 // withoutSecretArgs ends the line w of a secretValueLeaves command at its

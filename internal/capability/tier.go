@@ -126,7 +126,7 @@ func OwnList(k Key) bool {
 }
 
 // typesWithEdit are the types whose entries a person can protect.
-var typesWithEdit = []string{"host", "database", "cache", "queue", "storage", "cluster", "registry", "vpn", "cloud"}
+var typesWithEdit = []string{"host", "database", "cache", "queue", "storage", "cluster", "registry", "site", "vpn", "cloud"}
 
 // tierRows is the v2.7 tier table. Inventory and read verbs without a row
 // take their class default.
@@ -229,7 +229,7 @@ func protectionOffRows() []TierRow {
 // its providers (cache redis edit) gets it when it moves, so its edit keeps
 // the protection-off row that v0.17's edit of conns has (C564). That
 // edit keeps its own row. database moved under its providers in C482.
-var editTypesToday = []string{"host", "vpn", "cache", "registry", "queue", "storage", "cluster", "database"}
+var editTypesToday = []string{"host", "vpn", "cache", "registry", "site", "queue", "storage", "cluster", "database"}
 
 func concat2(parts ...[]TierRow) []TierRow {
 	var out []TierRow

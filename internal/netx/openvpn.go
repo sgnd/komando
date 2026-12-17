@@ -47,15 +47,16 @@ func openOpenVPN(ctx context.Context, v *store.Vpn, timeout time.Duration) (Dial
 			return nil, nil, err
 		}
 	}
-	cctx, cancel := context.WithTimeout(ctx, max(timeout, 60*time.Second))
-	defer cancel()
-	c, err := openvpn.Connect(cctx, cfg, login, nil)
+	// each connection has the time limit; the time a person takes to answer
+	// a challenge between two connections is not counted against it
+	connect := func(ctx context.Context, cfg *openvpn.Config, login openvpn.Login, dial func(context.Context, string, string) (net.Conn, error)) (*openvpn.Client, error) {
+		cctx, cancel := context.WithTimeout(ovpnApproves(ctx, timeout))
+		defer cancel()
+		return openvpn.Connect(cctx, cfg, login, dial)
+	}
+	c, err := connectChallenged(ctx, v, cfg, login, Ask, connect)
 	if err != nil {
-		var ae *openvpn.AuthError
-		if errors.As(err, &ae) {
-			return nil, nil, Down(v, fmt.Errorf("%v (check --user and the password)", err))
-		}
-		return nil, nil, Down(v, err)
+		return nil, nil, err
 	}
 	p := c.Pushed()
 	var addrs []netip.Addr
@@ -134,13 +135,46 @@ func stackDialer(v *store.Vpn, t packetTun, addrs, dns []netip.Addr, mtu int) (D
 		default:
 		}
 		return tnet.DialContext(ctx, network, addr)
-	}, tunCloser{t}, nil
+	}, tunCloser{t, stackLookup{tnet}}, nil
 }
 
 // tunCloser closes a packet tunnel and tells when it ended by itself, so
-// `komando vpn serve` can stop and the session is seen as down.
-type tunCloser struct{ t packetTun }
+// `komando vpn serve` can stop and the session is seen as down. It resolves
+// names as the stack's dial does, for GuardRoute.
+type tunCloser struct {
+	t packetTun
+	stackLookup
+}
+
+// stackLookup resolves a name with a stack's own DNS, inside the tunnel: the
+// lookup its DialContext makes for a name.
+type stackLookup struct{ tnet *netstack.Net }
+
+func (s stackLookup) LookupIPs(ctx context.Context, host string) ([]net.IP, error) {
+	names, err := s.tnet.LookupContextHost(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	ips := make([]net.IP, 0, len(names))
+	for _, n := range names {
+		if ip := net.ParseIP(n); ip != nil {
+			ips = append(ips, ip)
+		}
+	}
+	return ips, nil
+}
 
 func (c tunCloser) Close() error          { return c.t.Close() }
 func (c tunCloser) Done() <-chan struct{} { return c.t.Done() }
 func (c tunCloser) Err() error            { return c.t.Err() }
+
+// ovpnApproves is the context and the limit of one OpenVPN connection: when
+// a person answers this login (Ask), the server may hold its result for a
+// push approval on their phone, openvpn.PushWait more; with nobody to
+// approve, the limit stays ConnectLimit.
+func ovpnApproves(ctx context.Context, timeout time.Duration) (context.Context, time.Duration) {
+	if Ask == nil {
+		return ctx, ConnectLimit(timeout)
+	}
+	return openvpn.PersonApproves(ctx), ConnectLimit(timeout) + openvpn.PushWait
+}

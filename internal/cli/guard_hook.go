@@ -17,10 +17,11 @@ import (
 
 // guideGuardCmd is the hook an agent harness runs before each tool call. It
 // reads the call as JSON on stdin and answers in the harness's hook format.
-// Anything it cannot read is let through: the guard must never stop work it
-// does not understand. A call over guardInputMax, which it cannot read
-// whole, is refused, and so is a check that does not finish in guardBudget
-// or that crashes.
+// A hook input it cannot read (a read error, text that is not JSON, JSON
+// whose shape cannot hold Claude Code's tool call, a Claude Code Bash
+// command that is not text) is refused, and so is a call over
+// guardInputMax, which it cannot read whole, and a check that does not
+// finish in guardBudget or that crashes.
 func guideGuardCmd() *cobra.Command {
 	var agent string
 	c := &cobra.Command{
@@ -121,7 +122,10 @@ var guardDecide = func(cl *call, agent string) guardDecision {
 		return deny("the tool call is too large for komando's guard to check (over 4 MiB)")
 	}
 	if err != nil {
-		return allow()
+		return deny("komando's guard could not read the tool call (%v), so the call is refused", err)
+	}
+	if !json.Valid(b) {
+		return deny("komando's guard could not read the tool call: it is not JSON, so the call is refused")
 	}
 	var in struct {
 		Tool  string         `json:"tool_name"`
@@ -129,7 +133,10 @@ var guardDecide = func(cl *call, agent string) guardDecision {
 		Cwd   string         `json:"cwd"`
 	}
 	if agent == "claude" && json.Unmarshal(b, &in) != nil {
-		return allow()
+		return deny("komando's guard could not read the tool call: it is not the JSON Claude Code sends, so the call is refused")
+	}
+	if c, ok := in.Input["command"]; ok && in.Tool == "Bash" && !isString(c) {
+		return deny("komando's guard could not read the tool call: its command is not text, so the call is refused")
 	}
 	d := allow()
 	for _, home := range guardHomes() {
@@ -391,6 +398,7 @@ func checkRun(cl *call, r programRun, vars lineVars, home, cwd string) guardDeci
 		texts[i] = scriptWords(b, r.words)
 	}
 	fromLater := runLaterSources(cl, writers, r.words, r.globs, vars, home, cwd) // copied from, not written
+	removes := !slices.ContainsFunc(writers, func(b string) bool { return !removingPrograms[b] })
 	for j, w := range r.words {
 		_, known := vars.expand(cl, w, home, cwd)
 		if !known && !slices.ContainsFunc(texts, func(text map[int]bool) bool { return !text[j] }) {
@@ -399,7 +407,7 @@ func checkRun(cl *call, r programRun, vars lineVars, home, cwd string) guardDeci
 		if r.bare[j] && !known {
 			return deny("%s names files this line writes with a value komando's guard cannot read before the line runs, outside quotes, where the shell can make more names of it; name the files on the line", strings.ReplaceAll(w, unknownOutput, "$(...)"))
 		}
-		d, hw := checkWrittenThen(cl, w, r.globs[j], false, true, vars, home, cwd)
+		d, hw := checkWrittenThen(cl, w, r.globs[j], false, true, removes, vars, home, cwd)
 		if d.Deny {
 			return d
 		}
@@ -494,16 +502,18 @@ func unreadName(cl *call, w string, vars lineVars, home string) bool {
 // program reads it too: after = (dd of=FILE, --target-directory=DIR) and
 // after a short option's letters (-tDIR).
 func checkWritten(cl *call, w string, glob, redirect bool, vars lineVars, home, cwd string) guardDecision {
-	d, _ := checkWrittenThen(cl, w, glob, redirect, false, vars, home, cwd)
+	d, _ := checkWrittenThen(cl, w, glob, redirect, false, false, vars, home, cwd)
 	return d
 }
 
-// checkWrittenThen is checkWritten. With homeLater, a refusal by the write
+// checkWrittenThen is checkWritten. removes: the line's programs only
+// delete what they name (removingPrograms), so a refusal of a secret file
+// says that the person deletes it by hand. With homeLater, a refusal by the write
 // rule for protected home folders (homeWriteWhy) is not given at once but
 // as later, after every other reason of w: checkRun gives the folder
 // rule's reason before it (rm -rf ~/.ssh removes the folder and everything
 // under it).
-func checkWrittenThen(cl *call, w string, glob, redirect, homeLater bool, vars lineVars, home, cwd string) (d, later guardDecision) {
+func checkWrittenThen(cl *call, w string, glob, redirect, homeLater, removes bool, vars lineVars, home, cwd string) (d, later guardDecision) {
 	shown := strings.ReplaceAll(w, unknownOutput, "$(...)")
 	values, known := vars.expand(cl, w, home, cwd)
 	if !known {
@@ -536,7 +546,7 @@ func checkWrittenThen(cl *call, w string, glob, redirect, homeLater bool, vars l
 				continue
 			}
 			if why := secretWord(cl, c, home, cwd, g); why != "" {
-				return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s%s", shown, why, spaceTextHint(c), viaKomando(why)), allow()
+				return secretDeny(shown, why, spaceTextHint(c), removes), allow()
 			}
 			if why := homeWriteWhy(cl, c, home, cwd, g); why != "" {
 				if !homeLater {

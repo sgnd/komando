@@ -36,7 +36,7 @@ func parseClickHouse(u *url.URL, t Target) (Target, error) {
 	default:
 		return Target{}, out.Errf(out.ExitUsage, "USAGE",
 			"tls=true is HTTPS with the certificate checked; skip-verify is HTTPS without the check; false is plain HTTP",
-			"the clickhouse tls option takes true, skip-verify or false, not %q", q.Get("tls"))
+			"the clickhouse tls option takes true, skip-verify or false")
 	}
 	t.Secure = t.TLS == "true" || t.TLS == "skip-verify"
 	port := clickhouseHTTP
@@ -63,7 +63,7 @@ func parseClickHouse(u *url.URL, t Target) (Target, error) {
 	t.User = u.User.Username()
 	t.Database = strings.Trim(u.Path, "/")
 	if strings.ContainsAny(t.Database, "/\x00\r\n") {
-		return Target{}, out.Usage("clickhouse URL path is one database name, not %q", t.Database)
+		return Target{}, out.Usage("clickhouse URL path is one database name")
 	}
 	if err := parseCA(q, &t); err != nil {
 		return Target{}, err

@@ -129,7 +129,7 @@ func formIsCheck(c []string) bool {
 
 // connTypes are the types whose entries are conns, each with the seven
 // inventory verbs per provider.
-var connTypes = []string{"database", "cache", "queue", "storage", "cluster", "registry"}
+var connTypes = []string{"database", "cache", "queue", "storage", "cluster", "registry", "site"}
 
 // formRemoveCmd takes out again what the add in cmds added (TYPE PROVIDER
 // remove NAME), or nil when it is not one add of one name.

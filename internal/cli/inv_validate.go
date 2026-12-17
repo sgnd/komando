@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/spf13/pflag"
+
 	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sshx"
@@ -35,7 +37,7 @@ func checkHost(cl *call, s *store.State, h *store.Host) error {
 	// a leading - would read as an option to a program that is given the
 	// address (ssh -oProxyCommand=...), so it is never an address
 	if h.Address == "" || strings.HasPrefix(h.Address, "-") || strings.ContainsAny(h.Address, " /@") || inventory.HasControl(h.Address) {
-		return out.Errf(out.ExitUsage, "USAGE", "give a host name or IP address, for example 10.0.0.5 or web1.example.com", "%q is not a host name or IP address", h.Address)
+		return out.Errf(out.ExitUsage, "USAGE", "give a host name or IP address, for example 10.0.0.5 or web1.example.com", "%q is not a host name or IP address", inventory.SafeAddress(h.Address))
 	}
 	if e := keyTextAsPath(h.Identity); e != nil {
 		return e
@@ -292,14 +294,111 @@ func (r connResult) MarshalJSON() ([]byte, error) {
 	}
 	return json.Marshal(struct {
 		plain
-		Login string `json:"login"`
-	}{plain(r), r.LoginMode()})
+		Login  string `json:"login"`
+		Origin string `json:"origin,omitempty"`
+	}{plain(r), r.LoginMode(), siteOrigin(r.Conn)})
 }
 
 // sameTwinWarning is the warning when an entry turns out to be a protected
 // one under another name. The entry is protected too.
 func sameTwinWarning(kind, name, twin string) string {
 	return fmt.Sprintf("%s is the same %s as protected %s, so it is protected too (changes need --yes)", name, kind, twin)
+}
+
+// stillProtectedWarning is the warning when an edit took name's own
+// protected mark off while other entries keep theirs: the guard still
+// treats name as protected through them (protectedConn, protectedHost
+// list them: connProtectors, hostProtectors). kind is what they share (a
+// server, a postgres resource); cmds are the edits that take the mark off
+// all of them.
+func stillProtectedWarning(kind, name string, through, cmds []string) string {
+	return fmt.Sprintf("%s is still protected through %s, the same %s; to turn protection off for all of them: `%s`",
+		name, strings.Join(through, ", "), kind, strings.Join(cmds, "` and `"))
+}
+
+// unprotectCmds are the edits that take the protected mark off every
+// entry named: one per command path, in the order the entries come
+// (servers first), so entries of one kind share one edit.
+func unprotectCmds(s *store.State, hosts, conns []string) []string {
+	var paths []string
+	names := map[string][]string{}
+	add := func(path, name string) {
+		if _, ok := names[path]; !ok {
+			paths = append(paths, path)
+		}
+		names[path] = append(names[path], name)
+	}
+	for _, n := range hosts {
+		p := "komando host ssh edit"
+		if h := s.Hosts[n]; h != nil {
+			p = "komando host " + hostProvider(h) + " edit"
+		}
+		add(p, n)
+	}
+	for _, n := range conns {
+		add(strings.TrimSuffix(entryVerbCmd(s, "conn", n, "edit"), " "+n), n)
+	}
+	cmds := make([]string, len(paths))
+	for i, p := range paths {
+		cmds[i] = p + " " + strings.Join(names[p], " ") + " --protected=false"
+	}
+	return cmds
+}
+
+// connTwinMark applies the twin rule after an edit of cn (old is cn
+// before it). An edit that moves cn onto a protected resource gives it the
+// resource's mark, as add does for a new name. An edit that takes cn's own
+// mark off (clears) keeps it off, and the warning names what the guard
+// still counts. Any other edit leaves the mark as it is.
+func connTwinMark(s *store.State, old, cn *store.Conn, clears bool) []string {
+	if cn.Protected {
+		return nil
+	}
+	if inventory.ConnAddrKey(old) != inventory.ConnAddrKey(cn) {
+		if twin := protectedTwinConn(s, cn); twin != "" {
+			cn.Protected = true
+			return []string{sameTwinWarning(cn.Kind+" resource", cn.Name, twin)}
+		}
+		return nil
+	}
+	if !clears {
+		return nil
+	}
+	if conns, hosts := connProtectors(s, cn, false); len(conns)+len(hosts) > 0 {
+		cmds := append(unprotectCmds(s, nil, append([]string{cn.Name}, conns...)), unprotectCmds(s, hosts, nil)...)
+		return []string{stillProtectedWarning(cn.Kind+" resource", cn.Name, append(conns, hosts...), cmds)}
+	}
+	return nil
+}
+
+// hostTwinMark is connTwinMark for a server: an edit that moves h to the
+// address and port of a protected server gives it that server's mark; an
+// edit that takes h's own mark off keeps it off and names what the guard
+// still counts.
+func hostTwinMark(s *store.State, old, h *store.Host, clears bool) []string {
+	if h.Protected {
+		return nil
+	}
+	if !sameAddress(old.Address, h.Address) || old.EffectivePort() != h.EffectivePort() {
+		if twin := protectedTwinHost(s, h); twin != "" {
+			h.Protected = true
+			return []string{sameTwinWarning("server", h.Name, twin)}
+		}
+		return nil
+	}
+	if !clears {
+		return nil
+	}
+	if hosts, conns := hostProtectors(s, h, false); len(hosts)+len(conns) > 0 {
+		return []string{stillProtectedWarning("server", h.Name, append(hosts, conns...), unprotectCmds(s, append([]string{h.Name}, hosts...), conns))}
+	}
+	return nil
+}
+
+// clearsProtection reports whether an edit's flags take the protected mark
+// off: --protected=false or --unset protected.
+func clearsProtection(fl *pflag.FlagSet, protected bool, unset []string) bool {
+	return (fl.Changed("protected") && !protected) || slices.Contains(unset, "protected")
 }
 
 // loginClouds are the subcommands of `komando login`: a server with one of
@@ -351,7 +450,7 @@ func setHostAddress(h *store.Host, args []string, flagAddr string) error {
 	h.Address, h.Transport, h.WinRMOpts = a.Address, a.Transport, a.WinRMOpts
 	if len(args) == 2 && a.User != "" && h.User != "" && a.User != h.User {
 		return out.Errf(out.ExitUsage, "USAGE", "give the user once, in the address or with --user",
-			"user %s in the address and --user %s disagree", a.User, h.User)
+			"the user in the address and --user disagree")
 	}
 	if len(args) == 2 && a.Port != 0 && h.Port != 0 && a.Port != h.Port {
 		return out.Errf(out.ExitUsage, "USAGE", "give the port once, in the address or with --port",
@@ -391,6 +490,39 @@ func checkEnv(m map[string]string) error {
 	for k := range m {
 		if !sshx.ValidEnvKey(k) {
 			return out.Usage("environment variable name %q is not valid: use letters, digits and _, not starting with a digit", k)
+		}
+	}
+	return nil
+}
+
+// checkEnvGiven is checkEnv for values a command or an import gives: the
+// names, the old spelling, and no reference to another secret store.
+func checkEnvGiven(m map[string]string) error {
+	if err := checkEnv(m); err != nil {
+		return err
+	}
+	return outsideEnvRefs(m)
+}
+
+// outsideRefPrefixes are the spellings of a reference to another secret
+// store. No command reads one in --env: only credential:NAME is read there,
+// so a value written this way would reach the program or the server as that
+// text, with no error.
+var outsideRefPrefixes = []string{"env:", "file:", "op://", "bw://", "kdbx:", "vault:", "aws-sm:", "gcp-sm:", "azure-kv:"}
+
+// outsideEnvRefs stops on an environment value written as a reference to
+// another secret store. A file:// URL and a bare prefix are plain values. The
+// stop names the key and the prefix and never repeats the rest of the value.
+func outsideEnvRefs(env map[string]string) error {
+	for _, k := range slices.Sorted(maps.Keys(env)) {
+		v := env[k]
+		for _, p := range outsideRefPrefixes {
+			if !strings.HasPrefix(v, p) || len(v) == len(p) || strings.HasPrefix(v, "file://") {
+				continue
+			}
+			return out.Errf(out.ExitUsage, "USAGE",
+				"save the value with `komando credential password add NAME` (it asks for the value, hidden), then write --env "+k+"=credential:NAME",
+				"--env %s: a reference to another secret store (%s) is not read, so the program or server would get that text as the value; only credential:NAME is read", k, p)
 		}
 	}
 	return nil

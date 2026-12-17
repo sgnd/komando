@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/cipher"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/sgnd/komando/internal/sealdb"
@@ -95,7 +97,15 @@ func loadSealedTx(tx *sealdb.Tx) (*file, error) {
 	return &file{Entries: entries}, nil
 }
 
+// loads counts this process's reads of the vault (loadSealed).
+var loads atomic.Int64
+
+// Loads is how many times this process has read the vault: a test keeps
+// one command's reads to the ones it needs.
+func Loads() int64 { return loads.Load() }
+
 func loadSealed() (*file, error) {
+	loads.Add(1)
 	d, err := store.DB(false)
 	if errors.Is(err, store.ErrNoStore) {
 		return &file{Entries: map[string]*entry{}}, nil
@@ -198,6 +208,10 @@ func changeSealed(fn func(f *file) error) error {
 		return err
 	}
 	return d.Update(context.Background(), func(tx *sealdb.Tx) error {
+		// a pair made before this step stops it with the store's repair
+		if err := store.CheckStoredCredentialNames(tx); err != nil {
+			return err
+		}
 		rows, entries, err := valueRows(tx)
 		if err != nil {
 			return err
@@ -237,7 +251,8 @@ func changeSealed(fn func(f *file) error) error {
 				}
 			}
 		}
-		return nil
+		// no write step commits two credentials with one name
+		return store.CheckCredentialNames(tx)
 	})
 }
 
@@ -294,3 +309,27 @@ func sealedStrength() (Strength, error) {
 }
 
 func sortedNames(m map[string]*entry) []string { return slices.Sorted(maps.Keys(m)) }
+
+// Resealer is store.Reseal with the vault's key: it opens a value sealed
+// under one name and seals it again under another, as a rename of a
+// credential record that holds a value needs (doctor
+// --credential-duplicates). The key is made here, before the write step
+// that uses it.
+func Resealer() (store.Reseal, error) {
+	a, err := sealedAEAD()
+	if err != nil {
+		return nil, err
+	}
+	return func(v store.SealedValue, from, to string) (store.SealedValue, error) {
+		pt, err := a.Open(nil, v.Nonce, v.Data, []byte(from))
+		if err != nil {
+			return store.SealedValue{}, ErrDecrypt
+		}
+		defer clear(pt)
+		nonce := make([]byte, a.NonceSize())
+		if _, err := rand.Read(nonce); err != nil {
+			return store.SealedValue{}, err
+		}
+		return store.SealedValue{Nonce: nonce, Data: a.Seal(nil, nonce, pt, []byte(to))}, nil
+	}, nil
+}

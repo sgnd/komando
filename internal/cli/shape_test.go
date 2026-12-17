@@ -73,6 +73,12 @@ var shapeCases = [][]string{
 	{"schema", "database", "postgres", "add"},
 	// what an app checks its key with (typed here: not through a key)
 	{"ssh-gate", "status"},
+	// the answers of backup, restore and a user change that the Mac app and
+	// scripts read (docs/features/answers.md)
+	{"database", "postgres", "backup", "pg", "--to", "shape-backup.sql.gz", "--dry-run"},
+	{"database", "postgres", "restore", "pg", "--from", "shape-restore.sql", "--dry-run"},
+	{"database", "postgres", "user", "add", "pg", "shape_user", "--credential", "pg-pass", "--dry-run"},
+	{"database", "postgres", "user", "edit", "pg", "shape_user", "--credential", "pg-pass", "--dry-run"},
 }
 
 // storageShapeCases run last, against an S3 conn "bk" whose bucket is in
@@ -99,6 +105,14 @@ func TestOutputShapes(t *testing.T) {
 	setHome(t, t.TempDir())
 	t.Setenv("KOMANDO_VAULT_PASS", "test")
 	t.Setenv("PG_PASS", "s3cret")
+	shapesFile, err := filepath.Abs(filepath.Join("testdata", "shapes.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(t.TempDir()) // a restore reads shape-restore.sql from here
+	if err := os.WriteFile("shape-restore.sql", []byte("create table t (id int);\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	defer func() { setGate(tcl, false, gateDryRun) }()
 	for _, setup := range [][]string{
 		{"host", "ssh", "add", "web", "deploy@web.lan", "--group", "lab", "--tag", "prod"},
@@ -142,7 +156,7 @@ func TestOutputShapes(t *testing.T) {
 	for _, args := range cases {
 		keys = append(keys, strings.Join(args, " "))
 	}
-	path := filepath.Join("testdata", "shapes.json")
+	path := shapesFile
 	if *updateShapes {
 		if old, err := os.ReadFile(path); err == nil {
 			var prev map[string]any

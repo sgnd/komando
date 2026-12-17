@@ -27,6 +27,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/sgnd/komando/internal/loginq"
 	"github.com/sgnd/komando/internal/transport"
 )
 
@@ -47,27 +48,44 @@ type Options struct {
 	Portal   string // host, host:port or https URL
 	User     string
 	Password string
-	// Prompt asks a person for another answer (a one-time code, a
-	// group); nil means nobody is there, so such a login fails.
-	Prompt func(label string, secret bool) (string, error)
+	// Ask asks a person for another answer (a one-time code, a realm, a
+	// notice to accept); nil means nobody is there, so such a login fails
+	// with ErrNeedsPerson.
+	Ask loginq.Ask
+	// Group is the group to sign in to when the server offers more than
+	// one (AnyConnect's group list); "" asks a person.
+	Group string
 	// Browser shows a sign-in page to a person and returns the address the
 	// sign-in ends on (GlobalProtect: globalprotectcallback:...); nil means
 	// nobody is there, so a browser login fails.
 	Browser func(ctx context.Context, p BrowserPage) (string, error)
 	// Notice tells the person what the login is doing (nil: nobody to tell).
 	Notice func(string)
+	// Waiting tells the person the server holds the request that carries
+	// their answer (an approval on their phone, for instance); nil: nobody
+	// to tell. See HeldAnswerLimit.
+	Waiting func()
 	// Dial reaches the portal (nil: directly).
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
 	// Insecure skips certificate checks only when the profile asked for it.
 	CA []byte
+
+	held  *heldAnswer // the login's answer that goes out next (withHeld)
+	asker string      // the host that asks now, when not the portal (a gateway)
 }
 
 // BrowserPage is where a browser sign-in starts: an address to open, or a
-// page (a form that posts itself to the sign-in service) to show.
-type BrowserPage struct{ URL, HTML string }
+// page (a form that posts itself to the sign-in service) to show. Server
+// is the VPN's host the sign-in is for (the portal's, or a gateway's).
+type BrowserPage struct{ URL, HTML, Server string }
 
 // LoginError is a login the server refused or that needs a person.
-type LoginError struct{ Msg string }
+// Expired: the server says the password has expired and asks for a new
+// one, which komando does not answer.
+type LoginError struct {
+	Msg     string
+	Expired bool
+}
 
 func (e *LoginError) Error() string { return e.Msg }
 
@@ -115,14 +133,22 @@ func httpClient(o Options, host string) (*http.Client, error) {
 		tr.Proxy = transport.Proxy() // a company proxy: HTTPS_PROXY and NO_PROXY
 	}
 	jar, _ := cookiejar.New(nil)
-	c := transport.Client(tr, 60*time.Second)
+	// each request has its limit (limitRT): the one that carries a
+	// person's answer may be held for a push approval
+	c := transport.Client(&limitRT{rt: tr, held: o.held}, 0)
 	c.Jar = jar
 	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) > 10 { // a portal's login may take ten redirects
 			return errors.New("too many redirects")
 		}
 		if req.URL.Scheme != "https" {
-			return errors.New("the portal redirects to plain http")
+			return errors.New("the VPN's server redirects to plain http")
+		}
+		// a 307 or 308 sends the body again: a login form, a password or an
+		// answer goes only to the host it was meant for
+		if r := req.Response; r != nil && (r.StatusCode == http.StatusTemporaryRedirect || r.StatusCode == http.StatusPermanentRedirect) &&
+			req.GetBody != nil && !strings.EqualFold(req.URL.Host, via[len(via)-1].URL.Host) {
+			return fmt.Errorf("the VPN's server redirects the login to another server (%s), which does not get it", req.URL.Hostname())
 		}
 		return transport.KeepScheme(req, via)
 	}

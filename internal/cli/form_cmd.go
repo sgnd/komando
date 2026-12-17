@@ -163,8 +163,9 @@ func nextOnly(h formHint) bool {
 }
 
 // formNeverFlags are never asked or added by a question. A person approves what needs
-// a yes when the command asks (or in its window); output is for scripts.
-var formNeverFlags = []string{"help", "yes", "allow-dangerous", "reveal", "output", "dry-run"}
+// a yes when the command asks (or in its window); output is for scripts;
+// sign-in-to-app is the desktop app's channel, refused at a terminal.
+var formNeverFlags = []string{"help", "yes", "allow-dangerous", "reveal", "output", "dry-run", "sign-in-to-app"}
 
 // formUseArg is one argument of a Use line: "[SQL]" is optional, "NAME..."
 // takes several, "[--]" puts -- before the rest.

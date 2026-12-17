@@ -44,6 +44,10 @@ var AgentCaller func() bool
 
 func agentCaller() bool { return AgentCaller == nil || AgentCaller() }
 
+// NewKeyFile, when set, is told that this process just made a store whose
+// key is the file store.key next to it (the CLI warns the running call).
+var NewKeyFile func()
+
 // Notice tells the person a one-line note on stderr (the cli sets it to
 // the running calls' stderr). Nil: os.Stderr.
 var Notice func(msg string)
@@ -130,8 +134,24 @@ func openOldCopy() (*sealdb.DB, error) {
 	return o.db, err
 }
 
+// newKeyFileMade: createDB made a store whose key is store.key (under
+// dbMu). open tells NewKeyFile after cachedDB let dbMu go: the CLI's
+// warning hides vault values, and reading them opens the store again.
+var newKeyFileMade bool
+
+func tellNewKeyFile() {
+	dbMu.Lock()
+	made := newKeyFileMade
+	newKeyFileMade = false
+	dbMu.Unlock()
+	if made && NewKeyFile != nil {
+		NewKeyFile()
+	}
+}
+
 // open is DB; oldOK: the caller may look at an old copy.
 func open(create, oldOK bool) (openStore, error) {
+	defer tellNewKeyFile()
 	o, err := cachedDB(create, oldOK, false)
 	if errors.Is(err, errFormat2) {
 		// the first open of a format-2 store: the migration, for a person
@@ -148,7 +168,7 @@ func open(create, oldOK bool) (openStore, error) {
 	// (secret passphrase, secret keychain) is opened again once: writes
 	// through the old handle would be sealed with the old key. Checked
 	// outside dbMu, as the check waits for this handle's running step.
-	if !errors.Is(o.db.View(context.Background(), func(*sealdb.Tx) error { return nil }), sealdb.ErrKeyChanged) {
+	if !errors.Is(o.db.KeyCurrent(context.Background()), sealdb.ErrKeyChanged) {
 		return o, nil
 	}
 	dbMu.Lock()
@@ -230,6 +250,29 @@ func forgetOldCopy() {
 // copy is handed out only to a caller that may look at one (oldOK); any
 // other caller gets the store opened and checked again, and
 // STORE_OLD_COPY.
+// usable says whether o may still be used for the store file fi: the same
+// file, not past its time, of the format asked for.
+func (o openStore) usable(fi os.FileInfo, statErr error, format2 bool) bool {
+	return statErr == nil && os.SameFile(fi, o.fi) && (o.until.IsZero() || time.Now().Before(o.until)) && o.format2 == format2
+}
+
+// openNow is the store this process holds open for this folder and may
+// still use, or false. It never opens one, so it asks for no key: no
+// passphrase question and no keychain wait.
+func openNow() (*sealdb.DB, bool) {
+	dbMu.Lock()
+	defer dbMu.Unlock()
+	o, ok := dbOpen[Home()]
+	if !ok {
+		return nil, false
+	}
+	fi, err := os.Stat(DBPath())
+	if !o.usable(fi, err, false) {
+		return nil, false
+	}
+	return o.db, true
+}
+
 func cachedDB(create, oldOK, format2 bool) (openStore, error) {
 	dbMu.Lock()
 	defer dbMu.Unlock()
@@ -239,9 +282,7 @@ func cachedDB(create, oldOK, format2 bool) (openStore, error) {
 	// a store removed or replaced (a restore from backup) since it was
 	// opened is opened again, never written through the old handle
 	fi, statErr := os.Stat(path)
-	usable := func(o openStore) bool {
-		return statErr == nil && os.SameFile(fi, o.fi) && (o.until.IsZero() || time.Now().Before(o.until)) && o.format2 == format2
-	}
+	usable := func(o openStore) bool { return o.usable(fi, statErr, format2) }
 	if o, ok := dbOpen[home]; ok {
 		if usable(o) {
 			return o, nil
@@ -254,6 +295,7 @@ func cachedDB(create, oldOK, format2 bool) (openStore, error) {
 		}
 		drop(lookOpen, home)
 	}
+	openTries.Add(1)
 	if KeySource == nil {
 		return openStore{}, errors.New("store: no key source (the vault package is not linked)")
 	}
@@ -476,6 +518,9 @@ func createDB(ctx context.Context, home, path string) (openStore, error) {
 	}
 	if err != nil {
 		return openStore{}, err
+	}
+	if meta["key_mode"] == "keyfile" {
+		newKeyFileMade = true // told by open, once dbMu is free
 	}
 	if unread != nil {
 		o, err := checkAndRemember(home, path, d, meta, master, false, true)

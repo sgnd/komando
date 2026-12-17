@@ -652,7 +652,7 @@ func inventoryHandlers(typ string, providers ...string) {
 		leafBodies[key("add")] = func() *cobra.Command { return connAddCmdFor(familyOfType(typ)) }
 		handlers[key("add")] = func(cl *call, ctx context.Context, in leafInput) error {
 			if len(in.Args) == 2 {
-				if err := providerOfURL(in.Args[1], typ, p); err != nil {
+				if err := providerOfURL(in.Args[1], typ, p, "add"); err != nil {
 					return err
 				}
 			}
@@ -663,9 +663,19 @@ func inventoryHandlers(typ string, providers ...string) {
 			return runBody(cl, ctx, connAddCmdFor(familyOfType(typ)), in, nil)
 		}
 		leafBodies[key("edit")] = connEditCmd
+		details["komando "+typ+" "+p+" edit"] = connEditLong(typ)
 		handlers[key("edit")] = func(cl *call, ctx context.Context, in leafInput) error {
-			if err := withEntry(cl, in.Args[0], typ, p, "edit"); err != nil {
+			check := func() error { return withTargets(cl, in.Args, typ, p, "edit") }
+			if len(in.Args) == 1 && !isSelector(in.Args[0]) {
+				check = func() error { return withEntry(cl, in.Args[0], typ, p, "edit") }
+			}
+			if err := check(); err != nil {
 				return err
+			}
+			if in.Changed("url") { // the provider may not change: a page does not become a database, nor the other way round
+				if err := providerOfURL(in.String("url"), typ, p, "edit"); err != nil {
+					return err
+				}
 			}
 			return runBody(cl, ctx, connEditCmd(), in, nil)
 		}
@@ -722,14 +732,22 @@ func withTargets(cl *call, targets []string, typ, provider, verb string) error {
 
 // providerOfURL is nil when the URL is one of this provider; a URL of
 // another provider of the same type, or of another type, is WRONG_KIND with
-// the path that fits it. A URL that does not parse is left to add to say.
-func providerOfURL(raw, typ, provider string) error {
+// the path that fits it. A URL that does not parse is left to the add or the
+// edit to say. The refusal names the URL by its scheme and hosts only
+// (out.SafeOrigin): what stands before the @ (a login name, or a password
+// url.Parse read as a port and a path), the path and the query are not
+// repeated.
+func providerOfURL(raw, typ, provider, verb string) error {
 	t, err := driver.Parse(normConnURL(strings.TrimSpace(raw)))
 	if err != nil || (typeWord(t.Kind.Family) == typ && providerWord(t.Kind) == provider) {
 		return nil
 	}
-	return out.Errf(out.ExitUsage, "WRONG_KIND", "add it with `"+entryPath(t.Kind)+" add`",
-		"%s is a %s URL, not one for `komando %s %s add`", raw, providerWord(t.Kind), typ, provider)
+	hint := "add it with `" + entryPath(t.Kind) + " add`"
+	if verb == "edit" {
+		hint = "an edit keeps the provider: give a URL of this kind, or " + hint
+	}
+	return out.Errf(out.ExitUsage, "WRONG_KIND", hint,
+		"%s is a %s URL, not one for `komando %s %s %s`", out.SafeOrigin(raw), providerWord(t.Kind), typ, provider, verb)
 }
 
 // providerIDs are the IDs of a moved type's commands that more than one

@@ -69,6 +69,7 @@ messages.
 | `command` | the command's ID: its words joined by dots (`host.ssh.exec`, `database.postgres.query`, `copy`, `credential.password.show`). `komando audit list --command` takes the same IDs, and those of v0.17 |
 | `data` | the result. Commands that run on many servers use `data.results[]` (one per server) and `data.summary`. Each result names its server in `host` (`exec`, `test`, `copy` ...) |
 | `error` | `{code, message, hint}` when `ok` is false. `data` can still be there when servers failed (`PARTIAL_FAILURE`) |
+| `error.details` | fixed words a program reads instead of the text, for some codes: `reason` of `VPN_LOGIN_REQUIRED`, `VPN_LOGIN_FAILED` and `AUDIT_UNAVAILABLE` (`vault_locked`), and `asks`, the kind of question a VPN's server asked ([VPN](vpn.md#a-sign-in-shown-by-the-desktop-app)). Left out otherwise |
 | `error.suggestion` | for a typo: the name komando thinks you meant (a command, a server, a flag). The hint is then the whole command line with it in place. A word from another tool (`ps`, `kubectl`, `psql`) gets the komando command that does that job. Left out otherwise |
 | `error.hint` | always says what to try next. Most codes give their own hint; when one gives none, komando puts in a general hint for the exit code (for example, exit 7 suggests `--timeout` or a session: `komando host ssh exec TARGET -- COMMAND`) |
 | `null` | komando could not find out (for example `facts` without the rights to read something). It never stands in for `0` or `false` |
@@ -99,6 +100,9 @@ and the line komando prints before `shell` and similar commands is in
 [Where am I?](commands.md#where-am-i-status-lines).
 
 ## Will my scripts keep working?
+
+The fields of the answers of the queue commands, of backup and restore, and of
+a database user change are listed on [their own page](answers.md).
 
 Every JSON answer has `meta.contract`, and `komando schema` has it as
 `contract`. It is 3 since v0.19.0. Within one contract, komando only adds;

@@ -16,6 +16,8 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+
+	"github.com/sgnd/komando/internal/loginq"
 )
 
 // Pulse Secure / Ivanti Connect Secure. One TLS connection carries all of
@@ -276,7 +278,7 @@ type pulseSession struct {
 }
 
 // pulseOpen connects, upgrades to IF-T and logs in: with cookie (the
-// tunnel) or with the password and o.Prompt (the login).
+// tunnel) or with the password and o.Ask (the login).
 func pulseOpen(ctx context.Context, o Options, cookie string) (*pulseSession, error) {
 	u, err := portalURL(o.Portal)
 	if err != nil {
@@ -358,9 +360,9 @@ func (s *pulseSession) login() error {
 	}
 	first := true
 	for round := 0; round < 32; round++ {
-		m, err := s.f.read()
+		m, err := s.readHeld()
 		if err != nil {
-			return fmt.Errorf("connection to the VPN lost: %w", err)
+			return err
 		}
 		switch {
 		case m.vendor == pulseVendorJNP && m.typ == jnpFatal:
@@ -501,22 +503,16 @@ func (s *pulseSession) innerAnswer(b []byte, labels map[uint32]string) ([]byte, 
 	if e.code != eapRequest {
 		return nil, errors.New("the VPN sent an inner EAP answer instead of a question")
 	}
-	secret := func(label string) (string, error) {
+	secret := func(text, label string) (string, error) {
 		if !s.sentPw && s.o.Password != "" {
 			return s.o.Password, nil
 		}
-		if s.o.Prompt == nil {
-			return "", ErrNeedsPerson
-		}
-		return s.o.Prompt(label, true)
+		return s.o.ask(loginq.Question{Kind: loginq.Password, Text: text, Label: label, Hidden: true})
 	}
 	var inner []byte
 	switch {
 	case e.typ == eapGTC:
-		if s.o.Prompt == nil {
-			return nil, ErrNeedsPerson
-		}
-		code, err := s.o.Prompt(cmp.Or(strings.TrimSpace(string(e.data)), "One-time code"), false)
+		code, err := s.o.ask(loginq.Question{Kind: loginq.Code, Text: strings.TrimSpace(string(e.data)), Label: "One-time code"})
 		if err != nil {
 			return nil, err
 		}
@@ -533,7 +529,7 @@ func (s *pulseSession) innerAnswer(b []byte, labels map[uint32]string) ([]byte, 
 		case j2PassRetry:
 			return nil, &LoginError{Msg: "the VPN refused the login (wrong user name or password)"}
 		case j2PassChange:
-			return nil, &LoginError{Msg: "the VPN says the password has expired; change it in the Pulse portal first"}
+			return nil, &LoginError{Msg: "the VPN says the password has expired; change it in the Pulse portal first", Expired: true}
 		case j2PassFail:
 			msg := "the VPN refused the login"
 			if t := e.data[1:]; len(t) >= 2 && t[0] == 1 && int(t[1]) >= 2 && int(t[1]) <= len(t) {
@@ -543,11 +539,11 @@ func (s *pulseSession) innerAnswer(b []byte, labels map[uint32]string) ([]byte, 
 		default:
 			return nil, fmt.Errorf("the VPN asked a password question komando does not know (%#x)", e.data[0])
 		}
-		label := cmp.Or(labels[avpPassLabel], "Password")
+		text, label := labels[avpPassLabel], "Password"
 		if s.sentPw {
-			label = cmp.Or(labels[avpPass2Label], "Second password")
+			text, label = labels[avpPass2Label], "Second password"
 		}
-		pw, err := secret(label)
+		pw, err := secret(text, label)
 		if err != nil {
 			return nil, err
 		}
@@ -559,7 +555,7 @@ func (s *pulseSession) innerAnswer(b []byte, labels map[uint32]string) ([]byte, 
 		if len(e.data) < 1 || e.data[0] != 0x01 {
 			return nil, errors.New("the VPN asked a password question komando does not know")
 		}
-		pw, err := secret(cmp.Or(labels[avpPassLabel], "Password"))
+		pw, err := secret(labels[avpPassLabel], "Password")
 		if err != nil {
 			return nil, err
 		}
@@ -602,10 +598,10 @@ func pulseFatal(b []byte) error {
 	return fmt.Errorf("the VPN ended the session: %s", cmp.Or(msg, text))
 }
 
-// PulseLogin logs in (asking o.Prompt for what a person must answer) and
+// PulseLogin logs in (asking o.Ask for what a person must answer) and
 // returns the DSID session cookie.
 func PulseLogin(ctx context.Context, o Options) (string, error) {
-	s, err := pulseOpen(ctx, o, "")
+	s, err := pulseOpen(ctx, o.withHeld(), "")
 	if err != nil {
 		return "", err
 	}

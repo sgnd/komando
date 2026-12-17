@@ -57,7 +57,7 @@ var queryCarries = join(
 	idsOf("db.user", "list", "rm", "show"),
 )
 
-var databaseLeaves = databaseTable(dbProviders)
+var databaseLeaves = connecting(databaseTable(dbProviders))
 
 func databaseTable(ps []dbProvider) []Leaf {
 	var out []Leaf

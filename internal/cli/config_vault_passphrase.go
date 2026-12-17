@@ -302,3 +302,63 @@ func askNewPassphrase(cl *call) (string, error) {
 	}
 	return p1, nil
 }
+
+// keyFileWords is what komando says about a store whose key is the file
+// store.key next to it: in the command that made such a store, and in
+// doctor. A person is told the command that protects it; an AI agent, which
+// never chooses the passphrase, is told to tell the person.
+func keyFileWords(agent bool) string {
+	s := "everything is sealed in " + store.StoreFile + ", but its key is a file next to it (store.key): anyone with a copy of " + store.Home() + " (a backup) can open it. "
+	if agent {
+		s += "Tell the person to run `komando config vault passphrase` (or `komando config vault keychain` where a keychain works) in their own terminal"
+	} else {
+		s += "Use a passphrase of 15+ characters with `komando config vault passphrase`, or move the key into the OS keychain with `komando config vault keychain` where one works"
+	}
+	return s + ". Either way, a program that runs as your user, an AI agent too, can read the key or the passphrase"
+}
+
+// newStorePassphrase is vault.NewStorePassphrase: before a new store's key
+// goes into store.key because no keychain could be used (none, or it could
+// not be read), a person at a terminal
+// may choose a passphrase instead, also in a dry run, whose audit record
+// makes the store too. Nobody else is asked (an AI agent, a script, CI,
+// --yes): "" keeps the key file, as no does.
+func newStorePassphrase() (string, error) {
+	cl := soleCall()
+	if !offersStorePassphrase(cl) {
+		return "", nil
+	}
+	fmt.Fprintln(cl.out.Err, "komando: no keychain can be used here, so the new store's key would be the file")
+	fmt.Fprintln(cl.out.Err, "  "+store.Path("store.key"))
+	fmt.Fprintln(cl.out.Err, "With a passphrase, scripts, cron jobs and CI runs here need KOMANDO_VAULT_PASS.")
+	fmt.Fprintln(cl.out.Err, "Answer no to keep the key file.")
+	if a := strings.ToLower(ask(cl, "Protect the store with a passphrase? [y/N] ")); a != "y" && a != "yes" {
+		return "", nil
+	}
+	p, err := askNewPassphrase(cl)
+	if err != nil {
+		return "", err
+	}
+	fmt.Fprintln(cl.out.Err, "komando: your passphrase protects the store.")
+	fmt.Fprintln(cl.out.Err, "Set KOMANDO_VAULT_PASS in a terminal no AI agent uses, not in a shell profile.")
+	return p, nil
+}
+
+// offersStorePassphrase says whether cl may be asked for a new store's
+// passphrase: a person at a terminal, not CI, not with --yes.
+func offersStorePassphrase(cl *call) bool {
+	return cl != nil && cl.interactive() && !cl.yes()
+}
+
+// newKeyFileWarning is store.NewKeyFile: the running call that made a
+// store with its key in store.key says so once.
+func newKeyFileWarning() {
+	for _, cl := range runningCalls() {
+		cl.out.Warn(keyFileWords(cl.isAgent()))
+	}
+}
+
+func init() {
+	vault.NewStorePassphrase = newStorePassphrase
+	store.NewKeyFile = newKeyFileWarning
+}

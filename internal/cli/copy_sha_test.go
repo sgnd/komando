@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -61,10 +62,13 @@ func TestUploadChangedFileLeavesTheServerFile(t *testing.T) {
 }
 
 func TestUploadChangedFileIsAudited(t *testing.T) {
-	uploadSwapped(t)
+	dst, _ := uploadSwapped(t)
 	a := auditText(t)
 	if !strings.Contains(a, `"command":"upload"`) || !strings.Contains(a, `"blocked":"FILE_CHANGED"`) {
 		t.Errorf("audit: %s", a)
+	}
+	if want, _ := json.Marshal(dst); !strings.Contains(a, `"dst":`+string(want)) {
+		t.Errorf("the record does not hold the remote path as dst: %s", a)
 	}
 }
 
