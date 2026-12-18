@@ -126,7 +126,8 @@ not know? Set `KOMANDO_AGENT=1`.
    `REVEAL_NEEDS_TERMINAL`, `SAFETY_SETTING`, `SECRET_DESTINATION`,
    `SENSITIVE_FILE`, `SHORTER_SCRIPT_REQUIRED`, `SQL_SAFE_SETTINGS_REQUIRED`, `SQL_TX_CHECK_REQUIRED`,
    `SSH_GATE_NETWORK_REQUIRED`, `SSH_GATE_READ_ONLY`, `SSH_GATE_REFUSED`,
-   `STORE_OLD_COPY`, `STORE_REPAIR_REQUIRED`, `UNSAFE_BACKUP`, `WRITE_REQUIRES_FLAG`), stop and tell the human what you want to do and
+   `STORE_OLD_COPY`, `STORE_REPAIR_REQUIRED`, `UNSAFE_BACKUP`, `VPN_RECONNECT_REQUIRED`,
+   `WRITE_REQUIRES_FLAG`), stop and tell the human what you want to do and
    why. When they agree, re-run with
    the flag the hint names: komando opens a window on their screen and they
    click "Allow once" (you cannot). If the hint says there is no screen, ask
@@ -139,7 +140,10 @@ not know? Set `KOMANDO_AGENT=1`.
 6. **Never "fix" `HOSTKEY_MISMATCH` yourself.** Report it: it may be an
    attack.
 7. **Logins that need a person.** `VPN_LOGIN_REQUIRED` or `VPN_DOWN`: ask
-   the human to run `komando vpn KIND start NAME`. A server that asks for a code
+   the human to run `komando vpn KIND start NAME`. `VPN_RECONNECT_REQUIRED`:
+   the VPN's session is from an older komando and other programs may use it;
+   never stop it yourself: ask the human to reconnect it when nothing needs it
+   (the hint names the commands). A server that asks for a code
    (`AUTH_FAILED`, two-factor): ask them to run `komando test SERVER` once;
    your commands then use that login. A server or conn added with
    `--login ask` (`host ssh show` or its type's show says `login: ask`) has no

@@ -176,17 +176,20 @@ point your database app or psql at the local address it prints. With a server, g
 			if h != nil {
 				hostName = h.Name
 			}
+			if vpn != nil {
+				// a session an older komando started stays up for the programs
+				// that use it; the tunnel waits for a person to reconnect it (a
+				// preview says so too)
+				if err := netx.SessionTooOld(vpn, kind == "dynamic"); err != nil {
+					return err
+				}
+			}
 			if cl.dryRun() {
 				cl.out.Print("tunnel.start", tunnelInfo{Host: hostName, Via: via, Conn: conn, Kind: kind, Spec: spec, Target: ts.TargetAddr, would: true}, nil)
 				return nil
 			}
 			if err := localPortFree(kind, ts.BindAddr); err != nil {
 				return err
-			}
-			if vpn != nil && netx.RestartUnguarded(cmd.Context(), vpn, kind == "dynamic") {
-				fmt.Fprintf(cl.out.Err, "komando: VPN %s has a session an older komando started.\n", vpn.Name)
-				fmt.Fprintln(cl.out.Err, "komando: Its proxy does not check every destination a client asks for, so")
-				fmt.Fprintln(cl.out.Err, "komando: it was stopped, and a new one starts now.")
 			}
 			logins, err := pathLogins(cl, st, h) // tunnel serve asks nobody: typed now
 			if err != nil {
@@ -492,15 +495,11 @@ func tunnelServeCmd() *cobra.Command {
 			ctx := cmd.Context()
 			cm := &connMgr{cl: cl, ctx: ctx, st: st, h: h, proxy: proxySide{route: cmp.Or(t.Host, t.Via, t.ID), far: farEnd{sites: sitesThrough(st, h), log: logger}}}
 			if vpn != nil {
-				if netx.RestartUnguarded(ctx, vpn, spec.Kind == "dynamic") {
-					logger.Printf("the session of VPN %s was started by an older komando, whose proxy does not check every destination a client asks for: it was stopped, and a new one starts now", vpn.Name)
-				}
-				d, closer, err := openRoute(ctx, vpn, sshOpts(cl, st).ConnectTimeout)
+				closer, err := openTunnelRoute(cm, vpn, spec.Kind == "dynamic")
 				if err != nil {
 					return fail(err)
 				}
 				defer closer.Close()
-				cm.vpnDial, cm.proxy.vpnClient = guardedRoute(vpn, d, closer)
 			} else if _, err := cm.get(); err != nil {
 				return fail(err)
 			}

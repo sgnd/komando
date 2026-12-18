@@ -3,7 +3,11 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os/exec"
+
+	"github.com/sgnd/komando/internal/netx"
+	"github.com/sgnd/komando/internal/store"
 )
 
 // tunnelServeProcess is the background process of tunnel start for tunnel
@@ -33,7 +37,28 @@ func tunnelServeProcess(cl *call, self, id string, logins map[string]string) *ex
 // tunnel start reads from its log.
 func serveFail(cl *call, err error) error {
 	e := toErr(err)
-	b, _ := json.Marshal(serveErr{Code: e.Code, Message: e.Message, Hint: e.Hint, Exit: e.Exit})
+	b, _ := json.Marshal(serveErr{Code: e.Code, Message: e.Message, Hint: e.Hint, Exit: e.Exit, Details: e.Details})
 	fmt.Fprintf(cl.out.W, "ERROR %s\n", b)
 	return exitCode(1)
+}
+
+// openTunnelRoute opens VPN vpn for the tunnel cm serves (client: a client's
+// proxy, -D) and sets cm's dialers. A session an older komando started is
+// refused and left running: before the route is opened, and again for the
+// session Open used, which an older komando may have started since. Close the
+// closer when done.
+func openTunnelRoute(cm *connMgr, vpn *store.Vpn, client bool) (io.Closer, error) {
+	if err := netx.SessionTooOld(vpn, client); err != nil {
+		return nil, err
+	}
+	d, closer, err := openRoute(cm.ctx, vpn, sshOpts(cm.cl, cm.st).ConnectTimeout)
+	if err != nil {
+		return nil, err
+	}
+	if err := netx.RouteTooOld(vpn, closer, client); err != nil {
+		closer.Close()
+		return nil, err
+	}
+	cm.vpnDial, cm.proxy.vpnClient = guardedRoute(vpn, d, closer)
+	return closer, nil
 }

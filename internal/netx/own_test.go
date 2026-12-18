@@ -2,6 +2,7 @@ package netx
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"os"
@@ -450,12 +451,14 @@ func TestWrittenHere(t *testing.T) {
 	}
 }
 
-// A session started by a komando with no guard in its proxy is stopped and
-// forgotten when a proxy asks for its kind, so a new one starts; a session that
-// has the guard, and a kind that connects inside its own network, are left alone.
-func TestRestartUnguarded(t *testing.T) {
+// A session whose proxy lacks the guard a tunnel needs is refused with
+// VPN_RECONNECT_REQUIRED and never stopped: a tailnet's from a komando with no
+// guard at all for any tunnel, one of a kind with its own network from before
+// the far-end guard for a client of a route's proxy only. A session with the
+// guard, a session whose process ended, and no session at all are no refusal.
+func TestSessionTooOld(t *testing.T) {
 	tsHome(t)
-	start := func(name string, guard int) (*exec.Cmd, *store.VpnSession) {
+	start := func(name string, guard int) (*exec.Cmd, string) {
 		c := exec.Command("sleep", "60")
 		if err := c.Start(); err != nil {
 			t.Skip("no sleep program:", err)
@@ -465,46 +468,108 @@ func TestRestartUnguarded(t *testing.T) {
 		if err := store.UpdateRuntime(store.Save(), func(st *store.State) error { st.Sessions[name] = s; return nil }); err != nil {
 			t.Fatal(err)
 		}
-		return c, s
+		return c, record(t, name)
 	}
-	alive := func(c *exec.Cmd) bool { return Alive(c.Process.Pid) } // Signal(0) is not supported on Windows
-	gone := func(name string) bool { st, _ := store.Load(); return st.Sessions[name] == nil }
+	cases := []struct {
+		name, kind string
+		guard      int
+		client     bool
+		refused    bool
+	}{
+		{"tn-0", "tailscale", 0, false, true},
+		{"tn-0c", "tailscale", 0, true, true},
+		{"tn-1", "tailscale", 1, true, false},
+		{"tn-2", "tailscale", GuardVersion, true, false},
+		{"ovpn-0", "openvpn", 0, true, true},
+		{"ovpn-1", "openvpn", 1, true, true},
+		{"ovpn-1f", "openvpn", 1, false, false},
+		{"ovpn-2", "openvpn", GuardVersion, true, false},
+		{"wg-1", "wireguard", 1, true, true},
+		{"socks-0", "socks", 0, true, false},
+	}
+	for _, c := range cases {
+		p, before := start(c.name, c.guard)
+		err := SessionTooOld(&store.Vpn{Name: c.name, Kind: c.kind}, c.client)
+		if got := toErrCode(err) == "VPN_RECONNECT_REQUIRED"; got != c.refused || (!c.refused && err != nil) {
+			t.Errorf("%s (client %v): %v", c.name, c.client, err)
+		}
+		if record(t, c.name) != before || !Alive(p.Process.Pid) {
+			t.Errorf("%s: the session was touched", c.name)
+		}
+	}
+	if err := SessionTooOld(&store.Vpn{Name: "nobody", Kind: "openvpn"}, true); err != nil {
+		t.Errorf("no session: %v", err)
+	}
+	// a session whose process ended is no session: a new one starts, with the guard
+	ended, _ := start("ended", 1)
+	_ = ended.Process.Kill()
+	_, _ = ended.Process.Wait()
+	if err := SessionTooOld(&store.Vpn{Name: "ended", Kind: "openvpn"}, true); err != nil {
+		t.Errorf("an ended session: %v", err)
+	}
+}
 
-	old, _ := start("tn-old", 0)
-	if !RestartUnguarded(context.Background(), &store.Vpn{Name: "tn-old", Kind: "tailscale"}, false) || !gone("tn-old") {
-		t.Fatal("an unstamped tailnet session was kept")
+// record is the runtime record of VPN name's session as JSON.
+func record(t *testing.T, name string) string {
+	t.Helper()
+	st, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
 	}
-	waitDone := make(chan struct{})
-	go func() { _, _ = old.Process.Wait(); close(waitDone) }()
-	select {
-	case <-waitDone:
-	case <-time.After(5 * time.Second):
-		t.Error("its process was not stopped")
+	b, _ := json.Marshal(st.Sessions[name])
+	return string(b)
+}
+
+// The refusal names the VPN, the commands that reconnect it, and who signs in
+// when it starts again.
+func TestReconnectRequiredWords(t *testing.T) {
+	for _, c := range []struct {
+		v      *store.Vpn
+		signIn string
+	}{
+		{&store.Vpn{Name: "office", Kind: "openvpn", MFA: true}, "person"},
+		{&store.Vpn{Name: "office", Kind: "fortinet", User: "ops"}, "person"},
+		{&store.Vpn{Name: "office", Kind: "fortinet", User: "ops", KeyRef: "credential:office"}, "saved"},
+		{&store.Vpn{Name: "office", Kind: "wireguard"}, "saved"},
+	} {
+		e, ok := ReconnectRequired(c.v).(*out.Error)
+		if !ok || e.Code != "VPN_RECONNECT_REQUIRED" || e.Exit != out.ExitPolicy {
+			t.Fatalf("%v", e)
+		}
+		d, _ := e.Details.(map[string]string)
+		if d["vpn"] != "office" || d["kind"] != c.v.Kind || d["sign_in"] != c.signIn {
+			t.Errorf("%+v: details %v, want sign_in %s", c.v, d, c.signIn)
+		}
+		for _, w := range []string{"`komando vpn " + c.v.Kind + " stop office`", "`komando vpn " + c.v.Kind + " start office`"} {
+			if !strings.Contains(e.Hint, w) {
+				t.Errorf("hint %q lacks %s", e.Hint, w)
+			}
+		}
+		if !strings.Contains(e.Message, "office") || !strings.Contains(e.Message, "keeps running") {
+			t.Errorf("message %q", e.Message)
+		}
 	}
-	cur, _ := start("tn-new", GuardVersion)
-	if RestartUnguarded(context.Background(), &store.Vpn{Name: "tn-new", Kind: "tailscale"}, true) || gone("tn-new") || !alive(cur) {
-		t.Error("a session with the guard was stopped")
+}
+
+// The closer of a route Open made from a session says that session's guard;
+// a route without a session is this process's and is never too old.
+func TestRouteTooOld(t *testing.T) {
+	v := &store.Vpn{Name: "office", Kind: "openvpn"}
+	for guard, refused := range map[int]bool{0: true, 1: true, GuardVersion: false} {
+		_, closer, err := sessionDialer(store.Preview(), v, &store.VpnSession{Vpn: "office", Guard: guard}, time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := RouteTooOld(v, closer, true) != nil; got != refused {
+			t.Errorf("guard %d: refused %v, want %v", guard, got, refused)
+		}
+		if err := RouteTooOld(v, closer, false); err != nil {
+			t.Errorf("guard %d, a forward: %v", guard, err)
+		}
+		closer.Close()
 	}
-	other, _ := start("wg-old", 0)
-	if RestartUnguarded(context.Background(), &store.Vpn{Name: "wg-old", Kind: "wireguard"}, false) || gone("wg-old") || !alive(other) {
-		t.Error("a kind that connects inside its own network was stopped")
-	}
-	if RestartUnguarded(context.Background(), &store.Vpn{Name: "nobody", Kind: "tailscale"}, true) {
-		t.Error("no session, and one was stopped")
-	}
-	// a tailnet session of the first guard needs nothing more
-	tn1, _ := start("tn-1", 1)
-	if RestartUnguarded(context.Background(), &store.Vpn{Name: "tn-1", Kind: "tailscale"}, true) || !alive(tn1) {
-		t.Error("a tailnet session with the first guard was stopped")
-	}
-	// a session of a kind with its own network from before the far-end guard:
-	// a forward keeps it, a client of a route's proxy restarts it
-	ovpn, _ := start("ovpn-1", 1)
-	if RestartUnguarded(context.Background(), &store.Vpn{Name: "ovpn-1", Kind: "openvpn"}, false) || !alive(ovpn) {
-		t.Error("a forward stopped a session that judges a forward as it should")
-	}
-	if !RestartUnguarded(context.Background(), &store.Vpn{Name: "ovpn-1", Kind: "openvpn"}, true) || !gone("ovpn-1") {
-		t.Error("a client of a route's proxy kept a session that does not judge the far end")
+	if err := RouteTooOld(v, nopCloser{}, true); err != nil {
+		t.Errorf("a route without a session: %v", err)
 	}
 }
 
@@ -585,15 +650,16 @@ func TestProxyIsHereByWhatItResolvesTo(t *testing.T) {
 	}
 }
 
-// A store that cannot be read stops nothing.
-func TestRestartUnguardedWithAnUnreadableStore(t *testing.T) {
+// A store that cannot be read is no answer: the tunnel is refused, and
+// nothing is stopped.
+func TestSessionTooOldWithAnUnreadableStore(t *testing.T) {
 	f := t.TempDir() + "/not-a-folder"
 	if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("KOMANDO_HOME", f)
 	t.Setenv("KOMANDO_KEYCHAIN", "off")
-	if RestartUnguarded(context.Background(), &store.Vpn{Name: "tn", Kind: "tailscale"}, true) {
-		t.Error("stopped a session with no store")
+	if err := SessionTooOld(&store.Vpn{Name: "tn", Kind: "tailscale"}, true); err == nil {
+		t.Error("no store, and the tunnel went ahead")
 	}
 }

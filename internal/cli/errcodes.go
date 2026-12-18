@@ -305,6 +305,7 @@ var errorCodes = []errorCode{
 	{"VPN_KEY_IN_USE", 8, "VPN …: its WireGuard key is in use by komando process … (VPN …, komando home …)", "one WireGuard key runs in one session at a time: stop the other with `…`, or give this VPN a key of its own with `komando vpn wireguard add … --config FILE`"},
 	{"VPN_LOGIN_FAILED", 1, "VPN …: the sign-in failed: it was for another user than …", "sign in as …, or change the VPN's user with `komando vpn … edit … --user NAME`"},
 	{"VPN_LOGIN_REQUIRED", 4, "VPN … is not connected and needs a person to log in", "ask a person to run `komando vpn … start …` (it needs their login); then run it again"},
+	{"VPN_RECONNECT_REQUIRED", 6, "VPN … has a session that an older komando started, which cannot carry this tunnel safely; the session keeps running, and the tunnel was not started", "reconnect the VPN to use it: `komando vpn … stop …`, then `komando vpn … start …`; this ends the connections that use it now, so a person chooses when"},
 	{"VPN_STOP_FAILED", 1, "could not disconnect …: …", "run `komando vpn … stop …` again; if it still fails, end process … yourself"},
 	{"WEAK_PASSPHRASE", 2, "…; nothing was changed", "run it again with another passphrase"},
 	{"WINRM_ERROR", 5, "…: …", "read the message; `winrm quickconfig` on the server sets WinRM up, and the user needs the right to use it (an administrator, or the Remote Management Users group)"},

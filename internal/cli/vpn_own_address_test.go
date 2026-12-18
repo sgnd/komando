@@ -6,7 +6,6 @@ import (
 	"context"
 	"io"
 	"net"
-	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -354,45 +353,21 @@ func TestVpnServeTailnetProxyRefusesThisComputer(t *testing.T) {
 }
 
 // `tunnel serve` over a tailnet whose session was started by a komando with no
-// guard stops that session and says so, so that a new one starts with it.
-func TestTunnelServeRestartsAnOldTailnetSession(t *testing.T) {
+// guard refuses it and leaves it running: the route is never opened.
+func TestTunnelServeKeepsAnOldTailnetSession(t *testing.T) {
 	rig := routeEnv(t)
-	child := exec.Command("sleep", "60")
-	if err := child.Start(); err != nil {
-		t.Skip("no sleep program:", err)
-	}
-	t.Cleanup(func() { _ = child.Process.Kill(); _, _ = child.Process.Wait() })
-	if err := store.Update(store.Save(), func(s *store.State) error {
-		s.Vpns["office"] = &store.Vpn{Name: "office", Kind: "tailscale"}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.UpdateRuntime(store.Save(), func(s *store.State) error {
-		s.Tunnels["t-1"] = &store.Tunnel{ID: "t-1", Via: "office", Kind: "dynamic", Spec: "127.0.0.1:0"}
-		s.Sessions["office"] = &store.VpnSession{Vpn: "office", PID: child.Process.Pid, ProcStart: netx.ProcessStart(child.Process.Pid), StartedAt: time.Now(), LastUsed: time.Now()}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	opened := false
+	v := &store.Vpn{Name: "office", Kind: "tailscale"}
+	child := liveSession(t, v, 0)
+	before := sessionRecord(t, "office")
+	recordProxyTunnel(t)
 	openRoute = func(context.Context, *store.Vpn, time.Duration) (netx.Dialer, io.Closer, error) {
-		st, _ := store.Load()
-		opened = st.Sessions["office"] == nil // a new session would start here
+		t.Error("the route was opened through the old session")
 		return rig.dial, plainCloser{}, nil
 	}
-	_, stop := startDaemon(t, "tunnel", "serve", "t-1")
-	defer stop()
-	if !opened {
-		t.Error("the old session was still there when the route was opened")
+	if line := serveLine(t, "t-1"); !strings.HasPrefix(line, "ERROR ") || !strings.Contains(line, `"VPN_RECONNECT_REQUIRED"`) {
+		t.Errorf("tunnel serve: %q", line)
 	}
-	waited := make(chan error, 1)
-	go func() { waited <- child.Wait() }()
-	select {
-	case <-waited:
-	case <-time.After(5 * time.Second):
-		t.Error("the old session's process was not stopped")
-	}
+	wantKept(t, "office", before, child)
 }
 
 // A session records the version of the proxy guard its process runs.

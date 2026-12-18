@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/netip"
 	"os"
@@ -446,37 +447,71 @@ const GuardVersion = 2
 // (GuardRoute). Only a holder of the session's login chooses: a page cannot.
 const ForwardLogin = "+forward"
 
-// RestartUnguarded stops the background session of v when its proxy lacks a
-// guard the caller needs, so that Open starts a new one that has it: a tailnet's
-// session from a komando with no guard at all (version 0), which connects from
-// this computer; and, for a client of a route's proxy (client), a session of a
-// kind with its own network from a komando that does not judge the far end
-// (before version 2). A proxy that asks for a session through such a one would
-// otherwise keep it alive for as long as it is used. It reports whether it
-// stopped one.
-func RestartUnguarded(ctx context.Context, v *store.Vpn, client bool) bool {
-	need := 0
+// needGuard is the guard version a tunnel through a session of v needs: a
+// tailnet's session from a komando with no guard at all (version 0) connects
+// from this computer, for any tunnel; a session of a kind with its own network
+// from a komando that does not judge the far end (before version 2) cannot
+// carry a client of a route's proxy (client). 0: any session will do.
+func needGuard(v *store.Vpn, client bool) int {
 	switch Kinds[v.Kind].Dials {
 	case DialsTailnet:
-		need = 1
+		return 1
 	case DialsFar:
 		if client {
-			need = 2
+			return 2
 		}
 	}
+	return 0
+}
+
+// SessionTooOld is VPN_RECONNECT_REQUIRED when the background session of v runs
+// and lacks the guard a tunnel through it needs (client: a client of a route's
+// proxy). It stops nothing: the session keeps running for every program that
+// uses it, and a person reconnects the VPN when nothing needs it. A session
+// whose process ended is no session: Open starts a new one, which has the guard.
+func SessionTooOld(v *store.Vpn, client bool) error {
+	need := needGuard(v, client)
 	if need == 0 {
-		return false
+		return nil
 	}
 	st, err := store.Load()
 	if err != nil {
-		return false
+		return err
 	}
-	unguarded := func(x *store.VpnSession) bool { return x.Guard < need }
-	s := st.Sessions[v.Name]
-	if s == nil || !unguarded(s) || !SessionAlive(s) {
-		return false
+	if s := st.Sessions[v.Name]; s != nil && s.Guard < need && SessionAlive(s) {
+		return ReconnectRequired(v)
 	}
-	stopIfStale(writeFor(ctx), v.Name, s, unguarded)
-	st, err = store.Load()
-	return err == nil && st.Sessions[v.Name] == nil
+	return nil
+}
+
+// RouteTooOld is SessionTooOld for the route Open gave: closer is a session's
+// when Open used one, and says which guard that session runs. A route without
+// a session runs in this process, with this komando's guard.
+func RouteTooOld(v *store.Vpn, closer io.Closer, client bool) error {
+	if s, ok := closer.(interface{ SessionGuard() int }); ok && s.SessionGuard() < needGuard(v, client) {
+		return ReconnectRequired(v)
+	}
+	return nil
+}
+
+// ReconnectRequired is VPN_RECONNECT_REQUIRED: v's session was started by an
+// older komando and cannot carry the tunnel asked for. Its details name the VPN
+// and say who signs in when it is started again (sign_in: "person" or "saved").
+func ReconnectRequired(v *store.Vpn) error {
+	signIn := "saved"
+	if needsPerson(v) {
+		signIn = "person"
+	}
+	e := out.Errf(out.ExitPolicy, "VPN_RECONNECT_REQUIRED",
+		"reconnect the VPN to use it: `komando vpn "+v.Kind+" stop "+v.Name+"`, then `komando vpn "+v.Kind+" start "+v.Name+"`; this ends the connections that use it now, so a person chooses when",
+		"VPN %s has a session that an older komando started, which cannot carry this tunnel safely; the session keeps running, and the tunnel was not started", v.Name)
+	e.Details = map[string]string{"vpn": v.Name, "kind": v.Kind, "sign_in": signIn}
+	return e
+}
+
+// needsPerson: starting v needs a person: a one-time code, a push approval or
+// a browser sign-in (MFA), or a password that is not saved. A server may still
+// ask a person something new at any start.
+func needsPerson(v *store.Vpn) bool {
+	return v.MFA || v.KeyRef == "" && v.User != ""
 }

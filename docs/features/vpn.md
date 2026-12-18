@@ -663,18 +663,32 @@ Which routes are checked:
 | Route | This computer's own addresses | The far end's own addresses |
 |---|---|---|
 | `system` VPN | every destination, by the addresses a name resolves to | (the far end is this computer: the left column) |
-| `tailscale` VPN | every destination, by the addresses a name resolves to: the tailnet's own DNS first, then this computer's resolver for a name the tailnet cannot answer. A session that an older komando started has no check: a tunnel that asks for it stops that session and starts a new one | (the left column holds them) |
+| `tailscale` VPN | every destination, by the addresses a name resolves to: the tailnet's own DNS first, then this computer's resolver for a name the tailnet cannot answer. A session that komando 0.29 or older started has no check: a tunnel through it is refused with `VPN_RECONNECT_REQUIRED`, and the session keeps running (below) | (the left column holds them) |
 | `socks` or `proxy` VPN whose address is on this computer | the destination as written (no lookup): an address of this computer, `localhost`, a zone. What the local proxy does with any other name is its own | (the left column holds them) |
 | `socks` or `proxy` VPN elsewhere | not checked: an address of this computer is the far side's | only as written (no lookup): an address, `localhost`, a number in another form. The outer proxy resolves a name itself, so a name it resolves to its own loopback is not seen here |
-| WireGuard, OpenVPN, IPsec, L2TP, IKEv2, AnyConnect, GlobalProtect, Fortinet, Pulse, F5 | not checked: they connect inside their own network | every destination, by what the VPN's own DNS answers. A session that an older komando started does not check it: a `-D` tunnel that asks for it stops that session and starts a new one |
+| WireGuard, OpenVPN, IPsec, L2TP, IKEv2, AnyConnect, GlobalProtect, Fortinet, Pulse, F5 | not checked: they connect inside their own network | every destination, by what the VPN's own DNS answers. A session that komando 0.31 or older started does not check it: a `-D` tunnel through it is refused with `VPN_RECONNECT_REQUIRED`, and the session keeps running (below) |
 | a tunnel over an SSH server (`-D`) | not checked: the server connects, not this computer | every destination, by what the server answers (`getent ahosts`, its own resolver), and the server's own other addresses. Where the server runs no command for komando, every name is refused and only the addresses above are judged ([Tunnels](tunnels.md#limits)) |
 
 A name that does not resolve is not refused: the client gets "host unreachable". A
 forward (`-L`) goes to its target as the person saved it: over a `system` or
 `tailscale` VPN it is checked against this computer the same way, never against
 the far end. A session that komando 0.31 or older started does not check the far
-end at all, so a forward through it goes on as before and the session is kept;
-only a `-D` tunnel stops and starts it. A VPN's `--check` address, written as an address and a port, is let through
+end at all, so a forward through it goes on as before.
+
+A tunnel never stops a session that runs, also one an older komando started: other
+programs may use that session, and starting it again may need a person's sign-in.
+A `-D` tunnel through such a session (any tunnel through a Tailscale session of
+komando 0.29 or older) is refused with `VPN_RECONNECT_REQUIRED` (exit 6), and the
+session is left as it was. Reconnect the VPN when nothing needs it, with
+`komando vpn KIND stop NAME` and `komando vpn KIND start NAME`: the new session
+has the check, and the tunnel works. This is the same for a VPN that signs in with
+a saved password, because stopping a session ends every connection through it. The
+error's `details` say which VPN it is (`vpn`, `kind`) and who signs in when it
+starts again (`sign_in`: `person` for a one-time code, a push, a browser sign-in or
+a password that is not saved; `saved` when komando signs in with what is saved,
+unless the server asks something new).
+
+A VPN's `--check` address, written as an address and a port, is let through
 for a client unless it is the far end's loopback, link-local or metadata address. Each refusal is in the audit log
 (event `proxy.refused`, with the route and the code, never the destination), at
 most once a minute per code.
@@ -686,6 +700,7 @@ most once a minute per code.
 | `VPN_DOWN` (exit 4) | the VPN does not answer | the hint depends on the kind: connect the `system` VPN; start the SOCKS proxy (`komando host ssh tunnel start bastion -D 1080`); check that the HTTP proxy answers and lets the port through (many company proxies allow only 443); check that a WireGuard endpoint is reachable and the keys match; for a session VPN, reconnect with `komando vpn KIND stop NAME` and `komando vpn KIND start NAME` |
 | `VPN_DOWN` at `vpn KIND start` on WireGuard | nothing answered at `--check` through the tunnel (no handshake yet) | check the endpoint and the keys (`komando vpn wireguard show office`) |
 | `VPN_LOGIN_REQUIRED` (exit 4) | the VPN needs a person's login and has no session | a person runs `komando vpn KIND start NAME` |
+| `VPN_RECONNECT_REQUIRED` (exit 6) | a tunnel through a session that an older komando started; the session keeps running | a person reconnects the VPN when nothing needs it: `komando vpn KIND stop NAME`, then `komando vpn KIND start NAME` ([what a route's proxy does not connect to](#what-a-routes-proxy-does-not-connect-to)) |
 | `VPN_CLIENT_MISSING` (exit 3) | `openconnect` or `ocproxy` is not installed | install the program the message names |
 | `VPN_IN_USE` (exit 8) | `vpn KIND remove` on a VPN still on a `--via` path | change those `--via` paths first |
 | `VPN_KEY_IN_USE` (exit 8) | another komando session runs the same WireGuard key (another home, or one that does not answer) | stop it with the `vpn KIND stop` command the hint names, or give this VPN its own key |
