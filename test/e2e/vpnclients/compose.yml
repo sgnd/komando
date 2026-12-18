@@ -8,6 +8,9 @@ services:
     volumes: ["certs:/certs"]
     hostname: ocserv
   headscale:
+    # Older than 0.29.8 on purpose: such a server gives every peer the asking
+    # client's own capability version, so a Tailscale library from 1.106 on
+    # starts a post-quantum handshake that the older peer below never answers.
     image: headscale/headscale:0.26.1
     command: ["serve"]
     volumes: ["./headscale.yml:/etc/headscale/config.yaml:ro"]

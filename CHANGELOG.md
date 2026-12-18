@@ -10,6 +10,7 @@ its highlights; the sections below them give the details. Versions follow
 ### Fixed
 
 - **A tunnel no longer stops a VPN session that an older komando started.** In v0.32.0, the first `host ssh tunnel start NAME -D` through a session that komando 0.31 or older started (and any tunnel through a Tailscale session of komando 0.29 or older) stopped that session and started a new one. Every program that used the VPN lost its connections, and a VPN that needs a person's sign-in stayed down until that person signed in again. Now the session keeps running and the tunnel is refused with the new error `VPN_RECONNECT_REQUIRED` (exit 6). Its hint names the commands that reconnect the VPN, and its `details` name the VPN (`vpn`, `kind`) and say who signs in when it starts again (`sign_in`: `person` or `saved`). A forward (`-L`) through such a session works as before, and after you reconnect the VPN, `-D` works too. No proxy without the check is served.
+- **`host ssh exec` no longer loses a short command's output now and then.** The timer of `--timeout` (5 minutes by default) could outlive a command that ended at once, and it held the command's output open: `exec` then gave no output, about 3 or 23 seconds later, with the warning that the output was still being written (before 0.30.0 with no warning), and a `sleep` stayed on the server until the timeout. The timer now always ends with the command, also under `--sudo`.
 
 ## [0.32.0] - 2026-12-14
 

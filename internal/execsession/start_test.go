@@ -445,6 +445,79 @@ func TestStartScriptTimeoutWithoutGroup(t *testing.T) {
 	}
 }
 
+// The timer of --timeout (every exec has one, 5 minutes by default) ends with
+// the run, also when the run is over before the timer got to its sleep: no
+// process stays in the run's group. The race is lost now and then, so
+// many short runs are tried.
+func TestTimersEndWithTheRun(t *testing.T) {
+	watch, end := watcher(317*time.Second, false)
+	// the trap is the wrapper's: the timer's subshell starts with a caught TERM
+	for name, run := range map[string]string{
+		"watcher": `( trap '[ -z "$w" ] || kill -TERM $w 2>/dev/null' TERM; ` + startRun("true") + "; " + watch + end + "); ",
+		"guard":   "sh -c " + sshx.Q(guardScript) + " sh 999999999 true 317; ",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cmd := exec.Command("sh", "-c", `n=0; while [ $n -lt 150 ]; do n=$((n+1)); `+run+`done`)
+			cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "d=" + t.TempDir()}
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+			said, err := os.Create(filepath.Join(t.TempDir(), "said"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer said.Close()
+			cmd.Stdout, cmd.Stderr = said, said
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			group := -cmd.Process.Pid
+			t.Cleanup(func() { _ = syscall.Kill(group, syscall.SIGKILL) })
+			if err := cmd.Wait(); err != nil {
+				t.Fatal(err)
+			}
+			// what the shell says about an ended timer would be in the run's output
+			if b, err := os.ReadFile(said.Name()); err != nil || len(b) > 0 {
+				t.Errorf("the timers printed %.300q, %v", b, err)
+			}
+			for range 50 {
+				if errors.Is(syscall.Kill(group, 0), syscall.ESRCH) {
+					return
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
+			t.Error("a timer lives on 5 s after the last run ended")
+		})
+	}
+}
+
+// Short runs with a timeout, many at once: each gives its whole output and
+// no partial mark, since nothing of the session's own holds the output.
+func TestStartScriptShortRunsAreWhole(t *testing.T) {
+	setsid := fakeSetsid(t, "0", true)
+	for i := range 40 {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			t.Parallel()
+			home := t.TempDir()
+			got, code := runStart(t, home, Start{ID: testID, Run: startRun("echo hi"), Timeout: 317 * time.Second, LogMax: 1 << 20}, "", setsid)
+			if code != 0 {
+				t.Fatalf("exit %d, %q", code, got)
+			}
+			f, err := ParseFacts(got, testID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = syscall.Kill(-f.PGID, syscall.SIGKILL) })
+			waitFile(t, home, "exit")
+			if o, _ := os.ReadFile(filepath.Join(sessionDir(home), "out.log")); string(o) != "hi\n" {
+				t.Errorf("out.log %q when exit was written, want the whole output", o)
+			}
+			if _, err := os.Stat(filepath.Join(sessionDir(home), "partial")); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("a partial mark for a run that left nothing behind: %v", err)
+			}
+		})
+	}
+}
+
 // C652: a run its --timeout stopped keeps the output it printed before:
 // the capper outlives the group's TERM and empties what it holds.
 func TestStartScriptTimeoutKeepsOutput(t *testing.T) {
