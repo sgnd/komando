@@ -220,7 +220,7 @@ older started keeps working for a forward (`-L`); the first `-D` tunnel that
 uses it stops it and starts a new one, so a VPN that needs a person's sign-in
 asks for it once. After going back to v0.31.0, a session v0.32.0 started is
 restarted before a forward through it reaches the far end's own addresses
-again. From v0.32.1 on, a tunnel no longer stops such a session: the `-D`
+again. From v0.33.0 on, a tunnel no longer stops such a session: the `-D`
 tunnel is refused with `VPN_RECONNECT_REQUIRED`, the session keeps running, and
 `-D` works after you reconnect the VPN yourself (`komando vpn KIND stop NAME`,
 then `komando vpn KIND start NAME`).
