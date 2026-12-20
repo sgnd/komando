@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -293,7 +295,7 @@ PY`,
 	`ls ../ | grep lib && cat ../lib/go.mod`,
 	`cat ../app/config.json | jq '.name'`,
 	`rm -f /tmp/x.log && cat ../app/config.json`,
-	`cp config.json /tmp/ && cd .. && cat app/config.json`,
+	tmpCopyLine,
 	`for d in ../*/; do echo "$d"; done`,
 	`cd .. && grep -rn TODO app | head -20`,
 	`cd .. && tar -czf /tmp/app.tgz app && ls -la /tmp/app.tgz`,
@@ -329,12 +331,26 @@ var everydayAppLines = []string{
 	`cat build/../config.json`,
 }
 
-// Each everyday line stays allowed from each folder it is written for.
+// tmpCopyLine copies into /tmp before its cd ..: the guard cannot know
+// where a .. in a folder the line writes into leads, so it refuses the
+// line where the home is in /tmp. A person's home is not there; a person
+// whose project is in /tmp reads the file by its full path. The test's
+// stand-in home is there on Linux, whose temp folder is /tmp, the only
+// place besides the throwaway home where a test may write (testhome).
+const tmpCopyLine = `cp config.json /tmp/ && cd .. && cat app/config.json`
+
+// Each everyday line stays allowed from each folder it is written for;
+// tmpCopyLine where the home is not in /tmp, and refused where it is.
 func TestGuardEverydayLinesAllowed(t *testing.T) {
 	home := everydayHome(t)
 	app := filepath.Join(home, "src", "app")
+	inTmp := pathIn(home, "/tmp")
+	lines := slices.DeleteFunc(slices.Clone(everydayLines), func(l string) bool { return inTmp && l == tmpCopyLine })
 	for _, cwd := range []string{app, filepath.Join(app, "internal", "cli"), home} {
-		checkLines(t, home, cwd, everydayLines, false)
+		checkLines(t, home, cwd, lines, false)
+		if inTmp {
+			checkRefusedBy(t, home, cwd, []string{tmpCopyLine}, fmt.Sprintf(lostReadWhy, "app/config.json"))
+		}
 	}
 	for _, cwd := range []string{app, filepath.Join(app, "internal", "cli")} {
 		checkLines(t, home, cwd, everydayProjectLines, false)
