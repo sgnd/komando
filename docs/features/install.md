@@ -175,7 +175,7 @@ your AI agents get the skill of the new version. Until then
   them, use the install line with `KOMANDO_VERSION=v0.13.0`.
 - The signature covers the version too. From 0.15.0 on, the first line of
   `checksums.txt` names the release and the day it was made
-  (`komando-release v0.33.0 2026-12-19`). `update` and the install line
+  (`komando-release v0.33.0 2026-12-20`). `update` and the install line
   install a release only as the version that line names, so the signed
   files of an older release cannot pass as a newer one
   (`RELEASE_SIGNATURE_INVALID`). 0.14.0 and 0.14.1 were signed before the

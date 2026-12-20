@@ -7,7 +7,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
-## [0.33.0] - 2026-12-19
+## [0.33.0] - 2026-12-20
 
 ### Highlights
 
