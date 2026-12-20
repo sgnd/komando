@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"os/exec"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/sgnd/komando/internal/netx"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -296,5 +298,67 @@ func TestTunnelServeKeepsAnOldSessionUntilAPersonReconnects(t *testing.T) {
 	}
 	if !startTunnel(t, "office", "-D", "0") {
 		t.Error("after a reconnect, the proxy was refused")
+	}
+}
+
+// guardedCloser is a route's closer that says which proxy guard its session
+// runs, and notes that it was closed.
+type guardedCloser struct {
+	guard  int
+	closed *bool
+}
+
+func (c guardedCloser) Close() error      { *c.closed = true; return nil }
+func (c guardedCloser) SessionGuard() int { return c.guard }
+
+// The route Open gives is checked too: a session an older komando started
+// after the first check, whose guard (1) is older than a proxy's client needs
+// (2), is refused, and its route is closed, not served.
+func TestTunnelServeRefusesAnOldRoute(t *testing.T) {
+	rig := routeEnv(t)
+	if err := store.Update(store.Save(), func(s *store.State) error {
+		s.Vpns["office"] = &store.Vpn{Name: "office", Kind: "wireguard"}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	recordProxyTunnel(t)
+	closed := false
+	openRoute = func(context.Context, *store.Vpn, time.Duration) (netx.Dialer, io.Closer, error) {
+		return rig.dial, guardedCloser{guard: 1, closed: &closed}, nil
+	}
+	if line := serveLine(t, "t-1"); !strings.HasPrefix(line, "ERROR ") || !strings.Contains(line, `"VPN_RECONNECT_REQUIRED"`) {
+		t.Errorf("tunnel serve: %q", line)
+	}
+	if !closed {
+		t.Error("the old session's route was left open")
+	}
+}
+
+// tunnel start reads why its tunnel process stopped from that process's
+// ERROR line: VPN_RECONNECT_REQUIRED keeps its details there, and stays a
+// stop no flag lifts, so an AI agent is not told to add one.
+func TestTunnelErrKeepsReconnectRequired(t *testing.T) {
+	invHome(t)
+	var buf strings.Builder
+	saved := tcl.out.W
+	tcl.out.W = &buf
+	_ = serveFail(tcl, netx.ReconnectRequired(&store.Vpn{Name: "office", Kind: "openvpn", MFA: true}))
+	tcl.out.W = saved
+	line, ok := strings.CutPrefix(strings.TrimSpace(buf.String()), "ERROR ")
+	if !ok {
+		t.Fatalf("tunnel serve wrote %q", buf.String())
+	}
+	e := toErr(tunnelErr(line, "dynamic", "web1", "127.0.0.1:0"))
+	if e.Code != "VPN_RECONNECT_REQUIRED" || e.Exit != out.ExitPolicy || !e.Final {
+		t.Fatalf("tunnel start: %+v", e)
+	}
+	if d := detailsOf(t, e.Details); d["vpn"] != "office" || d["kind"] != "openvpn" || d["sign_in"] != "person" {
+		t.Errorf("details %v", e.Details)
+	}
+	setCallerEnv(t, "CLAUDECODE", "1")
+	approvalHint(tcl, e)
+	if strings.Contains(e.Hint, "add the flag") || out.ApprovalFlag(e) != "" {
+		t.Errorf("an AI agent is told to add a flag: %q", e.Hint)
 	}
 }

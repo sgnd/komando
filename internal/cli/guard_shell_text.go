@@ -88,9 +88,15 @@ func (o ownTexts) add(text string) {
 }
 
 // sameVars says the line left its variables as they were: the same names,
-// each with the same values, or unknown in both.
+// each with the same values, or unknown in both. The notes of the paths
+// its commands change (noteChanges) are no variables.
 func sameVars(a, b lineVars) bool {
-	return maps.EqualFunc(a, b, func(x, y []string) bool { return (x == nil) == (y == nil) && slices.Equal(x, y) })
+	vars := func(v lineVars) lineVars {
+		v = maps.Clone(v)
+		maps.DeleteFunc(v, func(k string, _ []string) bool { return k == changedVar || k == anyChangeVar || k == treeChangeVar })
+		return v
+	}
+	return maps.EqualFunc(vars(a), vars(b), func(x, y []string) bool { return (x == nil) == (y == nil) && slices.Equal(x, y) })
 }
 
 // The guard follows one model of a line's variables (checked in bash,
@@ -582,42 +588,7 @@ func (v lineVars) learn(cl *call, line, seg string, end int, home, cwd string, w
 		vals, known := v.expand(cl, m[4], home, cwd)
 		v.set(cl, m[2], vals, known && m[1] == "" && m[3] == "", false, home, cwd)
 	}
-	assign := func(w string, last bool) {
-		name, val, _ := strings.Cut(w, "=")
-		if !varName.MatchString(name) {
-			if i := strings.IndexAny(name, "+["); i > 0 {
-				v.set(cl, name[:i], nil, false, false, home, cwd) // NAME+=value, NAME[i]=value
-			}
-			return
-		}
-		// NAME="$(...)" ends the segment at NAME=" as NAME=$(...) does at NAME=
-		quoted := strings.HasSuffix(seg, `"`)
-		if last && val == "" && strings.HasSuffix(strings.TrimSuffix(seg, `"`), "=") {
-			switch {
-			case strings.HasPrefix(after, "("): // NAME=(...): an array
-				v.set(cl, name, nil, false, sure, home, cwd)
-				return
-			case cut:
-				out, ok := "", false
-				if o := commandOutputs(after); len(o) > 0 && o[0].start == 0 {
-					out, ok = outputValue(cl, o[0].body, false, v)
-					rest := after[o[0].end:]
-					if quoted {
-						ok = ok && strings.HasPrefix(rest, `"`)
-						rest = strings.TrimPrefix(rest, `"`)
-					}
-					ok = ok && (rest == "" || strings.ContainsRune(" \t\n;&|)", rune(rest[0])))
-				}
-				v.set(cl, name, []string{out}, ok, sure, home, cwd)
-				if !ok && len(commandOutputs(after)) > 0 {
-					v.addReadings(name, v.printedReadings(cl, printedBody(line, commandOutputs(after)[0].body), home, cwd))
-				}
-				return
-			}
-		}
-		vals, known := v.expand(cl, val, home, cwd)
-		v.set(cl, name, vals, known && !(last && cut), sure, home, cwd)
-	}
+	assign := func(w string, last bool) { v.assigned(cl, line, seg, end, w, last, home, cwd) }
 	v.learnOwn(cl, words, prog, home, cwd, assign)
 	switch {
 	case prog == "":
@@ -795,4 +766,34 @@ var aliasInText = regexp.MustCompile(`(^|[^A-Za-z0-9_])alias(\s|$)`)
 // another name of OTHER.
 func nameRefFlag(a string) bool {
 	return len(a) > 1 && a[0] == '-' && a[1] != '-' && strings.ContainsRune(a, 'n')
+}
+
+// trapScript is the command trap ARGS runs, or "": trap -p, trap -l and
+// trap - SIGNAL run none.
+func trapScript(args []string) string {
+	if len(args) > 0 && args[0] == "--" {
+		args = args[1:]
+	}
+	if len(args) < 2 || args[0] == "-" || strings.HasPrefix(args[0], "-") && len(args[0]) == 2 {
+		return ""
+	}
+	return args[0]
+}
+
+// trapRunsAnyTime says whether trap ARGS sets a command that can run before
+// a later command of the line: on any signal but EXIT.
+func trapRunsAnyTime(args []string) bool {
+	if trapScript(args) == "" {
+		return false
+	}
+	start := 1
+	if args[0] == "--" {
+		start = 2
+	}
+	for _, s := range args[start:] {
+		if s != "EXIT" && s != "0" && s != "SIGEXIT" {
+			return true
+		}
+	}
+	return false
 }

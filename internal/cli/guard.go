@@ -52,7 +52,7 @@ func checkTool(cl *call, tool string, in map[string]any, home, cwd string) guard
 		if why := secretWord(cl, p, home, cwd, false); why != "" {
 			return deny("%s is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", p, why, viaKomando(why))
 		}
-		if why := guardSelfWhy(guardPathAt(cl, p, home, cwd)); tool != "Read" && why != "" {
+		if why := guardSelfWordWhy(cl, p, home, cwd); tool != "Read" && why != "" {
 			return deny("%s is %s; an AI agent does not change it: %s", p, why, selfWayOut(why))
 		}
 		if tool != "Read" {
@@ -77,12 +77,18 @@ func checkTool(cl *call, tool string, in map[string]any, home, cwd string) guard
 		if dir == "" {
 			break
 		}
-		if p := guardPathAt(cl, dir, home, cwd); holdsProtected(cl, p, home) {
-			return heldDeny(cl, dir, p, home, "a search of it reads them", "search a project folder instead")
+		for _, p := range guardPathsAt(cl, dir, home, cwd) {
+			switch { // as checkWholeRead reads a folder rg is given
+			case isProtectedPlace(cl, p, home):
+				return keptReadDeny(dir, "Grep", false)
+			case holdsProtected(cl, p, home):
+				return heldDeny(cl, dir, p, home, "a search of it reads them", "search a project folder instead")
+			}
 		}
 		if g := str("glob"); g != "" && !filepath.IsAbs(g) {
-			// Grep reads what the glob picks: path/.komando/* reads komando's data
-			if why := secretWord(cl, filepath.Join(dir, g), home, cwd, true); why != "" {
+			// Grep reads what the glob picks: path/.komando/* reads komando's
+			// data; dir as written, so a .. in it is read both ways
+			if why := secretWord(cl, strings.TrimRight(dir, `/\`)+string(filepath.Separator)+g, home, cwd, true); why != "" {
 				return deny("%s in %s matches %s; leave it out of the search", g, dir, why)
 			}
 		}
@@ -249,27 +255,28 @@ func readsProtectedGlob(cl *call, w, home, cwd string) bool {
 		return true
 	}
 	for _, pat := range pats {
-		p := guardPathAt(cl, pat, home, cwd)
-		if !filepath.IsAbs(p) {
-			continue // relative, and the folder is not known (lostRead)
-		}
-		if !wordHasGlob(p) && (isProtectedPlace(cl, p, home) || holdsProtected(cl, p, home)) {
-			return true // a brace list leaves plain names
-		}
-		if m, err := filepath.Glob(p); err == nil {
-			for i, f := range m {
-				if i == 500 {
-					break
-				}
-				if shellGlobMatches(p, f) && (isProtectedPlace(cl, f, home) || holdsProtected(cl, f, home)) {
-					return true
+		for _, p := range guardPathsAt(cl, pat, home, cwd) {
+			if !filepath.IsAbs(p) {
+				continue // relative, and the folder is not known (lostRead)
+			}
+			if !wordHasGlob(p) && (isProtectedPlace(cl, p, home) || holdsProtected(cl, p, home)) {
+				return true // a brace list leaves plain names
+			}
+			if m, err := filepath.Glob(p); err == nil {
+				for i, f := range m {
+					if i == 500 {
+						break
+					}
+					if shellGlobMatches(p, f) && (isProtectedPlace(cl, f, home) || holdsProtected(cl, f, home)) {
+						return true
+					}
 				}
 			}
-		}
-		for _, d := range protectedPlaces(cl, home) {
-			for _, q := range []string{p, realPath(p)} {
-				if _, ok := globUnder(q, d, home); ok {
-					return true
+			for _, d := range protectedPlaces(cl, home) {
+				for _, q := range []string{p, realPath(p)} {
+					if _, ok := globUnder(q, d, home); ok {
+						return true
+					}
 				}
 			}
 		}
@@ -317,17 +324,20 @@ func secretWord(cl *call, w, home, cwd string, glob bool) string {
 	if glob {
 		return secretGlob(cl, w, home, cwd)
 	}
-	p := guardPathAt(cl, w, home, cwd)
-	if why := secretPath(cl, p, home); why != "" {
-		return why
-	}
-	if real := realPath(p); real != p {
-		if why := secretPath(cl, real, home); why != "" {
+	for _, p := range guardPathsAt(cl, w, home, cwd) {
+		if why := secretPath(cl, p, home); why != "" {
 			return why
 		}
-	}
-	if filepath.IsAbs(p) {
-		return hardLinkSecret(cl, p, home)
+		if real := realPath(p); real != p {
+			if why := secretPath(cl, real, home); why != "" {
+				return why
+			}
+		}
+		if filepath.IsAbs(p) {
+			if why := hardLinkSecret(cl, p, home); why != "" {
+				return why
+			}
+		}
 	}
 	return ""
 }
@@ -335,14 +345,22 @@ func secretWord(cl *call, w, home, cwd string, glob bool) string {
 // guardPathAt is guardPath, with a relative path joined to cwd when cwd is
 // known (not "" or lostDir).
 func guardPathAt(cl *call, w, home, cwd string) string {
-	p := guardPathOn(cl, w, home, cwd)
+	f := guardPathsAt(cl, w, home, cwd)
+	return f[len(f)-1]
+}
+
+// guardPathsAt are the places the word w names, read from cwd as
+// guardPathAt reads it (pathForms): cleaned, where a tool that tidies a
+// path before it opens it goes, and where the system goes, last.
+func guardPathsAt(cl *call, w, home, cwd string) []string {
+	p := guardRawOn(cl, w, home, cwd)
 	if !filepath.IsAbs(p) {
 		if cwd == "" || cwd == lostDir {
-			return filepath.Clean(p)
+			return []string{filepath.Clean(p)}
 		}
-		p = lexOrKernel(cwd + string(filepath.Separator) + p)
+		p = cwd + string(filepath.Separator) + p
 	}
-	return p
+	return pathForms(p)
 }
 
 func wordHasGlob(w string) bool { return strings.ContainsAny(w, "*?[{") }
@@ -356,40 +374,49 @@ func secretGlob(cl *call, w, home, cwd string) string {
 		return braceLimitWhy
 	}
 	for _, pat := range pats {
-		p := guardPathAt(cl, pat, home, cwd)
-		if last := filepath.Base(p); strings.HasPrefix(last, ".") {
-			for _, n := range []string{".env", ".env.local", ".env.production", ".pgpass", ".my.cnf", ".netrc", ".git-credentials", ".htpasswd", ".npmrc", ".pypirc"} {
-				if ok, _ := filepath.Match(last, n); ok {
-					return secretFileWhy
-				}
+		for _, p := range guardPathsAt(cl, pat, home, cwd) {
+			if why := secretGlobAt(cl, p, home); why != "" {
+				return why
 			}
 		}
-		if !filepath.IsAbs(p) {
-			continue // relative, and the folder is not known
+	}
+	return ""
+}
+
+// secretGlobAt is secretGlob for p, one place a pattern of the glob names.
+func secretGlobAt(cl *call, p, home string) string {
+	if last := filepath.Base(p); strings.HasPrefix(last, ".") {
+		for _, n := range []string{".env", ".env.local", ".env.production", ".pgpass", ".my.cnf", ".netrc", ".git-credentials", ".htpasswd", ".npmrc", ".pypirc"} {
+			if ok, _ := filepath.Match(last, n); ok {
+				return secretFileWhy
+			}
 		}
-		if m, err := filepath.Glob(p); err == nil {
-			last := filepath.Base(p)
-			for i, f := range m {
-				if i == 500 {
-					break
-				}
-				if strings.HasPrefix(filepath.Base(f), ".") && !strings.HasPrefix(last, ".") {
-					continue // the shell's * does not match a dot file
-				}
-				if isCredentialStore(f, home) && filepath.Base(p) == "*" {
-					continue // `du -sh ~/*/*` names ~/Library/Keychains, it does not read it
-				}
-				if why := secretPath(cl, realPath(f), home); why != "" {
+	}
+	if !filepath.IsAbs(p) {
+		return "" // relative, and the folder is not known
+	}
+	if m, err := filepath.Glob(p); err == nil {
+		last := filepath.Base(p)
+		for i, f := range m {
+			if i == 500 {
+				break
+			}
+			if strings.HasPrefix(filepath.Base(f), ".") && !strings.HasPrefix(last, ".") {
+				continue // the shell's * does not match a dot file
+			}
+			if isCredentialStore(f, home) && filepath.Base(p) == "*" {
+				continue // `du -sh ~/*/*` names ~/Library/Keychains, it does not read it
+			}
+			if why := secretPath(cl, realPath(f), home); why != "" {
+				return why
+			}
+		}
+	}
+	for _, d := range protectedPlaces(cl, home) {
+		for _, q := range []string{p, realPath(p)} {
+			if c, ok := globUnder(q, d, home); ok {
+				if why := secretPath(cl, c, home); why != "" {
 					return why
-				}
-			}
-		}
-		for _, d := range protectedPlaces(cl, home) {
-			for _, q := range []string{p, realPath(p)} {
-				if c, ok := globUnder(q, d, home); ok {
-					if why := secretPath(cl, c, home); why != "" {
-						return why
-					}
 				}
 			}
 		}
@@ -459,7 +486,26 @@ func guardPath(cl *call, p, home string) string { return guardPathOn(cl, p, home
 // Windows a path that starts at the root but names no drive is on cwd's
 // drive (onDrive).
 func guardPathOn(cl *call, p, home, cwd string) string {
+	if p = guardRawOn(cl, p, home, cwd); filepath.IsAbs(p) {
+		return lexOrKernel(p)
+	}
+	return p // guardPathAt puts the working folder in front, then reads it
+}
+
+// guardRawOn is the word p as guardPathOn reads it, before a .. in it is
+// read (pathForms): ~, $HOME and $KOMANDO_HOME put in front, ~+ and ~0 the
+// working folder cwd when it is known, a relative path left as it is. A ~
+// or $ the shell gives as text (literalMarks) is text: at the start, the
+// name is one in the working folder.
+func guardRawOn(cl *call, p, home, cwd string) string {
 	p = strings.Trim(p, `"'`)
+	if strings.HasPrefix(p, literalTilde) || strings.HasPrefix(p, literalDollar) {
+		p = "./" + p
+	}
+	p = unmark(p)
+	if t, rest, _ := strings.Cut(p, "/"); (t == "~+" || t == "~0" || t == "~+0") && cwd != "" && cwd != lostDir {
+		p = cwd + string(filepath.Separator) + rest
+	}
 	if runtime.GOOS == "windows" {
 		p = onDrive(msysDrive(p), cwd, home)
 	}
@@ -473,7 +519,7 @@ func guardPathOn(cl *call, p, home, cwd string) string {
 				return v.dir
 			}
 			if strings.HasPrefix(p, pre+"/") {
-				return lexOrKernel(v.dir + string(filepath.Separator) + p[len(pre)+1:])
+				return v.dir + string(filepath.Separator) + p[len(pre)+1:]
 			}
 		}
 	}
@@ -481,15 +527,12 @@ func guardPathOn(cl *call, p, home, cwd string) string {
 		return home
 	}
 	if strings.HasPrefix(p, "~/") {
-		return lexOrKernel(home + string(filepath.Separator) + p[2:])
+		return home + string(filepath.Separator) + p[2:]
 	}
 	if name, rest, _ := strings.Cut(p[min(len(p), 1):], "/"); strings.HasPrefix(p, "~") && userName.MatchString(name) {
-		return lexOrKernel(userHome(name, home) + string(filepath.Separator) + rest) // ~me/.komando
+		return userHome(name, home) + string(filepath.Separator) + rest // ~me/.komando
 	}
-	if !filepath.IsAbs(p) {
-		return p // guardPathAt puts the working folder in front, then reads it
-	}
-	return lexOrKernel(p)
+	return p
 }
 
 // msysDrive is the Windows path Git Bash opens for an MSYS or Cygwin drive
@@ -531,27 +574,28 @@ func guardGlobWhy(cl *call, w, home, cwd string) string {
 		return braceLimitWhy
 	}
 	for _, pat := range pats {
-		p := guardPathAt(cl, pat, home, cwd)
-		if why := guardSelfWhy(p); why != "" {
-			return why // a brace list leaves plain names
-		}
-		if filepath.IsAbs(p) {
-			if m, err := filepath.Glob(p); err == nil {
-				for i, f := range m {
-					if i == 500 {
-						break
-					}
-					if !shellGlobMatches(p, f) {
-						continue
-					}
-					if why := guardSelfWhy(f); why != "" {
-						return why
+		for _, p := range guardPathsAt(cl, pat, home, cwd) {
+			if why := guardSelfWhy(p); why != "" {
+				return why // a brace list leaves plain names
+			}
+			if filepath.IsAbs(p) {
+				if m, err := filepath.Glob(p); err == nil {
+					for i, f := range m {
+						if i == 500 {
+							break
+						}
+						if !shellGlobMatches(p, f) {
+							continue
+						}
+						if why := guardSelfWhy(f); why != "" {
+							return why
+						}
 					}
 				}
 			}
-		}
-		if why := guardNameGlob(p); why != "" {
-			return why
+			if why := guardNameGlob(p); why != "" {
+				return why
+			}
 		}
 	}
 	return ""

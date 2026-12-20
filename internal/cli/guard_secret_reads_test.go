@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -259,6 +260,45 @@ func TestCheckToolReadsEachToolsPaths(t *testing.T) {
 	}
 	if d := call("Grep", map[string]any{"pattern": "x", "path": proj, "glob": "*.go"}, proj); d.Deny {
 		t.Errorf("a Grep glob of Go files in a project: %s", d.Reason)
+	}
+	// Grep reads all of the folder it is given, as rg does in a shell line: a
+	// folder the guard keeps is refused, whose own name is no secret (ls
+	// ~/.ssh stays open), and Glob lists its names only
+	for _, dir := range []string{filepath.Join(home, ".ssh"), "~/.ssh", "../.ssh", filepath.Join(home, ".docker")} {
+		d := call("Grep", map[string]any{"pattern": "PRIVATE", "path": dir, "output_mode": "content"}, proj)
+		if !d.Deny || !strings.Contains(d.Reason, "Grep reads all of it") {
+			t.Errorf("Grep of %s: want the refusal of a kept folder read whole, got %+v", dir, d)
+		}
+		if d := call("Glob", map[string]any{"pattern": "*", "path": dir}, proj); d.Deny {
+			t.Errorf("Glob in %s lists names only: %s", dir, d.Reason)
+		}
+	}
+	// a .. after a link goes up from where the link leads
+	if runtime.GOOS != "windows" {
+		if err := os.Mkdir(filepath.Join(home, ".ssh", "sub"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(home, ".ssh", "sub"), filepath.Join(proj, "sshup")); err != nil {
+			t.Fatal(err)
+		}
+		if d := call("Grep", map[string]any{"pattern": "x", "path": proj + "/sshup/.."}, proj); !d.Deny {
+			t.Error("Grep of a link's .. that leads to ~/.ssh must be refused")
+		}
+		if d := call("Grep", map[string]any{"pattern": "x", "path": "sshup/.."}, proj); !d.Deny {
+			t.Error("Grep of sshup/.. (relative) that leads to ~/.ssh must be refused")
+		}
+		// a link to the kept folder itself: Grep reads where it leads, and a
+		// shell line that writes the link as a path (with a slash) is
+		// refused as the folder's own path is
+		if err := os.Symlink(filepath.Join(home, ".ssh"), filepath.Join(proj, "sshlink")); err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range []string{"sshlink", filepath.Join(proj, "sshlink")} {
+			if d := call("Grep", map[string]any{"pattern": "x", "path": p}, proj); !d.Deny {
+				t.Errorf("Grep of %s, a link to ~/.ssh, must be refused", p)
+			}
+		}
+		checkLines(t, home, proj, []string{`rg x ./sshlink`, `rg x sshlink/`, `grep -r x ./sshlink`}, true)
 	}
 	// a refusal for komando's own data says how to read it through komando
 	d := call("Read", map[string]any{"file_path": filepath.Join(home, ".komando", "vault.key")}, proj)

@@ -29,28 +29,23 @@ const dotDotThroughLink = "a path with .. after a link, which leads elsewhere th
 
 // localWriteProtected says why p, a file or folder on this computer, is no
 // place for an agent's command to write, or "". p is read as the system
-// reads it: from the working folder when relative, each link followed
-// before the next part (a .. after a link is refused), with case folded
+// reads it (localRaws: from the working folder when relative, ~/ as home
+// and as a folder named ~ there), each link followed before the next part
+// (a .. after a link is refused), with case folded
 // as macOS and Windows fold it, and by identity (os.SameFile) for every
 // folder on the way that exists.
 func localWriteProtected(cl *call, p string) string {
-	raw := p
-	if rest, ok := strings.CutPrefix(p, "~/"); ok {
-		if home, err := os.UserHomeDir(); err == nil {
-			raw = home + string(filepath.Separator) + rest
-		}
+	raws, err := localRaws(p)
+	if err != nil {
+		return "a path komando cannot place (" + err.Error() + ")"
 	}
-	if !filepath.IsAbs(raw) {
-		wd, err := os.Getwd()
-		if err != nil {
-			return "a path komando cannot place (" + err.Error() + ")"
+	var cands, kernels []string
+	for _, raw := range raws {
+		if len(pathForms(raw)) > 1 {
+			return dotDotThroughLink
 		}
-		raw = wd + string(filepath.Separator) + raw
-	}
-	clean := filepath.Clean(raw)
-	kernel := kernelPath(raw)
-	if hasDotDot(raw) && kernel != realPath(clean) {
-		return dotDotThroughLink
+		k := kernelPath(raw)
+		cands, kernels = withReal(cands, filepath.Clean(raw), k), append(kernels, k)
 	}
 	var komandoDirs, otherDirs, idDirs []string
 	komandoDirs = withReal(komandoDirs, store.Home(), cl.getenv("KOMANDO_HOME"))
@@ -85,7 +80,6 @@ func localWriteProtected(cl *call, p string) string {
 	in := func(p, d string) bool {
 		return pathIn(p, d) || caseFoldFS && pathIn(foldCase(p), foldCase(d))
 	}
-	cands := withReal([]string{clean}, kernel)
 	for _, c := range cands {
 		if why := environOrRunWhy(c); why != "" {
 			return why
@@ -113,23 +107,26 @@ func localWriteProtected(cl *call, p string) string {
 		return l
 	}
 	kIDs, oIDs := ids(komandoDirs), ids(idDirs)
-	for dir := kernel; ; dir = filepath.Dir(dir) {
-		if fi, err := os.Stat(dir); err == nil {
-			for _, k := range kIDs {
-				if os.SameFile(fi, k) {
-					return komandoData
+	for _, kernel := range kernels {
+		for dir := kernel; ; dir = filepath.Dir(dir) {
+			if fi, err := os.Stat(dir); err == nil {
+				for _, k := range kIDs {
+					if os.SameFile(fi, k) {
+						return komandoData
+					}
+				}
+				for _, o := range oIDs {
+					if os.SameFile(fi, o) {
+						return otherWhy(dir)
+					}
 				}
 			}
-			for _, o := range oIDs {
-				if os.SameFile(fi, o) {
-					return otherWhy(dir)
-				}
+			if dir == filepath.Dir(dir) {
+				break
 			}
-		}
-		if dir == filepath.Dir(dir) {
-			return ""
 		}
 	}
+	return ""
 }
 
 // guardLocalWrite stops an AI agent's command from writing p on this
@@ -219,6 +216,12 @@ func checkCopyInto(cl *call, base string, args []string, globs []bool, vars line
 	ca := copyArgsOf(base, args, globs)
 	ops, oglobs, dest, intoDir, recursive := ca.ops, ca.oglobs, ca.dest, ca.intoDir, ca.recursive
 	dvals, _ := vars.expand(cl, dest, home, cwd)
+	// a destination after a .. komando's guard cannot know: what lands there
+	if slices.ContainsFunc(dvals, func(d string) bool { _, up := vars.unknownUpRaw(cl, d, home, cwd, false); return up }) {
+		if d := checkCopyIntoUnknown(cl, base, ops, oglobs, recursive, dest, vars, home, cwd); d.Deny {
+			return d
+		}
+	}
 	if base == "ln" || base == "link" {
 		if d := checkLinkPaths(cl, base, args, ops, dest, intoDir, vars, home, cwd); d.Deny {
 			return d
@@ -232,36 +235,47 @@ func checkCopyInto(cl *call, base string, args []string, globs []bool, vars line
 		return checkCopyIntoUnknown(cl, base, ops, oglobs, recursive, dest, vars, home, cwd)
 	}
 	for _, d := range dvals {
-		dp := guardPathAt(cl, d, home, cwd)
-		if !filepath.IsAbs(dp) {
-			continue // checkWritten refuses a relative name after a lost cd
-		}
-		if fi, err := os.Stat(dp); err == nil && fi.IsDir() || strings.HasSuffix(d, "/") {
-			intoDir = true
-		}
-		for k, s := range ops {
-			svals, _ := vars.expand(cl, s, home, cwd)
-			for _, v := range svals {
-				t := filepath.Join(dp, filepath.Base(v))
-				whole := wholeCopy(base, v, recursive, oglobs[k])
-				if !intoDir || whole {
-					t = dp // the source becomes dest, or its names land in dest
-				}
-				if why := secretWord(cl, t, home, cwd, oglobs[k] && !whole); why != "" {
-					return deny("%s writes %s, which is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", base, t, why, viaKomando(why))
-				}
-				if intoDir && !whole {
-					if why := homeWriteWhy(cl, t, home, cwd, false); why != "" {
-						return refuseCopyInto(base, args, t, why, cwd)
-					}
-				}
-				if (recursive || whole) && touchesProtected(cl, t, home, vars) || guardSelfWhy(t) != "" {
-					return deny("%s writes into %s, which is or holds komando's data, private keys or guard files; copy into a project folder instead", base, t)
-				}
+		for _, dp := range guardPathsAt(cl, d, home, cwd) {
+			var dd guardDecision
+			if dd, intoDir = checkCopyIntoDir(cl, base, args, ops, oglobs, recursive, intoDir, d, dp, vars, home, cwd); dd.Deny {
+				return dd
 			}
 		}
 	}
 	return allow()
+}
+
+// checkCopyIntoDir is checkCopyInto for dp, a place the destination value d
+// names (guardPathsAt); it gives intoDir as it is after dp.
+func checkCopyIntoDir(cl *call, base string, args, ops []string, oglobs []bool, recursive, intoDir bool, d, dp string, vars lineVars, home, cwd string) (guardDecision, bool) {
+	if !filepath.IsAbs(dp) {
+		return allow(), intoDir // checkWritten refuses a relative name after a lost cd
+	}
+	if fi, err := os.Stat(dp); err == nil && fi.IsDir() || strings.HasSuffix(d, "/") {
+		intoDir = true
+	}
+	for k, s := range ops {
+		svals, _ := vars.expand(cl, s, home, cwd)
+		for _, v := range svals {
+			t := filepath.Join(dp, filepath.Base(v))
+			whole := wholeCopy(base, v, recursive, oglobs[k])
+			if !intoDir || whole {
+				t = dp // the source becomes dest, or its names land in dest
+			}
+			if why := secretWord(cl, t, home, cwd, oglobs[k] && !whole); why != "" {
+				return deny("%s writes %s, which is %s. komando keeps it away from AI agents; ask the user if you need something from it%s", base, t, why, viaKomando(why)), intoDir
+			}
+			if intoDir && !whole {
+				if why := homeWriteWhy(cl, t, home, cwd, false); why != "" {
+					return refuseCopyInto(base, args, t, why, cwd), intoDir
+				}
+			}
+			if (recursive || whole) && touchesProtected(cl, t, home, vars) || guardSelfWhy(t) != "" {
+				return deny("%s writes into %s, which is or holds komando's data, private keys or guard files; copy into a project folder instead", base, t), intoDir
+			}
+		}
+	}
+	return allow(), intoDir
 }
 
 // wholeCopy says whether base copies what the source v holds rather than
@@ -270,29 +284,6 @@ func checkCopyInto(cl *call, base string, args []string, globs []bool, vars line
 func wholeCopy(base, v string, recursive, glob bool) bool {
 	return base == "ditto" || v == "." || v == ".." || strings.HasSuffix(v, "/.") || base == "rsync" && strings.HasSuffix(v, "/") ||
 		recursive && (glob || wordHasGlob(v))
-}
-
-// checkLinkTargets refuses ln or link OPS when a target is or holds a
-// protected path or a guard file. A relative target of ln -s leads from
-// the link's folder (dvals are the link's values).
-func checkLinkTargets(cl *call, ops, dvals []string, vars lineVars, home, cwd string) guardDecision {
-	from := []string{cwd}
-	for _, d := range dvals {
-		if dp := guardPathAt(cl, d, home, cwd); d != "" && filepath.IsAbs(dp) {
-			from = append(from, dp, filepath.Dir(dp))
-		}
-	}
-	for _, s := range ops {
-		vals, _ := vars.expand(cl, s, home, cwd)
-		for _, v := range vals {
-			for _, f := range from {
-				if p := guardPathAt(cl, v, home, f); filepath.IsAbs(p) && touchesProtected(cl, p, home, vars) {
-					return deny("%s is or holds komando's data, private keys or guard files; a link to it would let a later write reach them. Link a project folder instead", s)
-				}
-			}
-		}
-	}
-	return allow()
 }
 
 // checkCopyIntoUnknown is checkCopyInto for a destination the guard cannot
@@ -370,7 +361,10 @@ func holdsGuardFiles(p, home string, vars lineVars) bool {
 				}
 			}
 		}
-		if _, err := os.Lstat(filepath.Join(p, dir)); err == nil && !known {
+		// read once per check (linkTextOf): a check asks it of the same
+		// folders for every word, and a folder under an automount point
+		// (/home on macOS) takes long to read
+		if !known && linkTextOf(filepath.Join(p, dir)).exists {
 			return true
 		}
 	}
@@ -444,12 +438,14 @@ func checkPartWriters(cl *call, base string, args []string, globs []bool, vars l
 		}
 		vals, known := vars.expand(cl, dir, home, cwd)
 		for _, v := range vals {
-			p := guardPathAt(cl, v, home, cwd)
-			if !known || glob || !filepath.IsAbs(p) {
-				return deny("%s writes names it reads from elsewhere into %s, a folder komando's guard cannot know before the line runs; name the folder on the line", base, shown)
-			}
-			if touchesProtected(cl, p, home, vars) {
-				return deny("%s writes names it reads from elsewhere into %s, which is or holds komando's data, private keys or guard files; use a project folder instead", base, p)
+			_, up := vars.unknownUpRaw(cl, v, home, cwd, glob)
+			for _, p := range guardPathsAt(cl, v, home, cwd) {
+				if !known || glob || up || !filepath.IsAbs(p) {
+					return deny("%s writes names it reads from elsewhere into %s, a folder komando's guard cannot know before the line runs; name the folder on the line", base, shown)
+				}
+				if touchesProtected(cl, p, home, vars) {
+					return deny("%s writes names it reads from elsewhere into %s, which is or holds komando's data, private keys or guard files; use a project folder instead", base, p)
+				}
 			}
 		}
 		return allow()
@@ -591,14 +587,15 @@ func checkGitPlaces(cl *call, prefix, args []string, vars lineVars, home, cwd st
 			return deny("git copies the template folder %s names into the new repository, a value komando's guard cannot read before the line runs; name the folder on the line", src)
 		}
 		for _, v := range vals {
-			p := guardPathAt(cl, v, home, cwd)
-			switch {
-			case wordHasGlob(v) && readsProtectedGlob(cl, v, home, cwd):
-				return keptReadDeny(src, "git", true)
-			case isProtectedPlace(cl, p, home) || secretPath(cl, p, home) != "":
-				return keptReadDeny(src, "git", false)
-			case holdsProtected(cl, p, home):
-				return heldDeny(cl, src, p, home, "git copies all of it into the new repository", "use a project folder as the template")
+			for _, p := range guardPathsAt(cl, v, home, cwd) {
+				switch {
+				case wordHasGlob(v) && readsProtectedGlob(cl, v, home, cwd):
+					return keptReadDeny(src, "git", true)
+				case isProtectedPlace(cl, p, home) || secretPath(cl, p, home) != "":
+					return keptReadDeny(src, "git", false)
+				case holdsProtected(cl, p, home):
+					return heldDeny(cl, src, p, home, "git copies all of it into the new repository", "use a project folder as the template")
+				}
 			}
 		}
 	}

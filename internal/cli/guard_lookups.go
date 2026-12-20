@@ -10,7 +10,7 @@ import (
 
 // lookups keeps, while a guard check runs (beginLookups), what the check
 // reads from the system: where the existing part of a path ends and its
-// links lead (linkEndOf), what a link says (linkTextOf), where the
+// links lead (linkEndOf, evalLinks), what a link says (linkTextOf), where the
 // protected places really are (realPlaces), a file's identity (statOf)
 // and the komando programs (guardPrograms). A
 // check reads the same few paths again for every word of a line, and on
@@ -32,6 +32,7 @@ var lookups struct {
 // lookupMemo is what the running checks read from the system.
 type lookupMemo struct {
 	ends     map[string]linkEnd
+	evals    map[string]evaled
 	links    map[string]linkText
 	places   map[string][]string
 	stat     map[string]os.FileInfo
@@ -94,7 +95,7 @@ func keptPlaces(key keptKey, build func() []homePlace) []homePlace {
 func beginLookups() (end func()) {
 	lookups.mu.Lock()
 	if lookups.users == 0 {
-		lookups.memo = &lookupMemo{ends: map[string]linkEnd{}, links: map[string]linkText{}, places: map[string][]string{}, stat: map[string]os.FileInfo{}}
+		lookups.memo = &lookupMemo{ends: map[string]linkEnd{}, evals: map[string]evaled{}, links: map[string]linkText{}, places: map[string][]string{}, stat: map[string]os.FileInfo{}}
 		lookups.reads, lookups.scans = 0, 0
 	}
 	lookups.users++
@@ -157,10 +158,22 @@ func countRead() {
 	lookups.mu.Unlock()
 }
 
-// evalLinks is filepath.EvalSymlinks, counted as a read of the system.
+// evalLinks is filepath.EvalSymlinks, counted as a read of the system. A
+// running check reads each path once: a path with .. is followed part by
+// part (kernelPath, afterUnknownUp), for each place and reading of a word.
 func evalLinks(p string) (string, error) {
-	countRead()
-	return filepath.EvalSymlinks(p)
+	e := keptLookup(func(m *lookupMemo) map[string]evaled { return m.evals }, p, func(p string) evaled {
+		countRead()
+		real, err := filepath.EvalSymlinks(p)
+		return evaled{real, err}
+	})
+	return e.real, e.err
+}
+
+// evaled is what filepath.EvalSymlinks gave for a path.
+type evaled struct {
+	real string
+	err  error
 }
 
 // linkEnd says where the existing part of a path ends: its first n bytes

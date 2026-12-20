@@ -644,7 +644,7 @@ opts:
 				if e == "-execdir" || e == "-okdir" {
 					icwd = lostDir
 				}
-				if d := checkShellIn(cl, findCommandLine(expr[j+1:k], name), home, icwd, depth+1, vars); d.Deny {
+				if d := checkShellIn(cl, findCommandLine(unmarked(expr[j+1:k]), name), home, icwd, depth+1, vars); d.Deny {
 					return d
 				}
 			}
@@ -669,6 +669,28 @@ func findCommandLine(words []string, name string) string {
 	return b.String()
 }
 
+// checkWholeRead refuses base, which reads all of each folder it is given,
+// the value v of its word w (read from cwd) when v is or holds a place the
+// guard keeps, at each place v names (guardPathsAt), or as a glob can name
+// one.
+func checkWholeRead(cl *call, w, v, base string, glob bool, home, cwd string) guardDecision {
+	if glob {
+		if readsProtectedGlob(cl, v, home, cwd) {
+			return keptReadDeny(w, base, true)
+		}
+		return allow()
+	}
+	for _, p := range guardPathsAt(cl, v, home, cwd) {
+		switch {
+		case isProtectedPlace(cl, p, home):
+			return keptReadDeny(w, base, false)
+		case holdsProtected(cl, p, home):
+			return heldDeny(cl, w, p, home, base+" reads all of it", "work on a project folder instead")
+		}
+	}
+	return allow()
+}
+
 // findStarts says whether every start folder of find is known and holds
 // nothing an agent may not change: it is not in and does not hold a folder
 // secretPath guards, an AI agent's settings folder or a komando program the
@@ -685,8 +707,13 @@ func findStarts(cl *call, starts []string, globs []bool, vars lineVars, home, cw
 			if !filepath.IsAbs(p) {
 				return "", false // the working folder is not known
 			}
-			if touchesProtected(cl, p, home, vars) {
+			if _, up := vars.unknownUpRaw(cl, v, home, cwd, false); up {
 				return "", false
+			}
+			for _, q := range guardPathsAt(cl, v, home, cwd) {
+				if touchesProtected(cl, q, home, vars) {
+					return "", false
+				}
 			}
 			if first == "" {
 				first = p

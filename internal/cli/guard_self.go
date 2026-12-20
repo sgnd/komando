@@ -63,6 +63,18 @@ func guardSelfWhy(p string) string {
 	return ""
 }
 
+// guardSelfWordWhy is guardSelfWhy for the word w, read from cwd, at each
+// place it names (guardPathsAt): an agent's Write tool opens the cleaned
+// path, the system the one past the links.
+func guardSelfWordWhy(cl *call, w, home, cwd string) string {
+	for _, p := range guardPathsAt(cl, w, home, cwd) {
+		if why := guardSelfWhy(p); why != "" {
+			return why
+		}
+	}
+	return ""
+}
+
 // guardPrograms are the komando programs a guard hook runs: this one and
 // the komando in PATH, each as named and as its link leads. A running
 // check finds them once (lookups).
@@ -111,12 +123,14 @@ func checkSelfWrite(cl *call, line, seg, base string, args []string, home, cwd, 
 		if strings.HasPrefix(a, "-") {
 			continue
 		}
-		p := guardPathAt(cl, a, home, cwd)
-		why := guardSelfWhy(p)
-		if off >= 0 && globs[off+i] {
-			why = guardGlobWhy(cl, a, home, cwd)
-		}
-		if why != "" && !(why == komandoNamedWhy && (komandoWordHarmless(line, p) || ghSlugOnly(line, a))) {
+		for _, p := range guardPathsAt(cl, a, home, cwd) {
+			why := guardSelfWhy(p)
+			if off >= 0 && globs[off+i] {
+				why = guardGlobWhy(cl, a, home, cwd)
+			}
+			if why == "" || why == komandoNamedWhy && (komandoWordHarmless(line, p) || ghSlugOnly(line, a)) {
+				continue
+			}
 			if why == komandoNamedWhy && ghRepoValue(line, a) {
 				return deny("%s is %s; an AI agent does not change it: %s", a, komandoSlugWhy, selfWayOut(why))
 			}
@@ -133,7 +147,7 @@ func checkSelfWrite(cl *call, line, seg, base string, args []string, home, cwd, 
 // file (guardSelfWhy), whatever the program is: the shell writes it.
 func checkSelfRedirects(cl *call, seg, home, cwd string) guardDecision {
 	for _, w := range redirectFiles(seg) {
-		if why := guardSelfWhy(guardPathAt(cl, w, home, cwd)); why != "" {
+		if why := guardSelfWordWhy(cl, w, home, cwd); why != "" {
 			return refuseSelf(w, why)
 		}
 	}
@@ -271,12 +285,13 @@ func checkGuardFileNamed(cl *call, line, whole, base string, args []string, home
 		if runtime.GOOS == "windows" { // \ is a separator there, not an escape
 			w = strings.ReplaceAll(w, `\`, "/")
 		}
-		p := guardPathAt(cl, w, home, cwd)
-		if why := guardSelfWhy(p); why != "" && !(why == komandoNamedWhy && (komandoWordHarmless(whole, p) || ghSlugOnly(whole, m[1]))) {
-			d := refuse(m[1], why)
-			d.Reason += valueHint(whole, why)
-			d.named = why == komandoNamedWhy
-			return d
+		for _, p := range guardPathsAt(cl, w, home, cwd) {
+			if why := guardSelfWhy(p); why != "" && !(why == komandoNamedWhy && (komandoWordHarmless(whole, p) || ghSlugOnly(whole, m[1]))) {
+				d := refuse(m[1], why)
+				d.Reason += valueHint(whole, why)
+				d.named = why == komandoNamedWhy
+				return d
+			}
 		}
 	}
 	if b := strings.TrimSuffix(strings.ToLower(base), ".exe"); inlineCode[b] || strings.HasPrefix(b, "python3.") {
@@ -313,7 +328,7 @@ func plainFormDeny(what, write string) guardDecision {
 
 // shownWord is a word as the line wrote it, for a refusal.
 func shownWord(w string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(w, literalDollar, "$"), unknownOutput, "$(…)")
+	return strings.ReplaceAll(unmark(w), unknownOutput, "$(…)")
 }
 
 // checkReadWhole refuses a line the policy's reader cannot read whole: a
@@ -581,4 +596,184 @@ func checkArrayPart(seg string, vars lineVars) guardDecision {
 		}
 	}
 	return allow()
+}
+
+// lineScan is where a reading of a line is: the quote it is in, the case
+// commands open, the { or [ open in the ${ or $[ it is right inside, the
+// case words with no esac yet (word), and the frames of the $(, `, (, ${
+// and $[ around it. The command of a command output starts with no quote
+// open, also inside "...", and the state outside it comes back after it.
+// unsure is set where the shells may end a command output at different
+// places (paren, scanHeredocs).
+type lineScan struct {
+	q                   byte
+	depth, cases, words int
+	unsure              bool
+	stack               []scanFrame
+}
+
+// scanFrame is a $(, `, (, ${ or $[ with the state outside it.
+type scanFrame struct {
+	q                   byte
+	depth, cases, words int
+	tick, sub, proc     bool // a backquote output; a ( that is no $( output; such a ( that opens a process substitution
+	close               byte // } or ] of ${ or $[; 0 for $(, ` and (
+	end                 int  // of a backquote output: where every shell ends it, its first backquote not after a \
+}
+
+func (s *lineScan) push(f scanFrame) {
+	f.q, f.depth, f.cases, f.words = s.q, s.depth, s.cases, s.words
+	s.stack = append(s.stack, f)
+	s.q, s.depth, s.cases, s.words = 0, 0, 0, 0
+}
+
+func (s *lineScan) pop() {
+	f := s.stack[len(s.stack)-1]
+	s.q, s.depth, s.cases, s.words, s.stack = f.q, f.depth, f.cases, f.words, s.stack[:len(s.stack)-1]
+}
+
+// inOutput says whether the scan is in a command output, at any depth: a
+// $(...), a process substitution, or a backquote output in "...". macOS sh
+// and bash (3.2) find where such an output ends by counting its quotes and
+// parentheses alone: they read no case, comment or here-document there.
+func (s *lineScan) inOutput() bool {
+	return slices.ContainsFunc(s.stack, func(f scanFrame) bool {
+		return f.proc || f.tick && f.q == '"' || !f.tick && !f.sub && f.close == 0
+	})
+}
+
+// paren reads line[i], a ( or ) outside quotes, as code does, and says
+// whether it closed a $( output. In a command output it notes (unsure) a )
+// that closes nothing of its own, and a ) that closes a frame whose case
+// words have no esac yet: macOS sh and bash end the output at such a ),
+// the other shells read a case pattern there. A ( right after < or >
+// opens a process substitution.
+func (s *lineScan) paren(line string, i int) bool {
+	n, out, open := len(s.stack), s.inOutput(), s.words > 0
+	closed := s.code(line, i)
+	switch {
+	case line[i] == '(' && i > 0 && (line[i-1] == '<' || line[i-1] == '>'):
+		s.stack[n].proc = true
+	case line[i] == ')' && out && (len(s.stack) == n || open):
+		s.unsure = true
+	}
+	return closed
+}
+
+// word reads a word that starts at line[i] outside quotes: case and a blank
+// adds a case word to the frame wherever it stands, since the scan reads
+// no case after if, while or time, nor zsh's case with braces; an esac
+// where a command starts (caseWord) takes one away. A case split by a \
+// and a line break is read on the joined line (outputEndsDiffer).
+func (s *lineScan) word(line string, i int) {
+	if rest := line[i:]; len(rest) > 4 && strings.HasPrefix(rest, "case") && (rest[4] == ' ' || rest[4] == '\t') {
+		s.words++
+	} else if caseWord(line, i) < 0 {
+		s.words = max(0, s.words-1)
+	}
+}
+
+// in is the close of the ${ or $[ the scan is right inside, or 0.
+func (s *lineScan) in() byte {
+	if n := len(s.stack); n > 0 {
+		return s.stack[n-1].close
+	}
+	return 0
+}
+
+// output reads line[i], outside single quotes, when it opens a $( output
+// or opens or closes a backquote one, and says how many bytes it read: 2
+// for $(, 1 for a backquote, else 0.
+func (s *lineScan) output(line string, i int) int {
+	switch {
+	case line[i] == '$' && i+1 < len(line) && line[i+1] == '(':
+		s.push(scanFrame{})
+		return 2
+	case line[i] != '`':
+		return 0
+	case s.tickCloses():
+		s.pop()
+	default:
+		_, end := outputEnd(line, i)
+		s.push(scanFrame{tick: true, end: end})
+	}
+	return 1
+}
+
+// tickCloses says whether a backquote read now closes the backquote
+// output the scan is right inside: no quote of its command is open.
+func (s *lineScan) tickCloses() bool {
+	n := len(s.stack)
+	return n > 0 && s.stack[n-1].tick && s.q == 0
+}
+
+// tickEndMissed says whether the scan, at line[i], has passed the place
+// where every shell ends the innermost backquote output it is in
+// (scanFrame.end), or stands there and does not close it: in a quote, a
+// (, a ${ or a comment of that output, the shells still end it there.
+func (s *lineScan) tickEndMissed(i int) bool {
+	for k := len(s.stack) - 1; k >= 0; k-- {
+		if f := s.stack[k]; f.tick {
+			return i > f.end || i == f.end && !s.tickCloses()
+		}
+	}
+	return false
+}
+
+// inQuotedTick says whether the scan is right inside a backquote output
+// that stands in "...": there \" is a quote of its command too.
+func (s *lineScan) inQuotedTick() bool {
+	n := len(s.stack)
+	return n > 0 && s.stack[n-1].tick && s.stack[n-1].q == '"'
+}
+
+// code reads line[i], a byte outside quotes: a ( opens a frame of its own,
+// the ) of a case pattern of the frame closes none, and another ) closes
+// the frame of a ( or of the $( output the scan is right inside, which
+// code then says. A case or esac where a command starts opens or closes a
+// case command of the frame.
+func (s *lineScan) code(line string, i int) bool {
+	switch n := len(s.stack); {
+	case line[i] == '(':
+		s.push(scanFrame{sub: true})
+	case line[i] != ')':
+		s.cases = max(0, s.cases+caseWord(line, i))
+	case s.cases > 0: // a case pattern ends
+	case n > 0 && s.stack[n-1].sub:
+		s.pop()
+	case n > 0 && !s.stack[n-1].tick && s.stack[n-1].close == 0:
+		s.pop()
+		return true
+	}
+	return false
+}
+
+// caseWord is +1 when a case command starts at line[i] (case, its word and
+// in), -1 when its esac stands there, each where a command starts, else 0.
+func caseWord(line string, i int) int {
+	if c := line[i]; c != 'c' && c != 'e' || i > 0 && strings.IndexByte(" \t\n;&|()`", line[i-1]) < 0 || !commandAt(line, i) {
+		return 0
+	}
+	switch rest := line[i:]; {
+	case caseStart.MatchString(rest):
+		return 1
+	case strings.HasPrefix(rest, "esac") && (len(rest) == 4 || strings.IndexByte(" \t\n;&|()`", rest[4]) >= 0):
+		return -1
+	}
+	return 0
+}
+
+// caseStart is the start of a case command: case, its word, and in.
+var caseStart = regexp.MustCompile(`^case[ \t]+[^\n;&|]*?[ \t]in(?:[ \t\n]|$)`)
+
+// commandAt says whether a word at line[i] stands where a command starts:
+// at the start, after ; & | ( ) ` or a line break, or after then, else, do,
+// { or !, blanks between.
+func commandAt(line string, i int) bool {
+	j := strings.TrimRight(line[:i], " \t")
+	if j == "" || strings.IndexByte(";&|()`\n", j[len(j)-1]) >= 0 {
+		return true
+	}
+	w := j[strings.LastIndexAny(j, " \t\n;&|()`")+1:]
+	return w == "then" || w == "else" || w == "do" || w == "{" || w == "!"
 }

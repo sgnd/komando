@@ -130,6 +130,9 @@ func TestGuardVariableKeepsEveryValueItMayHave(t *testing.T) {
 		`f=~/.komando/state.json; false && f=/tmp/x; echo x > $f`,
 		`f=~/.komando/state.json; true || f=/tmp/x; echo x > $f`,
 		`f=~/.komando/state.json; (f=/tmp/x); echo x > $f`,
+		// a variable the line has not set keeps its value from before it
+		`(HOME=/tmp/x; true); cat $HOME/.komando/state.json`,
+		`echo | HOME=/tmp/x; echo x > $HOME/.komando/state.json`,
 		`f=~/.komando/state.json; echo | f=/tmp/x; echo x > $f`,
 		`f=~/.komando/state.json; { f=/tmp/x; } | cat; echo x > $f`,
 		`f=~/.komando/state.json; (f=/tmp/x); cp /tmp/a "$f"`,

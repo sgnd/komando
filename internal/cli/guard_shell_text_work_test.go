@@ -101,6 +101,8 @@ var guardWorkUnits = map[string]string{
 	"bash -c":          "bash -c 'echo a > /tmp/out'; ",
 	"cd and variables": "cd /tmp; x=1; ",
 	"command outputs":  "echo $(echo a) > /tmp/out; ",
+	// a path with .. is followed part by part, at each place it names
+	"a .. in a path": "echo a > /tmp/../tmp/out; cat src/../bin/x; ",
 }
 
 // systemReads is how many reads of the system (links followed, files

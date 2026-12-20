@@ -190,7 +190,7 @@ func dirOptionAt(base, w string) (bool, string) {
 func optionDir(cl *call, w string, vars lineVars, home, cwd string) (dir, why string) {
 	values, known := vars.expand(cl, w, home, cwd)
 	for i, v := range values {
-		d := nextDir(cl, []string{v}, home, cwd)
+		d := nextDir(cl, vars, []string{v}, home, cwd)
 		if d != "" && d != lostDir {
 			if why := secretPath(cl, d, home); why != "" {
 				return d, why
@@ -294,56 +294,49 @@ func checkRenamedCommand(seg string) guardDecision {
 }
 
 // withoutSingleQuoted is s without its single-quoted text, escapes kept.
+// The command of a command output has quotes of its own (lineScan).
 func withoutSingleQuoted(s string) string {
-	var b strings.Builder
-	var q byte
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch {
-		case q == '\'':
-			if c == '\'' {
-				q = 0
-			}
-			continue
-		case c == '\\' && i+1 < len(s):
-			b.WriteByte(c)
-			i++
-			c = s[i]
-		case q == '"' && c == '"', q == 0 && c == '"':
-			q ^= '"'
-		case q == 0 && c == '\'':
-			q = c
-			continue
-		}
-		b.WriteByte(c)
-	}
-	return b.String()
+	return singleQuotedOut(s, true)
 }
 
 // outsideSingleQuotes is s without its single-quoted text and its escaped
-// bytes, which the shell does not expand.
+// bytes, which the shell does not expand. The command of a command output
+// has quotes of its own (lineScan).
 func outsideSingleQuotes(s string) string {
+	return singleQuotedOut(s, false)
+}
+
+// singleQuotedOut is s without its single-quoted text, and, unless escapes
+// is set, without its escaped bytes either.
+func singleQuotedOut(s string, escapes bool) string {
 	var b strings.Builder
-	var q byte
+	var sc lineScan
 	for i := 0; i < len(s); i++ {
-		c := s[i]
-		switch {
-		case q == '\'':
+		switch c := s[i]; {
+		case sc.q == '\'':
 			if c == '\'' {
-				q = 0
+				sc.q = 0
 			}
 		case c == '\\':
-			i++ // the escaped byte is text
-		case q == '"':
-			if c == '"' {
-				q = 0
+			if i+1 < len(s) && s[i+1] == '"' && sc.inQuotedTick() {
+				sc.q ^= '"'
 			}
-			b.WriteByte(c)
-		case c == '\'':
-			q = c
+			if escapes {
+				b.WriteString(s[i:min(i+2, len(s))])
+			}
+			i++
+		case c == '`' || c == '$' && i+1 < len(s) && s[i+1] == '(':
+			n := sc.output(s, i)
+			b.WriteString(s[i : i+n])
+			i += n - 1
+		case c == '\'' && sc.q == 0:
+			sc.q = c
 		default:
-			if c == '"' {
-				q = c
+			switch {
+			case c == '"':
+				sc.q ^= '"'
+			case sc.q == 0:
+				sc.code(s, i)
 			}
 			b.WriteByte(c)
 		}

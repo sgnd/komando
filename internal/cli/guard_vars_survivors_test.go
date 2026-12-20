@@ -66,7 +66,8 @@ func TestGuardCommandOutputsFollowTheQuotes(t *testing.T) {
 }
 
 // outputEnd ends a $( at its own ): a ) inside "..." and one that closes a
-// ( inside it do not end it.
+// ( inside it do not end it, nor does the ) of an output in "..." in it,
+// whose quotes are its own, or the ) of a case pattern.
 func TestGuardOutputEndSkipsQuotedAndNestedParens(t *testing.T) {
 	for _, c := range []struct {
 		line         string
@@ -75,6 +76,10 @@ func TestGuardOutputEndSkipsQuotedAndNestedParens(t *testing.T) {
 		{`$(echo "a)" b) tail`, 14, 13},
 		{`$(a (b) c) d`, 10, 9},
 		{`echo $(abc`, len(`echo $(abc`), len(`echo $(abc`)},
+		{`$(echo "$(echo ")")" x) tail`, 23, 22},
+		{`$(case x in a) b;; esac) tail`, 24, 23},
+		{`$(case "$y" in (a) b;; esac) tail`, 28, 27},
+		{`$(echo case) tail`, 12, 11},
 	} {
 		i := strings.Index(c.line, "$(")
 		if end, bodyEnd := outputEnd(c.line, i); end != c.end || bodyEnd != c.bodyEnd {
@@ -179,6 +184,10 @@ func TestGuardMktempFileFollowsItsOptionsAndTemplate(t *testing.T) {
 		// a template alone is the file as written, not cleaned
 		{[]string{"./a.XXXX"}, "./a.XXXX"},
 		{[]string{"x//a.XXXX"}, "x//a.XXXX"},
+		// a .. in the folder or the template stays: a link before it leads
+		// elsewhere than the text reads
+		{[]string{"-p", "lk/..", "a.XXXX"}, "lk/.." + string(filepath.Separator) + "a.XXXX"},
+		{[]string{"-p", "/d", "lk/../a.XXXX"}, "/d" + string(filepath.Separator) + "lk/../a.XXXX"},
 	} {
 		if got, _ := mktempFile(cl, c.args); got != c.want {
 			t.Errorf("mktempFile(%q) = %q, want %q", c.args, got, c.want)

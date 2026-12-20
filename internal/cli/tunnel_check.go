@@ -27,13 +27,17 @@ func tunnelPort(p string, least int) bool {
 
 // serveErr is how `tunnel serve` reports why it could not start, on its
 // ERROR line, so that start gives the same code, exit and hint
-// (HOSTKEY_MISMATCH, NO_AUTH, CONNECTION_REFUSED ...), and its details.
+// (HOSTKEY_MISMATCH, NO_AUTH, CONNECTION_REFUSED ...), its details, and
+// whether a flag lifts it.
 type serveErr struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 	Hint    string `json:"hint,omitempty"`
 	Exit    int    `json:"exit"`
 	Details any    `json:"details,omitempty"`
+	// Final: no flag lifts the stop (out.Error.Final), so tunnel start
+	// does not tell an AI agent to add one
+	Final bool `json:"final,omitempty"`
 }
 
 // tunnelErr is start's error for the ERROR line of its tunnel process.
@@ -49,7 +53,7 @@ func tunnelErr(line, kind, host, bind string) error {
 		return out.Errf(out.ExitConflict, "PORT_IN_USE", "the port may be taken on "+host+" (pick another, or 0 for a free one), or sshd there has AllowTcpForwarding off",
 			"%s refused to listen on %s: %s", host, bind, e.Message)
 	case e.Code != "" && e.Code != "REMOTE_ERROR" && e.Exit != 0:
-		return &out.Error{Code: e.Code, Message: e.Message, Hint: e.Hint, Exit: e.Exit, Details: e.Details}
+		return &out.Error{Code: e.Code, Message: e.Message, Hint: e.Hint, Exit: e.Exit, Details: e.Details, Final: e.Final}
 	}
 	return out.Errf(out.ExitConnect, "TUNNEL_FAILED", "check that the server allows forwarding (AllowTcpForwarding in sshd_config) and that the address is right", "%s", e.Message)
 }

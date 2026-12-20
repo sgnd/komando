@@ -19,9 +19,11 @@ import (
 // runs later as the person, without the agent's marker.
 
 // homeWriteWhy says why an AI agent may not write w, a path or glob as a
-// line names it (read from cwd), or "": it is in a folder secretPath
-// guards (protectedDirs), as named or where the folder really is, or it is
-// where one of linkedFiles really is.
+// line names it (read from cwd), or "": at a place it names (guardPathsAt:
+// an agent's Write tool opens the cleaned path, the system the one past
+// the links) it is in a folder secretPath guards (protectedDirs), as named
+// or where the folder really is, or it is where one of linkedFiles really
+// is.
 func homeWriteWhy(cl *call, w, home, cwd string, glob bool) string {
 	if w == "" {
 		return ""
@@ -33,36 +35,45 @@ func homeWriteWhy(cl *call, w, home, cwd string, glob bool) string {
 			return braceLimitWhy
 		}
 	}
-	forms := homeWriteForms(cl, home)
 	for _, pat := range pats {
-		p := guardPathAt(cl, pat, home, cwd)
-		if !filepath.IsAbs(p) {
-			continue
+		for _, p := range guardPathsAt(cl, pat, home, cwd) {
+			if why := homeWritePlaceWhy(cl, p, home, glob); why != "" {
+				return why
+			}
 		}
-		cands := withReal(nil, p)
-		if glob {
-			m, _ := filepath.Glob(p)
-			cands = withReal(cands, m[:min(len(m), 500)]...)
-		}
-		for _, q := range cands {
-			for _, c := range []string{q, underHome(q, home)} {
-				// c in f.d, with names folded where the file system folds
-				// them: c is folded once for every form, each form once per
-				// check (homeWriteForms)
-				fc := c
-				if caseFoldFS {
-					fc = foldCase(c)
+	}
+	return ""
+}
+
+// homeWritePlaceWhy is homeWriteWhy for p, one place a pattern names.
+func homeWritePlaceWhy(cl *call, p, home string, glob bool) string {
+	if !filepath.IsAbs(p) {
+		return ""
+	}
+	cands := withReal(nil, p)
+	if glob {
+		m, _ := filepath.Glob(p)
+		cands = withReal(cands, m[:min(len(m), 500)]...)
+	}
+	forms := homeWriteForms(cl, home)
+	for _, q := range cands {
+		for _, c := range []string{q, underHome(q, home)} {
+			// c in f.d, with names folded where the file system folds
+			// them: c is folded once for every form, each form once per
+			// check (homeWriteForms)
+			fc := c
+			if caseFoldFS {
+				fc = foldCase(c)
+			}
+			for _, f := range forms {
+				if pathIn(c, f.d) || caseFoldFS && pathIn(fc, f.folded) {
+					return f.why()
 				}
-				for _, f := range forms {
-					if pathIn(c, f.d) || caseFoldFS && pathIn(fc, f.folded) {
+				// globUnder's answer counts only for a glob, and it
+				// changes nothing (it only reads), so it runs only then
+				if glob {
+					if _, ok := globUnder(c, f.d, home); ok {
 						return f.why()
-					}
-					// globUnder's answer counts only for a glob, and it
-					// changes nothing (it only reads), so it runs only then
-					if glob {
-						if _, ok := globUnder(c, f.d, home); ok {
-							return f.why()
-						}
 					}
 				}
 			}
@@ -114,17 +125,19 @@ func homeWriteForms(cl *call, home string) []homeWriteForm {
 // homeFolderItself says whether w (read from cwd) names a folder
 // homeWriteWhy guards itself, as named or where it really is, not a path
 // in it: mkdir -p ~/.ssh or ~/Library/LaunchAgents makes the folder and
-// writes nothing in it.
+// writes nothing in it. Each place w names (guardPathsAt) is such a folder
+// or one homeWriteWhy lets through.
 func homeFolderItself(cl *call, w, home, cwd string) bool {
-	p := guardPathAt(cl, w, home, cwd)
-	for _, pl := range append(protectedDirPlaces(cl, home), runLaterPlaces(cl, home)...) {
-		for _, d := range pl.forms() {
-			if p == d || caseFoldFS && foldCase(p) == foldCase(d) {
-				return true
-			}
+	folders := append(protectedDirPlaces(cl, home), runLaterPlaces(cl, home)...)
+	for _, p := range guardPathsAt(cl, w, home, cwd) {
+		itself := slices.ContainsFunc(folders, func(pl homePlace) bool {
+			return slices.ContainsFunc(pl.forms(), func(d string) bool { return p == d || caseFoldFS && foldCase(p) == foldCase(d) })
+		})
+		if !itself && homeWritePlaceWhy(cl, p, home, false) != "" {
+			return false
 		}
 	}
-	return false
+	return true
 }
 
 func refuseHomeWrite(w, why string) guardDecision {
@@ -147,28 +160,6 @@ func plainMkdir(words []string) bool {
 		}
 	}
 	return true
-}
-
-// writtenNames are the file names a value that names a written file can
-// give: the value, and for a program's argument the part after = and each
-// part after a short option's letters (-ft/x gives t/x and /x).
-func writtenNames(v string, redirect bool) []string {
-	names := []string{v}
-	if redirect {
-		return names
-	}
-	if i := strings.IndexByte(v, '='); i > 0 {
-		names = append(names, v[i+1:])
-	}
-	if len(v) > 2 && v[0] == '-' && v[1] != '-' {
-		for k := 2; k < len(v); k++ {
-			names = append(names, v[k:])
-			if c := v[k]; !('a' <= c && c <= 'z' || 'A' <= c && c <= 'Z') {
-				break
-			}
-		}
-	}
-	return names
 }
 
 // Some files of a home folder hold code that runs later as the person:
@@ -565,9 +556,10 @@ func checkLinkPaths(cl *call, base string, args, ops []string, dest string, into
 		dirs = nil
 		dvals, _ := vars.expand(cl, dest, home, cwd)
 		for _, d := range dvals {
-			dp := guardPathAt(cl, d, home, cwd)
-			if fi, err := os.Stat(dp); filepath.IsAbs(dp) && (intoDir || err == nil && fi.IsDir() || strings.HasSuffix(d, "/")) {
-				dirs = append(dirs, dp)
+			for _, dp := range guardPathsAt(cl, d, home, cwd) {
+				if fi, err := os.Stat(dp); filepath.IsAbs(dp) && (intoDir || err == nil && fi.IsDir() || strings.HasSuffix(d, "/")) {
+					dirs = append(dirs, dp)
+				}
 			}
 		}
 	}
@@ -763,8 +755,8 @@ func gitCloneName(addr string) string {
 }
 
 // gitFolders are the folders git's -C words lead to from cwd, one for each
-// value they may have (git -C "$repo" in a loop): lostDir when one is not
-// known.
+// value they may have (git -C "$repo" in a loop) and each place a value
+// names (guardPathsAt): lostDir when one is not known.
 func gitFolders(cl *call, args []string, vars lineVars, home, cwd string) []string {
 	dirs := []string{cwd}
 	for i := 0; i+1 < len(args) && strings.HasPrefix(args[i], "-"); i++ {
@@ -777,7 +769,7 @@ func gitFolders(cl *call, args []string, vars lineVars, home, cwd string) []stri
 					if !known || wordHasGlob(v) || d == lostDir && !filepath.IsAbs(guardPath(cl, v, home)) {
 						return []string{lostDir}
 					}
-					next = append(next, guardPathAt(cl, v, home, d))
+					next = append(next, guardPathsAt(cl, v, home, d)...)
 				}
 			}
 			if len(next) == 0 || len(next) > maxValues {
