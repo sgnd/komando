@@ -1,7 +1,7 @@
 # The documented keys of komando's JSON output at the newest release.
 # TestContractNumber (contract_test.go) compares this tree with it.
 # Recorded, never edited by hand: see the comment above TestContractNumber.
-release v0.32.0
+release v0.33.0
 contract 3
 command agent
 command agent skill
@@ -1418,6 +1418,7 @@ error_code VPN_IN_USE
 error_code VPN_KEY_IN_USE
 error_code VPN_LOGIN_FAILED
 error_code VPN_LOGIN_REQUIRED
+error_code VPN_RECONNECT_REQUIRED
 error_code VPN_STOP_FAILED
 error_code WEAK_PASSPHRASE
 error_code WINRM_ERROR

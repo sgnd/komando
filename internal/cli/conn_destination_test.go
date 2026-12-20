@@ -241,6 +241,36 @@ func TestSQLiteSensitivePathsRefusedForAgents(t *testing.T) {
 	wantCode(t, "SENSITIVE_FILE", "database", "postgres", "restore", "pg9", "--from", filepath.Join(home, ".aws", "dump.sql"))
 }
 
+// The login folders are those of the account's home folder from the user
+// database as well as $HOME's: an AI agent whose HOME is another folder
+// is refused a database in the account's ~/.docker (a folder no named
+// secret file covers) as in its own HOME's.
+func TestSQLiteLoginFoldersOfAccountHomeRefusedForAgents(t *testing.T) {
+	account, other := t.TempDir(), t.TempDir()
+	accountHomeAt(t, account)
+	var paths []string
+	for _, home := range []string{account, other} {
+		dir := filepath.Join(home, ".docker")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, filepath.Join(dir, "creds.db"))
+	}
+	mine := filepath.Join(t.TempDir(), "app.db")
+	mustRun(t, "database", "sqlite", "add", "app", "sqlite://"+mine) // the person
+	setCallerEnv(t, "CLAUDECODE", "1")
+	t.Setenv("HOME", other)
+	t.Setenv("USERPROFILE", other)
+	for i, p := range paths {
+		wantCode(t, "SENSITIVE_FILE", "database", "sqlite", "add", "x"+strconv.Itoa(i), "sqlite://"+p)
+		wantCode(t, "SENSITIVE_FILE", "database", "sqlite", "backup", "app", "--to", filepath.Join(filepath.Dir(p), "copy.db"))
+		if _, err := os.Lstat(filepath.Join(filepath.Dir(p), "copy.db")); !os.IsNotExist(err) {
+			t.Errorf("a backup was written in %s: %v", filepath.Dir(p), err)
+		}
+	}
+	mustRun(t, "database", "sqlite", "add", "fine", "sqlite://"+filepath.Join(t.TempDir(), "own.db"))
+}
+
 // SQL on a SQLite conn can write any file: ATTACH DATABASE and VACUUM
 // INTO create one wherever they are told. An AI agent's query on a SQLite
 // conn may not use them at all, and load_extension (native code) stays

@@ -18,10 +18,11 @@ func splitShell(line string) []string {
 // shellCuts is splitShell, and for each command the byte that ended it:
 // ; | & a newline ( ) ` $ (for $(), or 0 at the end of the line, and where
 // it starts in line: a command is placed in the line by these positions,
-// never by a search for its text. The & of >& and <& (2>&1, >&FILE) is
-// part of a redirect, not a command's end, and so is the | of >| (a write
-// even when noclobber is set) and of zsh's >>| and >&|. ends is nil when a
-// quote is left open.
+// never by a search for its text. The command of a command output has
+// quotes of its own, also inside "..." (lineScan). The & of >& and <&
+// (2>&1, >&FILE) is part of a redirect, not a command's end, and so is
+// the | of >| (a write even when noclobber is set) and of zsh's >>| and
+// >&|. ends is nil when a quote is left open.
 func shellCuts(line string) (segs []string, ends []byte, starts []int) {
 	var cur strings.Builder
 	start := 0
@@ -30,8 +31,7 @@ func shellCuts(line string) (segs []string, ends []byte, starts []int) {
 		cur.Reset()
 		start = next
 	}
-	var q byte
-	subst := 0        // open $( inside double quotes
+	var s lineScan
 	redirect := false // the byte before was an unquoted, unescaped > or <
 	output := false   // ... and it was > or the & of >&
 	for i := 0; i < len(line); i++ {
@@ -39,33 +39,28 @@ func shellCuts(line string) (segs []string, ends []byte, starts []int) {
 		after, afterOut := redirect, output
 		redirect, output = false, false
 		switch {
-		case q == '\'':
+		case s.q == '\'':
 			if c == '\'' {
-				q = 0
+				s.q = 0
 			}
 			cur.WriteByte(c)
 		case c == '\\' && i+1 < len(line):
+			if line[i+1] == '"' && s.inQuotedTick() {
+				s.q ^= '"' // opens or closes a quote of the backquote output's command
+			}
 			cur.WriteByte(c)
 			cur.WriteByte(line[i+1])
 			i++
-		case q == '"' && c == '"':
-			q = 0
+		case s.q == '"' && c == '"':
+			s.q = 0
 			cur.WriteByte(c)
 		case c == '`' || c == '$' && i+1 < len(line) && line[i+1] == '(':
-			if c == '$' {
-				i++
-				if q == '"' {
-					subst++
-				}
-			}
-			cut(c, i+1) // a command substitution: its own command, quoted or not
-		case q == '"' && c == ')' && subst > 0:
-			cut(c, i+1)
-			subst--
-		case q == '"':
+			i += s.output(line, i) - 1
+			cut(c, i+1) // a command output: its own command, quoted or not
+		case s.q == '"':
 			cur.WriteByte(c)
 		case c == '\'' || c == '"':
-			q = c
+			s.q = c
 			cur.WriteByte(c)
 		case c == '&' && after:
 			output = afterOut
@@ -73,14 +68,16 @@ func shellCuts(line string) (segs []string, ends []byte, starts []int) {
 		case c == '|' && afterOut:
 			cur.WriteByte(c)
 		case c == ';' || c == '|' || c == '&' || c == '\n' || c == '(' || c == ')':
+			s.code(line, i)
 			cut(c, i+1)
 		default:
+			s.code(line, i) // a case or esac word
 			redirect, output = c == '>' || c == '<', c == '>'
 			cur.WriteByte(c)
 		}
 	}
 	cut(0, len(line))
-	if q != 0 {
+	if s.q != 0 || slices.ContainsFunc(s.stack, func(f scanFrame) bool { return f.q != 0 }) {
 		// an unclosed quote: the shell refuses the line, but be strict and
 		// look at every part of it
 		starts = []int{0}
@@ -115,7 +112,8 @@ func quotedBodies(line string) []textEdit {
 
 // joinContinuedLines drops each \ and the line break after it, as the
 // shell does before it reads words, outside '...': ~/.koma\<newline>ndo
-// is ~/.komando.
+// is ~/.komando. The command of a command output has quotes of its own,
+// also inside "..." (lineScan).
 func joinContinuedLines(line string) string {
 	return applyEdits(line, lineJoins(line))
 }
@@ -126,22 +124,31 @@ func lineJoins(line string) []textEdit {
 		return nil
 	}
 	var out []textEdit
-	var q byte
+	var s lineScan
 	for i := 0; i < len(line); i++ {
 		switch c := line[i]; {
-		case q == '\'':
+		case s.q == '\'':
 			if c == '\'' {
-				q = 0
+				s.q = 0
 			}
 		case c == '\\' && i+1 < len(line):
-			if line[i+1] == '\n' {
+			switch {
+			case line[i+1] == '\n':
 				out = append(out, textEdit{start: i, end: i + 2})
+			case line[i+1] == '"' && s.inQuotedTick():
+				s.q ^= '"'
 			}
 			i++
-		case c == '\'' && q == 0, c == '"' && q == 0:
-			q = c
-		case c == '"' && q == '"':
-			q = 0
+		case c == '`' || c == '$' && i+1 < len(line) && line[i+1] == '(':
+			i += s.output(line, i) - 1
+		case s.q == '"':
+			if c == '"' {
+				s.q = 0
+			}
+		case c == '\'' || c == '"':
+			s.q = c
+		default:
+			s.code(line, i)
 		}
 	}
 	return out
@@ -291,12 +298,25 @@ func bodyOutputs(body string) []string {
 // here-document: inside the first two, quotes and command outputs are
 // read, and an open brace or bracket nests, as zsh reads them.
 func heredocs(line string) []heredoc {
+	out, _ := scanHeredocs(line)
+	return out
+}
+
+// scanHeredocs is heredocs, and whether the shells may end a command
+// output of line at different places: at a ) of its own (lineScan.paren),
+// for a comment or a here-document in it (lexerUnsure, bodiesUnsure),
+// which macOS sh and bash read as code of the output, or where the shells
+// read a part of the line in ways of their own (readApart, arithUnsure,
+// lineScan.tickEndMissed).
+func scanHeredocs(line string) ([]heredoc, bool) {
 	var out, pending []heredoc
 	var words []string
+	var at []int // for each pending here-document, the depth of frames of the output it starts in, or -1
 	var s lineScan
 	lineStart, word := 0, false
 	for i := 0; i < len(line); i++ {
 		c := line[i]
+		s.unsure = s.unsure || readApart(&s, line, i, word) || s.tickEndMissed(i)
 		switch {
 		case s.q == '\'':
 			if c == '\'' {
@@ -306,11 +326,12 @@ func heredocs(line string) []heredoc {
 			i++
 			word = true
 		case strings.HasPrefix(line[i:], "$(("), s.q == 0 && !word && strings.HasPrefix(line[i:], "(("):
-			i, word = arithEnd(line, i), true // arithmetic: << shifts
-		case c == '$' && i+1 < len(line) && line[i+1] == '(':
-			s.push(scanFrame{})
-			word = false
-			i++
+			e := arithEnd(line, i) // arithmetic: << shifts
+			s.unsure = s.unsure || arithUnsure(line[i:e+1])
+			i, word = e, true
+		case c == '`' || c == '$' && i+1 < len(line) && line[i+1] == '(':
+			word = c == '`' && s.tickCloses() // the word an output stands in goes on after it
+			i += s.output(line, i) - 1
 		case c == '$' && i+1 < len(line) && (line[i+1] == '{' || line[i+1] == '['):
 			f := scanFrame{close: '}'}
 			if line[i+1] == '[' {
@@ -319,14 +340,6 @@ func heredocs(line string) []heredoc {
 			s.push(f)
 			s.depth, word = 1, true
 			i++
-		case c == '`':
-			if n := len(s.stack); n > 0 && s.stack[n-1].tick && s.q == 0 {
-				s.pop()
-				word = true
-			} else {
-				s.push(scanFrame{tick: true})
-				word = false
-			}
 		case s.q == '"':
 			if c == '"' {
 				s.q = 0
@@ -345,74 +358,37 @@ func heredocs(line string) []heredoc {
 		case s.in() != 0 && strings.HasPrefix(line[i:], "<<"):
 			i++ // text in ${...} or $[...]
 		case c == '#' && !word:
+			from := i
 			for i+1 < len(line) && line[i+1] != '\n' {
 				i++ // a comment
 			}
-		case c == '(':
-			s.paren++
-			word = false
-		case c == ')':
-			word = false
-			if s.paren > 0 {
-				s.paren--
-			} else if n := len(s.stack); n > 0 && !s.stack[n-1].tick && s.stack[n-1].close == 0 {
-				s.pop()
-				word = true
-			}
+			s.unsure = s.unsure || s.inOutput() && lexerUnsure(line, from, i+1)
+		case c == '(' || c == ')':
+			word = s.paren(line, i) // after an output's ), the word it stands in goes on
 		case strings.HasPrefix(line[i:], "<<<"):
 			i, word = i+2, false
 		case strings.HasPrefix(line[i:], "<<"):
 			h, w, k := heredocAt(line, i, lineStart)
-			pending, words = append(pending, h), append(words, w)
+			pending, words, at = append(pending, h), append(words, w), append(at, -1)
+			if s.inOutput() {
+				at[len(at)-1] = len(s.stack)
+			}
 			i, word = k-1, false
 		case c == '\n':
 			done, pos := endHeredocs(line, i+1, pending, words)
-			out = append(out, done...)
-			pending, words = nil, nil
+			out, s.unsure = append(out, done...), s.unsure || bodiesUnsure(line, done, at, len(s.stack))
+			pending, words, at = nil, nil, nil
 			i, lineStart, word = pos-1, pos, false
 		case strings.ContainsRune(" \t;&|<>", rune(c)):
 			word = false
 		default:
+			if !word {
+				s.word(line, i)
+			}
 			word = true
 		}
 	}
-	return out
-}
-
-// lineScan is where heredocs is in a line: the quote it is in, the ( open,
-// the { or [ open in the ${ or $[ it is right inside, and the frames of the
-// $(, `, ${ and $[ around it.
-type lineScan struct {
-	q            byte
-	paren, depth int
-	stack        []scanFrame
-}
-
-// scanFrame is a $(, `, ${ or $[ with the state outside it.
-type scanFrame struct {
-	q            byte
-	paren, depth int
-	tick         bool
-	close        byte // } or ] of ${ or $[; 0 for $( and `
-}
-
-func (s *lineScan) push(f scanFrame) {
-	f.q, f.paren, f.depth = s.q, s.paren, s.depth
-	s.stack = append(s.stack, f)
-	s.q, s.paren, s.depth = 0, 0, 0
-}
-
-func (s *lineScan) pop() {
-	f := s.stack[len(s.stack)-1]
-	s.q, s.paren, s.depth, s.stack = f.q, f.paren, f.depth, s.stack[:len(s.stack)-1]
-}
-
-// in is the close of the ${ or $[ the scan is right inside, or 0.
-func (s *lineScan) in() byte {
-	if n := len(s.stack); n > 0 {
-		return s.stack[n-1].close
-	}
-	return 0
+	return out, s.unsure
 }
 
 // dollarQuoteEnd is where the $'...' at i of line ends: there \ makes the
@@ -490,14 +466,19 @@ func checkShell(cl *call, line, home, cwd string) guardDecision {
 	if strings.Contains(line, outerName) {
 		return deny("the line uses the name %s..., which komando's guard keeps for itself; name the variable otherwise", outerName)
 	}
-	vars := lineVars{}
+	if strings.ContainsAny(prepareLine(line).text, unknownOutput+literalDollar+literalTilde) {
+		return deny("the line holds a character of Unicode's private use area (U+E000 to U+E002) that komando's guard keeps for itself; write the line without it")
+	}
+	vars := lineVars{startVar: {cwd, realPath(cwd)}}
 	if dirs := agentFoldersInUse(cwd); dirs != nil {
 		vars[inUseVar] = dirs
 	}
 	if onlyLookup(line) {
 		vars[onlyLookupVar] = nil // decided once, for the whole line
 	}
-	return checkShellIn(cl, line, home, cwd, 0, vars)
+	d := checkShellIn(cl, line, home, cwd, 0, vars)
+	d.Reason = unmark(d.Reason)
+	return d
 }
 
 // guardDepth is how many shells, evals and command outputs inside each
@@ -522,6 +503,9 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	mprog, margs := program(mwords)
 	rseg := strings.ReplaceAll(seg, unknownOutput, "")
 	words, globs := shellWordsGlob(dropRedirects(rseg))
+	// the same words with each $ and ~ the shell gives as text marked
+	// (literalMarks), for the checks of the files they name
+	lwords, lmwords := shellWords(dropRedirects(literalMarks(rseg, true))), shellWords(dropRedirects(literalMarks(seg, true)))
 	if d := checkShellVars(words, rline, depth); d.Deny {
 		return cwd, d
 	}
@@ -542,7 +526,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 		return cwd, d
 	}
 	// env -C DIR and sudo -D DIR run the program in DIR; the shell stays
-	run, chdir := wrapperCwd(cl, shellWords(dropRedirects(seg)), vars, home, cwd)
+	run, chdir := wrapperCwd(cl, lmwords, vars, home, cwd)
 	if d := checkGuardFiles(cl, rline, rseg, prog, args, home, cwd, run); d.Deny {
 		return cwd, d
 	}
@@ -551,7 +535,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	}
 	// the files the shell opens for the redirects, for every program:
 	// komando reads the files its own words name itself, not those
-	tw, tg := redirectWords(rseg)
+	tw, tg := redirectWords(literalMarks(rseg, true))
 	if d := checkReadWords(cl, base, tw, tg, nil, vars, home, cwd); d.Deny {
 		return cwd, d
 	}
@@ -568,7 +552,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 		assigns := readWrappers(words, nil).assigns
 		var ww []string
 		var wg []bool
-		for j, w := range words[:len(words)-len(args)] {
+		for j, w := range lwords[:len(words)-len(args)] {
 			if !slices.Contains(assigns, j) {
 				ww, wg = append(ww, w), append(wg, globs[j])
 			}
@@ -582,6 +566,9 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 		own = nil
 	}
 	pvars := programVars(prefixVars(cl, mwords, vars, home, cwd), vars)
+	if shellDirCommands[base] || base == "find" {
+		margs = lmwords[len(lmwords)-len(margs):] // the folders cd and find go to: a quoted ~ or $ is text
+	}
 	next, d := checkProgram(cl, base, args, margs, mglobs, pvars, child, home, run, depth, own)
 	if d.Deny {
 		return cwd, d
@@ -592,7 +579,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 	if shellDirCommands[base] {
 		next = wrappedDir(words, len(words)-len(args)-1, next, cwd)
 	}
-	if d := checkReadWords(cl, base, words, globs, args, vars, home, next); d.Deny {
+	if d := checkReadWords(cl, base, lwords, globs, lwords[len(lwords)-len(args):], vars, home, next); d.Deny {
 		return cwd, d
 	}
 	next, d = checkValuePrograms(cl, seg, vars, child, home, next, depth, cmd)
@@ -750,7 +737,7 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 			if _, val, ok := strings.Cut(v, "="); ok && j >= first && strings.HasPrefix(v, "--") {
 				v = val // git --work-tree=DIR names DIR
 			}
-			glob := globs[j] && !strings.HasPrefix(w, "-") || v != w && wordHasGlob(v)
+			glob := globs[j] && !strings.HasPrefix(w, "-") || v != w && v != unmark(w) && wordHasGlob(v)
 			name, operand := lostOperand(v, wcwd, j-first, operands)
 			if !wordIsPath(cl, v, home, wcwd) && !glob && v != "environ" && !operand { // environ: /proc/PID/environ from a cd
 				continue
@@ -759,18 +746,15 @@ func checkReadWords(cl *call, base string, words []string, globs []bool, args []
 			if wcwd == lostDir && !filepath.IsAbs(guardPath(cl, name, home)) && lostRead(cl, name, home, recursive) {
 				return deny(lostReadWhy, w)
 			}
+			if why := vars.unknownFolderRead(cl, w, v, home, wcwd, glob, recursive && j >= first); why != "" {
+				return deny("%s", why)
+			}
 			if why := secretWord(cl, v, home, wcwd, glob); why != "" {
 				return secretDeny(w, why, spaceTextHint(v), removingPrograms[base])
 			}
 			if recursive && j >= first && !strings.HasPrefix(v, "-") {
-				p := guardPathAt(cl, v, home, wcwd)
-				switch {
-				case glob && readsProtectedGlob(cl, v, home, wcwd):
-					return keptReadDeny(w, base, true)
-				case !glob && isProtectedPlace(cl, p, home):
-					return keptReadDeny(w, base, false)
-				case !glob && holdsProtected(cl, p, home):
-					return heldDeny(cl, w, p, home, base+" reads all of it", "work on a project folder instead")
+				if d := checkWholeRead(cl, w, v, base, glob, home, wcwd); d.Deny {
+					return d
 				}
 			}
 		}

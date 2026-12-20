@@ -22,6 +22,10 @@ func TestGuardShellCutsAtACommandOutput(t *testing.T) {
 		{"echo \"`cat f` x\"", []string{`echo "`, "cat f", ` x"`}, "``\x00"},
 		// a $( outside quotes leaves no open one behind for a later "..."
 		{`echo $(a) "b)c"`, []string{"echo ", "a", ` "b)c"`}, "$)\x00"},
+		// the command of an output in "..." has quotes of its own
+		{`echo "$(a "b;c"; d) e;f"`, []string{`echo "`, `a "b;c"`, " d", ` e;f"`}, "$;)\x00"},
+		{`echo "$(a ')' | b)"`, []string{`echo "`, `a ')' `, " b", `"`}, "$|)\x00"},
+		{"echo \"`a \\\"b;c\\\"; d`\"", []string{`echo "`, `a \"b;c\"`, " d", `"`}, "`;`\x00"},
 	} {
 		segs, ends, _ := shellCuts(c.line)
 		if !slices.Equal(segs, c.segs) || string(ends) != c.ends {
@@ -32,16 +36,41 @@ func TestGuardShellCutsAtACommandOutput(t *testing.T) {
 
 // A \ and the line break after it are dropped outside '...'; a quote that
 // closes lets the next \ and line break join again, and a ' as the first
-// character after the opening one does not close it.
+// character after the opening one does not close it. The command of an
+// output in "..." has quotes of its own.
 func TestGuardContinuedLineJoinsAfterAClosedQuote(t *testing.T) {
 	for line, want := range map[string]string{
-		"echo 'a' b\\\nc":   "echo 'a' bc",
-		"echo 'a\\\nb'":     "echo 'a\\\nb'",
-		"echo \"a\" b\\\nc": "echo \"a\" bc",
-		"echo 'a' 'b\\\nc'": "echo 'a' 'b\\\nc'",
+		"echo 'a' b\\\nc":                  "echo 'a' bc",
+		"echo 'a\\\nb'":                    "echo 'a\\\nb'",
+		"echo \"a\" b\\\nc":                "echo \"a\" bc",
+		"echo 'a' 'b\\\nc'":                "echo 'a' 'b\\\nc'",
+		"echo \"$(echo '\"'; b\\\nc)\"":    "echo \"$(echo '\"'; bc)\"",
+		"echo \"$(echo 'a\\\nb')\" c\\\nd": "echo \"$(echo 'a\\\nb')\" cd",
 	} {
 		if got := joinContinuedLines(line); got != want {
 			t.Errorf("joinContinuedLines(%q) = %q, want %q", line, got, want)
+		}
+	}
+}
+
+// Arithmetic and the text outside single quotes are read with the quotes
+// of each command output's command its own, also inside "...".
+func TestGuardQuoteReadersReadOutputsApart(t *testing.T) {
+	for line, want := range map[string]int{
+		`echo "$( (( 1 < 2 )) )"`:     1,
+		`echo "$(echo '"'; (( x )))"`: 1,
+		`echo "(( x ))"`:              0,
+	} {
+		if got := len(arithSpans(line)); got != want {
+			t.Errorf("arithSpans(%q): %d spans, want %d", line, got, want)
+		}
+	}
+	for line, want := range map[string]string{
+		`a "$(b 'c' "d")" 'e'`:     `a "$(b  "d")" `,
+		`a "$(b '"') (( x ))" 'e'`: `a "$(b ) (( x ))" `,
+	} {
+		if got := outsideSingleQuotes(line); got != want {
+			t.Errorf("outsideSingleQuotes(%q) = %q, want %q", line, got, want)
 		}
 	}
 }

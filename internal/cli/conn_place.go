@@ -11,7 +11,6 @@ import (
 
 	"github.com/sgnd/komando/internal/dbx"
 	"github.com/sgnd/komando/internal/driver"
-	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -149,32 +148,35 @@ var loginDirs = []string{".ssh", ".aws", ".config/gcloud", ".azure", ".kube", ".
 
 // dbFileOffLimits says why an AI agent may not use p as a database file,
 // or "": what the agent guard keeps from it (localSecret), or a path in a
-// login folder, through links too.
+// login folder of every home the guard protects (guardHomes: an agent's
+// HOME may be another folder than the account's), at every place p reaches
+// (localPlaces), through links too, with case folded where the file system
+// ignores it (~/.DOCKER is ~/.docker on macOS).
 func dbFileOffLimits(cl *call, p string) string {
 	if why := localSecret(cl, p); why != "" {
 		return why
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	abs, err := filepath.Abs(inventory.ExpandHome(p))
-	if err != nil {
-		return ""
-	}
-	dirs := make([]string, 0, len(loginDirs)+1)
-	for _, d := range loginDirs {
-		dirs = append(dirs, filepath.Join(home, d))
+	homes := guardHomes()
+	dirs := make([]string, 0, len(homes)*len(loginDirs)+1)
+	for _, home := range homes {
+		for _, d := range loginDirs {
+			dirs = append(dirs, filepath.Join(home, d))
+		}
 	}
 	// gcloud keeps its logins in the OS config folder on Windows
 	// (%APPDATA%\gcloud), not in ~/.config
 	if cfg, err := os.UserConfigDir(); err == nil {
 		dirs = append(dirs, filepath.Join(cfg, "gcloud"))
 	}
-	for _, q := range []string{abs, realPath(abs), realPath(filepath.Dir(abs))} {
-		for _, d := range dirs {
-			if pathIn(q, d) || pathIn(q, realPath(d)) {
-				return "in " + d + ", where logins are kept"
+	in := func(q, d string) bool {
+		return pathIn(q, d) || caseFoldFS && pathIn(foldCase(q), foldCase(d))
+	}
+	for _, f := range localPlaces(p) {
+		for _, q := range []string{f, realPath(f), realPath(filepath.Dir(f))} {
+			for _, d := range dirs {
+				if in(q, d) || in(q, realPath(d)) {
+					return "in " + d + ", where logins are kept"
+				}
 			}
 		}
 	}

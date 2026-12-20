@@ -12,7 +12,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/vault"
 )
@@ -135,30 +134,53 @@ func guardSensitiveCopy(cl *call, remotePath string) error {
 const komandoData = "komando's own data (vault, keys, inventory, audit log)"
 
 // localSecret says why a file on this computer is off limits to an AI
-// agent, as the agent guard sees it (guard.go), or "". The path is made
-// absolute and its links are followed, so a link to ~/.komando counts too.
+// agent, as the agent guard sees it (guard.go), or "". The path is read at
+// every place a command can reach by it (localPlaces: a .. after a link
+// goes up from where the link leads), and its links are followed, so a
+// link to ~/.komando counts too. Of several reasons the one fewest flags
+// clear counts (worseWhy): notes.env is a secret by its name, and komando's
+// own data when it leads to ~/.komando.
 func localSecret(cl *call, p string) string {
 	if p == "" {
 		return ""
 	}
-	abs, err := filepath.Abs(inventory.ExpandHome(p))
-	if err != nil {
-		abs = p
-	}
-	for _, home := range guardHomes() {
-		if why := secretPath(cl, abs, home); why != "" {
-			return why
-		}
-		if real := realPath(abs); real != abs {
-			if why := secretPath(cl, real, home); why != "" {
-				return why
+	why := ""
+	for _, q := range localPlaces(p) {
+		for _, home := range guardHomes() {
+			why = worseWhy(why, secretPath(cl, q, home))
+			if real := realPath(q); real != q {
+				why = worseWhy(why, secretPath(cl, real, home))
 			}
-		}
-		if why := hardLinkSecret(cl, abs, home); why != "" {
-			return why
+			why = worseWhy(why, hardLinkSecret(cl, q, home))
 		}
 	}
-	return ""
+	return why
+}
+
+// worseWhy is the reason of a and b that fewer flags clear: komando's own
+// data, a process's environment and a file komando cannot compare, which
+// none clears; then any other; then a file secret only by its name, which
+// --reveal and a file: reference let through. "" is no reason.
+func worseWhy(a, b string) string {
+	rank := func(w string) int {
+		switch {
+		case w == "":
+			return 5
+		case w == komandoData:
+			return 0
+		case w == procEnv:
+			return 1
+		case whyIs(w, linkUnknown):
+			return 2
+		case whyIs(w, secretFileWhy):
+			return 4
+		}
+		return 3
+	}
+	if rank(b) < rank(a) {
+		return b
+	}
+	return a
 }
 
 // procEnv is secretPath's reason for /proc/PID/environ.
@@ -608,22 +630,20 @@ func readKubeRefFile(cl *call, p string) ([]byte, error) {
 	return readImportFile(cl, p)
 }
 
-// kubeRefSecret decides by the file a path reaches (links followed, hard
-// links compared): an SSH private key, or a credential store other than
-// ~/.kube, is refused; "" otherwise.
+// kubeRefSecret decides by the file a path reaches (at every place
+// localPlaces names, links followed, hard links compared): an SSH private
+// key, or a credential store other than ~/.kube, is refused; "" otherwise.
 func kubeRefSecret(cl *call, p string) string {
-	abs, err := filepath.Abs(inventory.ExpandHome(p))
-	if err != nil {
-		abs = p
-	}
-	real := realPath(abs)
-	for _, home := range guardHomes() {
-		for _, why := range []string{secretPath(cl, real, home), hardLinkSecret(cl, real, home), secretPath(cl, abs, home)} {
-			switch {
-			case why == komandoData || why == procEnv || whyIs(why, linkUnknown) || whyIs(why, privateKeyWhy):
-				return why
-			case whyIs(why, credentialStoreWhy) && !inKubeDir(real, home):
-				return why
+	for _, q := range localPlaces(p) {
+		real := realPath(q)
+		for _, home := range guardHomes() {
+			for _, why := range []string{secretPath(cl, real, home), hardLinkSecret(cl, real, home), secretPath(cl, q, home)} {
+				switch {
+				case why == komandoData || why == procEnv || whyIs(why, linkUnknown) || whyIs(why, privateKeyWhy):
+					return why
+				case whyIs(why, credentialStoreWhy) && !inKubeDir(real, home):
+					return why
+				}
 			}
 		}
 	}

@@ -497,6 +497,7 @@ func RouteTooOld(v *store.Vpn, closer io.Closer, client bool) error {
 // ReconnectRequired is VPN_RECONNECT_REQUIRED: v's session was started by an
 // older komando and cannot carry the tunnel asked for. Its details name the VPN
 // and say who signs in when it is started again (sign_in: "person" or "saved").
+// No flag lifts it: a person reconnects the VPN when nothing needs it.
 func ReconnectRequired(v *store.Vpn) error {
 	signIn := "saved"
 	if needsPerson(v) {
@@ -506,7 +507,7 @@ func ReconnectRequired(v *store.Vpn) error {
 		"reconnect the VPN to use it: `komando vpn "+v.Kind+" stop "+v.Name+"`, then `komando vpn "+v.Kind+" start "+v.Name+"`; this ends the connections that use it now, so a person chooses when",
 		"VPN %s has a session that an older komando started, which cannot carry this tunnel safely; the session keeps running, and the tunnel was not started", v.Name)
 	e.Details = map[string]string{"vpn": v.Name, "kind": v.Kind, "sign_in": signIn}
-	return e
+	return e.NoFlag()
 }
 
 // needsPerson: starting v needs a person: a one-time code, a push approval or

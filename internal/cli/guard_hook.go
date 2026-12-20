@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -280,46 +281,131 @@ func writesFiles(base string, args []string) bool {
 // The shell opens the redirects in its folder cwd; the program runs in run
 // (env -C, sudo -D), where its arguments name files.
 func checkWrites(cl *call, seg string, vars lineVars, home, cwd, run string) guardDecision {
-	d := checkWritesIn(cl, literalDollars(seg), vars, home, cwd, run)
-	d.Reason = strings.ReplaceAll(d.Reason, literalDollar, "$")
+	d := checkWritesIn(cl, literalMarks(seg, true), vars, home, cwd, run)
+	d.Reason = unmark(d.Reason)
 	return d
 }
 
-// literalDollar stands for a $ in single quotes, which the shell gives as
-// text: a private-use character, which no shell line a person writes holds.
-const literalDollar = "\ue001"
+// literalDollar and literalTilde stand for a $ and a ~ the shell gives the
+// program as text: private-use characters, which no shell line a person
+// writes holds.
+const (
+	literalDollar = "\ue001"
+	literalTilde  = "\ue002"
+)
 
-// literalDollars is seg with each $ in single quotes written as
-// literalDollar, so that expand reads no value there ('{print $1}').
-func literalDollars(seg string) string {
+// literalMarks is seg with each $ and ~ the shell gives the program as
+// text written as literalDollar and literalTilde: a $ or ~ in single
+// quotes or after a backslash, a ~ in double quotes, and a $ right before
+// a backslash or the double quote that closes it ("$"HOME is $HOME as
+// text). expand then reads no value there ('{print $1}'), and reads such
+// a word both as written and with its marks, as text: '~/x' is x in a
+// folder named ~ of the working folder, not in the home folder. Without
+// all, only a $ in single quotes is marked.
+func literalMarks(seg string, all bool) string {
 	var b strings.Builder
 	var q rune
 	escaped := false
-	for _, r := range seg {
+	rs := []rune(seg)
+	for i, r := range rs {
+		next := rune(0)
+		if i+1 < len(rs) {
+			next = rs[i+1]
+		}
+		text := false
 		switch {
 		case escaped:
-			escaped = false
+			escaped, text = false, true
 		case r == '\\' && q != '\'':
 			escaped = true
-		case q == '\'' && r == '$':
-			b.WriteString(literalDollar)
-			continue
-		case q != 0 && r == q:
+		case q == '\'' && r == '\'':
 			q = 0
-		case q == 0 && (r == '\'' || r == '"'):
+		case q == '\'':
+			text = true
+		case q == '"' && r == '"':
+			q = 0
+		case q == '"':
+			text = r == '~' || r == '$' && (next == '"' || next == '\\')
+		case r == '\'' || r == '"':
 			q = r
+		case r == '$':
+			text = next == '\\'
 		}
-		b.WriteRune(r)
+		switch {
+		case text && r == '$' && (all || q == '\''):
+			b.WriteString(literalDollar)
+		case text && r == '~' && all:
+			b.WriteString(literalTilde)
+		default:
+			b.WriteRune(r)
+		}
 	}
 	return b.String()
 }
 
-// unmarked is words with each literalDollar a $ again: what the program
-// itself is given.
+// checkTildeForms refuses a line with a ~ that shells read apart: bash and
+// dash read it as text where empty quotes stand right before it, or quotes
+// or a backslash before its first / (~"/x", ~\/x), zsh as the home folder.
+// komando's guard does not know which shell runs the line. Such a ~ is
+// looked for where a word starts, and after an = or a : outside quotes
+// (x=~'/y'). The command of a command output is read as a line of its
+// own, whose quotes start anew, also inside "...".
+func checkTildeForms(line string) guardDecision {
+	var q byte
+	start := true
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		if q == 0 && start {
+			j := i
+			for strings.HasPrefix(line[j:], "''") || strings.HasPrefix(line[j:], `""`) {
+				j += 2
+			}
+			if j < len(line) && line[j] == '~' {
+				k := j + 1
+				for k < len(line) && !strings.ContainsRune("/ \t\n;&|()<>:", rune(line[k])) && !strings.ContainsRune(`'"\`, rune(line[k])) {
+					k++
+				}
+				if j > i || k < len(line) && strings.ContainsRune(`'"\`, rune(line[k])) {
+					return deny("a ~ on the line is next to a quote or a backslash, which bash reads as text and zsh as the home folder (%s); write ~/ and the path plainly, or quote the whole word", line[i:min(len(line), k+1)])
+				}
+			}
+		}
+		start = false
+		switch {
+		case q == '\'' && c == '\'', q == '"' && c == '"':
+			q = 0
+		case q == '"' && c == '\\':
+			i++
+		case q != '\'' && (c == '`' || c == '$' && i+1 < len(line) && line[i+1] == '('):
+			end, bodyEnd := outputEnd(line, i)
+			if d := checkTildeForms(outputCommand(line, i, bodyEnd, q == '"')); d.Deny {
+				return d
+			}
+			i = end - 1
+		case q != 0:
+		case c == '\\':
+			i++
+		case c == '\'' || c == '"':
+			q = c
+		default:
+			start = strings.ContainsRune(" \t\n;&|()<>=:", rune(c))
+		}
+	}
+	return allow()
+}
+
+// unmark is s with each literalDollar and literalTilde the character it
+// stands for again.
+func unmark(s string) string {
+	return strings.NewReplacer(literalDollar, "$", literalTilde, "~").Replace(s)
+}
+
+// unmarked is words with each mark of literalMarks the character it stands
+// for again: what the program itself is given.
 func unmarked(words []string) []string {
 	out := make([]string, len(words))
 	for i, w := range words {
-		out[i] = strings.ReplaceAll(w, literalDollar, "$")
+		out[i] = unmark(w)
 	}
 	return out
 }
@@ -466,6 +552,12 @@ func checkOutputOptions(cl *call, base string, args []string, globs []bool, vars
 		if d := checkWritten(cl, file, glob, true, vars, home, cwd); d.Deny {
 			return d
 		}
+		// --output=~/x: no shell reads that ~, and most programs open it as written
+		if strings.HasPrefix(file, "~") && strings.Contains(a, "=") {
+			if d := checkWritten(cl, "./"+file, glob, true, vars, home, cwd); d.Deny {
+				return d
+			}
+		}
 	}
 	return allow()
 }
@@ -541,9 +633,14 @@ func checkWrittenThen(cl *call, w string, glob, redirect, homeLater, removes boo
 			if unreadName(cl, c, vars, home) {
 				return deny("%s names the file this line writes with a value komando's guard cannot read before the line runs; write to a file named on the line", shown), allow()
 			}
-			g := glob || c != w && wordHasGlob(c)
+			g := glob || c != w && c != unmark(w) && wordHasGlob(c)
 			if !redirect && !g && !wordIsPath(cl, c, home, cwd) {
 				continue
+			}
+			if rest, up := vars.unknownUpRaw(cl, c, home, cwd, g); up && strings.Trim(rest, "/.") != "" {
+				if why := unknownWhy(cl, unknownOutput+"/"+rest, home); why != "" {
+					return deny("%s %s", shown, why), allow()
+				}
 			}
 			if why := secretWord(cl, c, home, cwd, g); why != "" {
 				return secretDeny(shown, why, spaceTextHint(c), removes), allow()
@@ -557,7 +654,7 @@ func checkWrittenThen(cl *call, w string, glob, redirect, homeLater, removes boo
 				}
 				continue
 			}
-			why := guardSelfWhy(guardPathAt(cl, c, home, cwd))
+			why := guardSelfWordWhy(cl, c, home, cwd)
 			if g {
 				why = guardGlobWhy(cl, c, home, cwd)
 			}
@@ -567,4 +664,68 @@ func checkWrittenThen(cl *call, w string, glob, redirect, homeLater, removes boo
 		}
 	}
 	return allow(), later
+}
+
+// writtenNames are the file names a value that names a written file can
+// give: the value, and for a program's argument the part after = and each
+// part after a short option's letters (-ft/x gives t/x and /x). Such a part
+// that starts with ~ is read in the home folder and in a folder named ~ of
+// the working folder too: bash reads of=~/x as the home folder, sh and zsh
+// hand it on as written, and most programs do not read ~ themselves.
+func writtenNames(v string, redirect bool) []string {
+	names := []string{v}
+	if redirect {
+		return names
+	}
+	if i := strings.IndexByte(v, '='); i > 0 {
+		names = append(names, v[i+1:])
+	}
+	if len(v) > 2 && v[0] == '-' && v[1] != '-' {
+		for k := 2; k < len(v); k++ {
+			names = append(names, v[k:])
+			if c := v[k]; !('a' <= c && c <= 'z' || 'A' <= c && c <= 'Z') {
+				break
+			}
+		}
+	}
+	for _, n := range names[1:] {
+		if strings.HasPrefix(n, "~") {
+			names = append(names, "./"+n)
+		}
+	}
+	return names
+}
+
+// checkLinkTargets refuses ln or link OPS when a target is or holds a
+// protected path or a guard file, or goes up with a .. from a folder
+// komando's guard cannot know before the line runs (afterUnknownUp). A
+// relative target of ln -s leads from the link's folder (dvals are the
+// link's values): the folder it is in, or the link's own name when that is
+// a folder now.
+func checkLinkTargets(cl *call, ops, dvals []string, vars lineVars, home, cwd string) guardDecision {
+	from, folders := []string{cwd}, []string{cwd}
+	for _, d := range dvals {
+		for _, dp := range guardPathsAt(cl, d, home, cwd) {
+			if d != "" && filepath.IsAbs(dp) {
+				from, folders = append(from, dp, filepath.Dir(dp)), append(folders, filepath.Dir(dp))
+				if fi, err := os.Stat(dp); err == nil && fi.IsDir() {
+					folders = append(folders, dp)
+				}
+			}
+		}
+	}
+	for _, s := range ops {
+		vals, _ := vars.expand(cl, s, home, cwd)
+		for _, v := range vals {
+			for _, f := range from {
+				_, up := vars.unknownUpRaw(cl, v, home, f, false)
+				for _, p := range guardPathsAt(cl, v, home, f) {
+					if filepath.IsAbs(p) && (up && slices.Contains(folders, f) || touchesProtected(cl, p, home, vars)) {
+						return deny("%s is, holds or may lead to komando's data, private keys or guard files; a link to it would let a later write reach them. Link a project folder instead", s)
+					}
+				}
+			}
+		}
+	}
+	return allow()
 }

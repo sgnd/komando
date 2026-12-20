@@ -235,8 +235,9 @@ func commandOutputs(line string) []span {
 }
 
 // outputEnd is where the command output that starts at line[i] ends, and
-// where its command does. Quotes and nested parentheses count; a case
-// pattern's ) ends it early, and the rest is then checked as more of the line.
+// where its command does. Quotes, nested parentheses and the outputs in
+// it count, each output with quotes of its own (lineScan), and so does
+// the ) of a case pattern, which ends no output.
 func outputEnd(line string, i int) (end, bodyEnd int) {
 	if line[i] == '`' {
 		for j := i + 1; j < len(line); j++ {
@@ -249,30 +250,28 @@ func outputEnd(line string, i int) (end, bodyEnd int) {
 		}
 		return len(line), len(line)
 	}
-	depth := 1
-	var q byte
+	var s lineScan
+	s.push(scanFrame{}) // the output itself: its ) pops it
 	for j := i + 2; j < len(line); j++ {
 		c := line[j]
 		switch {
-		case q == '\'':
+		case s.q == '\'':
 			if c == '\'' {
-				q = 0
+				s.q = 0
 			}
 		case c == '\\':
 			j++
-		case c == '`':
-			e, _ := outputEnd(line, j)
+		case c == '`' || s.q == '"' && c == '$' && j+1 < len(line) && line[j+1] == '(':
+			e, _ := outputEnd(line, j) // with quotes of its own, also in "..."
 			j = e - 1
-		case q == '"':
+		case s.q == '"':
 			if c == '"' {
-				q = 0
+				s.q = 0
 			}
 		case c == '\'' || c == '"':
-			q = c
-		case c == '(':
-			depth++
-		case c == ')':
-			if depth--; depth == 0 {
+			s.q = c
+		default:
+			if s.code(line, j) && len(s.stack) == 0 {
 				return j + 1, j
 			}
 		}
@@ -331,7 +330,9 @@ var namePrinter = regexp.MustCompile(`(?s)^\s*(?:(?:command|builtin)\s+)?(?:/[\w
 
 // namedWords are the words a namePrinter command names (after printf's
 // format when it has a %), without quotes or \, so they keep the quotes of
-// the line around them as they are; for any other command "".
+// the line around them as they are; for any other command "". A $ or ~ the
+// shell hands the command as text keeps its mark (literalMarks): printf
+// '~' prints a ~ the shell reads as no home folder where the output goes.
 func namedWords(body string) string {
 	m := namePrinter.FindStringSubmatch(body)
 	if m == nil {
@@ -343,7 +344,7 @@ func namedWords(body string) string {
 			args = strings.TrimSpace(rest)
 		}
 	}
-	return strings.NewReplacer(`'`, "", `"`, "", `\`, "", "`", "").Replace(args)
+	return strings.NewReplacer(`'`, "", `"`, "", `\`, "", "`", "").Replace(literalMarks(args, true))
 }
 
 // provable is a command whose output ends where the guard reads it ending,
@@ -353,13 +354,15 @@ var provable = regexp.MustCompile(`^[A-Za-z0-9_./~%+:=@, '"-]*$`)
 
 // outputValue is the output of the command body when a rule proves it
 // before the line runs: the file of mktemp (mktempFile), and date's numbers
-// (dateOutput). quoted says the output stands in "...".
+// (dateOutput). quoted says the output stands in "...". A ~ or $ the shell
+// hands the command as text keeps its mark (literalMarks), which no proven
+// value holds: mktemp '~/x.XXXX' makes x.XXXX in a folder named ~.
 func outputValue(cl *call, body string, quoted bool, vars lineVars) (string, bool) {
 	if _, ok := vars[redefinedVar]; ok || !provable.MatchString(body) ||
 		strings.Count(body, "'")%2 != 0 || strings.Count(body, `"`)%2 != 0 {
 		return "", false
 	}
-	words := shellWords(body)
+	words := shellWords(literalMarks(body, true))
 	if len(words) == 0 || !runsTrusted(cl, words[0]) {
 		return "", false
 	}
@@ -431,7 +434,9 @@ func namesTrusted(line string) bool {
 var plainPath = regexp.MustCompile(`^[A-Za-z0-9_./~%+:=@,-]+$`)
 
 // mktempFile is the file mktemp ARGS makes: TEMPLATE, in -p DIR or the
-// temporary folder with -t or with no template.
+// temporary folder with -t or with no template. With a .. in them, DIR and
+// TEMPLATE are joined as mktemp joins them, uncleaned: the system goes up
+// from where the part before the .. leads.
 func mktempFile(cl *call, args []string) (string, bool) {
 	dir, tmpl, inTmp := "", "", false
 	for i := 0; i < len(args); i++ {
@@ -457,7 +462,10 @@ func mktempFile(cl *call, args []string) (string, bool) {
 		tmpl = "tmp.XXXXXXXXXX"
 	}
 	p := tmpl
-	if dir != "" {
+	switch {
+	case dir != "" && (hasDotDot(dir) || hasDotDot(tmpl)):
+		p = dir + string(filepath.Separator) + tmpl
+	case dir != "":
 		p = filepath.Join(dir, tmpl)
 	}
 	return p, plainPath.MatchString(p)
@@ -600,13 +608,14 @@ func treeLines(cl *call, args []string, globs []bool, vars lineVars, home, cwd s
 		var alts [][]treeWord
 		for _, v := range vals {
 			ways := [][]string{{v}}
-			if f := splitAt(v, seps); v != a && !slices.Equal(f, ways[0]) {
+			value := v != a && v != unmark(a) // not the word as written: a variable's or an output's
+			if f := splitAt(v, seps); value && !slices.Equal(f, ways[0]) {
 				ways = append(ways, f)
 			}
 			for _, fields := range ways {
 				var seq []treeWord
 				for _, f := range fields {
-					glob := globs[i] || v != a && wordHasGlob(f)
+					glob := globs[i] || value && wordHasGlob(f)
 					pats := []string{f}
 					if glob && strings.Contains(f, "{") {
 						if pats, whole = expandBraces(f); !whole {
@@ -661,11 +670,12 @@ func unknownShapes(cl *call, a string, glob bool, vars lineVars, home, cwd strin
 			}
 			out = append(out, shapes...)
 		}
-		if cwd == lostDir {
-			for _, v := range vals {
-				if v != "" && !strings.HasPrefix(v, "-") && !filepath.IsAbs(guardPath(cl, v, home)) {
-					out = append(out, unknownOutput+"/"+v)
-				}
+		for _, v := range vals {
+			if cwd == lostDir && v != "" && !strings.HasPrefix(v, "-") && !filepath.IsAbs(guardPath(cl, v, home)) {
+				out = append(out, unknownOutput+"/"+v)
+			}
+			if rest, up := vars.unknownUpRaw(cl, v, home, cwd, glob); up {
+				out = append(out, unknownOutput+"/"+rest) // a .. after a part the line can change
 			}
 		}
 	}
@@ -752,25 +762,29 @@ func holderFolders(cl *call, home string, vars lineVars) []string {
 }
 
 // treeTargets are the paths the word v, its brace lists expanded
-// (treeLines), names: a glob's names as they are now; past 500 of them,
-// the folder the glob starts in stands for the rest.
+// (treeLines), names, at each place it names (guardPathsAt): a glob's names
+// as they are now; past 500 of them, the folder the glob starts in stands
+// for the rest.
 func treeTargets(cl *call, v string, glob bool, home, cwd string) []string {
-	p := guardPathAt(cl, v, home, cwd)
-	out := []string{p}
-	if !glob {
-		return out
-	}
-	m, _ := filepath.Glob(p)
-	for i, f := range m {
-		if i == 500 {
-			dir := p
-			for wordHasGlob(dir) && dir != filepath.Dir(dir) {
-				dir = filepath.Dir(dir)
-			}
-			return append(out, dir)
+	var out []string
+	for _, p := range guardPathsAt(cl, v, home, cwd) {
+		out = append(out, p)
+		if !glob {
+			continue
 		}
-		if shellGlobMatches(p, f) {
-			out = append(out, f)
+		m, _ := filepath.Glob(p)
+		for i, f := range m {
+			if i == 500 {
+				dir := p
+				for wordHasGlob(dir) && dir != filepath.Dir(dir) {
+					dir = filepath.Dir(dir)
+				}
+				out = append(out, dir)
+				break
+			}
+			if shellGlobMatches(p, f) {
+				out = append(out, f)
+			}
 		}
 	}
 	return out

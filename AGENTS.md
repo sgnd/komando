@@ -72,7 +72,7 @@ under a pseudo-terminal and komando does not know your agent, set
    terminal. No flag clears `NEEDS_PERSON`, `REVEAL_NEEDS_TERMINAL`,
    `SQL_SAFE_SETTINGS_REQUIRED`, `SQL_TX_CHECK_REQUIRED`,
    `SSH_GATE_NETWORK_REQUIRED`, `SSH_GATE_READ_ONLY`, `SSH_GATE_REFUSED`,
-   `STORE_OLD_COPY` or `STORE_REPAIR_REQUIRED`: only a
+   `STORE_OLD_COPY`, `STORE_REPAIR_REQUIRED` or `VPN_RECONNECT_REQUIRED`: only a
    person at a terminal can run those. If they deny it, do not retry.
 8. Never "fix" `HOSTKEY_MISMATCH` yourself: report it, it may be an attack.
    For `VPN_LOGIN_REQUIRED` or `VPN_DOWN`, ask the human to run

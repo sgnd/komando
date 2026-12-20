@@ -212,6 +212,97 @@ func mayChdir(wrapper, w string, known bool) bool {
 // options the guard checks (wrapperReadings).
 const maxReadings = 8
 
+// bodiesUnsure says whether a here-document of done that starts in a
+// command output (at: the depth of frames there, or -1) reads otherwise in
+// macOS sh and bash, which read its body and end line as code of the
+// output: the output ends before its body (fewer frames at the line
+// break, depth), or its quotes or parentheses are not in pairs
+// (lexerUnsure).
+func bodiesUnsure(line string, done []heredoc, at []int, depth int) bool {
+	for k, h := range done {
+		end := len(line)
+		if j := strings.IndexByte(line[h.end:], '\n'); j >= 0 {
+			end = h.end + j
+		}
+		if at[k] >= 0 && (depth < at[k] || lexerUnsure(line, h.body, end)) {
+			return true
+		}
+	}
+	return false
+}
+
+// lexerUnsure says whether macOS sh and bash (3.2) may end a command
+// output elsewhere for line[from:to], a comment or a here-document in it
+// that they read as code: a ( or ) not in a pair, a quote or backquote
+// left open, a \ at the end of a line, a $'...', or a "..." or `...` that
+// holds a \, $ or backquote, which they read in ways of their own.
+func lexerUnsure(line string, from, to int) bool {
+	depth := 0
+	for i := from; i < to; i++ {
+		switch c := line[i]; c {
+		case '\\':
+			if i++; i >= to || line[i] == '\n' {
+				return true
+			}
+		case '(':
+			depth++
+		case ')':
+			if depth--; depth < 0 {
+				return true
+			}
+		case '\'', '"', '`':
+			k := strings.IndexByte(line[i+1:to], c)
+			if k < 0 || c == '\'' && i > 0 && line[i-1] == '$' || c != '\'' && strings.ContainsAny(line[i+1:i+1+k], "\\$`") {
+				return true
+			}
+			i += k + 1
+		}
+	}
+	return depth != 0
+}
+
+// readApart says whether the shells read line[i], where the scan s stands,
+// in ways of their own: a ( ) { or line break, or a # that starts a word,
+// unquoted right inside ${...} (bash, zsh and dash read them as text or
+// end the ${ elsewhere, macOS sh and bash end a command output there), or
+// any $[ (dash reads it as words of its own, the others as arithmetic).
+func readApart(s *lineScan, line string, i int, word bool) bool {
+	c := line[i]
+	return s.q != '\'' && c == '$' && strings.HasPrefix(line[i+1:], "[") ||
+		s.q == 0 && s.in() == '}' && (strings.IndexByte("(){\n", c) >= 0 || c == '#' && !word)
+}
+
+// arithUnsure says whether the shells may end the arithmetic text (from
+// its (( to where arithEnd ends it) at different places: its parentheses
+// are not in pairs, it does not end in )), it holds a line break, or a (
+// of its own stands beside a ${, $[, backquote, quote, \ or #, which the
+// shells read in ways of their own there.
+func arithUnsure(text string) bool {
+	text = strings.TrimPrefix(text, "$")
+	open := strings.Count(text, "(")
+	return open != strings.Count(text, ")") || !strings.HasSuffix(text, "))") || strings.Contains(text, "\n") ||
+		open > 2 && (strings.Contains(text, "${") || strings.Contains(text, "$[") || strings.ContainsAny(text, "`'\"\\#"))
+}
+
+// outputEndsDiffer says whether the shells may end a command output of raw
+// at different places (scanHeredocs), read as written or with its
+// continued lines joined, as the shell joins them before it reads words.
+func outputEndsDiffer(raw string) bool {
+	_, written := scanHeredocs(raw)
+	_, joined := scanHeredocs(joinContinuedLines(raw))
+	return written || joined
+}
+
+// checkOutputEnds refuses a line with a command output, ${...}, $[...] or
+// arithmetic whose end the shells do not agree on (outputEndsDiffer).
+func checkOutputEnds(raw string) guardDecision {
+	if outputEndsDiffer(raw) {
+		return plainFormDeny("the shells do not agree where a command output, a ${...} or an arithmetic expansion on it ends, since they read a ) with no ( of its own such as a case pattern's, a comment or here-document in an output, a ( ) { or # in ${...}, $[...], and a backquote inside backquotes each in ways of their own, so they read the rest of the line otherwise",
+			"set a value that needs ( ) { or # on a line of its own first and use the plain variable, write $((...)) for $[...], give each case pattern its own ( or write the choice with if, and keep the quotes and parentheses of a comment or here-document in $( ) in pairs or write that text to a file first")
+	}
+	return allow()
+}
+
 // wrapperReadings are seg and the other ways its wrappers may read: a
 // wrapper option the guard does not know may take the next word as its
 // value (`nice --adjustment 5 rm`) or not (`sudo -B rm`). In each other way
@@ -350,8 +441,9 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 	if !strings.ContainsAny(seg, "$`") && !strings.Contains(seg, unknownOutput) {
 		return cwd, allow()
 	}
-	// a $ in single quotes is text to the program (literalDollars)
-	words, globs, bare := shellWordsFlags(dropRedirects(literalDollars(seg)))
+	// a $ in single quotes is text to the program (literalMarks); a \$ still
+	// counts as a value here, as a program word nothing else reads
+	words, globs, bare := shellWordsFlags(dropRedirects(literalMarks(seg, false)))
 	prog, args := program(words)
 	if !strings.ContainsAny(prog, "$`") && !strings.Contains(prog, unknownOutput) {
 		return cwd, allow()

@@ -17,7 +17,7 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 	prep := prepareLine(raw)
 	line := prep.text
 	vars := startVars(line, outer)
-	if d := firstDeny(checkWholeLine(line), checkReadWhole(raw), checkGlobForms(line), checkArithmeticIndex(line), checkNestedBackquotes(cl, line, home, cwd, depth, vars)); d.Deny {
+	if d := firstDeny(checkWholeLine(line), checkReadWhole(raw), checkOutputEnds(raw), checkGlobForms(line), checkTildeForms(line), checkArithmeticIndex(line), checkNestedBackquotes(cl, line, home, cwd, depth, vars)); d.Deny {
 		return d
 	}
 	if d := checkWithOutputs(cl, prep, raw, home, cwd, depth, vars); d.Deny {
@@ -43,6 +43,7 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 	feeds := &feedReader{prep: prep, raw: raw} // the hidden shells fed text, read as sh at the end
 	segs, ends, starts := shellCuts(line)
 	startsCmd := commandStarts(line, ends, starts)
+	vars.noteAlongside(cl, line, segs, ends, home, cwd)
 	for k, seg := range segs {
 		if len(dirs) > maxDirs { // a command runs after them: one check for each folder is too many
 			return deny("the line moves between folders in more ways than komando's guard follows (more than %d); run its commands as separate lines", maxDirs)
@@ -59,7 +60,9 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 			return d
 		}
 		vars.aliasesFrom(line, end-len(seg))
-		vars.learn(cl, line, seg, end, home, oneDir(dirs), mwords, bodies)
+		// a value assigned as text stays text (literalMarks)
+		lwords := shellWords(dropRedirects(literalMarks(seg, true)))
+		vars.learn(cl, line, seg, end, home, oneDir(dirs), lwords, bodies)
 		segs, ok := wrapperReadings(seg)
 		if !ok {
 			return deny("komando's guard cannot tell which word is the program: a wrapper on the line has options it does not know (more than %d ways to read them); write each as --name=value, or run the program without the wrapper", maxReadings)
@@ -86,6 +89,7 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 				next = addDir(next, cwd)
 			}
 		}
+		vars.noteChanges(cl, lwords, home, oneDir(dirs))
 		if strings.TrimSpace(seg) != "" && !andFollows(line, end) {
 			for _, d := range failed {
 				next = addDir(next, d)
@@ -103,6 +107,32 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 		return d
 	}
 	return checkHandedText(cl, raw, home, hcwd, depth, hvars, own)
+}
+
+// noteAlongside notes what the commands of a line change before any of
+// them runs, when some run alongside others (a pipe, &, a command output,
+// a process substitution) and can change a path before one written before
+// them opens it. With a cd on the line, each is noted as run in a folder
+// the guard cannot know: a command that changes no path changes none.
+func (v lineVars) noteAlongside(cl *call, line string, segs []string, ends []byte, home, cwd string) {
+	alongside := strings.ContainsAny(string(ends), "$`") || strings.Contains(line, "<(") || strings.Contains(line, ">(")
+	for k, e := range ends {
+		pair := k+1 < len(ends) && segs[k+1] == "" && ends[k+1] == e || k > 0 && segs[k] == "" && ends[k-1] == e
+		alongside = alongside || (e == '|' || e == '&') && !pair
+	}
+	if !alongside {
+		return
+	}
+	words := make([][]string, len(segs))
+	for i, s := range segs {
+		words[i] = shellWords(dropRedirects(literalMarks(s, true)))
+		if p, _ := program(words[i]); shellDirCommands[filepath.Base(p)] {
+			cwd = lostDir
+		}
+	}
+	for _, w := range words {
+		v.noteChanges(cl, w, home, cwd)
+	}
 }
 
 // startVars are the variables checkShellIn starts line with: a copy of
@@ -205,7 +235,7 @@ func cdTarget(cl *call, base string, args []string, vars lineVars, home, cwd str
 		case h == "":
 			return cwd // an empty HOME: cd stays
 		}
-		return nextDir(cl, []string{h}, home, cwd)
+		return nextDir(cl, vars, []string{h}, home, cwd)
 	}
 	_, cdpath := vars["CDPATH"]
 	cdpath = cdpath || cl.getenv("CDPATH") != ""
@@ -219,7 +249,7 @@ func cdTarget(cl *call, base string, args []string, vars lineVars, home, cwd str
 			return lostDir
 		}
 	}
-	return nextDir(cl, dirs, home, cwd)
+	return nextDir(cl, vars, dirs, home, cwd)
 }
 
 // cdLetters are the option letters some shell knows for each directory

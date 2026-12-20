@@ -134,8 +134,8 @@ not know? Set `KOMANDO_AGENT=1`.
    them to run the command in their own terminal. No flag clears
    `NEEDS_PERSON`, `REVEAL_NEEDS_TERMINAL`, `SQL_SAFE_SETTINGS_REQUIRED`,
    `SQL_TX_CHECK_REQUIRED`, `SSH_GATE_NETWORK_REQUIRED`, `SSH_GATE_READ_ONLY`,
-   `SSH_GATE_REFUSED`, `STORE_OLD_COPY` or `STORE_REPAIR_REQUIRED`: only a person at a terminal can
-   run those. If they
+   `SSH_GATE_REFUSED`, `STORE_OLD_COPY`, `STORE_REPAIR_REQUIRED` or `VPN_RECONNECT_REQUIRED`: only a
+   person at a terminal can run those. If they
    click Deny, do not retry.
 6. **Never "fix" `HOSTKEY_MISMATCH` yourself.** Report it: it may be an
    attack.

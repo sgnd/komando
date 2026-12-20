@@ -36,7 +36,7 @@ func TestNextDirReadsCdWords(t *testing.T) {
 		{"an absolute folder from a lost folder", []string{home}, lostDir, home},
 		{"the first folder counts", []string{"a", "b"}, proj, filepath.Join(proj, "a")},
 	} {
-		if got := nextDir(tcl, c.args, home, c.cwd); got != c.want {
+		if got := nextDir(tcl, lineVars{}, c.args, home, c.cwd); got != c.want {
 			t.Errorf("%s: nextDir(%q) = %q, want %q", c.name, c.args, got, c.want)
 		}
 	}

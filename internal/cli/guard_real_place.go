@@ -415,12 +415,9 @@ func wordIsPath(cl *call, w, home, cwd string) bool {
 	if !strings.ContainsAny(w, " \t") || strings.ContainsAny(w, "\n\r") || cwd == "" || cwd == lostDir {
 		return false
 	}
-	p := guardPathAt(cl, w, home, cwd)
-	if !filepath.IsAbs(p) {
+	ps := guardPathsAt(cl, w, home, cwd) // all absolute, or one relative path
+	if !filepath.IsAbs(ps[0]) {
 		return false
-	}
-	if holdsProtected(cl, p, home) || guardSelfWhy(p) != "" {
-		return true
 	}
 	places := append(protectedPlaces(cl, home), runPlaces(home)...)
 	for _, pl := range append(linkedPlaces(home), homePlaces(home, slices.Sorted(maps.Keys(hookSettingFiles))...)...) {
@@ -429,12 +426,10 @@ func wordIsPath(cl *call, w, home, cwd string) bool {
 	for _, f := range secretHomeFiles(cl, home) {
 		places = append(places, f.place.forms()...)
 	}
-	for _, d := range places {
-		if pathIn(p, d) || caseFoldFS && pathIn(foldCase(p), foldCase(d)) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(ps, func(p string) bool {
+		return holdsProtected(cl, p, home) || guardSelfWhy(p) != "" ||
+			slices.ContainsFunc(places, func(d string) bool { return pathIn(p, d) || caseFoldFS && pathIn(foldCase(p), foldCase(d)) })
+	})
 }
 
 // holdsWhat says what a recursive read of the folder p reads that the guard
@@ -498,4 +493,292 @@ func writtenProtected(cl *call, name, home string) bool {
 		}
 	}
 	return false
+}
+
+// A part of a written name the guard cannot know before the line runs may
+// hold / and .., so the folder before it does not say where the file is:
+// what the guard knows is the end of the name after the last unknown part.
+// Refused are a name that ends in the unknown part (a wholly unknown
+// target, /tmp/$name too), a fixed part after it that is komando's, a key's
+// or an agent's ("$dir/settings.json"), and an ending after it in the last
+// part that such a name has ("/tmp/$name.json"). Allowed is the rest
+// ("$dir/out.txt", "/tmp/out-$name.log"). A relative name after a cd the
+// guard cannot follow reads the same way. unknownName and
+// protectedInUnknown are unknownWhy's reasons.
+const (
+	unknownName        = "names the file this line writes with a value komando's guard cannot read before the line runs; write to a file named on the line"
+	protectedInUnknown = "names a file of komando, a key, an AI agent's guard or one that runs at login in a folder komando's guard cannot know before the line runs; write to a full path"
+)
+
+// unknownWhy says why the written name s, its unknown parts written as
+// unknownOutput, is refused, or "".
+func unknownWhy(cl *call, s, home string) string {
+	first := strings.Index(s, unknownOutput)
+	if first < 0 {
+		return ""
+	}
+	parts := strings.Split(s[first:], "/")
+	for _, p := range parts[1:] {
+		if !strings.Contains(p, unknownOutput) && writtenProtected(cl, p, home) {
+			return protectedInUnknown
+		}
+	}
+	last := parts[len(parts)-1]
+	k := strings.LastIndex(last, unknownOutput)
+	if k < 0 {
+		if last == "" || last == "." || last == ".." {
+			return unknownName // the unknown folder itself
+		}
+		return ""
+	}
+	end := last[k+len(unknownOutput):]
+	if end == "" {
+		return unknownName
+	}
+	if writtenProtected(cl, "*"+end, home) {
+		return protectedInUnknown
+	}
+	return ""
+}
+
+// komandoDataNames are the files and folders komando keeps in its data
+// folder (store.Path).
+var komandoDataNames = []string{"state.json", "store.db", "store.key", "vault.key", "vault.json", "audit.jsonl", "keys",
+	"known_hosts", "runtime.json", "runtime.pids", "login", "spawn", "tunnels", "vpn", "bitwarden-device"}
+
+// sensitiveSamples are names sensitiveName counts, one of each form, that
+// a glob is tried against.
+var sensitiveSamples = []string{".env", ".env.local", "a.env", ".pgpass", ".my.cnf", ".netrc", ".git-credentials",
+	".htpasswd", ".npmrc", ".pypirc", "credentials", "credentials.json", "master.key", "shadow", "id_rsa", "id_ed25519",
+	"secrets.json", "secret.yml", "vault.key", "wp-config.php", "a.pem", "a.key", "a.p12", "a.pfx", "a.jks", "a.keystore",
+	"a.kdbx", "a.ovpn"}
+
+// protectedName says whether name, written in a folder the guard cannot
+// know, may be a file or folder of komando, a key or an agent's guard: one
+// of komandoDataNames, the komando program, an agent's folder or hook
+// settings, a folder secretPath guards or one that holds it (.config,
+// Library), a credential store's config, the keys files sshd reads, a name
+// sensitiveName counts, or a glob that can match one of them.
+func protectedName(cl *call, name, home string) bool {
+	names := append(slices.Clone(komandoDataNames), "komando", "komando.exe", "config", "config.json", "authorized_keys", "authorized_keys2")
+	for dir, files := range hookSettingFiles {
+		names = append(append(names, dir), files...)
+	}
+	for _, d := range protectedDirs(cl, home) {
+		if rel, err := filepath.Rel(home, d); err == nil && !strings.HasPrefix(rel, "..") {
+			names = append(names, strings.Split(filepath.ToSlash(rel), "/")...)
+		} else {
+			names = append(names, filepath.Base(d))
+		}
+	}
+	fold := func(s string) string {
+		if caseFoldFS {
+			return foldCase(s)
+		}
+		return s
+	}
+	pats, whole := expandBraces(name)
+	if !whole {
+		return true // the names past the limit are not read
+	}
+	for _, pat := range pats {
+		glob := wordHasGlob(pat)
+		if !glob && sensitiveName(pat) {
+			return true
+		}
+		for _, n := range append(names, sensitiveSamples...) {
+			if fold(pat) == fold(n) {
+				return true
+			}
+			if ok, _ := filepath.Match(fold(pat), fold(n)); glob && ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// A .. goes up from where the part before it leads when the program opens
+// the path. komando's guard checks the whole line before any of it runs, so
+// it cannot know where that part leads when a command can make or change
+// it first: a part that is not there yet (ln -s ~/plain k; cat k/../x), a
+// part a glob names, and a part, or a folder above it, that a command
+// before it on the line (or one that runs alongside it) moves, removes,
+// copies or links over (mv d d2 && ln -s ~/plain d), or a line on which a
+// command changes paths no word names (a shell's script; an archive it
+// unpacks and a git command that writes the work tree, which move no
+// folder above the one the line started in). The name after such a .. is
+// read as one in a folder the guard cannot know.
+
+// changedVar holds the paths the commands of a line change for the ones
+// after them (noteChanges), as written and where they really are;
+// anyChangeVar says a command may have changed paths the guard cannot
+// name, treeChangeVar that one may have made or replaced entries it cannot
+// name (an archive, git) but moved no folder: the folder the line started
+// in (startVar) and the ones above it stay where they are.
+const (
+	changedVar    = "\x00changed"
+	anyChangeVar  = "\x00any-change"
+	treeChangeVar = "\x00tree-change"
+	startVar      = "\x00start"
+)
+
+// changingPrograms move, remove, copy or link over the paths their words
+// name; unnamedChangers run code that can change any path (anyChangeVar),
+// treeChangers make or replace entries no word names (treeChangeVar).
+var (
+	changingPrograms = map[string]bool{"rm": true, "rmdir": true, "unlink": true, "trash": true, "srm": true, "shred": true,
+		"mv": true, "rename": true, "cp": true, "install": true, "rsync": true, "ditto": true, "ln": true, "link": true}
+	unnamedChangers = map[string]bool{"eval": true, "source": true, ".": true, "trap": true, "alias": true, "watch": true}
+	treeChangers    = map[string]bool{"tar": true, "bsdtar": true, "gtar": true, "unzip": true, "cpio": true, "pax": true, "7z": true, "7za": true, "patch": true}
+	// gitTreeWriters are the git commands that write the work tree
+	gitTreeWriters = map[string]bool{"checkout": true, "switch": true, "restore": true, "reset": true, "clone": true, "pull": true,
+		"merge": true, "rebase": true, "stash": true, "apply": true, "am": true, "cherry-pick": true, "revert": true,
+		"worktree": true, "mv": true, "rm": true, "submodule": true, "read-tree": true, "checkout-index": true,
+		"sparse-checkout": true, "bisect": true}
+)
+
+// noteChanges notes what the command with the words words, run in cwd,
+// changes for the commands after it (changedVar, anyChangeVar,
+// treeChangeVar).
+func (v lineVars) noteChanges(cl *call, words []string, home, cwd string) {
+	prog, args := program(words)
+	if prog == "" {
+		return
+	}
+	base := filepath.Base(prog)
+	r := readWrappers(words, nil)
+	if strings.ContainsAny(prog, "$`"+unknownOutput) || hasNote(v, aliasVar) || unnamedChangers[base] ||
+		isShell(base) || scriptOption[base] || base == "find" && slices.ContainsFunc(args, isFindAction) ||
+		changingPrograms[base] && (cwd == lostDir || r.chdir || slices.ContainsFunc(words[:len(words)-len(args)], isXargs)) {
+		v[anyChangeVar] = nil
+		return
+	}
+	if treeChangers[base] || base == "git" && gitTreeWriters[strings.Join(args[gitSubcommand(args):min(gitSubcommand(args)+1, len(args))], "")] {
+		v[treeChangeVar] = nil
+		return
+	}
+	if !changingPrograms[base] {
+		return
+	}
+	for _, a := range args {
+		if _, val, ok := strings.Cut(a, "="); ok && strings.HasPrefix(a, "-") {
+			a = val
+		} else if strings.HasPrefix(a, "-") {
+			continue
+		}
+		vals, known := v.expand(cl, a, home, cwd)
+		if !known {
+			v[anyChangeVar] = nil
+			return
+		}
+		for _, x := range vals {
+			// a glob names what is in the folder before it (dist/* in dist);
+			// ln -s TARGET alone makes a link named as TARGET in cwd
+			if i := strings.IndexAny(x, "*?[{"); i >= 0 {
+				x = x[:strings.LastIndex(x[:i], "/")+1] + "*"
+			}
+			for _, n := range []string{x, filepath.Base(x)} {
+				for _, p := range guardPathsAt(cl, n, home, cwd) {
+					if filepath.IsAbs(p) && (n == x || base == "ln" || base == "link") {
+						v[changedVar] = append(v[changedVar], p, filepath.Join(realPath(filepath.Dir(p)), filepath.Base(p)))
+					}
+				}
+			}
+		}
+	}
+}
+
+// isFindAction says whether w is a find action that changes or runs
+// something: -delete, -exec and its kin.
+func isFindAction(w string) bool {
+	return w == "-delete" || strings.HasPrefix(w, "-exec") || strings.HasPrefix(w, "-ok")
+}
+
+// changedAt says whether p is a path, or in a folder, that a command of
+// the line changes before the one being checked (changedVar); for a glob's
+// folder/* what is in the folder, not the folder.
+func (v lineVars) changedAt(p string) bool {
+	return slices.ContainsFunc(v[changedVar], func(c string) bool {
+		if dir, ok := strings.CutSuffix(c, string(filepath.Separator)+"*"); ok {
+			return p != dir && pathIn(p, dir)
+		}
+		return pathIn(p, c)
+	})
+}
+
+// aboveStart says whether p is the folder the line started in or one above
+// it (startVar).
+func (v lineVars) aboveStart(p string) bool {
+	return slices.ContainsFunc(v[startVar], func(s string) bool { return pathIn(s, p) })
+}
+
+// afterUnknownUp is the part of raw, an absolute path not cleaned, after
+// its first .. that goes up from a folder komando's guard cannot know
+// before the line runs (see above), and whether it has one; glob says the
+// shell reads raw as a glob.
+func (v lineVars) afterUnknownUp(raw string, glob bool) (string, bool) {
+	if !filepath.IsAbs(raw) || !hasDotDot(raw) {
+		return "", false
+	}
+	vol := filepath.VolumeName(raw)
+	cur := vol + string(filepath.Separator)
+	lex, missing, unsure, hops := cur, false, false, maxLinkHops
+	parts := strings.FieldsFunc(raw[len(vol):], func(r rune) bool { return r == '/' || r == filepath.Separator })
+	for i, e := range parts {
+		switch {
+		case e == ".":
+			continue
+		case e == ".." && (missing || unsure || hasNote(v, anyChangeVar) || hasNote(v, treeChangeVar) && !v.aboveStart(cur) || v.changedAt(cur) || v.changedAt(lex)):
+			return strings.Join(parts[i+1:], "/"), true
+		case e == "..":
+			cur, lex = filepath.Dir(cur), filepath.Dir(lex)
+			continue
+		}
+		unsure = unsure || glob && wordHasGlob(e)
+		next := filepath.Join(cur, e)
+		lex = filepath.Join(lex, e)
+		if !missing && !unsure {
+			if r, err := evalLinks(next); err == nil {
+				cur = r
+				continue
+			}
+			if r := realPathHops(next, &hops); r != next {
+				cur = r
+				continue
+			}
+			missing = true
+		}
+		cur = next
+	}
+	return "", false
+}
+
+// unknownUpRaw is afterUnknownUp for the word w, read from cwd as
+// guardPathsAt reads it.
+func (v lineVars) unknownUpRaw(cl *call, w, home, cwd string, glob bool) (string, bool) {
+	p := guardRawOn(cl, w, home, cwd)
+	if !filepath.IsAbs(p) {
+		if cwd == "" || cwd == lostDir {
+			return "", false
+		}
+		p = cwd + string(filepath.Separator) + p
+	}
+	return v.afterUnknownUp(p, glob)
+}
+
+// unknownFolderRead says why a reader is refused the value val of its word
+// w (recursive: it reads all of a folder), or "": a .. in val goes up from
+// a folder komando's guard cannot know (afterUnknownUp), or val starts in one
+// (unreadName: ~-, ~N, a zsh named folder), and the name after it is or
+// holds a protected file or folder (lostRead).
+func (v lineVars) unknownFolderRead(cl *call, w, val, home, cwd string, glob, recursive bool) string {
+	rest, ok := v.unknownUpRaw(cl, val, home, cwd, glob)
+	if t, after, _ := strings.Cut(val, "/"); !ok && unreadName(cl, val, v, home) && t != "~+" && t != "~0" && t != "~+0" {
+		rest, ok = after, true
+	}
+	if ok && lostRead(cl, rest, home, recursive) {
+		return unmark(w) + " names a file in a folder komando's guard cannot know before the line runs (after a .. that follows a part the line can make or change, or a folder of the shell's folder stack or one zsh names), and it may be komando's data, a key or a login folder; read it by its full path"
+	}
+	return ""
 }

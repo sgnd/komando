@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -66,18 +67,76 @@ func hasDotDot(p string) bool {
 	return slices.Contains(strings.FieldsFunc(p, func(r rune) bool { return r == '/' || r == filepath.Separator }), "..")
 }
 
+// pathForms are the places the absolute path raw, as written (not
+// cleaned), names: cleaned, where a program that tidies a path before it
+// opens it goes, and, when a .. in it comes after a link, where the system
+// goes (kernelPath), last.
+func pathForms(raw string) []string {
+	c := filepath.Clean(raw)
+	if !filepath.IsAbs(raw) || !hasDotDot(raw) {
+		return []string{c}
+	}
+	if k := kernelPath(raw); k != realPath(c) {
+		return []string{c, k}
+	}
+	return []string{c}
+}
+
 // lexOrKernel is the absolute path raw as the guard reads it: cleaned, as
 // it was, unless a .. in it comes after a link, where the system goes
 // elsewhere: then the path the system reaches (kernelPath).
 func lexOrKernel(raw string) string {
-	c := filepath.Clean(raw)
-	if !filepath.IsAbs(raw) || !hasDotDot(raw) {
-		return c
+	f := pathForms(raw)
+	return f[len(f)-1]
+}
+
+// localRaws are the absolute paths, not cleaned, a command on this
+// computer may open for the path p it was given: read from the working
+// folder when relative (on Windows from the drive's own for C:x, from its
+// root for \x), and ~/... both as the home folder, for a command that
+// expands ~, and as a folder named ~ in the working folder, for one that
+// does not.
+func localRaws(p string) ([]string, error) {
+	var raws []string
+	if rest, ok := strings.CutPrefix(p, "~/"); ok {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, err
+		}
+		raws = append(raws, home+string(filepath.Separator)+rest)
 	}
-	if k := kernelPath(raw); k != realPath(c) {
-		return k
+	if filepath.IsAbs(p) {
+		return append(raws, p), nil
 	}
-	return c
+	at := filepath.VolumeName(p)
+	if rest := p[len(at):]; rest != "" && os.IsPathSeparator(rest[0]) {
+		at += rest[:1]
+	}
+	base, err := filepath.Abs(at + ".")
+	if err != nil {
+		return nil, err
+	}
+	return append(raws, strings.TrimSuffix(base, string(filepath.Separator))+string(filepath.Separator)+p[len(at):]), nil
+}
+
+// localPlaces are the places a command on this computer reaches by the
+// path p it was given: each of localRaws, cleaned and where the system
+// goes (pathForms). A check of a file argument reads them all, as filepath.Abs
+// alone drops a .. before the links in front of it are followed.
+func localPlaces(p string) []string {
+	raws, err := localRaws(p)
+	if err != nil {
+		return []string{filepath.Clean(p)}
+	}
+	var places []string
+	for _, raw := range raws {
+		for _, q := range pathForms(raw) {
+			if !slices.Contains(places, q) {
+				places = append(places, q)
+			}
+		}
+	}
+	return places
 }
 
 // onDrive is p, a Windows path that starts at the root but names no
@@ -160,10 +219,11 @@ func spaceTextHint(w string) string {
 	return "; if it is text and not a file, put a word before the path"
 }
 
-// nextDir is the folder `cd ARGS` moves to from cwd: lostDir when the guard
-// cannot know it (`cd -`, `cd "$DIR"`, a glob, or a relative folder from a
-// lost one), and "" for a relative folder when cwd is "".
-func nextDir(cl *call, args []string, home, cwd string) string {
+// nextDir is the folder `cd ARGS` moves to from cwd, on a line with the
+// variables vars: lostDir when the guard cannot know it (`cd -`, `cd
+// "$DIR"`, a glob, or a relative folder from a lost one), and "" for a
+// relative folder when cwd is "".
+func nextDir(cl *call, vars lineVars, args []string, home, cwd string) string {
 	for _, a := range args {
 		if a == "--" || a == "-L" || a == "-P" || a == "-e" || a == "-@" {
 			continue
@@ -174,14 +234,22 @@ func nextDir(cl *call, args []string, home, cwd string) string {
 		if wordHasGlob(a) {
 			return lostDir // the word is checked as a glob with the others
 		}
-		p := guardPathOn(cl, a, home, cwd)
-		if filepath.IsAbs(p) {
-			return p
+		p := guardRawOn(cl, a, home, cwd)
+		if !filepath.IsAbs(p) {
+			if cwd == "" || cwd == lostDir {
+				return cwd
+			}
+			p = cwd + string(filepath.Separator) + p
 		}
-		if cwd == "" || cwd == lostDir {
-			return cwd
+		// cd reads a .. after a link as written (cd -L, the shells' default),
+		// cd -P where the system goes: which one is not known, nor where a ..
+		// after a part the line can change goes (afterUnknownUp)
+		if _, up := vars.afterUnknownUp(p, false); !up {
+			if f := pathForms(p); len(f) == 1 {
+				return f[0]
+			}
 		}
-		return lexOrKernel(cwd + string(filepath.Separator) + p)
+		return lostDir
 	}
 	return home
 }
@@ -328,11 +396,15 @@ const maxValues = 64
 // know, a variable no rule gives a value and a ${...} with more than a name
 // in it are unknown; for the checks of reads such a part is tried as itself
 // and as empty. A variable's value also gives the fields the shell may
-// split it into.
+// split it into. A word with a $ or ~ the shell gives as text
+// (literalMarks) is read both as if it had none and with its marks kept,
+// which guardRawOn reads as text; a value that starts with a ~ the line
+// does not write there ($e~/x, $p) is read in a folder named ~ too
+// (textReading): the shell reads a ~ as the home folder only where the
+// line writes it.
 func (v lineVars) expand(cl *call, w, home, cwd string) (words []string, known bool) {
 	known = true
-	for _, r := range v.homeReadings(w) {
-		x, k := v.expandWord(cl, r, home, cwd)
+	add := func(x []string, k bool) {
 		known = known && k
 		for _, y := range x {
 			if !slices.Contains(words, y) {
@@ -340,10 +412,42 @@ func (v lineVars) expand(cl *call, w, home, cwd string) (words []string, known b
 			}
 		}
 	}
+	plain := unmark(w)
+	for _, r := range v.homeReadings(plain) {
+		x, k := v.expandWord(cl, r, home, cwd)
+		add(x, k)
+		if !strings.HasPrefix(plain, "~") {
+			add(textReading(x), k)
+		}
+	}
+	if plain != w {
+		// the marks stay in the values: guardRawOn reads them as text, also
+		// after a {a,b} list puts one at the start of a name
+		x, k := v.expandWord(cl, w, home, cwd)
+		for i, y := range x {
+			if strings.HasPrefix(y, literalTilde) || strings.HasPrefix(y, literalDollar) {
+				x[i] = "./" + y
+			}
+		}
+		add(x, k)
+	}
 	if len(words) > maxValues {
 		words, known = words[:maxValues], false
 	}
 	return words, known
+}
+
+// textReading are the values of vals that start with a ~ the shell gives
+// as text, as a program opens them: in the working folder (./~/x), where
+// guardRawOn reads no home folder.
+func textReading(vals []string) []string {
+	var out []string
+	for _, x := range vals {
+		if strings.HasPrefix(x, "~") {
+			out = append(out, "./"+x)
+		}
+	}
+	return out
 }
 
 // expandWord is expand for a word whose ~ is read one way (homeReadings).
@@ -452,107 +556,69 @@ func (v lineVars) shapesWord(cl *call, w, home, cwd string) (shapes []string, ok
 	return shapes, ok && split && len(shapes) <= maxValues
 }
 
-// A part of a written name the guard cannot know before the line runs may
-// hold / and .., so the folder before it does not say where the file is:
-// what the guard knows is the end of the name after the last unknown part.
-// Refused are a name that ends in the unknown part (a wholly unknown
-// target, /tmp/$name too), a fixed part after it that is komando's, a key's
-// or an agent's ("$dir/settings.json"), and an ending after it in the last
-// part that such a name has ("/tmp/$name.json"). Allowed is the rest
-// ("$dir/out.txt", "/tmp/out-$name.log"). A relative name after a cd the
-// guard cannot follow reads the same way. unknownName and
-// protectedInUnknown are unknownWhy's reasons.
-const (
-	unknownName        = "names the file this line writes with a value komando's guard cannot read before the line runs; write to a file named on the line"
-	protectedInUnknown = "names a file of komando, a key, an AI agent's guard or one that runs at login in a folder komando's guard cannot know before the line runs; write to a full path"
-)
-
-// unknownWhy says why the written name s, its unknown parts written as
-// unknownOutput, is refused, or "".
-func unknownWhy(cl *call, s, home string) string {
-	first := strings.Index(s, unknownOutput)
-	if first < 0 {
-		return ""
+// assigned notes w, a NAME=value word of the command seg of line that ends
+// at line[end:], for the commands after it (learn); last says w is the
+// last word of seg. A ~ at the start of the value, or after a :, is the
+// home folder (tildeAt), wherever the value is used later.
+func (v lineVars) assigned(cl *call, line, seg string, end int, w string, last bool, home, cwd string) {
+	after := line[min(end, len(line)):]
+	cut := strings.HasPrefix(after, "$(") || strings.HasPrefix(after, "`")
+	sure := surelyRuns(line, end-len(seg), end)
+	name, val, _ := strings.Cut(w, "=")
+	if !varName.MatchString(name) {
+		if i := strings.IndexAny(name, "+["); i > 0 {
+			v.set(cl, name[:i], nil, false, false, home, cwd) // NAME+=value, NAME[i]=value
+		}
+		return
 	}
-	parts := strings.Split(s[first:], "/")
-	for _, p := range parts[1:] {
-		if !strings.Contains(p, unknownOutput) && writtenProtected(cl, p, home) {
-			return protectedInUnknown
+	// NAME="$(...)" ends the segment at NAME=" as NAME=$(...) does at NAME=
+	quoted := strings.HasSuffix(seg, `"`)
+	if last && val == "" && strings.HasSuffix(strings.TrimSuffix(seg, `"`), "=") {
+		switch {
+		case strings.HasPrefix(after, "("): // NAME=(...): an array
+			v.set(cl, name, nil, false, sure, home, cwd)
+			return
+		case cut:
+			out, ok := "", false
+			if o := commandOutputs(after); len(o) > 0 && o[0].start == 0 {
+				out, ok = outputValue(cl, o[0].body, false, v)
+				rest := after[o[0].end:]
+				if quoted {
+					ok = ok && strings.HasPrefix(rest, `"`)
+					rest = strings.TrimPrefix(rest, `"`)
+				}
+				ok = ok && (rest == "" || strings.ContainsRune(" \t\n;&|)", rune(rest[0])))
+			}
+			v.set(cl, name, []string{out}, ok, sure, home, cwd)
+			if !ok && len(commandOutputs(after)) > 0 {
+				v.addReadings(name, v.printedReadings(cl, printedBody(line, commandOutputs(after)[0].body), home, cwd))
+			}
+			return
 		}
 	}
-	last := parts[len(parts)-1]
-	k := strings.LastIndex(last, unknownOutput)
-	if k < 0 {
-		if last == "" || last == "." || last == ".." {
-			return unknownName // the unknown folder itself
-		}
-		return ""
+	// zsh and dash leave a ~ after a : as it is, bash reads it as the home
+	// folder; bash 5.3 reads a ~ with the HOME the shell started with, the
+	// others with the line's
+	vals, known := v.expand(cl, tildeAt(val, "${HOME}", false), home, cwd)
+	for _, t := range []string{tildeAt(val, "${HOME}", true), tildeAt(val, home, true)} {
+		x, k := v.expand(cl, t, home, cwd)
+		vals, known = append(vals, x...), known && k
 	}
-	end := last[k+len(unknownOutput):]
-	if end == "" {
-		return unknownName
-	}
-	if writtenProtected(cl, "*"+end, home) {
-		return protectedInUnknown
-	}
-	return ""
+	v.set(cl, name, vals, known && !(last && cut), sure, home, cwd)
 }
 
-// komandoDataNames are the files and folders komando keeps in its data
-// folder (store.Path).
-var komandoDataNames = []string{"state.json", "store.db", "store.key", "vault.key", "vault.json", "audit.jsonl", "keys",
-	"known_hosts", "runtime.json", "runtime.pids", "login", "spawn", "tunnels", "vpn", "bitwarden-device"}
-
-// sensitiveSamples are names sensitiveName counts, one of each form, that
-// a glob is tried against.
-var sensitiveSamples = []string{".env", ".env.local", "a.env", ".pgpass", ".my.cnf", ".netrc", ".git-credentials",
-	".htpasswd", ".npmrc", ".pypirc", "credentials", "credentials.json", "master.key", "shadow", "id_rsa", "id_ed25519",
-	"secrets.json", "secret.yml", "vault.key", "wp-config.php", "a.pem", "a.key", "a.p12", "a.pfx", "a.jks", "a.keystore",
-	"a.kdbx", "a.ovpn"}
-
-// protectedName says whether name, written in a folder the guard cannot
-// know, may be a file or folder of komando, a key or an agent's guard: one
-// of komandoDataNames, the komando program, an agent's folder or hook
-// settings, a folder secretPath guards or one that holds it (.config,
-// Library), a credential store's config, the keys files sshd reads, a name
-// sensitiveName counts, or a glob that can match one of them.
-func protectedName(cl *call, name, home string) bool {
-	names := append(slices.Clone(komandoDataNames), "komando", "komando.exe", "config", "config.json", "authorized_keys", "authorized_keys2")
-	for dir, files := range hookSettingFiles {
-		names = append(append(names, dir), files...)
-	}
-	for _, d := range protectedDirs(cl, home) {
-		if rel, err := filepath.Rel(home, d); err == nil && !strings.HasPrefix(rel, "..") {
-			names = append(names, strings.Split(filepath.ToSlash(rel), "/")...)
-		} else {
-			names = append(names, filepath.Base(d))
+// tildeAt is val, an assigned value, with each ~ the shell reads as the
+// home folder written as h: one at its start, and with colons one after
+// each :, where a / or the end of the part follows it. A ~ the shell gives
+// as text is marked (literalMarks), never read so.
+func tildeAt(val, h string, colons bool) string {
+	parts := strings.Split(val, ":")
+	for i, p := range parts {
+		if (i == 0 || colons) && (p == "~" || strings.HasPrefix(p, "~/")) {
+			parts[i] = h + p[1:]
 		}
 	}
-	fold := func(s string) string {
-		if caseFoldFS {
-			return foldCase(s)
-		}
-		return s
-	}
-	pats, whole := expandBraces(name)
-	if !whole {
-		return true // the names past the limit are not read
-	}
-	for _, pat := range pats {
-		glob := wordHasGlob(pat)
-		if !glob && sensitiveName(pat) {
-			return true
-		}
-		for _, n := range append(names, sensitiveSamples...) {
-			if fold(pat) == fold(n) {
-				return true
-			}
-			if ok, _ := filepath.Match(fold(pat), fold(n)); glob && ok {
-				return true
-			}
-		}
-	}
-	return false
+	return strings.Join(parts, ":")
 }
 
 // fields adds to vals the fields the shell may split them into: at blanks,
@@ -682,10 +748,19 @@ var mayNotRun = regexp.MustCompile("[&|(){}<>#`]|\\b(if|then|else|elif|while|unt
 
 // surelyRuns says whether the command line[start:end] runs in this shell
 // before the commands after it: nothing before it can skip it or put it in
-// a subshell, and it is not piped or put in the background.
+// a subshell, and it is not piped or put in the background. A command
+// starts after a cut of the line (shellCuts), so what can come before it
+// (mayNotRun) is the line's first such place, found once per check.
 func surelyRuns(line string, start, end int) bool {
 	after := strings.TrimLeft(line[min(end, len(line)):], " \t")
-	return !mayNotRun.MatchString(line[:max(0, start)]) && !strings.HasPrefix(after, "|") && !strings.HasPrefix(after, ")") &&
+	first := keptFor(keptKey{name: "may not run", a: line}, func() int {
+		countScan()
+		if m := mayNotRun.FindStringIndex(line); m != nil {
+			return m[0]
+		}
+		return len(line)
+	})
+	return first >= start && !strings.HasPrefix(after, "|") && !strings.HasPrefix(after, ")") &&
 		(!strings.HasPrefix(after, "&") || strings.HasPrefix(after, "&&"))
 }
 
@@ -693,39 +768,9 @@ func surelyRuns(line string, start, end int) bool {
 // none from here on.
 func (v lineVars) forget() {
 	for k := range v {
-		if k != redefinedVar && k != aliasVar && k != aliasFrom && k != inUseVar {
+		if k != redefinedVar && k != aliasVar && k != aliasFrom && k != inUseVar && k != changedVar && k != anyChangeVar && k != treeChangeVar && k != startVar {
 			v[k] = nil
 		}
 	}
 	v[anyVar] = nil
-}
-
-// trapScript is the command trap ARGS runs, or "": trap -p, trap -l and
-// trap - SIGNAL run none.
-func trapScript(args []string) string {
-	if len(args) > 0 && args[0] == "--" {
-		args = args[1:]
-	}
-	if len(args) < 2 || args[0] == "-" || strings.HasPrefix(args[0], "-") && len(args[0]) == 2 {
-		return ""
-	}
-	return args[0]
-}
-
-// trapRunsAnyTime says whether trap ARGS sets a command that can run before
-// a later command of the line: on any signal but EXIT.
-func trapRunsAnyTime(args []string) bool {
-	if trapScript(args) == "" {
-		return false
-	}
-	start := 1
-	if args[0] == "--" {
-		start = 2
-	}
-	for _, s := range args[start:] {
-		if s != "EXIT" && s != "0" && s != "SIGEXIT" {
-			return true
-		}
-	}
-	return false
 }

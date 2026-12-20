@@ -497,21 +497,22 @@ func checkProgramWord(prog string, glob bool) guardDecision {
 
 // checkNestedBackquotes reads the command of each backquote output of line
 // as the shell runs it. In backquotes \`, \$ and \\ stand for `, $ and \,
-// so a backquote escaped there opens a command of its own, which the cuts
-// of line, reading the escape as text, never see. A $( ) is read through
-// for the backquotes in it.
+// and inside "..." \" for ", so a backquote escaped there opens a command
+// of its own, and a quote escaped there a quote, which the cuts of line,
+// reading the escape as text, never see. A $( ) is read through for the
+// backquotes in it.
 func checkNestedBackquotes(cl *call, line, home, cwd string, depth int, vars lineVars) guardDecision {
 	for _, s := range commandOutputs(line) {
 		var d guardDecision
 		switch {
 		case line[s.start] != '`':
 			d = checkNestedBackquotes(cl, s.body, home, cwd, depth, vars)
-		case !strings.Contains(s.body, "\\`"):
+		case !strings.Contains(s.body, "\\`") && (!s.quoted || !strings.Contains(s.body, `\"`)):
 			continue
 		case depth >= guardDepth:
 			return tooDeep()
 		default:
-			d = checkShellIn(cl, unescapeBackquoted(s.body), home, cwd, depth+1, vars)
+			d = checkShellIn(cl, unescapeBackquoted(s.body, s.quoted), home, cwd, depth+1, vars)
 		}
 		if d.Deny {
 			return d
@@ -521,16 +522,31 @@ func checkNestedBackquotes(cl *call, line, home, cwd string, depth int, vars lin
 }
 
 // unescapeBackquoted is the body of a backquote output as the shell runs
-// it: \`, \$ and \\ written as `, $ and \.
-func unescapeBackquoted(body string) string {
+// it: \`, \$ and \\ written as `, $ and \, and, when the output stands in
+// "..." (quoted), \" as ".
+func unescapeBackquoted(body string, quoted bool) string {
+	esc := "`$\\"
+	if quoted {
+		esc += `"`
+	}
 	var b strings.Builder
 	for i := 0; i < len(body); i++ {
-		if body[i] == '\\' && i+1 < len(body) && strings.IndexByte("`$\\", body[i+1]) >= 0 {
+		if body[i] == '\\' && i+1 < len(body) && strings.IndexByte(esc, body[i+1]) >= 0 {
 			i++
 		}
 		b.WriteByte(body[i])
 	}
 	return b.String()
+}
+
+// outputCommand is the command of the command output whose $( or ` is
+// line[i] and whose command ends at bodyEnd (outputEnd), as the shell runs
+// it (unescapeBackquoted); quoted says the output stands in "...".
+func outputCommand(line string, i, bodyEnd int, quoted bool) string {
+	if line[i] == '`' {
+		return unescapeBackquoted(line[min(i+1, bodyEnd):bodyEnd], quoted)
+	}
+	return line[min(i+2, bodyEnd):bodyEnd]
 }
 
 // arithmeticPlace is a place where bash or zsh reads text as arithmetic:
@@ -558,22 +574,23 @@ func checkArithmeticIndex(line string) guardDecision {
 // them: a $(( outside single quotes, and a (( where a command starts,
 // outside quotes, each up to its )). One that does not close so
 // (arithClose) holds subshells or a command output: no span. A (( in a
-// comment never closes so, since arithmetic holds no line break.
+// comment never closes so, since arithmetic holds no line break. The
+// command of a command output has quotes of its own (lineScan).
 func arithSpans(line string) [][2]int {
 	var spans [][2]int
-	var q byte
+	var s lineScan
 	word := false
 	for i := 0; i < len(line); i++ {
 		c := line[i]
 		switch {
-		case q == '\'':
+		case s.q == '\'':
 			if c == '\'' {
-				q = 0
+				s.q = 0
 			}
 		case c == '\\':
 			i++
 			word = true
-		case c == '$' && strings.HasPrefix(line[i:], "$(("), q == 0 && !word && strings.HasPrefix(line[i:], "(("):
+		case c == '$' && strings.HasPrefix(line[i:], "$(("), s.q == 0 && !word && strings.HasPrefix(line[i:], "(("):
 			open := i
 			if c == '$' {
 				open++
@@ -581,16 +598,28 @@ func arithSpans(line string) [][2]int {
 			if end, ok := arithClose(line, open); ok {
 				spans = append(spans, [2]int{i, end + 1})
 				i, word = end, true
+				continue
 			}
-		case q == '"':
+			if c == '$' {
+				i += s.output(line, i) - 1 // a command output: $( (...) )
+			} else {
+				s.code(line, i)
+			}
+			word = false
+		case c == '`' || c == '$' && i+1 < len(line) && line[i+1] == '(':
+			i += s.output(line, i) - 1
+			word = false
+		case s.q == '"':
 			if c == '"' {
-				q = 0
+				s.q = 0
 			}
 		case c == '\'' || c == '"':
-			q, word = c, true
-		case strings.IndexByte(" \t\n;&|()<>`", c) >= 0:
+			s.q, word = c, true
+		case strings.IndexByte(" \t\n;&|()<>", c) >= 0:
+			s.code(line, i)
 			word = false
 		default:
+			s.code(line, i)
 			word = true
 		}
 	}
