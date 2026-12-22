@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/sgnd/komando/internal/policy"
 )
 
 // dumpRefusal is the refusal of a command that prints every variable.
@@ -597,6 +599,81 @@ func checkWithOutputs(cl *call, prep preparedLine, raw, home, cwd string, depth 
 		}
 	}
 	return allow()
+}
+
+// checkShellsReading reads the line raw once more as every shell reads
+// the parts the guard's own reading takes for code (shellsText). The own
+// reading stays, as a shell that takes a # for a word reads the line (zsh
+// without interactive_comments). The text is read once: one that would
+// change again (a command output left open in a body) is refused.
+func checkShellsReading(cl *call, raw, home, cwd string, depth int, outer lineVars) guardDecision {
+	text, d := shellsText(raw)
+	if again, _ := shellsText(text); !d.Deny && again != text {
+		d = plainFormDeny("a command output in the body of a here-document has no end the guard can read", "close the $( ) or the backquote, or quote the here-document's word (<<'EOF')")
+	}
+	if d.Deny || text == raw {
+		return d
+	}
+	return checkShellIn(cl, text, home, cwd, depth, outer)
+}
+
+// heredocJoin is a < followed by one or more \ and a line break.
+var heredocJoin = regexp.MustCompile(`<\\+\n`)
+
+// shellsText is raw as every shell reads it: with its comments cut out,
+// so a quote there opens nothing, and with the body of each here-document
+// whose word is not quoted, and that no shell reads as its script,
+// written as its command outputs alone: they run, and quotes there are
+// text. A # the shells do not agree starts a comment, or not, is refused
+// (scanHeredocs), and so are a here-document whose word is not plain or
+// that they end in different places (heredoc.odd) and a body the line's
+// shell expands before a shell reads it as code.
+func shellsText(raw string) (string, guardDecision) {
+	docs, _, edits, oddHash := scanHeredocs(raw)
+	if oddHash || strings.Contains(raw, "\\\n#") {
+		return raw, plainFormDeny("the shells agree that a # starts a comment only at the start of a line or after a blank, a tab, ;, & or |, and that it is part of a word only right after a letter, a digit or one of $_./:=@%+,~ (zsh starts a comment after its &! and after an array's ), macOS sh and bash after >&- and <&-), and every shell reads a # after a \\ and line break as written right after the line before",
+			"put a blank before a # that starts a comment, or write the comment on a line of its own, and quote a # inside a word ('a#b')")
+	}
+	if heredocJoin.MatchString(raw) { // scanHeredocs finds a << only as two bytes
+		return raw, plainFormDeny("macOS sh, bash and dash drop a \\ and line break before they read the operators (zsh refuses the line), and a backquote output turns \\\\ into \\ first, so a < before them can be the start of a << here-document or <<< here-string the guard does not read",
+			"write << as two characters, without a \\ and line break between them, and the file after a < on the same line")
+	}
+	for _, h := range docs {
+		body := raw[h.body:h.end]
+		switch {
+		case h.odd:
+			return raw, plainFormDeny("the shells agree on a here-document's word, and so on where its body ends, only when the word is plain: letters, digits, _ and -, bare, in '...', in \"...\" or after one \\, with a blank, a line break or an operator but no ( right after it; and its end line must be the word without a \\ and line break joining it to the line before, and the body of a << (no -) must not hold the word with tabs in front of it, where v0.33.0 ended the body",
+				"write the word plainly (<<'EOF') and its end line as the word alone")
+		case h.quoted:
+		case bodyExpands(body) && (h.script || handsText(raw)):
+			return raw, plainFormDeny("the line's shell expands a here-document whose word is not quoted (a $ or a backquote in it) before the shell it is handed to reads it as code, so what the expansion gives becomes code",
+				"quote the here-document's word (<<'EOF') so the shell reads the text as written, and set the values inside it")
+		case !h.script:
+			line := outputsLine(bodyOutputs(body))
+			if outputEndsDiffer(line) { // the jump over the body skipped them
+				return raw, checkOutputEnds(line)
+			}
+			edits = append(edits, textEdit{start: h.body, end: h.end, with: line})
+		}
+	}
+	slices.SortFunc(edits, func(a, b textEdit) int { return a.start - b.start })
+	return applyEdits(raw, edits), allow()
+}
+
+// outputsLine is the line ": OUTPUT ..." that runs the command outputs
+// outs, or "" for none.
+func outputsLine(outs []string) string {
+	if len(outs) == 0 {
+		return ""
+	}
+	return ": " + strings.Join(outs, " ") + "\n"
+}
+
+// handsText says whether the line raw hands text to a shell on its input
+// (policy.HandedText): a pipe, a here-string or a here-document.
+func handsText(raw string) bool {
+	texts, _ := policy.HandedText(raw)
+	return len(texts) > 0
 }
 
 // wholeAssigned is outs, the edits of outputEdits for line, with each

@@ -405,3 +405,158 @@ func komandoInLine(line string) bool {
 	}
 	return keptFor(keptKey{name: "komando in line", a: line}, func() bool { countScan(); return lineRunsKomando(line) || komandoWordInLine(line) })
 }
+
+// textEdit puts with in place of line[start:end].
+type textEdit struct {
+	start, end int
+	with       string
+}
+
+// applyEdits is line with edits made; they are in order and apart.
+func applyEdits(line string, edits []textEdit) string {
+	if len(edits) == 0 {
+		return line
+	}
+	var b strings.Builder
+	at := 0
+	for _, e := range edits {
+		b.WriteString(line[at:e.start])
+		b.WriteString(e.with)
+		at = e.end
+	}
+	b.WriteString(line[at:])
+	return b.String()
+}
+
+// editedFrom is where the position p of applyEdits(line, edits) stands in
+// line. A byte in an edit's text stands where the text it replaced starts,
+// or, when p ends a span (end: its last byte is p-1), where it ends.
+func editedFrom(edits []textEdit, p int, end bool) int {
+	b, shift := p, 0 // shift: how far the edits so far moved what follows them
+	if end {
+		b = p - 1
+	}
+	for _, e := range edits {
+		from := e.start + shift
+		switch {
+		case b < from:
+			return p - shift
+		case b < from+len(e.with):
+			if end {
+				return e.end
+			}
+			return e.start
+		}
+		shift += len(e.with) - (e.end - e.start)
+	}
+	return p - shift
+}
+
+// preparedLine is a shell line as checkShellIn reads it (prepareLine),
+// with the edits of each step that made it: a span of text is placed in
+// the raw line by these positions (rawSpan), never by a search for its
+// text, which the raw line may hold in other places too.
+type preparedLine struct {
+	text  string
+	steps [3][]textEdit
+}
+
+// prepareLine is raw without the bodies of its quoted here-documents
+// (stripQuotedHeredocs), its line joins undone (joinContinuedLines) and
+// its $'...' decoded (decodeDollarQuotes).
+func prepareLine(raw string) preparedLine {
+	p, text := preparedLine{}, raw
+	for i, edits := range [3]func(string) []textEdit{quotedBodies, lineJoins, dollarQuotes} {
+		p.steps[i] = edits(text)
+		text = applyEdits(text, p.steps[i])
+	}
+	p.text = text
+	return p
+}
+
+// rawSpan is where text[s:e] stands in the raw line.
+func (p preparedLine) rawSpan(s, e int) (int, int) {
+	for i := len(p.steps) - 1; i >= 0; i-- {
+		s, e = editedFrom(p.steps[i], s, false), editedFrom(p.steps[i], e, true)
+	}
+	return s, e
+}
+
+// rawEdits are edits of text, made in the raw line at the same places.
+func (p preparedLine) rawEdits(edits []textEdit) []textEdit {
+	out := make([]textEdit, len(edits))
+	for i, e := range edits {
+		s, end := p.rawSpan(e.start, e.end)
+		out[i] = textEdit{start: s, end: end, with: e.with}
+	}
+	return out
+}
+
+// joinBody is the body of a here-document whose word is not quoted with
+// each \ and line break dropped, as every shell drops them before it
+// expands the body: '$\<newline>(...)' runs.
+func joinBody(body string) string {
+	if !strings.Contains(body, "\\\n") {
+		return body
+	}
+	var b strings.Builder
+	for i := 0; i < len(body); i++ {
+		if body[i] == '\\' && i+1 < len(body) {
+			if i++; body[i] != '\n' {
+				b.WriteByte('\\')
+				b.WriteByte(body[i])
+			}
+			continue
+		}
+		b.WriteByte(body[i])
+	}
+	return b.String()
+}
+
+// docLine is the line of a here-document body at line[pos:], to its line
+// break, and where the text after it starts. When join is set (its word
+// is not quoted) the line goes on after a \ and line break and is cut
+// into parts there: sh, bash and zsh join such lines before they compare
+// them with the word, and dash reads them apart.
+func docLine(line string, pos int, join bool) (int, []string) {
+	var parts []string
+	from := pos
+	for k := pos; k < len(line); k++ {
+		switch {
+		case line[k] == '\n':
+			return k + 1, append(parts, line[from:k])
+		case join && line[k] == '\\' && k+1 < len(line):
+			if k++; line[k] == '\n' {
+				parts, from = append(parts, line[from:k-1]), k+1
+			}
+		}
+	}
+	return len(line), append(parts, line[from:])
+}
+
+// bodyEnds says whether the line of a body made of parts (docLine) is
+// the word w. For <<- the shells drop the tabs in front of the line; bash
+// goes on dropping them after a \ and line break there, zsh not, and both
+// such lines are odd (endHeredocs).
+func bodyEnds(parts []string, w string, strip bool) bool {
+	line := strings.Join(parts, "")
+	if strip {
+		line = strings.TrimLeft(line, "\t")
+	}
+	return line == w
+}
+
+// oldBodyEnds says whether v0.33.0 ended a body at the line made of parts
+// (docLine): it read each line as written, with its tabs in front dropped
+// also for <<.
+func oldBodyEnds(parts []string, w string) bool {
+	for i, p := range parts {
+		if i < len(parts)-1 {
+			p += `\`
+		}
+		if strings.TrimLeft(p, "\t") == w {
+			return true
+		}
+	}
+	return false
+}

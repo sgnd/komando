@@ -154,99 +154,15 @@ func lineJoins(line string) []textEdit {
 	return out
 }
 
-// textEdit puts with in place of line[start:end].
-type textEdit struct {
-	start, end int
-	with       string
-}
-
-// applyEdits is line with edits made; they are in order and apart.
-func applyEdits(line string, edits []textEdit) string {
-	if len(edits) == 0 {
-		return line
-	}
-	var b strings.Builder
-	at := 0
-	for _, e := range edits {
-		b.WriteString(line[at:e.start])
-		b.WriteString(e.with)
-		at = e.end
-	}
-	b.WriteString(line[at:])
-	return b.String()
-}
-
-// editedFrom is where the position p of applyEdits(line, edits) stands in
-// line. A byte in an edit's text stands where the text it replaced starts,
-// or, when p ends a span (end: its last byte is p-1), where it ends.
-func editedFrom(edits []textEdit, p int, end bool) int {
-	b, shift := p, 0 // shift: how far the edits so far moved what follows them
-	if end {
-		b = p - 1
-	}
-	for _, e := range edits {
-		from := e.start + shift
-		switch {
-		case b < from:
-			return p - shift
-		case b < from+len(e.with):
-			if end {
-				return e.end
-			}
-			return e.start
-		}
-		shift += len(e.with) - (e.end - e.start)
-	}
-	return p - shift
-}
-
-// preparedLine is a shell line as checkShellIn reads it (prepareLine),
-// with the edits of each step that made it: a span of text is placed in
-// the raw line by these positions (rawSpan), never by a search for its
-// text, which the raw line may hold in other places too.
-type preparedLine struct {
-	text  string
-	steps [3][]textEdit
-}
-
-// prepareLine is raw without the bodies of its quoted here-documents
-// (stripQuotedHeredocs), its line joins undone (joinContinuedLines) and
-// its $'...' decoded (decodeDollarQuotes).
-func prepareLine(raw string) preparedLine {
-	p, text := preparedLine{}, raw
-	for i, edits := range [3]func(string) []textEdit{quotedBodies, lineJoins, dollarQuotes} {
-		p.steps[i] = edits(text)
-		text = applyEdits(text, p.steps[i])
-	}
-	p.text = text
-	return p
-}
-
-// rawSpan is where text[s:e] stands in the raw line.
-func (p preparedLine) rawSpan(s, e int) (int, int) {
-	for i := len(p.steps) - 1; i >= 0; i-- {
-		s, e = editedFrom(p.steps[i], s, false), editedFrom(p.steps[i], e, true)
-	}
-	return s, e
-}
-
-// rawEdits are edits of text, made in the raw line at the same places.
-func (p preparedLine) rawEdits(edits []textEdit) []textEdit {
-	out := make([]textEdit, len(edits))
-	for i, e := range edits {
-		s, end := p.rawSpan(e.start, e.end)
-		out[i] = textEdit{start: s, end: end, with: e.with}
-	}
-	return out
-}
-
 // heredoc is a here-document of a shell line: its body is line[body:end],
 // quoted says its word is quoted (the shell expands nothing in it), and
 // script that a shell reads the body as its script. line[cmd:cmdEnd] is
-// the line of commands that holds its <<, as the lexer read it.
+// the line of commands that holds its <<, as the lexer read it. strip
+// marks <<-, and odd a here-document the shells end in different places
+// (heredocWord, endHeredocs).
 type heredoc struct {
-	body, end, cmd, cmdEnd int
-	quoted, script         bool
+	body, end, cmd, cmdEnd     int
+	quoted, script, strip, odd bool
 }
 
 // dropHeredocs is line without the bodies of its here-documents that are
@@ -277,6 +193,7 @@ func dropHeredocs(line string, all bool) string {
 // quotes are text.
 func bodyOutputs(body string) []string {
 	var out []string
+	body = joinBody(body)
 	for i := 0; i < len(body); i++ {
 		switch c := body[i]; {
 		case c == '\\':
@@ -290,6 +207,26 @@ func bodyOutputs(body string) []string {
 	return out
 }
 
+// bodyExpands says whether the shell changes the body of a here-document
+// whose word is not quoted before a program reads it: a backquote, or a $
+// that starts an expansion, without a \ before it.
+func bodyExpands(body string) bool {
+	body = joinBody(body)
+	for i := 0; i < len(body); i++ {
+		switch c := body[i]; {
+		case c == '\\':
+			i++
+		case c == '`':
+			return true
+		case c == '$' && i+1 < len(body):
+			if n := body[i+1]; strings.IndexByte("_{([@*#?$!-0123456789", n) >= 0 || 'a' <= n|0x20 && n|0x20 <= 'z' {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // heredocs are the here-documents of line as the shell reads them: an <<
 // outside quotes, comments and arithmetic, not <<<, and its word; the body
 // runs from the next line to the line that holds the word alone (tabs in
@@ -298,7 +235,7 @@ func bodyOutputs(body string) []string {
 // here-document: inside the first two, quotes and command outputs are
 // read, and an open brace or bracket nests, as zsh reads them.
 func heredocs(line string) []heredoc {
-	out, _ := scanHeredocs(line)
+	out, _, _, _ := scanHeredocs(line)
 	return out
 }
 
@@ -307,9 +244,13 @@ func heredocs(line string) []heredoc {
 // for a comment or a here-document in it (lexerUnsure, bodiesUnsure),
 // which macOS sh and bash read as code of the output, or where the shells
 // read a part of the line in ways of their own (readApart, arithUnsure,
-// lineScan.tickEndMissed).
-func scanHeredocs(line string) ([]heredoc, bool) {
-	var out, pending []heredoc
+// lineScan.tickEndMissed, a $'...' with a \' before its end). comments
+// are the comments outside ${...} and the command outputs those shells
+// read so, each from its # to its line break. oddHash says a # outside
+// quotes, ${...}, $[...] and arithmetic stands where the shells do not
+// agree whether it starts a comment (hashOdd).
+func scanHeredocs(line string) (out []heredoc, unsure bool, comments []textEdit, oddHash bool) {
+	var pending []heredoc
 	var words []string
 	var at []int // for each pending here-document, the depth of frames of the output it starts in, or -1
 	var s lineScan
@@ -328,7 +269,7 @@ func scanHeredocs(line string) ([]heredoc, bool) {
 		case strings.HasPrefix(line[i:], "$(("), s.q == 0 && !word && strings.HasPrefix(line[i:], "(("):
 			e := arithEnd(line, i) // arithmetic: << shifts
 			s.unsure = s.unsure || arithUnsure(line[i:e+1])
-			i, word = e, true
+			i, word = e, line[i] == '$' // after the )) of a command a # starts a comment
 		case c == '`' || c == '$' && i+1 < len(line) && line[i+1] == '(':
 			word = c == '`' && s.tickCloses() // the word an output stands in goes on after it
 			i += s.output(line, i) - 1
@@ -345,7 +286,9 @@ func scanHeredocs(line string) ([]heredoc, bool) {
 				s.q = 0
 			}
 		case c == '$' && i+1 < len(line) && line[i+1] == '\'':
-			i, word = dollarQuoteEnd(line, i), true
+			e := dollarQuoteEnd(line, i) // dash, which has no $'...', ends it at its first '
+			s.unsure = s.unsure || e != i+2+strings.IndexByte(line[i+2:], '\'')
+			i, word = e, true
 		case c == '\'' || c == '"':
 			s.q, word = c, true
 		case s.in() == '}' && c == '{', s.in() == ']' && c == '[':
@@ -358,11 +301,15 @@ func scanHeredocs(line string) ([]heredoc, bool) {
 		case s.in() != 0 && strings.HasPrefix(line[i:], "<<"):
 			i++ // text in ${...} or $[...]
 		case c == '#' && !word:
+			oddHash = oddHash || hashOdd(line, i, false)
 			from := i
 			for i+1 < len(line) && line[i+1] != '\n' {
 				i++ // a comment
 			}
 			s.unsure = s.unsure || s.inOutput() && lexerUnsure(line, from, i+1)
+			if !slices.ContainsFunc(s.stack, func(f scanFrame) bool { return f.proc || !f.sub && (!f.tick || f.q == '"') }) {
+				comments = append(comments, textEdit{start: from, end: i + 1})
+			}
 		case c == '(' || c == ')':
 			word = s.paren(line, i) // after an output's ), the word it stands in goes on
 		case strings.HasPrefix(line[i:], "<<<"):
@@ -385,10 +332,24 @@ func scanHeredocs(line string) ([]heredoc, bool) {
 			if !word {
 				s.word(line, i)
 			}
+			oddHash = oddHash || c == '#' && s.in() == 0 && hashOdd(line, i, true)
 			word = true
 		}
 	}
-	return out, s.unsure
+	return out, s.unsure, comments, oddHash
+}
+
+// hashOdd says whether the shells may not agree that the # at i of line
+// starts a comment, or not, where the guard reads it inside a word or
+// not. Every shell starts one after a blank, a line break, ;, & or | (bash
+// reads a word after ), < or >) and reads one as part of the word after a
+// letter, a digit or one of $_./:=@%+,~ (zsh starts a comment after its
+// &!, macOS sh and bash after >&- and <&-).
+func hashOdd(line string, i int, inWord bool) bool {
+	if inWord {
+		return strings.IndexByte(alnum+"$_./:=@%+,~", line[i-1]) < 0
+	}
+	return i > 0 && strings.IndexByte(" \t\n;&|", line[i-1]) < 0
 }
 
 // dollarQuoteEnd is where the $'...' at i of line ends: there \ makes the
@@ -403,45 +364,114 @@ func dollarQuoteEnd(line string, i int) int {
 }
 
 // heredocAt reads the << at i of line, in the command that starts at
-// lineStart: the here-document, its word, and where the word ends.
+// lineStart: the here-document, its word (heredocWord), and where the word
+// ends. A word that is not plain (plainHeredocWord, plainAfterWord) is odd.
 func heredocAt(line string, i, lineStart int) (heredoc, string, int) {
 	j := i + 2
-	if j < len(line) && line[j] == '-' {
+	strip := j < len(line) && line[j] == '-'
+	if strip {
 		j++
 	}
 	for j < len(line) && (line[j] == ' ' || line[j] == '\t') {
 		j++
 	}
-	k := j
-	for k < len(line) && !strings.ContainsRune(" \t\n;&|<>()", rune(line[k])) {
-		k++
-	}
-	w := line[j:k]
+	w, k, quoted := heredocWord(line, j)
+	odd := !plainHeredocWord(line[j:k]) || !plainAfterWord(line[k:])
 	segs := splitShell(line[lineStart:i])
 	prog, _ := program(shellWords(segs[len(segs)-1]))
-	h := heredoc{cmd: lineStart, quoted: strings.ContainsAny(w, `'"\`), script: isShell(filepath.Base(prog))}
-	return h, strings.NewReplacer(`'`, "", `"`, "", `\`, "").Replace(w), k
+	h := heredoc{cmd: lineStart, quoted: quoted, strip: strip, odd: odd, script: isShell(filepath.Base(prog))}
+	return h, w, k
 }
+
+// alnum are the letters and digits.
+const alnum = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+
+// plainHeredocWord says whether raw, the word of a here-document as
+// written, is plain: letters, digits, _ and -, bare, in '...', in "..." or
+// after one \. Bare digits are not: before < or > bash reads them as a
+// file descriptor.
+func plainHeredocWord(raw string) bool {
+	switch {
+	case len(raw) > 2 && (raw[0] == '\'' || raw[0] == '"') && raw[len(raw)-1] == raw[0]:
+		raw = raw[1 : len(raw)-1]
+	case strings.HasPrefix(raw, `\`):
+		raw = raw[1:]
+	case strings.Trim(raw, "0123456789") == "":
+		return false
+	}
+	return raw != "" && strings.Trim(raw, alnum+"_-") == ""
+}
+
+// plainAfterWord says whether rest, the line right after the word of a
+// here-document, ends the word in every shell: it is empty or starts with
+// a blank, a line break or operators with no ( after them (bash and zsh
+// take a <(F) or >(F) glued to the word into it).
+func plainAfterWord(rest string) bool {
+	ops := strings.TrimLeft(rest, ";&|)<>")
+	return rest == "" || strings.IndexByte(" \t\n", rest[0]) >= 0 || len(ops) < len(rest) && !strings.HasPrefix(ops, "(")
+}
+
+// heredocWord reads the word of a here-document at line[j:] as the shells
+// read it: to a blank or an operator outside quotes, with its quotes and
+// \ removed (in "..." a \ goes only before $ ` " \), and a \ and line
+// break dropped first, which quotes nothing. quoted says a quote or \
+// stood in it.
+func heredocWord(line string, j int) (w string, k int, quoted bool) {
+	var b strings.Builder
+	var q byte
+	for k = j; k < len(line); k++ {
+		c := line[k]
+		switch {
+		case q == '\'':
+			if c == '\'' {
+				q = 0
+				continue
+			}
+		case c == '\\' && k+1 < len(line):
+			if k++; line[k] == '\n' {
+				continue
+			}
+			quoted = true
+			if q == '"' && !strings.ContainsRune("$`\"\\", rune(line[k])) {
+				b.WriteByte('\\')
+			}
+			c = line[k]
+		case q == '"':
+			if c == '"' {
+				q = 0
+				continue
+			}
+		case c == '\'' || c == '"':
+			q, quoted = c, true
+			continue
+		case strings.IndexByte(wordStops, c) >= 0:
+			return b.String(), k, quoted
+		}
+		b.WriteByte(c)
+	}
+	return b.String(), k, quoted
+}
+
+// wordStops end a word outside quotes.
+const wordStops = " \t\n;&|<>()"
 
 // endHeredocs gives the here-documents pending, whose words are words, with
 // their bodies read from line[pos:], the text after the line break that
-// ends their line; and where the line goes on after the last body.
+// ends their line; and where the line goes on after the last body. A body
+// ends at a line that is its word (docLine, bodyEnds), with tabs in front of it
+// only for <<-; one v0.33.0 ended at another line (oldBodyEnds) is odd.
 func endHeredocs(line string, pos int, pending []heredoc, words []string) ([]heredoc, int) {
 	var out []heredoc
 	cmdEnd := pos - 1 // the line break that ends the line of the <<s
 	for n, h := range pending {
 		h.body, h.end, h.cmdEnd = pos, len(line), cmdEnd
 		for pos < len(line) {
-			lineEnd := len(line)
-			if k := strings.IndexByte(line[pos:], '\n'); k >= 0 {
-				lineEnd = pos + k
-			}
-			if strings.TrimLeft(line[pos:lineEnd], "\t") == words[n] {
-				h.end = pos
-				pos = lineEnd + 1
+			next, parts := docLine(line, pos, !h.quoted)
+			if bodyEnds(parts, words[n], h.strip) {
+				h.end, h.odd, pos = pos, h.odd || len(parts) > 1, next
 				break
 			}
-			pos = lineEnd + 1
+			h.odd, pos = h.odd || oldBodyEnds(parts, words[n]), next
 		}
 		pos = min(pos, len(line))
 		out = append(out, h)

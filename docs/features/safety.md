@@ -300,13 +300,39 @@ in such a comment or here-document is refused too, so write a commit
 message that holds one to a file and use `git commit -F FILE`. The shells
 also read some parts of a line in ways of their own, and a line that holds
 one is refused: a `(`, `)`, `{`, line break or a `#` that starts a word,
-unquoted inside `${...}`; any `$[...]`, which `dash` reads as plain words;
-arithmetic whose parentheses are not in pairs or stand beside a `${`, a
-quote or a backquote; and a backquote inside a backquote output that has
-no `\` before it. Set such a value on a line of its own first and use the
-plain variable, and write `$((...))` for `$[...]`. Each of these
-closes the shapes named,
-not every way to write them. A hook input it cannot read is refused too. It does not stop a script an agent
+unquoted inside `${...}`; a `'`, `$'` or `"` anywhere inside a `${...}`
+that stands in double quotes; a `$'...'` that holds a `\'`, which `dash`
+has no reading for; any `$[...]`, which `dash` reads as plain words;
+arithmetic that holds a quote, or whose parentheses are not in pairs or
+stand beside a `${` or a backquote; and a backquote inside a backquote
+output that has no `\` before it. Set such a value on a line of its own
+first and use the plain variable (a quoted pattern keeps its meaning
+without the outer quotes: `y=${x#"$prefix"}`, then `"$y"`), write a `'` in
+`$'...'` as `\x27`, and write `$((...))` for `$[...]`. The guard also
+reads each line a second time: with its comments cut out, also after the
+`))` of an arithmetic command, and with the body of a here-document whose
+word is not quoted, its `\` and line breaks joined, read as the command
+outputs in it, which run. A body ends only at a line that is its word,
+with tabs in front of it only for `<<-`; a `<<` body that holds its word
+with tabs in front of it is refused. A `#` is allowed only where
+every shell reads it alike: at the start of a line or after a blank, a
+tab, `;`, `&` or `|`, where it starts a comment, and inside a word right
+after a letter, a digit or one of `$_./:=@%+,~`, where it is part of the
+word. Any other `#` is refused: put a blank before a comment, and quote a
+`#` inside a word (`'a#b'`). A `#` in quotes, in `${...}` (`${#x}`,
+`${x#y}`) or in arithmetic (`$((16#ff))`) is read as before. A `<`
+followed by one or more `\` and a line break is refused, since macOS `sh`,
+bash and `dash` read a `<<` there (`zsh` refuses the line), also inside a
+backquote output: write `<<` as two characters. A here-document word is allowed only when it
+is plain: letters, digits, `_` and `-`, bare (not digits alone), in
+`'...'`, in `"..."` or after one `\`, with a blank, a line break or an
+operator but no `(` right after it. Any other word is refused, and so is
+an end line that is the word only once a `\` and line break join it to
+the line before: write the word plainly (`<<'EOF'`). Refused too: a
+here-document whose word is not quoted, that holds a `$` or a backquote
+and that a shell reads as code (`sh <<EOF`, `cat <<EOF | sh`), since the
+line's shell expands it first: quote its word. Each of these closes the
+shapes named, not every way to write them. A hook input it cannot read is refused too. It does not stop a script an agent
 writes and then runs, because it reads the command line and not the file, and
 it does not stop a value hidden on purpose, such as a name put together while
 the line runs in a way the guard cannot follow. It is not a wall against an

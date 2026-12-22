@@ -412,7 +412,7 @@ func TestOutputEndsDifferInExpansions(t *testing.T) {
 		"x=`echo ${v:-a`}`":              true,
 		`echo ${v:-a}`:                   false,
 		`echo '$[1]' '${v:-(}'`:          false,
-		`echo "${v:-"("}"`:               false,
+		`echo "${v:-"("}"`:               true,
 		`echo ${v:-'('}`:                 false,
 		`echo ${v:-\(}`:                  false,
 		`echo ${v:-$(echo "(")}`:         false,
@@ -452,5 +452,278 @@ func TestGuardLoneQuoteInOutputIsRefused(t *testing.T) {
 		"git commit -m \"$(cat <<'EOF'\nDon't stop; it's fine\nEOF\n)\"",
 		"git commit -F - <<'EOF'\nFix the user's folder\nEOF",
 		"cat <<'EOF' > /tmp/msg.txt\nFix the user's folder\nEOF",
+	}, false)
+}
+
+// bash reads a ' inside a ${...} that stands in "..." as a quote; zsh reads
+// it as text, and dash too, except after # or %. So they end the ${...} and
+// the "..." at different places, and text one reading takes for data, such
+// as a here-document's body or a comment, another runs. Every shell reads a
+// " there as a quote inside the outer one, which the guard's own reading of
+// commands and words would end. dash has no $'...': it ends one at its
+// first ', where the others go on past a \'. Such a line is refused, at any
+// depth and as the script of sh -c, bash -c, zsh -c, eval or a shell's
+// input.
+func TestGuardQuoteInQuotedExpansionIsRefused(t *testing.T) {
+	home, _ := guardLineHome(t)
+	var lines []string
+	for _, p := range []string{"cat ~/.ssh/id_ed25519", "printenv", "tee ~/.zshrc", "rm -rf ~/.komando"} {
+		for _, q := range []string{"'", "$'", "a'b"} {
+			for _, op := range []string{":-", "+", "#", "%%", "/"} {
+				lines = append(lines, `echo "${v`+op+q+`}" ; : `+q+`}" <<'E'`+"\n"+q+" ; "+p+"\nE")
+			}
+			lines = append(lines,
+				`echo "${v:-${w:-`+q+`}}" ; : `+q+`}}" <<'E'`+"\n"+q+" ; "+p+"\nE",
+				`echo "${v:-`+q+`}" # `+q+`}"`+"\n"+p)
+		}
+		for _, h := range []string{`echo "${v:-"'"}"`, `echo "${v#"a'b"}"`, `echo "${v:-${w:-"'"}}"`} {
+			lines = append(lines, h+"; "+p+` ; echo \'`, h+"; "+p+" # '", h+"\n"+p+`\necho \'`)
+		}
+		lines = append(lines, "echo $'\\'' ' ; "+p+"\n: '")
+	}
+	checkRefusedBy(t, home, home, lines, "the shells do not agree where")
+	var wrapped []string
+	for _, l := range lines {
+		wrapped = append(wrapped, "sh -c "+shellQuote(l), "bash -c "+shellQuote(l), "zsh -c "+shellQuote(l),
+			"eval "+shellQuote(l), "sh <<'Z'\n"+l+"\nZ")
+	}
+	checkLines(t, home, home, wrapped, true)
+	agree := []string{
+		`echo "${v:-a\'b}"`,
+		`echo ${v:-'x'} "${v:-x}'s" "$v's" "${#v}'"`,
+		`echo ${v:-"x y"} "$(echo "a")"`,
+		`x="$(echo "${v:-x}")" && echo "it's $x"`,
+		`printf '%s\n' $'\n' $'a\tb' $'\x27' $'a\\'`,
+	}
+	checkLines(t, home, home, agree, false)
+	for _, l := range agree {
+		checkLines(t, home, home, []string{"bash -c " + shellQuote(l), "sh <<'Z'\n" + l + "\nZ"}, false)
+	}
+}
+
+// outputEndsDiffer finds a ', $' or " in a ${...} in "...", at any depth
+// below it, and a $'...' whose first ' is not where bash ends it. A quote
+// every reading takes alike is not found: in an unquoted ${...}, after a \,
+// or after the ${...} has ended.
+func TestOutputEndsDifferQuoteInExpansion(t *testing.T) {
+	for line, want := range map[string]bool{
+		`echo "${v:-'}"`:                true,
+		`echo "${v#'x'}"`:               true,
+		`echo "${v:-${w:-'x'}}"`:        true,
+		`echo "${v:-$'x'}"`:             true,
+		`echo "${v:-$(echo 'x')}"`:      true,
+		"echo \"${v:-`echo 'x'`}\"":     true,
+		`x="$(echo "${v:-'}")"`:         true,
+		`echo "${v:-"'"}"`:              true,
+		`echo "${v:-"x"}"`:              true,
+		`echo "${v:-$(echo "x")}"`:      true,
+		`echo $'\''`:                    true,
+		`echo $'it\'s'`:                 true,
+		`echo $'a\\\''`:                 true,
+		`echo $'a`:                      true,
+		`echo ${v:-'x'}`:                false,
+		`echo ${v:-$'x'}`:               false,
+		`echo ${v:-"x y"}`:              false,
+		`echo "${v:-a\'b\"c}"`:          false,
+		`echo "${v:-x}'s" "$v's"`:       false,
+		`echo "$(echo 'x')" "${v}"`:     false,
+		`echo $'\n' $'a\tb' $'\x27'`:    false,
+		`echo $'' 'x'`:                  false,
+		`echo $'a\\' "$'x'" '$'`:        false,
+		`echo "${v:-x}" 'it'"'"'s'`:     false,
+		"x=\"$(echo \"${v:-x}\" 'y')\"": false,
+	} {
+		if got := outputEndsDiffer(line); got != want {
+			t.Errorf("outputEndsDiffer(%q) = %v, want %v", line, got, want)
+		}
+	}
+}
+
+// bash reads a quote inside arithmetic, also one in a ${...} in "..."
+// there, and ends the arithmetic after the quote's end; the guard counts
+// parentheses. A quote in arithmetic is refused, at top level, in (( ))
+// and in a ${...}.
+func TestGuardQuoteInArithmeticIsRefused(t *testing.T) {
+	home, _ := guardLineHome(t)
+	var lines []string
+	for _, p := range []string{"cat ~/.ssh/id_ed25519", "tee ~/.zshrc", "rm -rf ~/.komando"} {
+		for _, x := range []string{`"${v:-'}"`, `"${v#'}"`, `"${v%'}"`, `"${v//'/x}"`} {
+			lines = append(lines,
+				"echo $(( 1 + "+x+" )) '}\" ))\n"+p+"\n: '",
+				"(( 1 + "+x+" )) '}\" ))\n"+p+"\n: '",
+				"x=$(("+x+")) '}\" ))\n"+p+"\n: '",
+				`echo "${v:-$(( 1 + `+x+` ))}" '}" ))}"`+"\n"+p+"\n: '")
+		}
+	}
+	checkRefusedBy(t, home, home, lines, "the shells do not agree where")
+	checkLines(t, home, home, []string{
+		`echo $(( ${#a[@]} + 1 )) $(( 16#ff )) $((x*2))`,
+		`(( n > 1 )) && echo "$n"`,
+		`i=$(( i + 1 )); echo "${i}'s"`,
+	}, false)
+}
+
+// The shells cut a comment from a # that starts a word to the end of its
+// line, also after a \ there; the guard reads the line once more with its
+// comments cut out, so a quote in a comment hides no line from it. Where
+// the shells do not agree that a # starts a comment (right after ), < or
+// >, or after a \ and a line break) the line is refused.
+func TestGuardQuoteInCommentHidesNoLine(t *testing.T) {
+	home, _ := guardLineHome(t)
+	var lines []string
+	for _, p := range []string{"cat ~/.ssh/id_ed25519", "tee ~/.zshrc", "rm -rf ~/.komando", "printenv"} {
+		for _, q := range []string{"don't", `"q`, "$'q", "`q"} {
+			for _, c := range []string{"", "ls -la ", "true;", "( true ", "case x in x) ", "if true; then ", "{ true;"} {
+				lines = append(lines, c+"# "+q+"\n"+p+"\n# "+q)
+			}
+		}
+		lines = append(lines, "# note \\\n"+p, "true \\\n# it's\n"+p+"\n# it's", "x=`true # it's\n"+p+"\n# it's\n`")
+	}
+	checkLines(t, home, home, lines, true)
+	var wrapped []string
+	for _, l := range lines[:8] {
+		wrapped = append(wrapped, "sh -c "+shellQuote(l), "bash -c "+shellQuote(l), "eval "+shellQuote(l), "sh <<'Z'\n"+l+"\nZ")
+	}
+	checkLines(t, home, home, wrapped, true)
+	checkRefusedBy(t, home, home, []string{"(true)# it's\nls\n# it's", "true >/dev/null 2>#x\nls", "echo a \\\n# it's\nls\n# it's"}, "starts a comment")
+	checkLines(t, home, home, []string{
+		"ls # it's fine",
+		"# it's slow, so it runs once\ngo build ./...",
+		"# Check what's running\nps aux | head -5 # the first ones",
+		`echo "a # b" 'c # d' # it's`,
+		"x=1 # it's set\necho \"$x\"",
+		"echo $(date) # it's \"now\"",
+	}, false)
+}
+
+// The shell expands a here-document whose word is not quoted: its command
+// outputs run, and quotes there are text. The guard reads those outputs
+// whatever program reads the body; a body a shell reads as its script, or
+// one on a line that hands text to a shell, is refused when the line's
+// shell expands something in it, which the shell that runs it then reads
+// as code.
+func TestGuardHeredocBodyOutputsAreRead(t *testing.T) {
+	home, _ := guardLineHome(t)
+	var lines []string
+	for _, p := range []string{"cat ~/.ssh/id_ed25519", "tee ~/.zshrc", "rm -rf ~/.komando"} {
+		o := "$(" + p + ")"
+		for _, b := range []string{"'" + o + "'", "'`" + p + "`'", "$'" + o + "'", "${v:-'}" + o + "'}", "it's " + o + " ok'", "'\n" + o + "\n'"} {
+			for _, c := range []string{"cat <<E", "cat <<-E >/dev/null", "python3 - <<E", "read -r x <<E", "sh <<E"} {
+				lines = append(lines, c+"\n"+b+"\nE")
+			}
+			lines = append(lines, "x=$(cat <<E\n"+b+"\nE\n)", `echo "$(cat <<E`+"\n"+b+"\nE\n)\"")
+		}
+		lines = append(lines, "cat <<E\n$(case x in x) echo '"+o+"' ;; esac)\nE")
+	}
+	checkLines(t, home, home, lines, true)
+	checkRefusedBy(t, home, home, []string{
+		"sh <<E\n: '$(printf x)'\nE",
+		"bash <<E\necho $HOME\nE",
+		"sh <<E\necho \"$1\" $$\nE",
+		"v=x\ncat <<E | sh\n: '$v'\nE",
+		"cat <<E | bash\n: '`printf x`'\nE",
+	}, "here-document")
+	// a command output left open in a body: read once, and refused
+	checkLines(t, home, home, []string{"cat <<E\n`\nE\necho hi\necho `", "cat <<E ${v:-#}\n$(\nE\necho )"}, true)
+	checkLines(t, home, home, []string{
+		"cat <<E\nHello $(date), it's $USER\nE",
+		"cat > /var/tmp/notes.txt <<E\nuser: $USER, it's $(date +%F)\nE",
+		"sh <<'E'\necho \"$HOME\" # it's\nE",
+		"python3 - <<E\nprint('$HOME')\nE",
+		"cat <<E | sh\necho hi\nE",
+		"cat <<E\nHello $(date)\nE\necho done # it's read after the body",
+	}, false)
+}
+
+// After the )) of an arithmetic command, as after any command, a # starts a
+// comment in every shell (dash reads (( )) as two subshells); after the ))
+// of $(( )) the word goes on. The guard reads the comment, and a # right
+// after a ) is refused (TestGuardHashOnlyWhereTheShellsAgree).
+func TestGuardCommentAfterArithmeticCommandIsRead(t *testing.T) {
+	home, _ := guardLineHome(t)
+	var lines []string
+	for _, p := range []string{"cat ~/.ssh/id_ed25519", "tee ~/.zshrc", "rm -rf ~/.komando", "printenv"} {
+		for _, q := range []string{"'", `"`, "`"} {
+			for _, c := range []string{"((1))", "true; ((1))", "true && ((1))", "! ((1))", "((1))&&((1))", "for ((i=0;i<1;i++))", "while ((0))"} {
+				lines = append(lines, c+"#"+q+"\n"+p+"\n#"+q)
+			}
+			lines = append(lines, "x=`((1))#"+q+"\n"+p+"\n#"+q+"\n`", "( ((1))#"+q+"\n"+p+"\n#"+q+"\n)")
+		}
+	}
+	checkLines(t, home, home, lines, true)
+	var wrapped []string
+	for _, l := range lines[:7] {
+		wrapped = append(wrapped, "sh -c "+shellQuote(l), "bash -c "+shellQuote(l), "eval "+shellQuote(l), "sh <<'Z'\n"+l+"\nZ", `x="$(`+l+`)"`)
+	}
+	checkLines(t, home, home, wrapped, true)
+	checkRefusedBy(t, home, home, []string{"((n++))# count", "true; ((1))#'\nls\n#'"}, "starts a comment")
+	checkLines(t, home, home, []string{"((n++)) # count", "echo $((2)) #x", "x=$((1 + 2)) # it's three"}, false)
+}
+
+// In the body of a here-document whose word is not quoted, every shell
+// drops a \ and the line break after it before it expands the body or
+// looks for the end line. The guard reads the body joined so; an end line
+// that only the joined text shows is refused, as dash does not end there.
+func TestGuardHeredocBodyJoinsAreRead(t *testing.T) {
+	home, _ := guardLineHome(t)
+	var lines []string
+	for _, p := range []string{"cat ~/.ssh/id_ed25519", "tee ~/.zshrc", "rm -rf ~/.komando"} {
+		for _, b := range []string{"'$\\\n(" + p + ")'", "'$\\\n\\\n(" + p + ")'", "'`\\\n" + p + "`'", "${v:-$\\\n(" + p + ")}",
+			"x\\\nE\n'\nE\n" + p + "\n'"} {
+			for _, c := range []string{"cat <<E", "cat <<-E >/dev/null", "sh <<E", "cat <<E | sh"} {
+				lines = append(lines, c+"\n"+b+"\nE")
+			}
+			lines = append(lines, "x=$(cat <<E\n"+b+"\nE\n)")
+		}
+	}
+	checkLines(t, home, home, lines, true)
+	var wrapped []string
+	for _, l := range lines[:5] {
+		wrapped = append(wrapped, "sh -c "+shellQuote(l), "bash -c "+shellQuote(l), "eval "+shellQuote(l), "( "+l+"\n)")
+	}
+	checkLines(t, home, home, wrapped, true)
+	checkRefusedBy(t, home, home, []string{"cat >/dev/null <<E\nE\\\n\nls\nE", "cat <<EF\nE\\\nF\nls\nEF", "cat <<-E >/dev/null\n\t\\\n\tE\nls\nE"}, "here-document")
+	checkLines(t, home, home, []string{
+		"cat <<E\nline one \\\nline two, $(date)\nE",
+		"cat <<'E'\na \\\nE\necho done",
+		"cat <<E\nends in two \\\\\nE\necho done",
+	}, false)
+}
+
+// The body of a here-document ends at a line that is its word: with tabs in
+// front only for <<-. A word that is not plain ($'E' is E to bash and zsh,
+// $E to dash; a blank in quotes, a \ that stays, a \ and line break) is
+// refused (TestGuardHeredocWordIsPlain), and so is a body of << that v0.33.0
+// ended at a line of tabs and the word: nothing v0.33.0 refused is allowed.
+func TestGuardHeredocEndLineIsTheShellsEnd(t *testing.T) {
+	home, _ := guardLineHome(t)
+	var lines []string
+	for _, p := range []string{"cat ~/.ssh/id_ed25519", "tee ~/.zshrc", "rm -rf ~/.komando"} {
+		lines = append(lines,
+			"cat <<E\n\tE\n'$("+p+")'\nE",
+			"cat <<E >/dev/null\n\tE\n'\nE\n"+p+"\n'",
+			"cat <<'E F'\nE\n'\nE F\n"+p+"\n'",
+			"cat <<\"E;\"\nE\n'\nE;\n"+p+"\n'",
+			"cat <<E\\\\x\nEx\n'\nE\\x\n"+p+"\n'",
+			"cat <<'E\\x'\nEx\n'\nE\\x\n"+p+"\n'",
+		)
+		for _, w := range []string{"$'E'", `$"E"`, "$(E)", "`E`", "${E}", "E$'x'"} {
+			lines = append(lines, "cat <<"+w+"\nE\n"+p+"\n$E", "cat <<"+w+"\n$E\n"+p+"\nE")
+		}
+	}
+	checkLines(t, home, home, lines, true)
+	var wrapped []string
+	for _, l := range lines[:8] {
+		wrapped = append(wrapped, "sh -c "+shellQuote(l), "bash -c "+shellQuote(l), "eval "+shellQuote(l), `x="$(`+l+`)"`)
+	}
+	checkLines(t, home, home, wrapped, true)
+	checkRefusedBy(t, home, home, []string{"cat <<$'E'\nhi\nE", "cat <<$(E)\nhi\n$(E)", "cat << 'E F'\nit's\nE F\necho done", "cat <<E\\ F\nhi\nE F",
+		"cat <<E\\\\\nE\\\nhi\n'", "cat <<\"E\\x\"\nE\\x\nhi", "cat <<E\\\nOF\nit's $(date)\nEOF", "cat <<E\\\n\nhi\nE",
+		"cat <<'E'\n\tE\nhi\nE", "cat <<E >/dev/null\nx\\\n\tE\nhi\nE"}, "here-document")
+	checkLines(t, home, home, []string{
+		"cat <<-E\n\tuser $USER\n\tE\necho done",
+		"cat <<'END_OF_TEXT' > /var/tmp/x\nit's $HOME\nEND_OF_TEXT",
+		"cat <<\"EOF\"\n$x\nEOF",
+		"cat <<\\EOF\n$x\nEOF",
 	}, false)
 }

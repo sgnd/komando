@@ -264,41 +264,49 @@ func lexerUnsure(line string, from, to int) bool {
 // readApart says whether the shells read line[i], where the scan s stands,
 // in ways of their own: a ( ) { or line break, or a # that starts a word,
 // unquoted right inside ${...} (bash, zsh and dash read them as text or
-// end the ${ elsewhere, macOS sh and bash end a command output there), or
-// any $[ (dash reads it as words of its own, the others as arithmetic).
+// end the ${ elsewhere, macOS sh and bash end a command output there), any
+// $[ (dash reads it as words of its own, the others as arithmetic), and a
+// ', $' or " anywhere below a ${...} that stands in "...": bash reads a '
+// there as a quote, zsh reads it as text, dash as either by the operator,
+// and the shells read a " there as a quote inside the outer one, where the
+// guard's own reading of a line's commands and words ends the outer one.
 func readApart(s *lineScan, line string, i int, word bool) bool {
 	c := line[i]
 	return s.q != '\'' && c == '$' && strings.HasPrefix(line[i+1:], "[") ||
-		s.q == 0 && s.in() == '}' && (strings.IndexByte("(){\n", c) >= 0 || c == '#' && !word)
+		s.q == 0 && s.in() == '}' && (strings.IndexByte("(){\n", c) >= 0 || c == '#' && !word) ||
+		(c == '\'' || c == '"' || c == '$' && strings.HasPrefix(line[i+1:], "'")) && s.inQuotedBrace()
 }
 
 // arithUnsure says whether the shells may end the arithmetic text (from
 // its (( to where arithEnd ends it) at different places: its parentheses
-// are not in pairs, it does not end in )), it holds a line break, or a (
-// of its own stands beside a ${, $[, backquote, quote, \ or #, which the
-// shells read in ways of their own there.
+// are not in pairs, it does not end in )), it holds a line break or a
+// quote (bash reads one there, also in a ${...} in "...", and ends the
+// arithmetic after the quote's end), or a ( of its own stands beside a
+// ${, $[, backquote, \ or #, which the shells read in ways of their own
+// there.
 func arithUnsure(text string) bool {
 	text = strings.TrimPrefix(text, "$")
 	open := strings.Count(text, "(")
-	return open != strings.Count(text, ")") || !strings.HasSuffix(text, "))") || strings.Contains(text, "\n") ||
-		open > 2 && (strings.Contains(text, "${") || strings.Contains(text, "$[") || strings.ContainsAny(text, "`'\"\\#"))
+	return open != strings.Count(text, ")") || !strings.HasSuffix(text, "))") || strings.ContainsAny(text, "\n'\"") ||
+		open > 2 && (strings.Contains(text, "${") || strings.Contains(text, "$[") || strings.ContainsAny(text, "`\\#"))
 }
 
 // outputEndsDiffer says whether the shells may end a command output of raw
 // at different places (scanHeredocs), read as written or with its
 // continued lines joined, as the shell joins them before it reads words.
 func outputEndsDiffer(raw string) bool {
-	_, written := scanHeredocs(raw)
-	_, joined := scanHeredocs(joinContinuedLines(raw))
+	_, written, _, _ := scanHeredocs(raw)
+	_, joined, _, _ := scanHeredocs(joinContinuedLines(raw))
 	return written || joined
 }
 
-// checkOutputEnds refuses a line with a command output, ${...}, $[...] or
-// arithmetic whose end the shells do not agree on (outputEndsDiffer).
+// checkOutputEnds refuses a line with a command output, ${...}, $[...],
+// $'...' or arithmetic whose end the shells do not agree on
+// (outputEndsDiffer).
 func checkOutputEnds(raw string) guardDecision {
 	if outputEndsDiffer(raw) {
-		return plainFormDeny("the shells do not agree where a command output, a ${...} or an arithmetic expansion on it ends, since they read a ) with no ( of its own such as a case pattern's, a comment or here-document in an output, a ( ) { or # in ${...}, $[...], and a backquote inside backquotes each in ways of their own, so they read the rest of the line otherwise",
-			"set a value that needs ( ) { or # on a line of its own first and use the plain variable, write $((...)) for $[...], give each case pattern its own ( or write the choice with if, and keep the quotes and parentheses of a comment or here-document in $( ) in pairs or write that text to a file first")
+		return plainFormDeny("the shells do not agree where a command output, a ${...}, a $'...' or an arithmetic expansion on it ends, since they read a ) with no ( of its own such as a case pattern's, a comment or here-document in an output, a ( ) { or # in ${...}, a quote in a ${...} inside \"...\", a quote in arithmetic, a \\' in $'...', $[...], and a backquote inside backquotes each in ways of their own, so they read the rest of the line otherwise",
+			"set a value that needs ( ) { # or a quote on a line of its own first and use the plain variable (a quoted pattern keeps its meaning without the outer quotes: y=${x#\"$p\"}, then \"$y\"), write a ' in $'...' as \\x27, write $((...)) for $[...], give each case pattern its own ( or write the choice with if, and keep the quotes and parentheses of a comment or here-document in $( ) in pairs or write that text to a file first")
 	}
 	return allow()
 }

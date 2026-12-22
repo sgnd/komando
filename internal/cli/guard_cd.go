@@ -17,7 +17,7 @@ func checkShellIn(cl *call, raw, home, cwd string, depth int, outer lineVars) gu
 	prep := prepareLine(raw)
 	line := prep.text
 	vars := startVars(line, outer)
-	if d := firstDeny(checkWholeLine(line), checkReadWhole(raw), checkOutputEnds(raw), checkGlobForms(line), checkTildeForms(line), checkArithmeticIndex(line), checkNestedBackquotes(cl, line, home, cwd, depth, vars)); d.Deny {
+	if d := firstDeny(checkWholeLine(line), checkReadWhole(raw), checkOutputEnds(raw), checkGlobForms(line), checkTildeForms(line), checkArithmeticIndex(line), checkNestedBackquotes(cl, line, home, cwd, depth, vars), checkShellsReading(cl, raw, home, cwd, depth, outer)); d.Deny {
 		return d
 	}
 	if d := checkWithOutputs(cl, prep, raw, home, cwd, depth, vars); d.Deny {
