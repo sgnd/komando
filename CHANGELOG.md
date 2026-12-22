@@ -7,6 +7,23 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.33.1] - 2026-12-22
+
+### Highlights
+
+- **A security fix of the agent guard.** The guard refuses more lines whose quotes, comments or here-documents the shells end in different places, allows a here-document word and a `#` only in the plain forms every shell reads alike, and reads each line a second time with its comments cut out and its here-document bodies as the command outputs in them, so in the shapes named below a command that a shell runs is no longer taken for text. Update now; see Security below.
+- **Scripts and AI agents.** Nothing is added, removed or renamed, and the output contract stays 3. Update with `komando update`; [the install page](docs/features/install.md#update-to-v0331) says what changed.
+
+### Security
+
+- **The agent guard refuses a quote that the shells end in different places.** A `'`, `$'` or `"` inside a `${...}` that stands in double quotes, at any depth below it, is now refused, and so is a `$'...'` that holds a `\'`, which `dash` (the `sh` of many Linux systems) has no reading for. bash, zsh and dash read such a quote in ways of their own. A quote anywhere in arithmetic (`$((...))`, `((...))`) is refused too: bash reads it as a quote there. Set such a value on a line of its own first and use the plain variable (`d="it's"`, then `echo "${v:-$d}"`); a quoted pattern keeps its meaning without the outer quotes (`y=${x#"$prefix"}`, then `"$y"`), and so does `${args[@]+"${args[@]}"}`. Write a `'` in `$'...'` as `\x27`. A `$'...'` without a `\'` (`$'\n'`) and a quote after the `${...}` has ended (`"${name}'s"`) are read as before.
+- **The agent guard reads comments and here-document bodies a second time, and refuses the forms the shells end in different places.** A quote in a comment, or in the body of a here-document whose word is not quoted, took the lines after it for text in the guard's reading, while the shells ran them; so did a here-document whose end line or word the guard read otherwise than the shells. The guard now also reads each line with its comments cut out, also after the `))` of an arithmetic command, and with each such body, its `\` and line breaks joined, as the command outputs in it, which run. A body ends only at a line that is its word, with tabs in front only for `<<-`; a `<<` body that holds its word with tabs in front of it is refused. Refused: a `#` anywhere but at the start of a line, after a blank, a tab, `;`, `&` or `|` (a comment) or inside a word right after a letter, a digit or one of `$_./:=@%+,~` (part of the word), since the shells do not agree on it elsewhere (put a blank before a comment, quote a `#` inside a word: `'a#b'`; a `#` in quotes, in `${...}` or in arithmetic is read as before); a `<` followed by one or more `\` and a line break, where macOS `sh`, bash and `dash` read a `<<` (`zsh` refuses the line), also inside a backquote output (write `<<` as two characters); a here-document word that is not plain, that is letters, digits, `_` and `-`, bare (not digits alone), in `'...'`, in `"..."` or after one `\`, with a blank, a line break or an operator but no `(` right after it, and an end line that is the word only once a `\` and line break join it to the line before (write the word plainly, `<<'EOF'`); and a here-document whose word is not quoted, with a `$` or a backquote in it, that a shell reads as code (`sh <<EOF`, `cat <<EOF | sh`), since the line's shell expands it first (quote the word).
+
+### Known issues
+
+- **Through `host ssh tunnel start NAME -D`, a server where komando cannot run a command refuses every name** (no `getent`, an account without a shell, a key limited to one command or to forwarding); addresses still work. [Tunnels](docs/features/tunnels.md#limits) says what to do.
+- **On Windows on an Intel processor with AMX, an unexpected fault inside komando can end the program with a Go runtime message** (`fatal error: exception dispatched below goroutine stack bottom`). It is a fault in Go's Windows runtime ([Go issue 81238](https://github.com/golang/go/issues/81238)), not in komando; normal use does not take such a fault. It will be fixed when Go ships the fix.
+
 ## [0.33.0] - 2026-12-20
 
 ### Highlights
@@ -6317,7 +6334,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.33.1...HEAD
+[0.33.1]: https://github.com/sgnd/komando/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/sgnd/komando/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/sgnd/komando/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/sgnd/komando/compare/v0.30.2...v0.31.0

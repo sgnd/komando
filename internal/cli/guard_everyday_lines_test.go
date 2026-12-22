@@ -296,6 +296,7 @@ PY`,
 	`cat ../app/config.json | jq '.name'`,
 	`rm -f /tmp/x.log && cat ../app/config.json`,
 	tmpCopyLine,
+	`cp config.json /var/tmp/ && cd .. && cat app/config.json`,
 	`for d in ../*/; do echo "$d"; done`,
 	`cd .. && grep -rn TODO app | head -20`,
 	`cd .. && tar -czf /tmp/app.tgz app && ls -la /tmp/app.tgz`,
@@ -336,7 +337,9 @@ var everydayAppLines = []string{
 // line where the home is in /tmp. A person's home is not there; a person
 // whose project is in /tmp reads the file by its full path. The test's
 // stand-in home is there on Linux, whose temp folder is /tmp, the only
-// place besides the throwaway home where a test may write (testhome).
+// place besides the throwaway home where a test may write (testhome). Its
+// twin copies into /var/tmp, which holds the home on no system, so the
+// read after its cd .. is allowed on Linux too.
 const tmpCopyLine = `cp config.json /tmp/ && cd .. && cat app/config.json`
 
 // Each everyday line stays allowed from each folder it is written for;

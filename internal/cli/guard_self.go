@@ -673,6 +673,12 @@ func (s *lineScan) word(line string, i int) {
 	}
 }
 
+// inQuotedBrace says whether the scan is below a ${ that stands in "...",
+// at any depth (readApart).
+func (s *lineScan) inQuotedBrace() bool {
+	return slices.ContainsFunc(s.stack, func(f scanFrame) bool { return f.close == '}' && f.q == '"' })
+}
+
 // in is the close of the ${ or $[ the scan is right inside, or 0.
 func (s *lineScan) in() byte {
 	if n := len(s.stack); n > 0 {

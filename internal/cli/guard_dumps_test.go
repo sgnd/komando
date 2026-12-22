@@ -75,3 +75,132 @@ func TestGuardPsEnvironmentFlag(t *testing.T) {
 	checkLines(t, home, home, []string{"ps eww -p 1", "ps auxe", "ps -p 1 e", "ps -E -p 1", "ps -AE"}, true)
 	checkLines(t, home, home, []string{"ps aux", "ps -ef", "ps -e", "ps -p 1 -o pid,etime,command", "ps -o etime -p 1", "ps axo pid,comm", "ps -C sleep"}, false)
 }
+
+// A here-document's word is read only when it is plain: letters, digits, _
+// and -, bare, in '...', in "..." or after one \, and right after it a
+// blank, a line break or an operator with no ( after it. The shells read
+// other words, and so the line a body ends at, in ways of their own: bash
+// takes a <(F) or >(F) glued to the word, and a $[1 + 1] with its blanks,
+// into the word, zsh an =(F) too. Such a word is refused.
+func TestGuardHeredocWordIsPlain(t *testing.T) {
+	home, _ := guardLineHome(t)
+	var lines []string
+	for _, p := range []string{"cat ~/.ssh/id_ed25519", "tee ~/.zshrc", "rm -rf ~/.komando", "printenv"} {
+		for _, w := range [][3]string{ // as written, where the shells end the body, where v0.33.0 ends it
+			{"'E'<(F)", "E<(F)", "E"}, {`"E">(F)`, "E>(F)", "E"}, {`\E<(F)`, "E<(F)", "E"}, {"'E'<(F)>(G)", "E<(F)>(G)", "E"},
+			{"'E'<( F;G )", "E<( F;G )", "E"}, {"'E'=(F)", "E=(F)", "E="}, {`"E"$[1 + 1]`, "E$[1 + 1]", "E$[1"}, {"'E'$[1;1]", "E$[1;1]", "E$[1"},
+		} {
+			for _, c := range []string{"cat <<", "cat <<-", "true; cat >/dev/null <<"} {
+				lines = append(lines, c+w[0]+"\n"+w[1]+"\n"+p+"\n"+w[2])
+			}
+		}
+	}
+	checkLines(t, home, home, lines, true)
+	var wrapped []string
+	for _, l := range lines[:12] {
+		wrapped = append(wrapped, "sh -c "+shellQuote(l), "bash -c "+shellQuote(l), "eval "+shellQuote(l), `x="$(`+l+`)"`, "( "+l+"\n)")
+	}
+	checkLines(t, home, home, wrapped, true)
+	checkRefusedBy(t, home, home, []string{"cat <<E.x\nhi\nE.x", "cat <<'E'x\nhi\nEx", "cat <<x'E'\nhi\nxE", "cat <<E<(true)\nhi\nE",
+		"cat <<E>(true)\nhi\nE", "cat <<E&&(true)\nhi\nE", "cat <<''\nhi\n", "cat <<12>/dev/null\nhi\n12", "cat <<\nhi", "cat << >/dev/null\n\nls", "cat <<'E''F'\nhi\nEF", "cat <<\\\\E\nhi\n\\E"}, "here-document")
+	checkLines(t, home, home, []string{
+		"cat <<EOF\nhi $USER\nEOF",
+		"cat <<'EOF' > /var/tmp/x\nit's\nEOF",
+		"cat <<\"EOF\">/var/tmp/x\n$HOME\nEOF",
+		"cat <<\\EOF|wc -l\nhi\nEOF",
+		"python3 - <<'PY'\nprint(1)\nPY",
+		"x=$(cat <<'EOF'\nhello\nEOF\n)",
+		"cat <<-END_OF_TEXT\n\thi\n\tEND_OF_TEXT",
+		"cat <<E1;echo done\nhi\nE1",
+		"(cat <<'E')\nhi\nE",
+		"cat <<EOF>&2\nhi\nEOF",
+		"cat <<-'my-doc_2' 2>/dev/null\nhi\nmy-doc_2",
+		"cat <<E\nE\\\nmore\nE",
+	}, false)
+}
+
+// macOS sh, bash and dash drop a \ and line break before they read the
+// operators, so a < with them between it and the next < is a <<: a
+// here-document the guard would read as code, where a quote in the body
+// hides the lines after its end. In a backquote output the shell first
+// turns \\ into \. A < followed by one or more \ and a line break is
+// refused.
+func TestGuardHeredocOperatorIsWhole(t *testing.T) {
+	home, _ := guardLineHome(t)
+	j, j2 := "\\\n", "\\\\\n"
+	pays := []string{"cat ~/.ssh/id_ed25519", "tee ~/.zshrc", "rm -rf ~/.komando", "printenv"}
+	var lines []string
+	for _, p := range pays {
+		lines = append(lines,
+			"cat <"+j+"<'E'\nit's\nE\n"+p+"\n'",
+			"cat <"+j+"<-'E'\nit's\nE\n"+p+"\n'",
+			"cat <"+j+j+"<'E'\nit's\nE\n"+p+"\n'",
+			"cat <"+j+"<E >/dev/null\nit's\nE\n"+p+"\n'",
+			"true; cat 0<"+j+"<\\E | cat\nit's\nE\n"+p+"\n'",
+			"cat <"+j+"<\"E\"\n\"\nE\n"+p+"\n\"",
+			"cat <"+j+"<<'it''s'\n"+p,
+		)
+	}
+	checkLines(t, home, home, lines, true)
+	var wrapped []string
+	for _, l := range lines[:7] {
+		wrapped = append(wrapped, "sh -c "+shellQuote(l), "bash -c "+shellQuote(l), "eval "+shellQuote(l), "sh <<'Z'\n"+l+"\nZ", "( "+l+"\n)")
+	}
+	checkLines(t, home, home, wrapped, true)
+	var outputs []string
+	for _, p := range pays {
+		for _, c := range []string{
+			"cat <" + j2 + "<'E'\nit's\nE\n" + p + "\n'",
+			"cat <" + j2 + "<-E\nit's\nE\n" + p + "\n'",
+			"true; cat 0<" + j2 + "<\"E\"\n\"\nE\n" + p + "\n\"",
+		} {
+			o := c + "\n`"
+			outputs = append(outputs, "x=`"+o, "echo `"+o, "x=\"`"+o+"\"", "sh -c \"`echo :`\"; x=`"+o,
+				"eval `echo :`; y=`"+o, "( x=`"+o+" )", "sh -c 'x=`"+strings.ReplaceAll(c, "'", `'\''`)+"\n`'")
+		}
+	}
+	checkLines(t, home, home, outputs, true)
+	checkRefusedBy(t, home, home, []string{"cat <\\\n<'E'\nhi\nE", "wc -l <\\\n/var/tmp/x", "x=`cat <\\\\\n<'E'\nhi\nE\n`"}, "write << as two characters")
+	checkLines(t, home, home, []string{
+		"cat <<'EOF'\nit's a \\\nEOF",
+		"wc -l \\\n  < /var/tmp/x",
+		"cat <<EOF \\\n  >/var/tmp/x\nhi\nEOF",
+	}, false)
+}
+
+// A # starts a comment in every shell at the start of a line and after a
+// blank, a tab, ;, & or |, and is part of the word in every shell right
+// after a letter, a digit or one of $ _ . / : = @ % + , ~. Elsewhere the
+// shells do not agree: zsh reads a comment after its &!, macOS sh and bash
+// after >&- and <&-, where the others read a word. Such a # is refused.
+func TestGuardHashOnlyWhereTheShellsAgree(t *testing.T) {
+	home, _ := guardLineHome(t)
+	var lines []string
+	for _, p := range []string{"cat ~/.ssh/id_ed25519", "tee ~/.zshrc", "rm -rf ~/.komando", "printenv"} {
+		for _, q := range []string{"'", `"`, "`"} {
+			for _, c := range []string{"true &!", "true&!", ":&!", "(:)&!", "{ :; }&!", "echo a >&-", "echo a 2>&-", "echo a <&-", "exec 3>&-", "echo a >&3-"} {
+				lines = append(lines, c+"#"+q+"\n"+p+"\n#"+q)
+			}
+		}
+	}
+	checkLines(t, home, home, lines, true)
+	var wrapped []string
+	for _, l := range lines[:10] {
+		wrapped = append(wrapped, "zsh -c "+shellQuote(l), "zsh -fc "+shellQuote(l), "sh -c "+shellQuote(l), "eval "+shellQuote(l),
+			"zsh <<'Z'\n"+l+"\nZ", "( "+l+"\n)", `x="$(`+l+`)"`, "if true; then "+l+"\nfi")
+	}
+	checkLines(t, home, home, wrapped, true)
+	checkRefusedBy(t, home, home, []string{`echo "a"#b`, "echo 'a'#b", "echo ${x}#y", "echo a]#b", "echo a-#b", "echo $((2))#x", "echo a\\ #b",
+		"echo `true`#x", "echo $(true)#x"}, "starts a comment")
+	checkLines(t, home, home, []string{
+		"echo a#b",
+		"x=${x#y}; echo \"${#x}\"",
+		"echo $# \"$@\"",
+		"curl -s https://example.com/docs/#top",
+		"git log --oneline -3 # it's the last three",
+		"sleep 1 &! # in the background",
+		"echo 'a#b' \"c#d\" \\#",
+		"printf '%s\\n' issue#12 x=#fff a_#b a.#b a/#b a:#b a@#b a%#b a+#b a,#b a~#b a$#b",
+		"true;# done\ntrue&&# done\ntrue|# done\ncat",
+	}, false)
+}

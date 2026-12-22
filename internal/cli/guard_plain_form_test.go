@@ -73,8 +73,10 @@ var guardUnreadLines = []string{
 	"mapfile -t a <<'E'\n" + numberedLines(70) + "-c /usr/bin/tru?\nE\nbash ${a[70]}",
 	// a redirection to a descriptor a variable names ({fd}>) stands in front of the program like any other
 	"{fd}>/dev/null /usr/bin/tru?", "read V; {fd}>/dev/null X=$(echo $V a)b /usr/bin/tru?",
-	// a # glued to an output's ), a backquote, a brace or a quote is part of the word, no comment
+	// a # glued to an output's ), a backquote, a brace or a quote: the guard allows a glued # only
+	// after a letter, a digit or one of $_./:=@%+,~
 	"echo $(true)# `/usr/bin/tru?`", "echo ``# `/usr/bin/tru?`", "echo ${X}# `/usr/bin/tru?`", `echo "a"# ` + "`/usr/bin/tru?`",
+	"echo $(date)#tag", "echo `date`#tag", "echo $(true)#$(echo a)/usr/bin/tru?", "echo `true`#`echo a`/usr/bin/tru?", "echo ``#``/usr/bin/tru?",
 	// a shell's -c held in a variable that read, mapfile or readarray set from text on the line
 	"read X <<< '-c /usr/bin/tru?'; bash $X", "read -r X <<< '-c /usr/bin/tru?'; bash $X", "IFS= read -r X <<< '-c /usr/bin/tru?'; bash $X",
 	"read X <<'E'\n-c /usr/bin/tru?\nE\nbash $X", "echo '-c /usr/bin/tru?' | read X; bash $X",
@@ -177,15 +179,15 @@ var guardPlainLines = []string{
 	"declare -n ref=PATH; echo ${#ref}", "read V; export -n X=$V", "X=$(echo a b)c; echo $X", "export X=$(echo a b) Y=1; echo $X",
 	"read X <<< 'hello'; echo $X", "echo hi | read X; echo $X", "mapfile -t a <<< 'x'; echo ${a[0]}",
 	"X=a$(date '+%Y %m') true", "X=$(date '+%Y %m')b true",
-	"read A B <<< 'x y'; echo $A $B", "IFS=: read -r A <<< 'x:y'; echo $A", "echo $(date)#tag", "echo `date`#tag",
+	"read A B <<< 'x y'; echo $A $B", "IFS=: read -r A <<< 'x:y'; echo $A", `echo "$(date)#tag"`, "echo \"`date`#tag\"",
 	"while IFS=, read -r a b; do echo $a; done < notes.csv", "IFS=: read -r user rest < notes.txt; echo $user",
 	"read -r -d '' A B < notes.txt; echo $A", "read -n 1 X; echo $X", "IFS= read -r X <<< 'x y'; echo $X",
 	"read -r A B <<< 'x\\y z'; echo $A", "mapfile -t a <<'E'\nx\ny\nE\necho ${a[1]}", "read -a A <<< 'x y'; echo ${A[1]}",
 	"exec {fd}>/dev/null; echo ok", "{fd}>/dev/null echo ok", "IFS=, read -r -a parts <<< 'a,b c'; echo ${parts[1]}",
 	"X=$(echo a env) true", "2>/dev/null X=$(echo a env) true",
 	"read -r -a A <<< 'x y'; echo ${A[@]}", "read -r -a A <<< 'x y'; echo ${#A[@]} ${A[1]}", "arr=(a b c); echo ${arr[@]:1}",
-	"echo hi | (read X; echo $X)", "ls | (cat)", "echo $(true)#$(echo a)/usr/bin/tru?",
-	"echo `true`#`echo a`/usr/bin/tru?", "echo ``#``/usr/bin/tru?", "read A X <<< 'a\n-c /usr/bin/tru?'; bash $X",
+	"echo hi | (read X; echo $X)", "ls | (cat)",
+	"read A X <<< 'a\n-c /usr/bin/tru?'; bash $X",
 	"2>/dev/null X=$(date '+%Y %m') true", "time -p X=$(date '+%Y %m') true", "echo `echo \\\\\\`/usr/bin/tru?\\\\\\``", "X=$(echo a '<'); echo $X",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
 	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat > notes.md <<EOF\npython3 reads os.environ here\nEOF",
