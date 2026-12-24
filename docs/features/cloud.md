@@ -105,7 +105,7 @@ then runs out by itself. It never shows the token.
 
 ## Google Cloud and Azure
 
-Google Cloud and Azure sign-in are not available yet. What works instead:
+Coming soon: Google Cloud and Azure sign-in. What works today instead:
 
 - **Google Cloud**: your application default credentials
   (`GOOGLE_APPLICATION_CREDENTIALS`, or the file gcloud saved), or a

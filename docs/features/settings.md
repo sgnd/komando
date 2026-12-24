@@ -1,7 +1,8 @@
 # Settings and files
 
-Change komando's settings, and see where it keeps its data and the key
-that opens it. [All docs](README.md)
+Change komando's settings, see where it keeps its data and the key that
+opens it, and learn how to update komando to a newer release.
+[All docs](README.md)
 
 ## Change a setting
 

@@ -1,7 +1,8 @@
 # Running commands
 
-Run commands and scripts on one or many servers, start long tasks, and save
-commands you use often. [All docs](README.md)
+Run commands and scripts on one or many servers, start long tasks that keep
+running, and save the commands you use often to run them again.
+[All docs](README.md)
 
 ## Run a command
 

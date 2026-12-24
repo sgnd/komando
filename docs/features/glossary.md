@@ -1,6 +1,7 @@
 # Glossary
 
-The words used in these docs, in plain language. [All docs](README.md)
+Look up the words used in these docs, such as target, conn, approval window
+and audit log, each one explained in plain language. [All docs](README.md)
 
 | Word | Meaning |
 |------|---------|

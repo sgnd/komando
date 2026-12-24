@@ -1,9 +1,11 @@
 # Container registries
 
-See which images a registry holds, copy images between registries, and
-clean up old ones. Works with Docker Hub, GHCR, GitLab, Harbor, Amazon ECR,
-Azure Container Registry, Google Artifact Registry and your own
-`registry:2`. [All docs](README.md)
+See which images a registry holds, copy images between registries and clean
+up old ones, on Docker Hub, GHCR, Harbor, Amazon ECR and others.
+[All docs](README.md)
+
+It also works with GitLab, Azure Container Registry, Google Artifact
+Registry and your own `registry:2`.
 
 ## See the tags of an image
 

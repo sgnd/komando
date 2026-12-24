@@ -228,13 +228,13 @@ are PowerShell through `exec`.
 
 ## What works on Windows
 
-| Works | Not yet |
+| Works | Coming soon |
 |-------|--------------------------------------|
 | `test`, `exec` (also `--script`), `shell`, the snippets `facts`, `svc-list` and `svc-status` | the other snippets |
 | reading and changing files with PowerShell through `exec` (`Get-Content`, `Copy-Item`, `Remove-Item`) | `copy --sync` |
 | `copy` (single files) | exec sessions (a run on Windows has none), `copy -r` |
-| PowerShell through `exec` for services (`Start-Service`, `Stop-Service`, `Restart-Service`, `Set-Service`) | `--sudo`, `--pty`, `--mode` |
-| `host ssh trust`, the kept login of `test`, `tunnel`, `--via` through a Windows server (SSH only) | `shell`, tunnels, `host ssh trust` over WinRM |
+| PowerShell through `exec` for services (`Start-Service`, `Stop-Service`, `Restart-Service`, `Set-Service`) | `--mode` |
+| `host ssh trust`, the kept login of `test`, `tunnel`, `--via` through a Windows server (SSH only) | |
 
 A command that is not there yet stops with `NOT_SUPPORTED` before anything
 runs. Instead, run PowerShell with `exec`, for example

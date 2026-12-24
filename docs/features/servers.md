@@ -1,7 +1,8 @@
 # Servers
 
-Add your servers, choose how komando logs in to them, and keep the list
-tidy. [All docs](README.md)
+Add your servers, choose how komando logs in to them with a key or a
+password, protect the production ones, and keep the list tidy.
+[All docs](README.md)
 
 ## Add a server
 
@@ -679,11 +680,10 @@ komando host ssh exec web1 --env DB_PASSWORD=credential:db-main -- ./migrate.sh
 ```
 
 Outside password managers (HashiCorp Vault and OpenBao, the AWS, Google and
-Azure secret managers, Bitwarden, 1Password and KeePass files) are meant to
-come into komando as read-only providers under `credential`, so that one
-place lists every credential wherever it lives. That is not built yet; until
-then save the value with `komando credential password add NAME`. The logins
-komando will use for each store are kept in
+Azure secret managers, Bitwarden, 1Password and KeePass files) as read-only
+providers under `credential` are coming soon, so that one place lists every
+credential wherever it lives. Until then save the value with
+`komando credential password add NAME`. The logins for each store are in
 [Outside secret stores](../design/outside-secret-stores.md).
 
 ## Servers with no open SSH port (AWS SSM, GCP IAP, Cloudflare)

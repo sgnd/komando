@@ -1,7 +1,7 @@
 # Moving in and moving computers
 
-Bring in a komando file, or the files of other tools, and move everything to
-another computer. [All docs](README.md)
+Bring your servers in from a komando file, your SSH config or the files of
+other tools, and move everything to another computer. [All docs](README.md)
 
 ## Import your servers
 

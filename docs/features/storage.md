@@ -1,8 +1,11 @@
 # Storage: buckets and file servers
 
-Browse, copy, move, delete and share files in S3-compatible buckets, Google
-Cloud Storage, Azure Blob Storage, on WebDAV, FTPS, SFTP and FTP servers, and
-on Windows (SMB) shares, all with the same commands. [All docs](README.md)
+Browse, copy, move, delete and share files in S3, Google Cloud and Azure
+storage, on WebDAV, FTP and SFTP servers, and on Windows shares.
+[All docs](README.md)
+
+Other S3-compatible buckets and FTPS servers work too, all with the same
+commands.
 
 ## Add a bucket
 

@@ -1,6 +1,7 @@
 # Health and network checks
 
-Find out what a server is, whether it is healthy, and what it can reach.
+Find out what a server is, whether it is healthy, and what it can reach over
+the network, with ready-made checks that you run by name.
 [All docs](README.md)
 
 ## Learn what a server is

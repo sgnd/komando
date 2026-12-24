@@ -1,7 +1,8 @@
 # Targets
 
 Pick which servers, conns and VPNs a command works on: one name, a group, a
-tag, or everything. [All docs](README.md)
+tag or everything, and check what a target picks first.
+[All docs](README.md)
 
 ## Write a target
 

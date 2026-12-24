@@ -1,7 +1,8 @@
 # Services, logs, Docker, packages, users
 
-Day-to-day server administration, with structured results instead of raw
-terminal output. [All docs](README.md)
+Check and restart services, read logs, and manage Docker, packages and
+users, with structured results instead of raw terminal output.
+[All docs](README.md)
 
 ## Check and restart a service
 

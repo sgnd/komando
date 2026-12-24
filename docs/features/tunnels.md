@@ -1,7 +1,7 @@
 # Private servers and tunnels
 
-Reach servers and services that are not on the internet, and open them in
-the apps on your computer. [All docs](README.md)
+Reach servers and services that are not on the internet through a bastion or
+a tunnel, and open them in the apps on your computer. [All docs](README.md)
 
 ## Reach private servers through a bastion
 

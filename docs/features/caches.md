@@ -1,7 +1,8 @@
 # Caches
 
 Read and change keys in Redis-compatible caches (Redis, Valkey, KeyDB,
-Dragonfly) and memcached safely. [All docs](README.md)
+Dragonfly) and memcached safely, and add each cache once by name.
+[All docs](README.md)
 
 ## Add a cache
 

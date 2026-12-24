@@ -120,8 +120,8 @@ not a person in the middle, who would hold the key.
 | WireGuard | X25519, plus the `PresharedKey` of your `.conf`, which komando keeps in the vault | Met with a preshared key ([VPN](vpn.md)). Yours to do: add one with `wg genpsk` |
 | IPsec IKEv2 | Diffie-Hellman groups 14, 19, 20 and 31 | Not met: komando's IKEv2 has no additional ML-KEM key exchange (RFC 9370) yet |
 | IKEv1, L2TP, SMB, WinRM over plain HTTP, Oracle native encryption, Tailscale | the protocol's own classical exchange | Not met: the protocol or the service has no post-quantum option. Use IKEv2, TLS or a preshared key where you can |
-| SSH host and user keys, the phone's key | Ed25519, ECDSA, RSA | Not yet: OpenSSH 10.4's hybrid signature is experimental and not in komando's SSH library |
-| Release signature, build provenance | Ed25519 (`checksums.txt.sig`), GitHub's attestation (ECDSA) | Not yet: an ML-DSA signature next to Ed25519 is planned |
+| SSH host and user keys, the phone's key | Ed25519, ECDSA, RSA | Not met: OpenSSH 10.4's hybrid signature is experimental and not in komando's SSH library |
+| Release signature, build provenance | Ed25519 (`checksums.txt.sig`), GitHub's attestation (ECDSA) | Not met. Coming soon: an ML-DSA signature next to Ed25519 |
 | Approval code | TOTP (HMAC-SHA1) with a 280-bit secret (160 bits when it was set up before v0.21.0) | Met: symmetric |
 
 ## Limits

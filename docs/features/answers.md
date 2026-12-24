@@ -1,11 +1,15 @@
-# The JSON answers of backup, restore, user changes and the queue commands
+# JSON answers: backup, restore, users and queues
 
-The Mac app and scripts read these answers with `-o json`. Every answer has
-`ok`, `command`, `data` and `meta` ([Read a result](output.md#read-a-result));
-this page lists the fields of `data` for the commands below, and what a dry
-run adds. Within one output contract komando only adds fields, so a field
-listed here keeps its name and type ([Will my scripts keep
-working?](output.md#will-my-scripts-keep-working)).
+See the fields in the JSON answers of backup, restore, user changes and
+queue commands, and what a dry run adds, so your scripts can read them.
+
+The komando Mac app (coming soon) and scripts read these answers with
+`-o json`. Every answer has `ok`, `command`, `data` and `meta`
+([Read a result](output.md#read-a-result)); this page lists the fields of
+`data` for the commands below, and what a dry run adds. Within one output
+contract komando only adds fields, so a field listed here keeps its name and
+type
+([Will my scripts keep working?](output.md#will-my-scripts-keep-working)).
 
 The tables of the queue commands and of backup and restore are made from the
 Go types by a test, so they list every field: **Type** is `text`, `number`,

@@ -1,9 +1,11 @@
 # Queues
 
-Look at and work with message queues safely: Apache Kafka, and what speaks
-its protocol (Redpanda, Amazon MSK, Confluent Cloud, Aiven), RabbitMQ,
-NATS with JetStream, Amazon SQS and Google Cloud Pub/Sub.
+Look at and work with message queues safely: Kafka and what speaks its
+protocol, RabbitMQ, NATS JetStream, Amazon SQS and Google Cloud Pub/Sub.
 [All docs](README.md)
+
+What speaks the Kafka protocol includes Redpanda, Amazon MSK, Confluent
+Cloud and Aiven.
 
 The same commands work for all five. Kafka keeps messages in **topics**;
 RabbitMQ and SQS keep them in **queues**; NATS keeps them in **streams**;

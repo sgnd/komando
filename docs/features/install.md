@@ -589,10 +589,10 @@ update, look at what calls them:
   [changelog](../../CHANGELOG.md) gives the stand-in for each verb under
   0.19.0, Breaking. `meta.contract` is 3 now
   ([Will my scripts keep working?](output.md#will-my-scripts-keep-working)).
-- **The Komando apps:** the Mac and iPhone apps built so far accept
-  contract 2 only. With v0.19.0 they say "This komando speaks contract 3"
-  and run nothing. On a computer that a Komando app uses, stay on v0.18.2
-  until an app that accepts contract 3 is out.
+- **The komando apps (coming soon):** a Mac or iPhone build made so far
+  accepts contract 2 only. With v0.19.0 it says "This komando speaks
+  contract 3" and runs nothing. On a computer that a komando app uses, stay
+  on v0.18.2 until an app that accepts contract 3 is released.
 - **AI agents:** an agent that calls a removed command gets `USAGE`
   (`unknown command`); for `docker` the hint names
   `komando host ssh exec SERVER -- docker ...`. The skill and
@@ -623,8 +623,8 @@ Then, by what you run now:
 
 v0.18.0 moves the store to a new format (format 3). It moves only one way:
 you type `komando doctor` in your own terminal (not over SSH), read the
-plan and answer `y`. The Komando app does the same through komando's
-approval window. Every other command changes nothing on a store that has
+plan and answer `y`. The komando app (coming soon) does the same through
+komando's approval window. Every other command changes nothing on a store that has
 not moved, and says to run `komando doctor`. A store that holds something
 the move cannot take stops it, and the fix for that is made with the last
 v0.17 release. So look first:

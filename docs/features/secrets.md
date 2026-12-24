@@ -1,9 +1,12 @@
 # Secrets
 
-Save a password, key passphrase or token once, then point to it as
-`credential:NAME` instead of typing it. komando shows a saved value only to a
-person who asks with `--reveal` (`credential password show`, `credential key show`), at a terminal
-or after "Allow once" in komando's window, and never to an AI agent.
+Save a password, key passphrase or token once and point to it as
+`credential:NAME`. komando shows the value again to a person, not to an AI
+agent.
+
+komando shows a saved value only to a person who asks with `--reveal`
+(`credential password show`, `credential key show`), at a terminal or after
+"Allow once" in komando's window.
 
 ## Save a password and use it
 
@@ -87,8 +90,8 @@ a reference to another store (`env:VAR`, `op://`) there is refused with
 starts like a reference to another store (`env:`, `file:`, `vault:`, `aws-sm:`,
 `gcp-sm:`, `azure-kv:`, `op://`, `bw://`, `kdbx:`) is refused with `USAGE`,
 because komando does not read it there and the program would get that text.
-Outside password managers are meant to come in as read-only providers under
-`credential`; that is not built yet (see
+Outside password managers as read-only providers under `credential` are
+coming soon (see
 [Passwords from your password manager](servers.md#passwords-from-your-password-manager)).
 
 ## Run a program on this computer with one
@@ -189,8 +192,8 @@ komando credential key show deploy --reveal > deploy.key     # the private key o
 ```
 
 - **At a terminal** komando prints the value: you typed the command.
-- **From a program without a terminal**, such as the Komando Mac app (not
-  released yet), komando first asks you in its own window, naming the
+- **From a program without a terminal**, such as the komando Mac app
+  (coming soon), komando first asks you in its own window, naming the
   secret, the command and the programs that started it ("Started from:
   Komando"). It shows the value only after **Allow once**: on macOS
   followed by Touch ID, an Apple Watch or your login password; elsewhere, with `komando config

@@ -1,8 +1,8 @@
 # Clusters (Kubernetes and Docker Swarm)
 
 See and change what runs in Kubernetes and Docker Swarm with one set of
-commands. You do not need `kubectl` or `docker` on your computer: komando
-speaks to the cluster itself. [All docs](README.md)
+commands, with no need for `kubectl` or `docker` on your computer.
+[All docs](README.md)
 
 ## Look at a cluster
 
@@ -99,8 +99,7 @@ komando host ssh edit swarm1 --add-tag swarm     # a manager already in your lis
 
 `komando cluster swarm raw swarm1 -- ...` runs a docker command on that
 manager (see [Run anything else](#anything-else-kubectl-or-docker-can-do)). The other `cluster
-swarm` verbs (add, edit, list, remove, rename, show, test) wait for the
-Swarm entry that the stored-data move gives (row C483).
+swarm` verbs (add, edit, list, remove, rename, show, test) are coming soon.
 
 ### Remove a cluster from komando
 

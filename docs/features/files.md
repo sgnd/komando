@@ -1,6 +1,8 @@
 # Files
 
-Read, change and copy files on your servers, safely. [All docs](README.md)
+Read, change and copy files on your servers safely, move or remove them, and
+keep a folder in step between your computer and your servers.
+[All docs](README.md)
 
 ## Read, edit, move and remove files
 

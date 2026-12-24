@@ -1,9 +1,11 @@
 # Web sites
 
-Keep the web pages you open often by name, with the route that reaches each:
-an internal dashboard behind a bastion, an admin page on a private network, a
-status page on the internet. A saved site is listed, grouped, tagged, renamed,
-protected and removed like any other entry. [All docs](README.md)
+Keep the web pages you open often by name, each with the route that reaches
+it, such as a dashboard behind a bastion or on a private network.
+[All docs](README.md)
+
+A saved site is listed, grouped, tagged, renamed, protected and removed like
+any other entry.
 
 ## Save a site
 
