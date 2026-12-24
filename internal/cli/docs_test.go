@@ -262,12 +262,12 @@ func TestErrorCodesDoc(t *testing.T) {
 	}
 	var b strings.Builder
 	b.WriteString("# Error codes\n\n")
-	b.WriteString("Every error code komando gives, with its exit code, an example message and\n")
-	b.WriteString("the usual next step. The error's own `hint` says what to do in your case.\n")
-	b.WriteString("This page is made from the code (`komando schema` lists the same under\n")
-	b.WriteString("`error_codes`). [Results and errors](output.md) explains the common ones.\n")
+	b.WriteString("Look up any komando error code: its exit code, the message it shows and the\n")
+	b.WriteString("usual next step. The error's own `hint` says what to do in your case.\n")
 	b.WriteString("[All docs](README.md)\n\n")
-	b.WriteString("| Code | Exit | Example message | Usual next step |\n")
+	b.WriteString("This page is made from the code (`komando schema` lists the same under\n")
+	b.WriteString("`error_codes`). [Results and errors](output.md) explains the common ones.\n\n")
+	b.WriteString("| Code | Exit | Message | Usual next step |\n")
 	b.WriteString("|------|------|-----------------|-----------------|\n")
 	for _, c := range errorCodes {
 		fmt.Fprintf(&b, "| `%s` | %d | %s | %s |\n", c.Code, c.Exit, cell(c.Example), cell(c.Hint))

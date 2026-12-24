@@ -183,7 +183,7 @@ as `komando vpn KIND add --help`.
 ## Troubleshooting
 
 The table below has the errors people meet most. Every code komando gives,
-with its exit code, an example message and the usual next step, is in
+with its exit code, the message it shows and the usual next step, is in
 [Error codes](error-codes.md), and in `komando schema` under `error_codes`:
 
 ```bash

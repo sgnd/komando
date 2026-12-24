@@ -1,12 +1,13 @@
 # Error codes
 
-Every error code komando gives, with its exit code, an example message and
-the usual next step. The error's own `hint` says what to do in your case.
-This page is made from the code (`komando schema` lists the same under
-`error_codes`). [Results and errors](output.md) explains the common ones.
+Look up any komando error code: its exit code, the message it shows and the
+usual next step. The error's own `hint` says what to do in your case.
 [All docs](README.md)
 
-| Code | Exit | Example message | Usual next step |
+This page is made from the code (`komando schema` lists the same under
+`error_codes`). [Results and errors](output.md) explains the common ones.
+
+| Code | Exit | Message | Usual next step |
 |------|------|-----------------|-----------------|
 | `APPROVAL_WINDOW_FAILED` | 1 |  | read the message; `komando doctor` checks this computer's setup |
 | `AUDIT_TAMPERED` | 1 | the audit log chain is broken at line … | keep a copy of the file and find out who changed it; komando keeps adding records after it |
