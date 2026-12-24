@@ -210,8 +210,8 @@ komando copy 'win1:C:\app\app.log' ./logs/
   folders.
 - To keep the old file first, copy it aside with
   `komando host ssh exec win1 -- Copy-Item 'C:\app\web.config' 'C:\app\web.config.bak'`.
-- `copy` copies single files. Folders (`-r`), `--sudo` and
-  `--mode` do not work on Windows yet.
+- `copy` copies single files. Folder copies (`-r`) are coming soon. Windows
+  has no sudo or file modes, so `--sudo` and `--mode` are refused.
 
 ## Services
 
@@ -233,7 +233,7 @@ are PowerShell through `exec`.
 | `test`, `exec` (also `--script`), `shell`, the snippets `facts`, `svc-list` and `svc-status` | the other snippets |
 | reading and changing files with PowerShell through `exec` (`Get-Content`, `Copy-Item`, `Remove-Item`) | `copy --sync` |
 | `copy` (single files) | exec sessions (a run on Windows has none), `copy -r` |
-| PowerShell through `exec` for services (`Start-Service`, `Stop-Service`, `Restart-Service`, `Set-Service`) | `--mode` |
+| PowerShell through `exec` for services (`Start-Service`, `Stop-Service`, `Restart-Service`, `Set-Service`) | |
 | `host ssh trust`, the kept login of `test`, `tunnel`, `--via` through a Windows server (SSH only) | |
 
 A command that is not there yet stops with `NOT_SUPPORTED` before anything

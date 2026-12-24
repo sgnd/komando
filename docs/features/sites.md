@@ -26,8 +26,8 @@ komando site web list
   or VPN cannot be removed (`HOST_IN_USE`, `VPN_IN_USE`).
 - A site with a private address (an IP address, `localhost`, a name with one label
   or ending in `.lan`, `.local` or `.internal`) and no `--via` is saved like any
-  other. Nothing on this page refuses it. A site holds no login yet; when it does,
-  a login will not be filled into a site that has a private address and no route.
+  other. Nothing on this page refuses it. Logins for sites are coming soon; a
+  login will not be filled into a site that has a private address and no route.
 - Add `--group`, `--tag`, `--label` and `--notes` as for any entry, and `--protected`
   to make every change to it ask first.
 
@@ -69,7 +69,7 @@ komando list kind:web
   sites too.
 - `remove` forgets the site only.
 
-A site holds no login yet: it is the address and the route.
+A site is the address and the route. Logins for sites are coming soon.
 
 ## Errors
 

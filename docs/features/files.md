@@ -394,7 +394,7 @@ For a single file, use `komando copy` without `--sync`.
 - `--sudo` writes are refused into a folder another server user can change
   (by owner, group, mode or access list: `SHARED_FOLDER_CONFLICT`); write
   such a file as that user.
-- On Windows servers, `copy --sync` and folder copies do not work yet ([Windows servers](windows.md)).
+- On Windows servers, `copy --sync` and folder copies are coming soon ([Windows servers](windows.md)).
 - Masking of secrets for AI agents is a best effort.
 
 ## Troubleshooting
