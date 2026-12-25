@@ -176,7 +176,9 @@ Nothing about you. Komando has no usage statistics and no crash reports.
 To tell you when a newer release is out, it asks GitHub at most once a day
 for the newest release's tag: one request that names nothing but
 Komando's version, in the background, when you run `komando` alone or
-`komando version` at a terminal, never for a script, an AI agent or CI
+`komando version` at a terminal, or when an app that sets
+`KOMANDO_UPDATE_CHECK=1` runs `komando version`; never for an AI agent, CI or
+root
 ([When a newer release is out](docs/features/install.md#when-a-newer-release-is-out)).
 `komando config set update_notice off` stops it, and so does
 `KOMANDO_UPDATE_NOTICE=off` for one environment. Otherwise Komando
