@@ -94,7 +94,7 @@ komando group remove old                # more than 3 members: asks first
 Typed alone, `komando group create` asks for the group, then what goes in it.
 
 Deleting a group with more than 3 members asks first: at your terminal
-komando asks `[y/N]`; an AI agent or a script adds `--yes` after a person
+Komando asks `[y/N]`; an AI agent or a script adds `--yes` after a person
 agrees ([Safety](safety.md)). At a terminal, `group remove` ends with the way
 back: `Next: komando group create old TARGET...`.
 

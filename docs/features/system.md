@@ -77,7 +77,7 @@ komando host ssh exec web1 -- docker logs --since 10m --timestamps api
 
 `host ssh exec --sudo -- tail` opens the file as root and follows a link.
 The removed command refused a log file that another user on the server had
-replaced with a link (for example to `/etc/shadow`); komando no longer checks
+replaced with a link (for example to `/etc/shadow`); Komando no longer checks
 this, so do not read as root a file that a user other than root can replace.
 
 To watch a log as it grows, open a shell with `komando host ssh shell web1`
@@ -85,12 +85,12 @@ and run `journalctl -f` or `tail -F` there.
 
 A container's log: `komando snippet exec docker-logs TARGET --var container=NAME`.
 
-Without `--sudo`, the journal shows only your own entries, and komando warns
+Without `--sudo`, the journal shows only your own entries, and Komando warns
 you. A server without a journal gives `NO_SYSTEMD` or `NO_JOURNAL` (exit 3).
 
 ## Docker
 
-komando has no docker command. Five snippets read docker, and `host ssh exec`
+Komando has no docker command. Five snippets read docker, and `host ssh exec`
 runs everything else, under the same destructive-command rules as any other
 command on a server.
 
@@ -114,19 +114,19 @@ komando host ssh exec web1 --sudo -- docker ps                       # your user
 - `docker start`, `stop`, `restart`, `pull`, `compose up` and a `docker run`
   change things, so a protected server asks first.
 - Before `compose up` (or `create`, `run`, `start`, `restart`, `pull`,
-  `build`), komando reads the compose file on the server (`-f`, or
+  `build`), Komando reads the compose file on the server (`-f`, or
   compose's own names in the folder the line changed to; at most 1 MiB,
   without sudo). A service that gets the server (privileged, added
   capabilities or devices, the host's network or processes, a bind of `/`
-  or the docker socket) needs `--allow-dangerous`, as does a file komando
+  or the docker socket) needs `--allow-dangerous`, as does a file Komando
   cannot read or one that pulls in files it does not check (override files
   are read too; see [Clusters](cluster.md) for the full list and the
-  moment between komando's read and docker's).
+  moment between Komando's read and docker's).
 - `docker rm`, `docker system prune`, `compose down -v` and other deletes
-  delete for good: at your terminal komando asks you to type the server's
+  delete for good: at your terminal Komando asks you to type the server's
   name; an AI agent or a script adds `--allow-dangerous` after a person
   agrees ([Safety](safety.md)).
-- `docker exec` runs a command in a container: komando checks the command it
+- `docker exec` runs a command in a container: Komando checks the command it
   runs as well, so a destructive command inside the container stops too.
 - On a Swarm manager use `komando cluster swarm raw NAME -- ...`, under the
   same rules.
@@ -147,7 +147,7 @@ less. The preview has no age, `--all` or volume options: read those with
 
 ## Packages
 
-komando has no command for packages. Ready-made snippets read the pending
+Komando has no command for packages. Ready-made snippets read the pending
 upgrades and the security updates (they know apt, dnf, yum, apk, zypper and
 pacman, and find out which one each server uses), and the package manager
 runs through `host ssh exec`.
@@ -194,12 +194,12 @@ komando snippet exec pkg-security @web           # the same, from the package in
   `warnings` says why the security list is empty.
 - It also judges the OS (`os_support`, as in the `facts` snippet). On an OS past
   end of life the list can be empty while the server is not safe: the
-  repositories publish no new fixes for it. komando then says so in
+  repositories publish no new fixes for it. Komando then says so in
   `warnings`.
 - `would_remove` lists the packages the security updates would take with
   them (apt only, from a simulated install of the listed updates). When
   one of them is a package the server needs (openssh-server, sudo, systemd,
-  libc and the like), `warnings` says so. komando does not stop that
+  libc and the like), `warnings` says so. Komando does not stop that
   install through `host ssh exec`: its rules read only the names on the
   line, not what an upgrade removes. Do not install those updates
   without a person.
@@ -208,9 +208,9 @@ komando snippet exec pkg-security @web           # the same, from the package in
   read `pkg-security` again after each. Restart the services in
   `services_need_restart` with `komando host ssh exec TARGET --sudo --
   systemctl restart UNIT` when it suits you.
-- komando never reboots by itself. `reboot_required` says when a server needs
+- Komando never reboots by itself. `reboot_required` says when a server needs
   one; see [Reboot](#reboot).
-- A stale package index hides new fixes: komando warns when it is more than
+- A stale package index hides new fixes: Komando warns when it is more than
   a day old; use `pkg-security-refresh`.
 
 ## Reboot
@@ -225,7 +225,7 @@ komando host ssh exec web1 --sudo --allow-dangerous -- systemctl reboot
 komando test web1 --wait 10m                                      # waits until SSH answers again
 ```
 
-- Reboot one server per command. komando no longer goes through a group
+- Reboot one server per command. Komando no longer goes through a group
   one at a time or checks the boot ID: run the reboot on the first server,
   wait with `komando test SERVER --wait 10m`, then take the next.
 - A reboot ends the connection, so the command may stop with
@@ -233,7 +233,7 @@ komando test web1 --wait 10m                                      # waits until 
 
 ## Users
 
-komando has no command for accounts: `useradd`, `usermod` and `userdel` run
+Komando has no command for accounts: `useradd`, `usermod` and `userdel` run
 through `host ssh exec`, and the rules for locking an account and deleting
 one still apply.
 
@@ -248,8 +248,8 @@ komando host ssh exec web1 --sudo --dry-run -- userdel --remove alice
 
 - Write a user's key as that user (`su alice -c '...'`), not as root: a link
   in the home folder could then not point the write at a root file.
-- Locking or deleting `root` or the user komando logs in as stops with
-  `POLICY_BLOCKED` until a person adds `--allow-dangerous`: komando could not
+- Locking or deleting `root` or the user Komando logs in as stops with
+  `POLICY_BLOCKED` until a person adds `--allow-dangerous`: Komando could not
   log in afterwards to undo it, and root is the account that repairs a
   server.
 - `userdel` deletes for good: the rule stops it the same way. Try
@@ -286,7 +286,7 @@ komando host ssh exec db1 --sudo -- rm /etc/cron.d/nightly-backup   # remove it 
 Commands that change something use sudo unless you add `--no-sudo` (`snippet exec`): add it when you log in as root. `host ssh exec` and the
 commands that read use sudo only when you ask: `--sudo` for `host ssh exec`.
 
-When sudo wants a password komando does not have, or the login user may not
+When sudo wants a password Komando does not have, or the login user may not
 use sudo, the command stops with `PERMISSION_DENIED` and a hint that names
 the fix (`komando host ssh edit web1 --sudo-credential web1-sudo`, see
 [Sudo passwords](servers.md#sudo-passwords-and-the-vault)). A server with
@@ -335,7 +335,7 @@ komando snippet exec docker-prune-preview web1       # what would go, and how mu
 - `pkg-security` cannot pick only the security updates on apk, pacman, or
   dnf/yum repositories without security notices: it lists every pending
   update as unclassified.
-- komando never reboots as part of a patch round.
+- Komando never reboots as part of a patch round.
 - On Alpine, `useradd`, `usermod` and `userdel` need the `shadow` package.
 - The `logs` snippet reads the system journal, not a user's own units.
 
@@ -345,6 +345,6 @@ komando snippet exec docker-prune-preview web1       # what would go, and how mu
 |------------|---------------|------------|
 | `UNIT_NOT_FOUND` | no service of that name (exit 3) | check the name with `komando host ssh exec TARGET -- systemctl list-units` |
 | `NO_SYSTEMD` | the server runs without systemd (exit 3) | read its logs with `komando host ssh exec TARGET -- tail -n 200 PATH` or the `docker-logs` snippet |
-| `PERMISSION_DENIED` | sudo wants a password komando does not have, or the user may not use sudo | store the sudo password: `komando host ssh edit SERVER --sudo-credential NAME` |
+| `PERMISSION_DENIED` | sudo wants a password Komando does not have, or the user may not use sudo | store the sudo password: `komando host ssh edit SERVER --sudo-credential NAME` |
 | `TOOL_MISSING` | sudo, or a tool the command needs, is not installed (exit 3) | as root add `--no-sudo`; on Alpine, `komando host ssh exec TARGET --sudo -- apk add shadow` for `useradd` |
 | `POLICY_BLOCKED` | a delete, a reboot or removing an essential package without `--allow-dangerous` | check with `--dry-run`, ask a person, then add `--allow-dangerous` |

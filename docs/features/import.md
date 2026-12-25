@@ -1,6 +1,6 @@
 # Moving in and moving computers
 
-Bring your servers in from a komando file, your SSH config or the files of
+Bring your servers in from a Komando file, your SSH config or the files of
 other tools, and move everything to another computer. [All docs](README.md)
 
 ## Import your servers
@@ -23,7 +23,7 @@ Next: komando test @shop
 
 ## Import what you already have
 
-Write `komando import SOURCE [FILE]`. Without a file, komando reads the
+Write `komando import SOURCE [FILE]`. Without a file, Komando reads the
 usual place for that source.
 
 | Source | Reads (default file) | Adds |
@@ -54,16 +54,16 @@ komando import ssh-config ~/work/ssh_config --group work
 
 Flags: `-g`/`--group` adds everything imported to a group, and
 `--overwrite` replaces entries that already have the same name (on a
-protected one komando asks you first; an AI agent or a script adds `--yes`
-after a person agrees). Without `--overwrite`, komando skips names it
+protected one Komando asks you first; an AI agent or a script adds `--yes`
+after a person agrees). Without `--overwrite`, Komando skips names it
 already has.
 
 ### What happens to passwords
 
 Passwords found in these files go to the vault as `<name>-pass`. They never
-appear in komando's list, output or history.
+appear in Komando's list, output or history.
 
-### What komando checks
+### What Komando checks
 
 - Importing the same file again changes nothing. A different database that
   happens to have the same name gets the next free name (`shop-2`).
@@ -86,9 +86,9 @@ appear in komando's list, output or history.
   `forward_agent` on a server that did not lend your ssh-agent before,
   `legacy_crypto` or `allow_pap` on a VPN, and, for a VPN it replaces, a CA
   it no longer checks the server against or `mfa` turned off. Each stops
-  with `SAFETY_SETTING` (exit 6) until you say yes: at your terminal komando
+  with `SAFETY_SETTING` (exit 6) until you say yes: at your terminal Komando
   asks, a script adds `--yes`, and an AI agent's yes comes from you in
-  komando's window. A protected VPN it replaces asks as any change to a
+  Komando's window. A protected VPN it replaces asks as any change to a
   protected VPN does. Settings in the file are never applied; the result
   lists them in `settings_differ` with the command to run.
 - The result names the command that checks what came in in `data.next`,
@@ -96,8 +96,8 @@ appear in komando's list, output or history.
 - Servers are checked like `host ssh add` (ports, users, `--via`). A bad one is
   skipped, with the reason. A `csv` import is stricter: one bad row stops
   the whole import, and nothing is added.
-- Whatever komando cannot import is listed, with the reason. For example: a
-  `.pgpass` line with `*`, a URL kind komando does not know, a `Host *`
+- Whatever Komando cannot import is listed, with the reason. For example: a
+  `.pgpass` line with `*`, a URL kind Komando does not know, a `Host *`
   pattern (its settings become defaults for the other servers), or an
   `Include` file that is missing. `HostName %h.example.com` is understood.
 - A `ProxyCommand` runs on this computer, so an AI agent needs a person's
@@ -152,13 +152,13 @@ komando import securecrt ~/Library/Application\ Support/VanDyke/SecureCRT/Config
 SSH2 sessions come in with their host, port, user and key file, and the
 folder a session sits in becomes a group. Telnet, serial and RDP sessions
 are listed. A key in PuTTY's format (`.ppk`) and a firewall or jump host
-are listed with what to do. komando never reads the passwords and key
+are listed with what to do. Komando never reads the passwords and key
 passphrases SecureCRT stores: set them with `komando credential password add` or use a
 key.
 
 ### Coming from Termius or TablePlus
 
-komando has no importer for Termius or TablePlus files. From Termius, copy
+Komando has no importer for Termius or TablePlus files. From Termius, copy
 each host's address, user, port and key path into `~/.ssh/config`, one
 `Host` block each, then run `komando import ssh-config`. For databases, put
 their URLs in a `.env` file and run `komando import env FILE`.
@@ -198,14 +198,14 @@ The export file holds no passwords, only their names, so set them again
 with `komando credential password add`. The import adds your deny rules (they only stop
 more), but changes no setting: it lists the settings that differ, each with
 the `komando config set` command that sets it, because a file from someone
-else must not turn a check off. When komando refuses something in the file,
+else must not turn a check off. When Komando refuses something in the file,
 the rest still comes in and the import ends with `IMPORT_INCOMPLETE` (exit 1):
 fix those entries and import again (what is in already is skipped).
 
 Private keys are never in an export file either. When a server logs in with
 a key from `komando credential key`, `export` names the key (`keys_needed`) and its file
 (`key_files`): copy that file to the other computer yourself. A key
-komando made (`credential key create`) is sealed in komando and has no file
+Komando made (`credential key create`) is sealed in Komando and has no file
 (`keys_sealed`): make a new one on the other computer with `komando credential key create
 NAME` and put it on the servers with `komando credential key install`. The import
 still adds the server, says which key it needs, and leaves the key out until
@@ -216,7 +216,7 @@ komando credential key add deploy ~/Downloads/deploy     # the copied key file
 komando host ssh edit db1 --key deploy
 ```
 
-An export file may come from someone else, so komando imports it with
+An export file may come from someone else, so Komando imports it with
 these limits:
 
 - A `ProxyCommand` is dropped, because it would run on this computer. Set it
@@ -225,7 +225,7 @@ these limits:
   exist here yet, in the vault or as a credential that reads an outside
   store. Anything else is dropped, so a file cannot point your
   existing passwords at its servers. A conn's URL settings and options get
-  the same rule (see What komando checks). A reference in the spelling of v0.17
+  the same rule (see What Komando checks). A reference in the spelling of v0.17
   (`secret:NAME`) stops the whole file instead (next section).
 - Snippets marked read-only are imported as changes. Mark them read-only
   again yourself with `komando snippet create NAME ... --read-only --overwrite`.
@@ -235,7 +235,7 @@ Each dropped setting is listed in the result.
 ### An export file from v0.17
 
 An export file written by komando v0.17 or older, plain or sealed, names
-its passwords the old way (`secret:NAME`). This komando cannot link those
+its passwords the old way (`secret:NAME`). This Komando cannot link those
 names: the store move turns each into a credential from the whole store (a
 password two users share becomes one credential for each), and one file
 does not hold that. So the import refuses such a file whole with
@@ -253,7 +253,7 @@ own, move that folder, and export it again:
    a new folder `komando-v0-17`.
 2. In that folder: `KOMANDO_HOME=~/komando-old ./komando import komando FILE`.
    For a sealed file it asks for the file's passphrase.
-3. With this komando, in your own terminal:
+3. With this Komando, in your own terminal:
    `KOMANDO_HOME=~/komando-old komando doctor`, and answer `y`.
 4. `KOMANDO_HOME=~/komando-old komando export --sealed --to new.kmdseal`,
    then `komando import komando new.kmdseal`.
@@ -263,7 +263,7 @@ own, move that folder, and export it again:
 
 `--sealed` writes the export and the passwords its servers, conns and VPNs
 use into one sealed file. Only a person at a terminal can make one (an AI
-agent gets `NEEDS_PERSON`), and komando asks for a passphrase for the
+agent gets `NEEDS_PERSON`), and Komando asks for a passphrase for the
 file, twice, hidden:
 
 ```bash
@@ -298,9 +298,9 @@ komando import komando move.kmdseal --overwrite   # also replace secrets that ar
 The import keeps the limits of any export file (below). A password from the
 file goes into the vault when that name is not here yet. When the vault
 has that name with another value, or the name is a credential that reads
-an outside store, komando keeps its own, and the file's servers do not get
+an outside store, Komando keeps its own, and the file's servers do not get
 it, unless you add `--overwrite` and say yes. A key from the
-file is kept in komando's store, as one `credential key create` made; a key with a name
+file is kept in Komando's store, as one `credential key create` made; a key with a name
 that is here already is left out.
 
 A wrong passphrase, or a file changed after it was sealed, stops with
@@ -317,7 +317,7 @@ the terminal cannot:
 komando export --for-phone --to phone.kmdseal
 ```
 
-komando asks for the key file the phone shared (or the key itself, as the
+Komando asks for the key file the phone shared (or the key itself, as the
 phone shows it) and the key check the phone shows (64 letters and digits,
 spaces and dashes do not matter). A key that does not match the key check
 is refused (`PHONE_KEY_INVALID`), so a key file swapped on the way is
@@ -370,7 +370,7 @@ passphrase first (`komando config vault passphrase`), or keep an
 [export](#export-and-import-no-passwords) next to it and set the passwords
 again from your password manager.
 
-Put the folder back with komando running nothing (no VPN, tunnel or exec
+Put the folder back with Komando running nothing (no VPN, tunnel or exec
 session started from it; `komando status` shows them), then:
 
 ```bash
@@ -393,8 +393,8 @@ later, and host keys pinned since (`komando host ssh trust` asks again for a
 server it no longer knows).
 
 The store's settings row (its key mode, salt and scrypt cost) must stay
-readable without the key, so komando also keeps a sealed copy of it. A
-change to that row made outside komando stops every command with
+readable without the key, so Komando also keeps a sealed copy of it. A
+change to that row made outside Komando stops every command with
 `STATE_CORRUPT`; `komando doctor` reports the key mode and scrypt cost
 only once the key has opened the store. To recover, in your own terminal
 (an AI agent cannot):
@@ -408,14 +408,14 @@ shows the key mode and scrypt cost it keeps, and seals that row again. If
 your key does not open the store, it changes nothing: restore the folder
 from a backup. An older copy than the keychain remembers is not sealed
 again (`STORE_OLD_COPY`): accept it first, if you restored it on purpose.
-A store made by an older komando gets the sealed copy the
-first time you run any komando command in your own terminal (a note on
+A store made by an older Komando gets the sealed copy the
+first time you run any Komando command in your own terminal (a note on
 stderr says so); an AI agent's or a script's command never writes it, and
 until then `komando doctor` warns.
 
 ## Limits
 
-- Passwords, private key files and keys komando made never travel in a
+- Passwords, private key files and keys Komando made never travel in a
   plain export file; set or copy them on the other computer, or use a
   [sealed export](#a-sealed-export-everything-with-passwords).
 - Only a person at a terminal makes or opens a sealed file. A file for the
@@ -436,8 +436,8 @@ until then `komando doctor` warns.
 | `IMPORT_INCOMPLETE` (exit 1) | most things came in, some were refused (see `skipped`) | fix those entries in the file and import again; what is in already is skipped |
 | `USAGE` (exit 2) | an unknown source, or `komando` or `csv` without a file | the hint lists the sources and an example |
 | `FILE_EXISTS` (exit 8) | `export --to` a file that exists | add `--overwrite`, or pick another file |
-| `PROTECTED_TARGET`, `PROTECTED_TARGET` (exit 6) | `--overwrite` of a protected entry | at your terminal komando asks; a script adds `--yes` |
-| `SAFETY_SETTING` (exit 6) | the file turns on agent forwarding, old VPN ciphers or PAP, or weakens a VPN it replaces | check the file; at your terminal komando asks, a script adds `--yes` |
+| `PROTECTED_TARGET`, `PROTECTED_TARGET` (exit 6) | `--overwrite` of a protected entry | at your terminal Komando asks; a script adds `--yes` |
+| `SAFETY_SETTING` (exit 6) | the file turns on agent forwarding, old VPN ciphers or PAP, or weakens a VPN it replaces | check the file; at your terminal Komando asks, a script adds `--yes` |
 | `STORE_OLD_COPY` (exit 6) | a backup of the folder was put back; the keychain remembers a newer store | if you restored it on purpose, run `komando doctor --accept-old-copy` in your own terminal; otherwise find out who put it back |
 | `STATE_CORRUPT` (exit 1), "settings row was changed outside komando" | the readable settings row of `store.db` no longer matches its sealed copy | run `komando doctor --reseal-meta` in your own terminal; if your key does not open the store, restore a backup |
 | `VAULT_LOCKED` (exit 1) | a copied folder whose vault has a passphrase, without `KOMANDO_VAULT_PASS` | set `KOMANDO_VAULT_PASS` in a terminal no AI agent uses and run the command there; see [Secrets](secrets.md#troubleshooting) |

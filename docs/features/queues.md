@@ -30,7 +30,7 @@ komando test prod-kafka                       # logs in and shows the Kafka vers
 Typed alone, `komando queue kafka add` asks for each part step by step.
 
 The URL lists one or more brokers (`HOST:PORT`, comma-separated; the port
-defaults to 9092). One is enough: komando asks it for the others. The user
+defaults to 9092). One is enough: Komando asks it for the others. The user
 is for the SASL login and its password goes in the vault, never in the URL:
 
 ```bash
@@ -53,7 +53,7 @@ komando queue kafka add staging-kafka kafka://broker1.internal:9092 --via web1  
   so `queue kafka add` refuses it with `INSECURE_PROTOCOL`: add `tls=true`, or
   `--via`, or `?insecure=1` to accept it (for an AI agent that needs a
   person's yes).
-- A user without `sasl=`, or `sasl=` without a user, is refused: komando
+- A user without `sasl=`, or `sasl=` without a user, is refused: Komando
   does not guess how the brokers want you to log in.
 
 At a terminal, a command with the conn or the topic left out asks for it,
@@ -64,7 +64,7 @@ with an example in the hint.
 ### Through a bastion or a VPN
 
 Kafka clients first ask a broker for the cluster's brokers, then connect to
-the addresses the brokers advertise. With `--via`, komando reaches
+the addresses the brokers advertise. With `--via`, Komando reaches
 every one of them through the bastion or the VPN, so names that only work
 inside the network still work. If `komando test` stops with
 `QUEUE_CONNECT`, check that the advertised addresses are reachable from the
@@ -137,7 +137,7 @@ and says some may be missing.
   on protected conns as `[hidden: email]` and the like.
 
 For an AI agent, `message list` is as strict as a destructive query:
-message bodies can hold live tokens and personal data that komando cannot
+message bodies can hold live tokens and personal data that Komando cannot
 recognize, so the agent adds `--allow-dangerous` and you say yes in the
 approval window; on a protected conn it also adds `--yes`, asked in the
 same window. An agent's `--dry-run` reaches no server. For you, and for the
@@ -155,7 +155,7 @@ komando queue kafka message create prod-kafka orders --value test --dry-run   # 
 sent 28 B to orders, partition 2, offset 304140
 ```
 
-- The topic must exist (`TOPIC_NOT_FOUND`): komando never lets the brokers
+- The topic must exist (`TOPIC_NOT_FOUND`): Komando never lets the brokers
   create one on the fly. Create it with `topic create`.
 - `--key` picks the partition the usual way: the same key always goes to
   the same partition. `--partition N` picks one itself.
@@ -185,7 +185,7 @@ would delete 212 messages from orders-retry (3 partitions); the topic stays
 - Without `--partitions` and `--replicas` the brokers' defaults apply.
 - `message delete --all` and `topic delete` cannot be undone (rules `queue-purge` and
   `queue-delete` in `komando policy list`). Their `--dry-run` lists what
-  would go. At your terminal komando asks you first: it says what would
+  would go. At your terminal Komando asks you first: it says what would
   be deleted and asks for the topic's or queue's name (the count, when
   several go).
 
@@ -232,8 +232,8 @@ komando queue rabbitmq message list prod-rabbit emails                # the firs
 | `insecure=1` | accept `amqp://` across the network without TLS |
 
 The management API is the `rabbitmq_management` plugin. It takes users
-with the `management`, `monitoring` or `administrator` tag; komando only
-reads from it. Without `?management=`, komando uses AMQP alone: `info`
+with the `management`, `monitoring` or `administrator` tag; Komando only
+reads from it. Without `?management=`, Komando uses AMQP alone: `info`
 shows the server's version and `topic show` shows how many messages wait and
 how many consumers a queue has, but `topic list` cannot list queues
 (`NOT_SUPPORTED`).
@@ -310,12 +310,12 @@ komando queue nats message list prod-nats ORDERS              # the newest 10 me
   default. Like `redis://`, `nats://` straight over the network (no
   `--via`, not this computer) is refused with `INSECURE_PROTOCOL` unless
   you add `?insecure=1`.
-- List several servers of a cluster with commas. komando tries them in
+- List several servers of a cluster with commas. Komando tries them in
   that order and talks only to the servers in the URL (with `--via`, all
   of them are reached through the bastion or the VPN). It tries each server
   once and does not reconnect or follow the servers the cluster
   advertises.
-- How komando logs in:
+- How Komando logs in:
   - a user in the URL and `--credential`: user and password;
   - `--credential` without a user: the password is sent as a token;
   - `?creds=credential:NAME`: a `.creds` file (from `nsc`, NGS or Synadia
@@ -360,7 +360,7 @@ komando queue nats topic delete prod-nats ORDERS
   skipped. In a stream with more than 100000 deleted messages the newest
   may come out incomplete, and peek says so; `--oldest` always works.
 - `message create` takes a subject, not a stream name: `orders.new`, not
-  `ORDERS`. komando first checks which stream keeps that subject; when
+  `ORDERS`. Komando first checks which stream keeps that subject; when
   none does, it stops with `STREAM_NOT_FOUND` (plain NATS would drop the
   message without a word). It then waits for the stream's acknowledgement
   and says the message's sequence. A `Nats-Msg-Id` header
@@ -395,7 +395,7 @@ komando queue nats topic delete prod-nats ORDERS
 ### Add an SQS region
 
 An SQS conn is one AWS region of one account. You give the queue's name to
-each command, not in the URL. komando logs in with your AWS login, the
+each command, not in the URL. Komando logs in with your AWS login, the
 same way as for S3 buckets and ECR registries, and needs no aws CLI:
 
 ```bash
@@ -409,7 +409,7 @@ komando queue sqs topic list prod-sqs                           # queues: waitin
 komando queue sqs message list prod-sqs orders                  # up to 10 messages; none is hidden or deleted
 ```
 
-- How komando logs in, in this order: the conn's `aws_profile` option
+- How Komando logs in, in this order: the conn's `aws_profile` option
   (from `~/.aws/config` and `~/.aws/credentials`, SSO included); the
   access key ID in the URL with the secret key from `--credential`; or,
   with neither, the usual AWS chain (the `AWS_ACCESS_KEY_ID` and
@@ -420,7 +420,7 @@ komando queue sqs message list prod-sqs orders                  # up to 10 messa
 
 | Option | What it does |
 |---|---|
-| `endpoint=URL` | another SQS server: a VPC endpoint, or an emulator such as LocalStack or moto (`http://localhost:4566`; at localhost with no key or profile, komando logs in with the key `test`) |
+| `endpoint=URL` | another SQS server: a VPC endpoint, or an emulator such as LocalStack or moto (`http://localhost:4566`; at localhost with no key or profile, Komando logs in with the key `test`) |
 | `account=ID` | the 12-digit AWS account that owns the queues, to use queues another account shared with you |
 | `insecure=1` | accept an `http://` endpoint across the network (no `--via`, not this computer) |
 
@@ -443,7 +443,7 @@ komando queue sqs topic delete prod-sqs old-jobs
 - **`message list` receives messages with a visibility timeout of 0 and never
   deletes them.** Normally a received message is hidden from other
   consumers for a while and then deleted by the consumer that got it.
-  With a visibility timeout of 0 nothing is hidden, and komando never
+  With a visibility timeout of 0 nothing is hidden, and Komando never
   deletes, so every message stays and consumers can receive it at once.
 - SQS hands out messages in no set order (a FIFO queue: in order within a
   message group), so `message list` shows a sample of what waits, not the
@@ -459,7 +459,7 @@ komando queue sqs topic delete prod-sqs old-jobs
   were sent with a delay that has not passed yet.
 - `message create` takes text only; `--header` values become message attributes.
   A FIFO queue (its name ends in `.fifo`) needs `--key`, the message
-  group: messages of one group are received in order. komando gives each
+  group: messages of one group are received in order. Komando gives each
   FIFO message a new deduplication ID, unless the queue deduplicates by
   content.
 - `topic create` makes a standard queue, or a FIFO queue when the name ends in
@@ -482,7 +482,7 @@ komando queue sqs topic delete prod-sqs old-jobs
 ### Add a Pub/Sub project
 
 A Pub/Sub conn is one Google Cloud project. You give the topic's or the
-subscription's name to each command, not in the URL. komando logs in the
+subscription's name to each command, not in the URL. Komando logs in the
 same way as for gs:// buckets and needs no gcloud or Google SDK:
 
 ```bash
@@ -496,7 +496,7 @@ komando queue pubsub consumer list prod-pubsub                       # subscript
 komando queue pubsub message list prod-pubsub billing                 # up to 10 messages of subscription billing; all given back
 ```
 
-- How komando logs in: the service account key in `--credential`, or
+- How Komando logs in: the service account key in `--credential`, or
   else, on Google's own endpoint (`*.googleapis.com`), your application
   default credentials (the
   `GOOGLE_APPLICATION_CREDENTIALS` file, the one
@@ -509,7 +509,7 @@ komando queue pubsub message list prod-pubsub billing                 # up to 10
   token is good for your whole Google Cloud account. Give such an endpoint
   its own key with `--credential`, or none.
 - A login only ever travels over HTTPS. The emulator (`http://`) takes
-  none, so komando sends none there: a key in `--credential` on an
+  none, so Komando sends none there: a key in `--credential` on an
   `http://` endpoint is refused (`USAGE`).
 - `komando test prod-pubsub` logs in and lists one topic.
 
@@ -558,7 +558,7 @@ komando queue pubsub topic delete prod-pubsub subscriptions/billing old-orders -
   never acknowledges, so nothing is removed: when it is done it sets each
   message's ack deadline to 0 and Pub/Sub delivers it again at once. For
   the second or two peek runs, the messages it holds are not handed to
-  other programs; if komando is stopped halfway, Pub/Sub hands them out
+  other programs; if Komando is stopped halfway, Pub/Sub hands them out
   again after the subscription's ack deadline. Pub/Sub gives no set order,
   so there is no `--oldest` or `--partition`.
 - **With a dead-letter topic every delivery counts.** After
@@ -610,13 +610,13 @@ komando queue kafka remove prod-kafka          # komando forgets it; the topics 
   a path with a second `/` is refused.
 - RabbitMQ and NATS: `ca=` and `tls=skip-verify` cannot be used together.
 - NATS: a user in the URL and `creds=` together are refused: pick one.
-- SQS: komando does not read `AWS_ENDPOINT_URL` or `AWS_ENDPOINT_URL_SQS`:
+- SQS: Komando does not read `AWS_ENDPOINT_URL` or `AWS_ENDPOINT_URL_SQS`:
   the conn's URL says where it goes. Use `?endpoint=` for another server.
 - Pub/Sub: the URL has no user. Google logins have none, and a user is
   refused. Topics of another project need a conn of their own.
 - Pub/Sub: an empty message with no `--header` is refused.
 - Pub/Sub: `pushEndpoint` must be an `https://` address.
-- komando has no command to rename, copy or back up a topic.
+- Komando has no command to rename, copy or back up a topic.
 
 ## Troubleshooting
 

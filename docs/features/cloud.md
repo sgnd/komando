@@ -1,6 +1,6 @@
 # Cloud logins
 
-komando talks to AWS itself, with no aws CLI: it uses the profiles in
+Komando talks to AWS itself, with no aws CLI: it uses the profiles in
 your `~/.aws/config`, and a person renews an SSO login with one command.
 [All docs](README.md)
 
@@ -16,12 +16,12 @@ komando storage s3 add backups 's3://my-bucket/db?region=eu-west-1' --option aws
 komando storage s3 object list backups                                       # uses the login until it runs out
 ```
 
-komando shows a code and opens the AWS sign-in page in your browser.
+Komando shows a code and opens the AWS sign-in page in your browser.
 Confirm the same code there. The login is saved where the aws CLI keeps
-it (`~/.aws/sso/cache`, readable only by you), so komando, the AWS SDKs
+it (`~/.aws/sso/cache`, readable only by you), so Komando, the AWS SDKs
 and the aws CLI all use it.
 
-- Without `--profile`, komando uses `AWS_PROFILE`, else `default`. It
+- Without `--profile`, Komando uses `AWS_PROFILE`, else `default`. It
   does not ask: the usual profile is the answer.
 - `komando login aws --profile prod --dry-run` checks the profile and
   shows its sign-in page (`sso_start_url`) and region, and logs in to
@@ -30,24 +30,24 @@ and the aws CLI all use it.
   `komando login aws` for it says so (`AWS_FAILED`).
 - Cloud logins are lower case: `komando login AWS` stops with `USAGE`
   and points to `komando login aws`.
-- komando opens only an `https://` sign-in address in the browser. On a
+- Komando opens only an `https://` sign-in address in the browser. On a
   machine without a browser, open the printed address on any device.
-- Ctrl-C while komando waits for the sign-in stops it (`CANCELLED`); the
+- Ctrl-C while Komando waits for the sign-in stops it (`CANCELLED`); the
   old login, if any, stays as it was.
 
 **AI agents** cannot log in: the sign-in happens in a person's browser.
 An agent gets `NEEDS_PERSON` (exit 6) with the hint *ask the user to run
 `komando login aws --profile prod` in their own terminal*. After the
 person logs in, the agent's commands use that login. A script without a
-terminal gets `NEEDS_PERSON` (exit 6), as an agent does. komando never puts the token in
+terminal gets `NEEDS_PERSON` (exit 6), as an agent does. Komando never puts the token in
 a command line, its output or the audit log; the audit records only
 `login.aws` and the profile name.
 
 ## Use an AWS profile in a conn
 
-A conn names a profile with `--option aws_profile=NAME`. komando reads
+A conn names a profile with `--option aws_profile=NAME`. Komando reads
 the profile each time, so SSO, assumed roles and temporary keys work as
-the aws CLI uses them, and no key is stored in komando:
+the aws CLI uses them, and no key is stored in Komando:
 
 ```bash
 komando storage s3 add backups 's3://my-bucket/db?region=eu-west-1' --option aws_profile=prod   # S3
@@ -59,7 +59,7 @@ komando storage s3 edit backups --option aws_profile=staging                    
 - The region comes from the conn (`region=` for S3, the address for SQS
   and ECR), not from the profile.
 - `aws_profile=default` uses the usual AWS chain: the `AWS_*` variables,
-  the default profile, or the role of the machine komando runs on.
+  the default profile, or the role of the machine Komando runs on.
 
 See [Storage](storage.md#aws-logins-sso-roles-temporary-keys),
 [Queues](queues.md#add-an-sqs-region) and
@@ -97,7 +97,7 @@ komando logout aws --all            # every SSO login of your profiles
 ```
 
 `komando logout aws` does what `aws sso logout` does: it tells AWS to end
-the token and deletes the login in `~/.aws/sso/cache`, so komando, the AWS
+the token and deletes the login in `~/.aws/sso/cache`, so Komando, the AWS
 SDKs and the aws CLI all need `komando login aws` again. Profiles that share
 the login (one `sso-session`) are logged out together. When AWS cannot be
 reached, the login on this computer still ends (`revoked: false`); the token
@@ -154,7 +154,7 @@ variables on its own command line:
   emulator or VPC endpoint goes in the conn (`endpoint=`).
 - The file named by `AZURE_FEDERATED_TOKEN_FILE`,
   `AWS_WEB_IDENTITY_TOKEN_FILE` (or `web_identity_token_file` in an AWS
-  profile) may not be a private key, komando's own data, a credential
+  profile) may not be a private key, Komando's own data, a credential
   store or a file that holds secrets by its name: `NEEDS_PERSON` (no flag
   lifts it; the user sets the login up in their own terminal).
 

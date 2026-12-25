@@ -1,4 +1,4 @@
-# komando sync library (prototype)
+# Komando sync library (prototype)
 
 This folder is the open sync format and cryptography used by the Komando
 apps. It is a Go module of its own:
@@ -20,9 +20,9 @@ test results and the design findings are in
 
 It needs Go 1.26 or later, the first Go with `crypto/hpke`.
 
-## Not part of the komando CLI
+## Not part of the Komando CLI
 
-The komando command line never imports this module, so the CLI binary does
+The Komando command line never imports this module, so the CLI binary does
 not contain it. The CLI never syncs. The library opens no network
 connection and has no command; the apps that use it bring their own
 transport.
@@ -43,7 +43,7 @@ From the repository root, `make test-sync` runs the same checks. The root
 
 ## Contributing
 
-Outside contributions are welcome under the same terms as komando: before
+Outside contributions are welcome under the same terms as Komando: before
 your first pull request is merged, please sign the
 [Contributor License Agreement](../CLA.md). A bot asks you on the pull
 request, and you sign once by writing a comment. You keep the copyright of

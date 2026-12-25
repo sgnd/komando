@@ -6,7 +6,7 @@ a tunnel, and open them in the apps on your computer. [All docs](README.md)
 ## Reach private servers through a bastion
 
 Many private servers can only be reached through one public gateway server,
-called a bastion or jump host. Tell komando once with `--via`, and every
+called a bastion or jump host. Tell Komando once with `--via`, and every
 command goes through it by itself:
 
 ```bash
@@ -23,7 +23,7 @@ komando database postgres add prod-db postgres://app@10.0.0.9/app --via bastion 
 - A chain lists the steps in order, from your computer to the target.
 - `--via` works the same for servers and conns (databases, caches, storage).
   It can also start with a VPN: see [VPNs](vpn.md).
-- komando opens the connection through the bastion inside its own process.
+- Komando opens the connection through the bastion inside its own process.
   No port opens on your computer, and your network settings do not change.
 - Servers behind the same bastion share one connection to it within a
   command (see [Servers](servers.md#add-a-server)).
@@ -31,7 +31,7 @@ komando database postgres add prod-db postgres://app@10.0.0.9/app --via bastion 
 ## Open a private database in your own app
 
 To use TablePlus, DBeaver, psql or another app on a database behind a
-bastion, start a tunnel by the conn's name. komando picks a free local port
+bastion, start a tunnel by the conn's name. Komando picks a free local port
 and prints it:
 
 ```bash
@@ -51,9 +51,9 @@ komando host ssh tunnel start prod-db --port 15432     # choose the port yoursel
 ```
 
 Point the app at that address, with the database's user name and password.
-The password is in komando's vault: at your terminal, `komando credential password show
+The password is in Komando's vault: at your terminal, `komando credential password show
 prod-db-pass --reveal | pbcopy` copies it (macOS; `xclip` on Linux) without
-showing it. komando never shows it to an AI agent; an agent uses `komando database KIND query` instead.
+showing it. Komando never shows it to an AI agent; an agent uses `komando database KIND query` instead.
 The tunnel runs in the background until you stop it with
 `komando host ssh tunnel stop`.
 
@@ -133,12 +133,12 @@ export NO_PROXY=.internal,10.0.0.0/8     # names and networks reached directly
 | WireGuard, L2TP/IPsec, IPsec and IKEv2 VPNs | not through a proxy: they use UDP, which a web proxy cannot carry |
 
 - `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` count only when a person
-  runs komando. When an AI agent runs it, its environment is the agent's,
-  and komando takes no proxy from it: otherwise the agent could send
+  runs Komando. When an AI agent runs it, its environment is the agent's,
+  and Komando takes no proxy from it: otherwise the agent could send
   every login through a proxy of its own. If an agent's commands must go
   through the company proxy, add the proxy as a VPN and use `--via`, or
   for a cluster put `proxy-url` in its kubeconfig.
-- komando checks certificates against the computer's own CAs (and a
+- Komando checks certificates against the computer's own CAs (and a
   conn's `?ca=`, a VPN's `--ca` or a kubeconfig's CA). `SSL_CERT_FILE`
   and `SSL_CERT_DIR` are ignored, on Linux, macOS and Windows: a proxy
   that inspects TLS needs its CA in the system's trust store, or given as
@@ -193,6 +193,6 @@ export NO_PROXY=.internal,10.0.0.0/8     # names and networks reached directly
 | `CANCELLED` | Ctrl-C stopped the tunnel before it came up; nothing is left running | start it again |
 | `TUNNEL_NOT_FOUND` | no tunnel with that ID | see them with `komando host ssh tunnel list` |
 | `FAR_OWN_ADDRESS_DENIED` | an app asked `-D` for the server's own address, or for a name the server cannot resolve without `getent` (exit 5; in the tunnel's log and the audit log) | reach the server's own service with `-L PORT:127.0.0.1:PORT`, or give an address |
-| `VPN_RECONNECT_REQUIRED` | the tunnel goes through a VPN session that an older komando started, which cannot carry it safely (exit 6); the session keeps running | reconnect the VPN when nothing needs it: `komando vpn KIND stop NAME`, then `komando vpn KIND start NAME` |
+| `VPN_RECONNECT_REQUIRED` | the tunnel goes through a VPN session that an older Komando started, which cannot carry it safely (exit 6); the session keeps running | reconnect the VPN when nothing needs it: `komando vpn KIND stop NAME`, then `komando vpn KIND start NAME` |
 | `VPN_DOWN` | the VPN or proxy on the path did not come up, or a proxy refused the port | read the message; `komando vpn KIND test NAME` tries again |
 | `HOST_IN_USE` | a server you want to remove is still a step on another one's `--via` path | change their `--via` first |

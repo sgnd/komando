@@ -1,6 +1,6 @@
 # Error codes
 
-Look up any komando error code: its exit code, the message it shows and the
+Look up any Komando error code: its exit code, the message it shows and the
 usual next step. The error's own `hint` says what to do in your case.
 [All docs](README.md)
 

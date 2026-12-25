@@ -22,7 +22,7 @@ with the native command after `--`. See
 
 ### Kubernetes
 
-komando reads your kubeconfig (the login file `kubectl` uses, usually
+Komando reads your kubeconfig (the login file `kubectl` uses, usually
 `~/.kube/config`) and adds one conn per context (one cluster and user in
 that file):
 
@@ -37,7 +37,7 @@ kubeconfig file.
 
 How the login works:
 
-- komando keeps each context's kubeconfig in the vault.
+- Komando keeps each context's kubeconfig in the vault.
 - It makes the EKS and GKE logins itself (`aws eks get-token`,
   `aws-iam-authenticator`, `gke-gcloud-auth-plugin`), so you do not need
   those programs. That login is made from this computer's AWS or Google
@@ -72,7 +72,7 @@ How the login works:
   reads included, until a person imports it again. This holds for the EKS
   and GKE logins too.
 
-komando checks the API server's certificate against the kubeconfig's CA.
+Komando checks the API server's certificate against the kubeconfig's CA.
 A context with `insecure-skip-tls-verify` and no CA skips that check, as
 kubectl does; the import names it in its notes, because its login goes
 to whoever answers at that address. With a CA, the certificate is always
@@ -101,7 +101,7 @@ komando host ssh edit swarm1 --add-tag swarm     # a manager already in your lis
 manager (see [Run anything else](#anything-else-kubectl-or-docker-can-do)). The other `cluster
 swarm` verbs (add, edit, list, remove, rename, show, test) are coming soon.
 
-### Remove a cluster from komando
+### Remove a cluster from Komando
 
 ```bash
 komando cluster kubernetes remove prod-k8s # komando forgets it; the cluster is not touched
@@ -135,7 +135,7 @@ komando cluster swarm raw swarm1 --write -- service scale web=3
 - On a protected cluster a change asks a person at a terminal; an AI agent
   or a script adds `--yes` after a person agrees (`PROTECTED_TARGET`,
   exit 6, without it).
-- Delete, drain and scaling to 0 also need `--allow-dangerous`. komando no
+- Delete, drain and scaling to 0 also need `--allow-dangerous`. Komando no
   longer asks a person to type the object's name: the flag is the extra
   yes.
 - The words after `--` are kubectl's (or docker's), so `-n` there is
@@ -172,17 +172,17 @@ komando cluster kubernetes shell prod-k8s deploy/api --namespace shop          #
 - `cluster kubernetes exec` runs one command (not interactive). The
   dangerous-command filter checks it, as with `exec` on servers.
   `--read-only` says it only looks, checked as for `exec`: only a
-  command komando knows only reads runs (`cat`, `ls`, `printenv` ...);
+  command Komando knows only reads runs (`cat`, `ls`, `printenv` ...);
   anything else is refused (`READ_ONLY_VIOLATION`; see [Commands](commands.md#protected-servers-and---read-only)).
 - `cluster kubernetes tunnel start` makes a pod or service port reachable on this
   computer only (127.0.0.1). For a service, the service port is forwarded to
   the pod port behind it. Ctrl-C or `--timeout` ends it normally. What goes
-  through it skips komando's checks, so a protected cluster asks first
+  through it skips Komando's checks, so a protected cluster asks first
   (`--yes`), and the audit log records the forward.
 - `cluster kubernetes shell` opens a terminal in the pod (bash, else sh) for a
   person, and asks first on a protected cluster. Agents get
   `NEEDS_TERMINAL` and use `cluster kubernetes exec` instead.
-- komando speaks Kubernetes' exec and port-forward protocols itself:
+- Komando speaks Kubernetes' exec and port-forward protocols itself:
   WebSocket, and SPDY on clusters older than Kubernetes 1.30, as kubectl
   does. A pod or service that does not exist is "not found" (exit 3).
 
@@ -194,7 +194,7 @@ komando cluster kubernetes raw prod-k8s --write -- rollout undo deployment/api -
 komando cluster swarm raw swarm1 -- service ps web
 ```
 
-On Kubernetes, `cluster kubernetes raw` is komando's own kubectl. It understands kubectl
+On Kubernetes, `cluster kubernetes raw` is Komando's own kubectl. It understands kubectl
 commands and prints what kubectl prints, through the conn's `--via` path,
 with no kubectl installed. On Swarm the command goes to docker on the
 manager. The words after `--` are kubectl's (or docker's), so `-n` there
@@ -215,7 +215,7 @@ is kubectl's namespace flag.
   `Kustomization` or `HelmRelease`. The same holds for a Swarm stack file
   whose service is privileged, adds capabilities or devices, shares the
   server's namespaces, or mounts `/`, the docker socket, system or
-  credential folders. komando reads each file once, so the file that was
+  credential folders. Komando reads each file once, so the file that was
   rated is the file that is sent.
 - `label` that sets `pod-security.kubernetes.io/enforce=privileged` on a
   namespace, or removes that label, and `set serviceaccount` need
@@ -224,16 +224,16 @@ is kubectl's namespace flag.
   A Namespace that sets other `pod-security.kubernetes.io/` labels but
   leaves `enforce` out counts as removing it: `apply` drops a label the
   last apply set. A Namespace with no pod-security labels is not rated,
-  because komando cannot see the live labels and such manifests are
+  because Komando cannot see the live labels and such manifests are
   common. Lowering `enforce` to `baseline` is not rated, as with `label`.
-- `-k` (`--kustomize`) is refused: komando checks every manifest it sends
+- `-k` (`--kustomize`) is refused: Komando checks every manifest it sends
   and does not render kustomize. Render it first (`kubectl kustomize DIR >
   app.yaml`) and pass `-f app.yaml`.
 - A compose or stack file already on the server (`stack deploy -c FILE`,
   `docker compose -f FILE up`, or compose's own file names when there is
   no `-f`, with their override files) is read there first (at most
   1 MiB, without sudo) and rated the same way. These count as dangerous
-  too, because komando cannot check what they lead to: a file it cannot
+  too, because Komando cannot check what they lead to: a file it cannot
   read, `include:`, `extends:` with another `file:`, `privileged` left to
   a variable, and a `COMPOSE_FILE` in the folder's `.env`.
 - The rating reads the file a moment before docker does. Someone who can
@@ -251,16 +251,16 @@ is kubectl's namespace flag.
   one field with `set image` or `patch` instead.
 - For AI agents, files of this computer that would go to the cluster
   (`-f`, `--from-file`, `cp` to a pod) may not be secrets by their name
-  (`.env`, keys) unless the person allows `--reveal`, and never komando's
+  (`.env`, keys) unless the person allows `--reveal`, and never Komando's
   own folder (`SENSITIVE_FILE`).
 - `delete -f FILE` deletes each object in the namespace its file names,
   and refuses a `-n` that says otherwise. An empty name is refused.
 - `cp POD:SRC DST` writes only inside DST, never into a `.git` folder, and
   skips links and devices, like kubectl cp. It brings at most 512 MiB
-  (`FILE_TOO_LARGE`): komando checks every name before it writes any, so
+  (`FILE_TOO_LARGE`): Komando checks every name before it writes any, so
   it holds the copy in memory. For an AI agent it copies as `copy`
   does: a file that is a secret by its name (`.env`, a private key) is
-  refused (`SENSITIVE_FILE`; when SRC itself is named so, before komando
+  refused (`SENSITIVE_FILE`; when SRC itself is named so, before Komando
   reads the pod), a text file is written with its secret
   values `[hidden]`, and a binary or larger file that holds a vault value
   is refused; nothing is written when any file is refused.
@@ -287,10 +287,10 @@ is kubectl's namespace flag.
 - `cluster kubernetes raw` knows kubectl's own commands, not kubectl plugins (krew).
   `edit` is refused (get the YAML, change it, then `apply -f`), and of
   `config` only `current-context` and `get-contexts` work.
-- komando cannot tell which service accounts outside `kube-system` have
+- Komando cannot tell which service accounts outside `kube-system` have
   strong rights (an operator's own namespace, `argocd`, `flux-system`),
   nor that a kubeconfig's default namespace is `kube-system`.
-- Helm: komando reads releases only; install, upgrade and rollback stay
+- Helm: Komando reads releases only; install, upgrade and rollback stay
   with `helm`.
 
 ## Troubleshooting
@@ -305,7 +305,7 @@ is kubectl's namespace flag.
 | `K8S_POD_NOT_FOUND` (exit 3) | the workload has no running pod to read or run in | `komando cluster kubernetes raw prod-k8s -- get pods -n shop` |
 | `NOT_SWARM_MANAGER` (exit 3) | the server is not a Swarm manager | name a manager; `komando host ssh exec swarm1 --read-only -- docker node ls` shows whether it is one |
 | `ROLLOUT_FAILED` (exit 5), `ROLLOUT_TIMEOUT` (exit 7) | the new version did not come up | `komando cluster kubernetes raw prod-k8s -- describe deployment/api -n shop`, then `-- rollout undo` |
-| `HIDDEN_VALUE` (exit 2) | the file holds a value komando hid from an AI agent | leave hidden entries out, or change one field with `cluster kubernetes raw ... --write -- set image` or `patch` |
+| `HIDDEN_VALUE` (exit 2) | the file holds a value Komando hid from an AI agent | leave hidden entries out, or change one field with `cluster kubernetes raw ... --write -- set image` or `patch` |
 | `NEEDS_TERMINAL` (exit 2) | `cluster kubernetes shell` needs a person | agents and scripts use `cluster kubernetes exec` |
 
 ## Reference

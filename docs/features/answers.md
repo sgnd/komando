@@ -3,11 +3,11 @@
 See the fields in the JSON answers of backup, restore, user changes and
 queue commands, and what a dry run adds, so your scripts can read them.
 
-The komando Mac app (coming soon) and scripts read these answers with
+The Komando Mac app (coming soon) and scripts read these answers with
 `-o json`. Every answer has `ok`, `command`, `data` and `meta`
 ([Read a result](output.md#read-a-result)); this page lists the fields of
 `data` for the commands below, and what a dry run adds. Within one output
-contract komando only adds fields, so a field listed here keeps its name and
+contract Komando only adds fields, so a field listed here keeps its name and
 type
 ([Will my scripts keep working?](output.md#will-my-scripts-keep-working)).
 
@@ -60,7 +60,7 @@ the JSON has no sentence field, so a program words it from those three.
 A dry run and a real run of `backup` and `restore` answer with the table
 below. `bytes` is the size of the file: for `restore` the size of the file it
 reads, for `backup` the size it wrote (0 on a dry run). `tool` is the program
-that runs (`["komando"]` when komando dumps or restores itself, else the tool's
+that runs (`["komando"]` when Komando dumps or restores itself, else the tool's
 command line on the server `runs_on` names); `runs_on` is `local` or a server's
 name; `low_priority` is `true` when the tool runs under `nice` and `ionice`.
 

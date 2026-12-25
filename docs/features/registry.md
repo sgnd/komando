@@ -46,7 +46,7 @@ Docker Hub use `registry://alice@docker.io`.
 asking the credential helper (`credsStore`, `credHelpers`) when docker
 keeps the login there. Amazon ECR, Google registries logged in through
 gcloud, and Azure registries logged in with `az acr login` hold a token
-that lasts only hours: komando adds those without it and logs in with
+that lasts only hours: Komando adds those without it and logs in with
 your AWS, Google or Azure login each time (see below).
 
 To take a registry off your list: `komando registry oci remove ghcr` (the registry
@@ -65,13 +65,13 @@ komando registry oci image show dockerhub nginx        # an official image: libr
 - Docker Hub has no list of every repository: `registry oci image list dockerhub`
   without a repository gives `REGISTRY_UNSUPPORTED`; name one.
 - Docker Hub limits pulls (fewer without a login) and counts every manifest
-  read. Past the limit, komando stops with `REGISTRY_RATE_LIMIT` and says
+  read. Past the limit, Komando stops with `REGISTRY_RATE_LIMIT` and says
   when to try again. `list` and `rm` read tags with requests Docker Hub does
   not count; `prune` reads each image once.
 
 ### Amazon ECR
 
-ECR logins last 12 hours, so komando gets a fresh one from AWS each time,
+ECR logins last 12 hours, so Komando gets a fresh one from AWS each time,
 with your usual AWS login (no aws CLI needed). Leave out `--credential`
 and name the AWS profile:
 
@@ -83,7 +83,7 @@ If the SSO login has expired, the error is `AWS_LOGIN_REQUIRED`: a person
 runs `komando login aws --profile prod` once. See [Cloud logins](cloud.md).
 
 The ECR login is good for every repository your AWS login reaches, so
-komando sends it only over https to a registry whose certificate is
+Komando sends it only over https to a registry whose certificate is
 checked. A conn with `?tls=false` or `?tls=skip-verify` stops with a usage
 error. So does a cloud registry conn (ECR, Google, Azure) with `?ca=` or
 `?resolve=` and no `--credential`: the cloud's registry has a certificate
@@ -91,7 +91,7 @@ every computer trusts, at its own address.
 
 ### Azure Container Registry
 
-Leave out `--credential` and komando logs in with your Azure login, the
+Leave out `--credential` and Komando logs in with your Azure login, the
 way `az acr login` does: it gets an Azure token and trades it with the
 registry for a registry login that lasts a few hours. It does this each
 time, keeps nothing, and needs no `az` program:
@@ -101,16 +101,16 @@ komando registry oci add acr registry://myregistry.azurecr.io
 komando test acr
 ```
 
-komando looks for an Azure login in this order:
+Komando looks for an Azure login in this order:
 
 1. a service principal: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and
    `AZURE_CLIENT_SECRET`;
 2. a workload identity on AKS: `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and
    `AZURE_FEDERATED_TOKEN_FILE`;
 3. the token the Azure CLI saved after `az login` (Linux and macOS). It
-   lasts about an hour, and any `az` command renews it; komando reads it
+   lasts about an hour, and any `az` command renews it; Komando reads it
    but cannot renew it itself;
-4. the managed identity of the Azure machine komando runs on
+4. the managed identity of the Azure machine Komando runs on
    (`AZURE_CLIENT_ID` picks a user-assigned one).
 
 The login needs the `AcrPull` role on the registry to look, `AcrPush` to
@@ -120,7 +120,7 @@ token or the admin user works too: put the user in the URL and give
 `--credential`, as for any registry.
 
 The Azure token is good for your whole subscription, not only the
-registry, so komando sends it only over https to a registry whose
+registry, so Komando sends it only over https to a registry whose
 certificate is checked. A conn with `?tls=false` or `?tls=skip-verify`
 stops with a usage error; use a registry token
 with `--credential`.
@@ -129,9 +129,9 @@ with `--credential`.
 
 Hosts like `europe-west1-docker.pkg.dev`, `gcr.io`, `eu.gcr.io`, `us.gcr.io` and
 `asia.gcr.io` log in with your Google login when the conn has no
-`--credential`, as `gcloud auth configure-docker` sets up: komando gets a
+`--credential`, as `gcloud auth configure-docker` sets up: Komando gets a
 Google access token (it lasts an hour) each time and logs in as
-`oauth2accesstoken`. The login is the one komando uses for `gs://` storage
+`oauth2accesstoken`. The login is the one Komando uses for `gs://` storage
 and `gcp-sm:`: `GOOGLE_APPLICATION_CREDENTIALS` (a service account key
 file), the login from `gcloud auth application-default login`, or the
 machine's service account on Google Cloud. No `gcloud` program is needed:
@@ -151,7 +151,7 @@ komando registry oci add gar registry://_json_key@europe-west1-docker.pkg.dev --
 
 The login needs the Artifact Registry Reader role to look, Writer to copy
 images into it, and Repository Administrator to delete. With no Google
-login at all, komando reads without one, so public images still work; a
+login at all, Komando reads without one, so public images still work; a
 login that has run out, or a `GOOGLE_APPLICATION_CREDENTIALS` file or
 gcloud login file that is missing or broken, gives `GCP_LOGIN_REQUIRED`.
 As with Azure, the Google token is good for your whole project, so it goes
@@ -160,7 +160,7 @@ only over https to a registry whose certificate is checked: not with
 
 ### HTTPS with your own certificate
 
-By default komando checks the registry's certificate against the CAs your
+By default Komando checks the registry's certificate against the CAs your
 computer trusts. A registry with a certificate from a private CA (mkcert,
 an internal CA) is refused with `REGISTRY_TLS`. Two ways to fix it:
 
@@ -177,7 +177,7 @@ used by the conn: `credential list` shows it, `credential password remove` refus
 
 If the CA is somewhere else (mkcert on another computer)
 and the registry sends only its own certificate, store that certificate as
-`ca=`. komando then trusts exactly that certificate (it is pinned), still
+`ca=`. Komando then trusts exactly that certificate (it is pinned), still
 checks the name and the dates, and refuses any other. When the registry
 gets a new certificate, store the new one.
 
@@ -192,7 +192,7 @@ Sometimes the registry's public DNS points somewhere other than the address
 your servers use, or the name has no DNS at all. There are two ways around
 it.
 
-Through a server (`--via`): komando sends the registry's name to the last
+Through a server (`--via`): Komando sends the registry's name to the last
 server on the `--via` path, and that server looks it up, so its
 `/etc/hosts` and its DNS apply. The certificate check and the `Host` header
 still use the name in the URL:
@@ -203,7 +203,7 @@ komando registry oci add harbor 'registry://alice@registry.example.com?ca=creden
 
 With `?resolve=`: if you can reach the registry from your computer, you do
 not need a server for this. Give its IP address in the URL, as
-`curl --resolve` does. komando connects to that address and still sends the
+`curl --resolve` does. Komando connects to that address and still sends the
 name, so the TLS options work as they do without it: the certificate is
 checked against the name (with or without `ca=`), or not checked at all
 with `tls=skip-verify`:
@@ -242,7 +242,7 @@ A tag or repository that is not there is "not found" (exit 3), and the
 message says what is there: `mirror/busybox:latest not found; tags: stable`.
 
 A registry over https that serves its layers from storage over plain http
-(registry:2 with an http MinIO) is not followed there: komando does not
+(registry:2 with an http MinIO) is not followed there: Komando does not
 leave https once a request is on it. `image show` still prints what the
 manifest says, with a warning that the build date, labels and platforms
 are missing and why; `image copy` stops with `REGISTRY_STORAGE_DENIED`.
@@ -258,7 +258,7 @@ there are more: raise -n)` at a terminal.
 Names follow the OCI rules: a repository is lower-case letters, digits,
 `.`, `_`, `-` and `/` between parts (`shop/api`); a tag is up to 128
 letters, digits, `.`, `_` and `-`; a digest is `sha256:` and 64 hex digits.
-Anything else is refused with `USAGE` before komando sends a request.
+Anything else is refused with `USAGE` before Komando sends a request.
 
 ## Copy images
 
@@ -305,10 +305,10 @@ with it goes every tag on that image: 1.9, latest
 latest is one of them: docker pull without a tag stops working
 ```
 
-komando checks every tag of the repository (up to 10000); with more,
+Komando checks every tag of the repository (up to 10000); with more,
 `tags_note` says others may point at the image too.
 
-Deleting cannot be undone. At your terminal komando asks you first: it
+Deleting cannot be undone. At your terminal Komando asks you first: it
 names the image and every tag that goes, and you type the image's name
 (`Type the name shop/api:1.9 to continue`). An AI agent or a script adds
 `--allow-dangerous` after a person agrees; a protected registry also needs
@@ -323,7 +323,7 @@ komando registry oci image prune harbor shop/api --keep 10 --dry-run   # what wo
 komando registry oci image prune harbor shop/api --keep 10 --older-than 30d --match '^v'
 ```
 
-`prune` deletes old images of one repository. At your terminal komando
+`prune` deletes old images of one repository. At your terminal Komando
 asks you first: type the repository's name. An AI agent or a script adds
 `--allow-dangerous` after a person agrees. Give `--keep`, `--older-than`,
 or both:

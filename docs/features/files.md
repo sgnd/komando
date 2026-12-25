@@ -6,7 +6,7 @@ keep a folder in step between your computer and your servers.
 
 ## Read, edit, move and remove files
 
-komando has no command of its own for a single file on a server. Run the
+Komando has no command of its own for a single file on a server. Run the
 program that does it with [`komando host ssh exec`](system.md), which checks the
 command, hides secrets from AI agents and keeps an audit log. Put the words
 of the command after `--`.
@@ -123,7 +123,7 @@ pg_dump app | komando copy - backups:dumps/app.sql
 ```
 
 - **stdout is the file's.** With a destination of `-` stdout carries the file's bytes
-  as they are, binary too, and nothing else, whatever `-o` says. komando's
+  as they are, binary too, and nothing else, whatever `-o` says. Komando's
   own answer goes to stderr: with `-o json` one envelope at the end,
   either the result or the error, and the exit code says which. The
   result is `{"host": "web1", "path": "/etc/nginx/nginx.conf", "to":
@@ -141,13 +141,13 @@ pg_dump app | komando copy - backups:dumps/app.sql
   sends more, stops with `SIZE_CONFLICT` (exit 8) and replaces nothing.
   Without it, whatever arrives until stdin closes is the file: give
   `--size` whenever the sender could be cut off.
-- Content holding a value komando hid (`[hidden]`, `[credential:NAME]`) is
+- Content holding a value Komando hid (`[hidden]`, `[credential:NAME]`) is
   refused (`HIDDEN_VALUE`): a masked copy would destroy the real value.
-- For an AI agent, komando reads the whole stream before it asks, up to
+- For an AI agent, Komando reads the whole stream before it asks, up to
   16 MiB (more is refused with `FILE_TOO_LARGE`: write it to a file and
   upload that). The approval window shows the text it will write, as for
   `exec --stdin-file -`. Text too long for the window, not text, or holding
-  what looks like a secret is refused where komando would ask; a server
+  what looks like a secret is refused where Komando would ask; a server
   that needs no approval gets it as any upload. The bytes sent are the
   bytes shown.
 - `--continue`, `-r` and several servers do not go with `-` (`USAGE`). A
@@ -159,7 +159,7 @@ pg_dump app | komando copy - backups:dumps/app.sql
 - For an AI agent a stream keeps what a download to a file keeps, before a
   byte is written: text with secret values as `[hidden]` (the result says
   `masked`, without a `sha256`), a binary file holding a vault value, a
-  secret or personal data komando hides refused (`SENSITIVE_FILE`), and
+  secret or personal data Komando hides refused (`SENSITIVE_FILE`), and
   anything over 16 MiB
   refused (`FILE_TOO_LARGE`), as bytes on stdout cannot be taken back.
 
@@ -189,7 +189,7 @@ komando copy backups:2026/db.sql.gz dr-backups:2026/
   `sha256`.
 - An AI agent copies a file that is a secret by name (`.env`, a private
   key) only after the user allows it (`--reveal`), as for a download.
-  The copy is also read on its way: a file holding anything komando hides
+  The copy is also read on its way: a file holding anything Komando hides
   from an AI agent (a vault value, a secret by its shape, or personal data
   where the source hides it) stops with `SENSITIVE_FILE` before it is put
   in place, as the copy cannot show it as `[hidden]`. In a folder copy that
@@ -207,7 +207,7 @@ komando copy ./db.sql.gz web1:/var/backups/db.sql.gz --continue
 komando copy web1:/var/backups/db.sql.gz web2:/var/backups/ --continue
 ```
 
-- When the destination has part of the file, komando checks that part
+- When the destination has part of the file, Komando checks that part
   against the same part of the source (sha256), sends only the rest and
   then checks the whole file against the source. The result says how much
   was there already (`continued_from_bytes`) and the file's `sha256`.
@@ -220,7 +220,7 @@ komando copy web1:/var/backups/db.sql.gz web2:/var/backups/ --continue
 - A whole file is only checked; nothing is sent.
 - A server works out the sums itself (`sha256sum` or `shasum`), so the
   part already copied does not travel again. On an SFTP-only account, or
-  from storage, komando reads that part once more to check it.
+  from storage, Komando reads that part once more to check it.
 - S3, Google Cloud Storage, Azure Blob and WebDAV store a file whole and
   cannot add to one: `RESUME_UNSUPPORTED` (exit 2). SFTP, FTP, FTPS and
   SMB storage conns can.
@@ -229,7 +229,7 @@ komando copy web1:/var/backups/db.sql.gz web2:/var/backups/ --continue
   Unix server.
 - An AI agent gets a text file of up to 16 MiB with secret values shown as
   `[hidden]`, which cannot be continued (`RESUME_UNSUPPORTED`). A larger
-  file that holds a value from komando's vault stops with
+  file that holds a value from Komando's vault stops with
   `SENSITIVE_FILE`, and the part that run added is removed again.
 
 ### Copy folders
@@ -251,7 +251,7 @@ A folder given as a symbolic link (`./current -> releases/42`) is copied as
 the folder it names, as `scp -r` does. Symbolic links inside a folder are not
 copied; they are listed as `skipped`. When some files in a folder cannot be
 read, the rest are still copied; the result lists the failures under
-`errors` and komando exits 5.
+`errors` and Komando exits 5.
 
 ### What a copy replaces
 
@@ -276,7 +276,7 @@ read, the rest are still copied; the result lists the failures under
   agent) adds `--progress` to `copy` with `-o json`. The error output (stderr) then
   gets one JSON object per line, at most about four a second, and a last
   one when the command ends; the result on stdout stays as it is. A total
-  is `null` while komando cannot know it (a folder from a server is read
+  is `null` while Komando cannot know it (a folder from a server is read
   as it is copied). Lines on stderr that are not JSON (a warning) are not
   progress: skip them. Without `-o json`, `--progress` changes nothing.
 
@@ -289,10 +289,10 @@ read, the rest are still copied; the result lists the failures under
   folder); the counts cover every server of the run. The lines hold names
   and counts only, never what is in a file.
 - Ctrl-C stops a copy, or a sync, within a moment. The file being copied is
-  not left behind, files already copied stay, and komando exits 1 with
+  not left behind, files already copied stay, and Komando exits 1 with
   `CANCELLED`. Run the same command again to finish: `copy --sync` sends only
   what is still missing. Closing the terminal stops it the same way. A
-  second Ctrl-C ends komando at once, and still removes the half-copied
+  second Ctrl-C ends Komando at once, and still removes the half-copied
   file (and any other temporary file or sign-in browser profile this run
   made).
 - For a copy that may take longer than a few minutes, or over a shaky
@@ -319,7 +319,7 @@ komando copy backups:2026/ ./restore --sync                               # from
 - A destination folder that does not exist is created (`--dry-run` says
   so).
 - `--exclude` skips names or paths (shell globs, repeatable).
-- `--delete` removes files for good: at your terminal komando asks you to
+- `--delete` removes files for good: at your terminal Komando asks you to
   type the destination (`web1:/var/www/site`); an AI agent or a script adds `--allow-dangerous`
   after a person agrees.
 - A source that does not exist is an error (`PATH_NOT_FOUND`, exit 3), and
@@ -358,8 +358,8 @@ komando copy backups:2026/ ./restore --sync                               # from
   example by a dropped FTP connection, looks just like that. The error
   lists each folder and how many files would go (`error.details.folders`
   in JSON).
-  - At your terminal, komando asks you to type the folder.
-  - An AI agent adds `--allow-dangerous` after a person agrees; komando
+  - At your terminal, Komando asks you to type the folder.
+  - An AI agent adds `--allow-dangerous` after a person agrees; Komando
     then names the folders in its window. `--emptied` does not replace
     the window for an agent.
   - A script names each folder it empties on purpose:
@@ -401,7 +401,7 @@ For a single file, use `komando copy` without `--sync`.
 
 | Error code | What it means | What to do |
 |------------|---------------|------------|
-| `HIDDEN_VALUE` | the text or file holds a value komando hid from an AI agent (`[hidden]`, `[credential:NAME]`) | change only the lines you need on the server with `komando host ssh exec`; a person sets a secret |
+| `HIDDEN_VALUE` | the text or file holds a value Komando hid from an AI agent (`[hidden]`, `[credential:NAME]`) | change only the lines you need on the server with `komando host ssh exec`; a person sets a secret |
 | `FOLDER_NOT_FOUND` | the folder for the new file does not exist | add `-p` (`--parents`) |
 | `FILE_EXISTS` | a download would replace a file | add `--overwrite` when you mean it |
 | `PATH_NOT_FOUND` | the source of a copy or sync does not exist | check the path |

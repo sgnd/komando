@@ -25,7 +25,7 @@ these fields:
 | Field | Meaning |
 |-------|---------|
 | `os_support` | `status` (`supported`, `extended`, `unsupported` or `unknown`: `extended` is Ubuntu Pro ESM or Debian LTS), `standard_support_until`, `extended_support_until`, `extended_by` (`ubuntu-pro-esm`, `debian-lts`), `past_standard_support`, `esm_enabled` (Ubuntu), `dates_checked` |
-| `updates` | `total`, `security`, `source`, `index_age_days`: pending updates, read from the server's package index as it is (komando does not refresh it; the `pkg-security-refresh` snippet does) |
+| `updates` | `total`, `security`, `source`, `index_age_days`: pending updates, read from the server's package index as it is (Komando does not refresh it; the `pkg-security-refresh` snippet does) |
 | `reboot_required`, `reboot_packages` | a reboot is needed, and for which packages (Debian and Ubuntu; `kernel` when needrestart sees a newer kernel than the running one); on dnf/yum from `needs-restarting -r` |
 | `services_need_restart` | services that run old code, from `needrestart` (or `needs-restarting -s` on dnf/yum); `null` without either, or without sudo |
 | `sudo_nopasswd`, `login_user` | the login user, and whether sudo works without a password: the same check as `komando test` |
@@ -62,25 +62,25 @@ asks for one).
 
 ### What "unknown" means
 
-When komando cannot read something, the JSON says `null`, never `0` or
+When Komando cannot read something, the JSON says `null`, never `0` or
 `false`. This matters most for security updates: a server whose OS is past
 its support gets no new security updates, so its package index shows none
-pending. komando reports those as unknown, with a warning, instead of a
+pending. Komando reports those as unknown, with a warning, instead of a
 reassuring `0`. Agents should read `warnings` first.
 
 ### Where the support dates come from
 
-komando has a small built-in table
+Komando has a small built-in table
 for Ubuntu LTS, Debian, RHEL and its rebuilds (Rocky, AlmaLinux, Oracle
 Linux, CentOS), Alpine and Amazon Linux, taken from each vendor's release
 page (the sources are listed in `internal/cli/host_facts_support.go`). The JSON
 shows the date it was checked (`os_support.dates_checked`). A release that
 is not in the table, such as a short-lived Ubuntu release, is `unknown`. For
-Ubuntu, komando also asks `pro status` whether ESM is enabled.
+Ubuntu, Komando also asks `pro status` whether ESM is enabled.
 
 ## Check server health
 
-komando comes with ready-made checks (built-in snippets). Run one on any
+Komando comes with ready-made checks (built-in snippets). Run one on any
 target:
 
 ```bash
@@ -147,7 +147,7 @@ komando host ssh exec web1 -- dig +short MX example.com   # MX, TXT, CNAME, NS .
   and has to be installed on the server.
 - The limits are the program's own: `nc -w 5` gives up on a port after 5
   seconds, `curl --max-time 15` on a URL after 15 seconds.
-- A command that is not one komando knows only reads is not read-only:
+- A command that is not one Komando knows only reads is not read-only:
   protected servers ask for a yes first.
 
 ## Limits

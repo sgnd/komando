@@ -1,6 +1,6 @@
 # Servers
 
-Add your servers, choose how komando logs in to them with a key or a
+Add your servers, choose how Komando logs in to them with a key or a
 password, protect the production ones, and keep the list tidy.
 [All docs](README.md)
 
@@ -27,7 +27,7 @@ web1  host  ok      48ms     ubuntu  yes   -
 
 Typed alone at your terminal, `komando host ssh add` asks for each part, one
 line at a time: a name, the address, the user, the port, how
-komando logs in, and whether it is production. Any command typed with an argument
+Komando logs in, and whether it is production. Any command typed with an argument
 missing asks for it the same way (see
 [Running commands](commands.md#at-your-terminal-komando-asks-for-what-is-missing));
 scripts and AI agents get a usage error with an example.
@@ -46,17 +46,17 @@ The flags you will use most:
 | Flag | What it does |
 |------|--------------|
 | `-g`, `--group` / `-t`, `--tag` / `--label KEY=VALUE` | Sort servers so one [target](targets.md) can pick many. |
-| `--key NAME` / `--identity PATH` | Log in with a key from komando's key list (`komando credential key`), or with a key file. |
+| `--key NAME` / `--identity PATH` | Log in with a key from Komando's key list (`komando credential key`), or with a key file. |
 | `--credential` / `--sudo-credential` | The saved credential that holds the login or sudo password (see [Use a password](#use-a-password)). |
-| `--login ask\|password\|key\|agent` | How komando logs in, in the same words `host ssh show` prints: `ask` (you type the password at every connect, never stored: see [Type the password each time](#type-the-password-each-time---login-ask)), `password` (a stored one, with `--ask-password` or `--credential`), `key` (with `--key` or `--identity`), `agent` (ssh-agent and `~/.ssh` only). |
+| `--login ask\|password\|key\|agent` | How Komando logs in, in the same words `host ssh show` prints: `ask` (you type the password at every connect, never stored: see [Type the password each time](#type-the-password-each-time---login-ask)), `password` (a stored one, with `--ask-password` or `--credential`), `key` (with `--key` or `--identity`), `agent` (ssh-agent and `~/.ssh` only). |
 | `--via bastion` | Reach the server through other servers or a VPN first ([tunnels](tunnels.md)). |
 | `--protected` | Mark a production server (see [Protect a production server](#protect-a-production-server)). |
-| `-e`, `--env KEY=VALUE` | Export a variable before every command on this server. A value from the vault (`KEY=credential:NAME`) is left out of an AI agent's commands: the agent could read it back unmasked (`printenv KEY \| rev`). It goes to an agent's `exec` only when the agent adds `--yes` and you allow it in komando's window. |
+| `-e`, `--env KEY=VALUE` | Export a variable before every command on this server. A value from the vault (`KEY=credential:NAME`) is left out of an AI agent's commands: the agent could read it back unmasked (`printenv KEY \| rev`). It goes to an agent's `exec` only when the agent adds `--yes` and you allow it in Komando's window. |
 | `--notes TEXT` | Free notes; agents see them in `host ssh show`. |
 | `--port N` | The SSH port (default 22); same as `:N` after the address. |
 | `--overwrite` | Replace a server that already has this name (a protected one stays protected). |
 
-komando checks what you save: the port (1-65535), the user name, that the
+Komando checks what you save: the port (1-65535), the user name, that the
 address does not start with `-` (ssh would read it as an option), that
 every `--via` step exists and does not loop back, and that an `--identity`
 file is there. A path that names a step twice (`--via a,b,a`) stops with
@@ -90,7 +90,7 @@ komando import ssh-config
 ### A Windows server
 
 Add `--os windows` for a server with OpenSSH, or give a `winrm://` address
-for one with WinRM. komando then runs PowerShell there. See
+for one with WinRM. Komando then runs PowerShell there. See
 [Windows servers](windows.md) for setup and what works.
 
 ```bash
@@ -134,7 +134,7 @@ Only `name` and `address` are needed. The columns are `name`, `address`
 `via`, `groups` (or `role`), `tags`, `protected` (yes or no) and `notes`; a
 cell with several groups or tags separates them with commas, `;` or spaces.
 Each row is checked like `host ssh add`, and rows may use each other in `via`.
-komando checks every row before it writes anything: one bad row (an unknown
+Komando checks every row before it writes anything: one bad row (an unknown
 column, a bad port, a `via` to a server that does not exist) stops the whole
 import and lists every problem. Servers that already exist are skipped;
 `--overwrite` replaces them (a protected one asks first and stays protected). Lines starting
@@ -167,7 +167,7 @@ komando host ssh edit @web --sudo-credential ubuntu-sudo
 komando host ssh edit web1 web2 db1 --add-tag canary
 ```
 
-One yes covers the whole command. When an AI agent asks, komando's window
+One yes covers the whole command. When an AI agent asks, Komando's window
 lists every server the command changes and which of them are protected, so
 the person says yes once, knowing all of them. `--address` works on one
 server only (two servers never share one).
@@ -179,14 +179,14 @@ komando host ssh edit web1 --protected
 ```
 
 On a protected server, every change on the server needs a yes. For the
-entry itself, so do: changing how komando logs in (address, port, user,
+entry itself, so do: changing how Komando logs in (address, port, user,
 key, password, `--via`), replacing a secret it uses, turning protection
 off, renaming it and removing it. Tags, groups, labels and notes change
 without one.
 
-At your terminal komando asks you first
+At your terminal Komando asks you first
 (``web1 (protected): about to run `komando ...`, which can change it. Continue? [y/N]``); an AI agent or a script
-adds `--yes` after a person agrees, and an agent's `--yes` opens komando's
+adds `--yes` after a person agrees, and an agent's `--yes` opens Komando's
 approval window. See [Safety](safety.md) for the details.
 
 ## Rename a server
@@ -210,7 +210,7 @@ the rename command of each kind. `komando list` and `komando credential list`
 show the names.
 
 `credential key rename OLD NEW` renames one key: the servers that use it follow. A key
-komando made lives in the sealed store, so no file moves; a key you added
+Komando made lives in the sealed store, so no file moves; a key you added
 with `credential key add` stays where it is. Public keys already installed on servers
 keep their comment; they still work, since the key itself does not change.
 
@@ -220,7 +220,7 @@ a protected server or conn is in it). To merge two groups, use
 
 ## Remove a server
 
-`host ssh remove` removes servers from komando's list. It does not touch the server
+`host ssh remove` removes servers from Komando's list. It does not touch the server
 itself. It takes names or a [target](targets.md):
 
 ```bash
@@ -239,18 +239,18 @@ and `storage`.
 
 ## Log in with a key
 
-If `ssh` already works on this computer, komando usually works too: it uses
+If `ssh` already works on this computer, Komando usually works too: it uses
 the same keys (files like `~/.ssh/id_ed25519`, and the ssh-agent that holds
 unlocked keys).
 
 A key with a passphrase works while ssh-agent holds it (after `ssh-add`, or
 from the macOS Keychain), also when it is the server's `--key` or
-`--identity` (which `import ssh-config` sets from `IdentityFile`): komando
+`--identity` (which `import ssh-config` sets from `IdentityFile`): Komando
 finds the agent's copy by its public key, as `ssh` does. When the agent
 does not hold it, the server fails with `KEY_PASSPHRASE_REQUIRED`, and the
 hint says how to load it or keep its passphrase in the vault.
 
-To use a new key, create it and install it on your servers. komando logs in
+To use a new key, create it and install it on your servers. Komando logs in
 with the servers' current login (for example a password) to install it:
 
 ```bash
@@ -263,11 +263,11 @@ komando credential key show deploy                          # the public part
 komando credential key show deploy --reveal                 # a person: the private key of a key komando made
 ```
 
-Keys made with `credential key create` are sealed in komando's store (`store.db`); they
+Keys made with `credential key create` are sealed in Komando's store (`store.db`); they
 are never written to a file, so plain `ssh`, `scp` or `git` cannot use one: for
 those, use a key file of your own. RSA keys need at least 3072 bits.
 
-To use a key file you already have, add it to komando's key list. The file
+To use a key file you already have, add it to Komando's key list. The file
 stays where it is. If it has a passphrase, store the passphrase in the vault first:
 
 ```bash
@@ -286,9 +286,9 @@ komando credential key add deploy < deploy.key  # or from a pipe
 pbpaste | komando credential key add deploy
 ```
 
-komando keeps such a key in its sealed store, as a key it made (`credential
+Komando keeps such a key in its sealed store, as a key it made (`credential
 key show NAME --reveal` gives it back to a person, `--delete-file` on
-`credential key remove` deletes it). The key stays on this computer: komando
+`credential key remove` deletes it). The key stays on this computer: Komando
 sends it to no other device. What shows back is its type, fingerprint and
 public part, never the private text.
 
@@ -297,18 +297,18 @@ public part, never the private text.
   stores nothing.
 - What was pasted after the key is thrown away. When that was text (more
   than the paste's last line break), one line says how many bytes, never
-  what they were. komando turns the terminal's bracketed paste on (through
+  what they were. Komando turns the terminal's bracketed paste on (through
   stderr, where the question shows), so it knows where a paste ends: it
   reads to that end. Ctrl-C while it does stops, and nothing is stored; if
   the paste had not ended, a warning says that what still comes of it goes
   to your shell.
 - That wait has limits: 5 seconds and 1 MiB after the key. A paste that goes
   on longer (a very slow link, a huge clipboard) is no longer thrown away:
-  komando keeps the key, and a warning says that your shell runs each line
+  Komando keeps the key, and a warning says that your shell runs each line
   of the rest as it comes, at once, without Enter. Press Ctrl-C then or
   close the terminal, and check what ran.
 - A terminal that does not mark pastes, or a run with stderr not a terminal,
-  gives no end: komando then drops what comes until nothing new has come for
+  gives no end: Komando then drops what comes until nothing new has come for
   0.3 seconds (at most 5 seconds). Over a slow link the rest can come later,
   and the shell runs it, so paste the key alone there.
 - Piped text holds one key: a second key is refused with `KEY_INVALID`, and
@@ -320,7 +320,7 @@ public part, never the private text.
   most 32 KiB.
 - A key with a passphrase is kept as it was given, still encrypted. With
   `--passphrase-credential NAME`, that password must open it. Pasted at the
-  question without one, komando asks the passphrase (hidden, at most three
+  question without one, Komando asks the passphrase (hidden, at most three
   times) and saves it as `NAME-passphrase`, together with the key or not at
   all. When `NAME-passphrase` is taken, it stops before any question
   (`SECRET_EXISTS`). Piped without one, an OpenSSH key is kept with a
@@ -336,16 +336,16 @@ The add-server form of the menu offers **A key I paste** next to **A key
 file**: it adds the key under its own name (`SERVER-key`), then the server
 with `--key`, then tests it.
 
-`komando credential key remove NAME` takes a key out of komando's key list; it refuses
+`komando credential key remove NAME` takes a key out of Komando's key list; it refuses
 while servers still use it (`KEY_IN_USE`). `--delete-file` also deletes the
-key itself, but only for keys komando made (it removes the sealed record; a
+key itself, but only for keys Komando made (it removes the sealed record; a
 key added with `credential key add` stays on disk). Such a key has no copy, so at your
 terminal you type the key's name; an AI agent or a script adds
 `--allow-dangerous` after a person agrees.
 
 A key logs in as one user. When a server uses a key that another server
-uses under another user, komando gives that user a copy of its own, named
-`KEY-USER` (a key komando made is copied, sealed as the original). The two
+uses under another user, Komando gives that user a copy of its own, named
+`KEY-USER` (a key Komando made is copied, sealed as the original). The two
 are separate from then on: rotating or removing one leaves the other, so
 `komando credential key list` shows both and each is rotated and removed by its own
 name. The audit log records each copy.
@@ -355,17 +355,17 @@ To replace a key everywhere, in order, see [Rotate keys and passwords](rotate.md
 ### Keys with a certificate
 
 Where servers trust a certificate authority (SSH CA, `TrustedUserCAKeys`)
-instead of each key, komando logs in with the key's OpenSSH user
+instead of each key, Komando logs in with the key's OpenSSH user
 certificate, as `ssh` does: `KEY-cert.pub` next to a key file (`credential key add`,
 `--identity`, `~/.ssh/id_*`) is offered first, then the key alone. For a
-certificate kept elsewhere, or for a key komando made, name it:
+certificate kept elsewhere, or for a key Komando made, name it:
 
 ```bash
 komando credential key add corp ~/.ssh/id_corp --cert ~/certs/id_corp-cert.pub
 komando credential key edit deploy --cert ~/Downloads/deploy-cert.pub   # --unset cert goes back to KEY-cert.pub
 ```
 
-komando reads the certificate at each login, so a renewed file is used at
+Komando reads the certificate at each login, so a renewed file is used at
 once. A certificate for another key is refused (`KEY_INVALID`); one that is
 not valid now is left out (`credential key add` warns), and the key alone is offered.
 An ssh-agent that holds a certificate offers it too.
@@ -396,7 +396,7 @@ first. A pin always wins: a pinned server's key, plain or inside a
 certificate, must match its pin, or the connection stops with
 `HOSTKEY_MISMATCH`. For a server with no pin, the certificate is trusted,
 with no pin, when the CA signed it, the
-name komando dials is among its names, it is valid now, and neither its key
+name Komando dials is among its names, it is valid now, and neither its key
 nor the CA is revoked. Any other certificate falls back to its plain key and
 the pins. With `host_key_policy strict` a trusted certificate counts as
 known. A `--login ask` server is never trusted through a CA: a typed
@@ -414,8 +414,8 @@ terminal can add one (`NEEDS_PERSON`); an AI agent may preview it with
 ### Lend a jump host your ssh-agent
 
 Some work needs your keys on the server itself, for example a `git pull`
-there over SSH, or a hop that komando does not make. `--forward-agent`
-lends the server the keys in your ssh-agent while komando is connected, as
+there over SSH, or a hop that Komando does not make. `--forward-agent`
+lends the server the keys in your ssh-agent while Komando is connected, as
 `ssh -A` does:
 
 ```bash
@@ -423,16 +423,16 @@ komando host ssh edit bastion --forward-agent        # asks first
 komando host ssh edit bastion --unset forward-agent  # stop lending it
 ```
 
-Anyone who is root on that server can use your keys while komando is
+Anyone who is root on that server can use your keys while Komando is
 connected to it, so it is off by default, set per server, and turning it
 on asks you first (`SAFETY_SETTING`; an AI agent needs your yes in the
 window). Your agent holds only the keys you added to it (`ssh-add`); keys
-komando keeps sealed are never in it.
+Komando keeps sealed are never in it.
 
 ### Security keys (FIDO2)
 
 A key on a security key (YubiKey, SoloKey, made with `ssh-keygen -t
-ed25519-sk` or `-t ecdsa-sk`) is signed by the device, so komando uses it
+ed25519-sk` or `-t ecdsa-sk`) is signed by the device, so Komando uses it
 through ssh-agent, as `ssh` does:
 
 ```bash
@@ -443,13 +443,13 @@ komando host ssh edit web1 --key yubikey
 
 At each login the key asks for a touch. Without ssh-agent holding it, the
 server fails with `KEY_PASSPHRASE_REQUIRED` and the hint says to `ssh-add`
-it. Keep `id_ed25519_sk.pub` next to the key file: komando finds the key in
+it. Keep `id_ed25519_sk.pub` next to the key file: Komando finds the key in
 the agent by it.
 
 ## Remove a key from servers
 
 When someone leaves, or a key is replaced, remove it everywhere at once.
-`credential key uninstall` takes a key from komando's key list, a `.pub` file, or the key
+`credential key uninstall` takes a key from Komando's key list, a `.pub` file, or the key
 line itself:
 
 ```bash
@@ -464,16 +464,16 @@ the server: someone who left may have put the key into another account
 too. The result lists each user whose file held it (`users`). The
 `authorized_keys` file keeps its owner and mode, and is read and written as
 its own user. Revoking the key
-komando itself logs in with needs `--allow-dangerous`, because you would
+Komando itself logs in with needs `--allow-dangerous`, because you would
 lock yourself out.
 
 ## Use a password
 
-At your terminal, komando asks for the password when the server wants one,
+At your terminal, Komando asks for the password when the server wants one,
 as `ssh` does (`web1: Password:`, hidden as you type). Store it once to skip
 the question, and so that AI agents and scripts can log in: they have no
 one to ask. You type it, nothing is shown, and it is saved encrypted in
-komando's vault (see [Secrets](secrets.md)). In one step, while adding the
+Komando's vault (see [Secrets](secrets.md)). In one step, while adding the
 server or later:
 
 ```bash
@@ -496,16 +496,16 @@ with the `credential password add` command that stores it.
 The password goes to the server's address on every login. So when an AI
 agent gives a server or conn a password reference, or moves one that has
 one to another address, port or `--via` path, a person allows it in
-komando's window (`SECRET_DESTINATION`); see [Safety](safety.md#seatbelts-for-ai-agents).
+Komando's window (`SECRET_DESTINATION`); see [Safety](safety.md#seatbelts-for-ai-agents).
 
-komando sends the stored password at most once per login, and only when the
+Komando sends the stored password at most once per login, and only when the
 server asks for a password (hidden as you type); a refused one is not sent
 again, so a wrong password in the vault cannot lock the account.
 
 ### Type the password each time (`--login ask`)
 
 Some passwords should never be kept on a laptop. With `--login ask`,
-komando stores nothing: a person types the password whenever komando
+Komando stores nothing: a person types the password whenever Komando
 connects, and it is used for that one command only.
 
 ```bash
@@ -518,11 +518,11 @@ komando host ssh edit web1 --login password --ask-password   # back to a stored 
 `--login` takes the words `host ssh show` and `host ssh list` print in their
 `login` field, and each reads back as written:
 
-| `--login` | How komando logs in | Needs |
+| `--login` | How Komando logs in | Needs |
 |---|---|---|
 | `ask` | a person types the password at every connect; never stored | no `--credential` or `--ask-password` |
 | `password` | a stored password, no key | `--ask-password` or `--credential` (or one stored already) |
-| `key` | a key komando names, then a stored password if there is one | `--key NAME` or `--identity PATH` (or one set already) |
+| `key` | a key Komando names, then a stored password if there is one | `--key NAME` or `--identity PATH` (or one set already) |
 | `agent` | ssh-agent and the keys in `~/.ssh` | no key, identity or stored password |
 
 The settings say it on their own too: `--key` gives `key`,
@@ -532,13 +532,13 @@ A WinRM server logs in with a password: `password` or `ask`.
 
 Who types it, and where:
 
-- **You, at a terminal**: komando asks `web1: Password:` (hidden) when the
+- **You, at a terminal**: Komando asks `web1: Password:` (hidden) when the
   server wants it, after any key, as `ssh` does.
-- **An AI agent's command**: komando opens its own window on your screen.
-  It names the agent, the server as `user@address:port`, the way komando
+- **An AI agent's command**: Komando opens its own window on your screen.
+  It names the agent, the server as `user@address:port`, the way Komando
   dials there (a VPN, each jump host with its address, a proxy command)
   and the command (or says the command is hidden), and you type the
-  password there. komando
+  password there. Komando
   never shows it to the agent. Every command that connects asks, even one that
   only looks (`komando test`, `komando host ssh exec --read-only`). If you press Cancel the command
   stops with `DECLINED`, and the window stays shut for that server for a
@@ -546,12 +546,12 @@ Who types it, and where:
   again and again. With no screen (an SSH session, `KOMANDO_NO_DIALOG=1`,
   `ssh-gate`) it stops with `NEEDS_PERSON`.
 - **A script** (no terminal): `NEEDS_PERSON`. Nobody can type it.
-- **An app** that runs komando gets the same question in its own window.
+- **An app** that runs Komando gets the same question in its own window.
 
 The password goes to whatever answers at the end of the way there. If an
 AI agent could choose that way, it could send you to a server it controls
 and catch what you type, while the window still names the right server.
-So komando keeps the way in your hands:
+So Komando keeps the way in your hands:
 
 - **Only you set where it goes.** An AI agent that adds a `--login ask`
   server, turns one to `--login ask`, changes its address, port, user,
@@ -560,18 +560,18 @@ So komando keeps the way in your hands:
   VPN on its way (a jump host's address, a VPN's server; also through
   `vpn KIND add --overwrite`, an import, or replacing the secret that holds an
   OpenVPN profile), stops with `NEEDS_PERSON`. A server with no user
-  logs in as the account komando runs as, taken from the system, never
+  logs in as the account Komando runs as, taken from the system, never
   from `$USER`, which an agent can set. No flag
   lifts it: run that command in your own terminal if you want it. A dry
   run is never blocked and names the stop in `meta.would_be_blocked`.
   Other edits (tags, notes, groups) go on.
 - **A key you have not logged in with needs you.** The first connection
-  to a `--login ask` server, whose host key komando has not seen yet,
+  to a `--login ask` server, whose host key Komando has not seen yet,
   needs a person at a terminal: an AI agent's command stops with
   `NEEDS_PERSON`, opens no window and pins nothing. Run
-  `komando test web1` (or any command) at your terminal once: komando
+  `komando test web1` (or any command) at your terminal once: Komando
   prints the new key to compare, then asks the password. A pinned key is
-  not enough on its own: komando pins keys by address, and an agent can
+  not enough on its own: Komando pins keys by address, and an agent can
   pin whatever answers at an address through any server it adds there.
   So the typed password goes only to a key you have logged in to this
   server with; a key pinned some other way counts as a first connection
@@ -589,7 +589,7 @@ login-ask server once, and a jump host once for every server behind it.
 A password the server refuses is not sent again: the command forgets it,
 and the next connection (in the same command or the next one) asks
 again. The typed password is hidden in all output (`[hidden]`), never
-written to disk, the audit log or a program's environment. komando zeroes
+written to disk, the audit log or a program's environment. Komando zeroes
 its own copy when the command ends; copies the SSH library made cannot be
 zeroed and go when the command's process ends.
 
@@ -605,7 +605,7 @@ the key pinned for them: the background process could show a new key to
 nobody.
 
 Switching a server to `--login ask` or `--login agent` unlinks its stored
-password. komando never deletes the secret itself: when no other server or
+password. Komando never deletes the secret itself: when no other server or
 conn uses it, the result names it in `secrets_unused` with the
 `komando credential password remove` that removes it. Setting a stored password later
 (`--credential`, `--ask-password`) ends `--login ask`. Changing the
@@ -614,7 +614,7 @@ login of a protected server needs the same yes as any change to it.
 ### Two-factor logins
 
 When a server also asks for a one-time code (or any
-other question), komando shows you the server's question with its name
+other question), Komando shows you the server's question with its name
 (`web1: Verification code:`) and sends what you type, hidden unless the
 server lets it show. Servers that log in at once (`komando host ssh exec @web`) ask
 one at a time. Ctrl-C stops the login (`CANCELLED`). Only a person at a
@@ -631,7 +631,7 @@ komando test --end         # end every kept login
 `komando test` at a terminal asks what the server asks and then keeps that login open
 in the background for 8 hours (the `login_for` setting). Every command to
 web1 uses it, your AI agent's too, so nobody types a code again until it
-ends; komando's rules, approvals and audit still apply to each command.
+ends; Komando's rules, approvals and audit still apply to each command.
 A login to a jump host is used for every server behind it. `komando status`
 lists the kept logins, and a login ends early when the server closes it or
 its address changes.
@@ -655,7 +655,7 @@ secrets, and where its key is kept) is on one page: [Secrets](secrets.md).
 
 ## Passwords from your password manager
 
-A password komando keeps for a server, a service or a VPN (`--credential`,
+A password Komando keeps for a server, a service or a VPN (`--credential`,
 `--sudo-credential`, `--psk-credential`, `--passphrase-credential`) is a credential:
 saved with `komando credential password add NAME` and named by NAME (kept as
 `credential:NAME`). A reference to another store on such a flag (`env:VAR`,
@@ -666,9 +666,9 @@ line, `secret set NAME` and `secret:NAME` there, then `komando update`
 again). `komando doctor --dry-run` gives the same, so you can fix it before
 you update: see [Update to v0.18.0](install.md#update-to-v0180).
 
-Where komando reads a value for one command only (`--env` of `exec` and
+Where Komando reads a value for one command only (`--env` of `exec` and
 `credential run`, and the `--env` of a server), the value is written out, or
-it is a saved credential: `--env DB_PASSWORD=credential:db-main`. komando
+it is a saved credential: `--env DB_PASSWORD=credential:db-main`. Komando
 reads no other reference there. A value that starts like a reference to another
 store (`env:`, `file:`, `vault:`, `aws-sm:`, `gcp-sm:`, `azure-kv:`, `op://`,
 `bw://` or `kdbx:`) is refused with `USAGE`, because the program or the server
@@ -689,7 +689,7 @@ credential wherever it lives. Until then save the value with
 ## Servers with no open SSH port (AWS SSM, GCP IAP, Cloudflare)
 
 Some servers are reached through a cloud tool instead of a plain SSH port.
-Give komando that tool's command, as in OpenSSH's `ProxyCommand` (`%h` is the
+Give Komando that tool's command, as in OpenSSH's `ProxyCommand` (`%h` is the
 address, `%p` the port, `%r` the user):
 
 ```bash
@@ -704,22 +704,22 @@ On Windows the command runs in cmd.exe, so write it for cmd.exe. A proxy
 command runs on this computer, so an AI agent needs a person's yes to add
 or import one.
 
-For `--ssm`, komando speaks AWS Session Manager itself when the aws CLI or
+For `--ssm`, Komando speaks AWS Session Manager itself when the aws CLI or
 its session-manager-plugin is not installed. It uses your usual AWS login
 (`komando login aws` for SSO). Set `KOMANDO_EXPERIMENTAL=ssm` to use the
 built-in client even when they are installed. Sessions that your account
-encrypts with KMS work too: komando asks KMS for the session key with your
+encrypts with KMS work too: Komando asks KMS for the session key with your
 login, so that login needs `kms:GenerateDataKey` on the key, as the plugin
 does.
 
 ## Server keys (host keys)
 
-The first time komando connects to a server, it remembers the server's key
+The first time Komando connects to a server, it remembers the server's key
 (its fingerprint) in its own `known_hosts`. If the key changes later,
-komando refuses to connect (`HOSTKEY_MISMATCH`), because someone may be
+Komando refuses to connect (`HOSTKEY_MISMATCH`), because someone may be
 pretending to be your server.
 
-That first time, nothing proves the key is really your server's. komando
+That first time, nothing proves the key is really your server's. Komando
 says on stderr which key it trusted:
 
 ```text
@@ -744,7 +744,7 @@ komando host ssh trust web1 --reset --dry-run   # how many pinned keys would go
 komando host ssh trust web1 --reset             # shows the old and new key, asks once
 ```
 
-Only a person at a terminal replaces a pinned key: komando shows the old
+Only a person at a terminal replaces a pinned key: Komando shows the old
 and the new fingerprint and asks once. An AI agent or a script gets
 `NEEDS_PERSON` (exit 6) whatever flags it adds, because an agent that
 re-pins the key could be talking to an impostor; its hint names the
@@ -776,10 +776,10 @@ trust --reset`.
 
 `komando host ssh trust web1` (without `--reset`) pins a key before the first
 connection; the same key again changes nothing. The key is fetched the way
-komando reaches the server: directly, or through its `--via` path, VPN or
+Komando reaches the server: directly, or through its `--via` path, VPN or
 proxy command.
 
-To check every new server before komando uses it, refuse unknown keys and
+To check every new server before Komando uses it, refuse unknown keys and
 pin them one by one, comparing the `fingerprint` in each answer with the
 server's own first:
 
@@ -789,7 +789,7 @@ komando host ssh trust web1                     # data.results[0] has key_type a
 ```
 
 When you already have the fingerprint (from the server's console or your
-cloud provider), let komando compare it for you: `--fingerprint` pins the
+cloud provider), let Komando compare it for you: `--fingerprint` pins the
 key only when the server shows that one.
 
 ```bash
@@ -807,7 +807,7 @@ terminal.
 
 `HOSTKEY_UNKNOWN` says which fingerprint the server shows. With `strict`,
 an AI agent cannot pin a first key by itself: `host ssh trust` needs your yes in
-komando's window, which shows the fingerprint to compare (with the default
+Komando's window, which shows the fingerprint to compare (with the default
 `accept-new` the first login pins it anyway).
 
 ## Limits
@@ -816,7 +816,7 @@ komando's window, which shows the fingerprint to compare (with the default
   [Targets](targets.md#limits)). A server cannot be named `aws`, `gcp` or
   `azure`: `komando login aws` is the AWS login.
 - `--address` in `host ssh edit` works on one server only.
-- A key file added with `credential key add` is never moved or deleted by komando.
+- A key file added with `credential key add` is never moved or deleted by Komando.
 - `--ask-password`, the login `komando test` keeps and replacing a
   pinned host key (`host ssh trust --reset`) need a person at a terminal.
 - A `--login ask` server's password is typed by a person: a script, cron
@@ -825,20 +825,20 @@ komando's window, which shows the fingerprint to compare (with the default
   has no kept login. Only a person changes where it goes, or a
   server or VPN on its way, or `default_user` while a login-ask server
   has no user of its own.
-- What `--login ask` cannot stop. komando knows an AI agent only by its
+- What `--login ask` cannot stop. Komando knows an AI agent only by its
   environment (`CLAUDECODE`, `KOMANDO_AGENT` and the like); a program that
   hides them is treated as a person. Any program of your user can draw a
-  window that looks like komando's, replace the komando binary, or read
-  the memory of a running komando. Type the password only into a window
+  window that looks like Komando's, replace the Komando binary, or read
+  the memory of a running Komando. Type the password only into a window
   that a command you expected opened, and keep agents away from your
   account's files if that matters.
-  On Windows, komando's password window is its approval window, so its
+  On Windows, Komando's password window is its approval window, so its
   buttons read Deny and "Allow once", and spaces around the password are
   dropped. On Linux and BSD the text shows in a window of its own, with a
   second window for the password; both carry the same request tag in their
   title, closing the text window cancels, and a second request waits until
   the first one's windows have closed.
-- The Azure CLI's saved token works for about an hour; komando does not run
+- The Azure CLI's saved token works for about an hour; Komando does not run
   `az` and cannot renew it.
 - A server that another server reaches through `--via` cannot be removed
   until those servers change.
@@ -857,8 +857,8 @@ komando's window, which shows the fingerprint to compare (with the default
 | `VPN_IN_USE` | a rename needs a connected VPN to go down | `komando vpn KIND stop NAME` first |
 | `KEY_IN_USE` | `credential key remove` on a key a server still uses | give the server another key: `komando host ssh edit SERVER --key OTHER` |
 | `KEY_EXISTS` | `credential key create`, `credential key add` or `credential key rename` to a name that is taken | choose another name, or `komando credential key remove NAME` first |
-| `SECRET_DESTINATION` | an AI agent asked to send a password to a server | a person allows it in komando's window |
-| `SECRET_UNRESOLVED` | komando could not read a reference (no login for the password manager, or no such secret) | follow the hint: it names the logins that work |
+| `SECRET_DESTINATION` | an AI agent asked to send a password to a server | a person allows it in Komando's window |
+| `SECRET_UNRESOLVED` | Komando could not read a reference (no login for the password manager, or no such secret) | follow the hint: it names the logins that work |
 | `NEEDS_PERSON` | only a person at a terminal can do this (`host ssh trust --reset`), or a `--login ask` server's password and nobody can type it, or its first connection (a host key nobody has logged in with), or an AI agent changed where its password goes (its address, port, user, `--via`, proxy command, a server or VPN on its way) | run the command in your own terminal, or `komando test SERVER` once |
 | `DECLINED` | the person cancelled the password window of a `--login ask` server (or did so less than a minute ago) | a person runs `komando test SERVER` |
 | `IMPORT_INCOMPLETE` | some servers were not imported (listed under `skipped`) | fix them in the source and import again |

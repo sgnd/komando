@@ -25,7 +25,7 @@ komando credential password add backups-secret
 komando storage s3 add backups 's3://AKIAEXAMPLE@my-bucket/db?region=eu-west-1' --credential backups-secret
 ```
 
-The safest setup is an access key that can only do what komando needs
+The safest setup is an access key that can only do what Komando needs
 (read-only for reports, one bucket only). The service then enforces it.
 
 The folder in the URL is where the conn starts. Keys are relative to it and
@@ -38,7 +38,7 @@ full example in the hint.
 
 | Kind | URL example | Notes |
 |------|-------------|-------|
-| S3 and compatible | `s3://ACCESS_KEY_ID@my-bucket/backups?endpoint=https://minio.internal:9000&region=us-east-1` | AWS S3, MinIO, Cloudflare R2, Wasabi, DigitalOcean Spaces, Backblaze B2, Garage. Leave out `endpoint` for AWS. If the endpoint's DNS is wrong or missing, add `&resolve=IP` (or `IP:PORT`): komando connects to that address and still checks the certificate against the endpoint's name. |
+| S3 and compatible | `s3://ACCESS_KEY_ID@my-bucket/backups?endpoint=https://minio.internal:9000&region=us-east-1` | AWS S3, MinIO, Cloudflare R2, Wasabi, DigitalOcean Spaces, Backblaze B2, Garage. Leave out `endpoint` for AWS. If the endpoint's DNS is wrong or missing, add `&resolve=IP` (or `IP:PORT`): Komando connects to that address and still checks the certificate against the endpoint's name. |
 | Google Cloud Storage | `gs://my-bucket/backups` | Logs in like gcloud (application default credentials), or with a service account key in `--credential`. See [Google Cloud and Azure](#add-a-google-cloud-or-azure-bucket). |
 | Azure Blob Storage | `azblob://ACCOUNT@my-container/backups` | The storage account's key, or a SAS token, in `--credential`. |
 | WebDAV | `webdavs://alice@cloud.example.com/remote.php/dav/files/alice` | Nextcloud, ownCloud, a NAS, Apache or nginx. Add `?tls=skip-verify` only for a self-signed certificate you trust. `webdav://` (no encryption) is refused without `?insecure=1`. |
@@ -49,7 +49,7 @@ full example in the hint.
 
 **A certificate from your own CA** (a company MinIO, or a proxy that
 inspects TLS): store the CA and name it in the URL, for S3, Google Cloud
-and Azure. komando then trusts that CA as well as the usual ones, and
+and Azure. Komando then trusts that CA as well as the usual ones, and
 still checks the certificate fully. Without it, the error is
 `STORAGE_TLS` with this hint.
 
@@ -61,7 +61,7 @@ komando storage s3 add minio 's3://AKIAEXAMPLE@media?endpoint=https://minio.corp
 ### AWS logins (SSO, roles, temporary keys)
 
 Instead of a stored key, a conn can use a profile from `~/.aws/config`
-(`default` uses the usual AWS login chain). komando reads the profile
+(`default` uses the usual AWS login chain). Komando reads the profile
 itself, with no aws CLI needed, and fetches fresh keys each time, so SSO,
 assumed roles and temporary keys work as you set them up:
 
@@ -135,7 +135,7 @@ A copy into a folder (`-r`) sends only new and changed files with `--sync`:
 - A copy to your computer never overwrites a file there unless you add
   `--overwrite`. The file is readable only by you. The destination takes a file name,
   a folder (one that exists, or a name ending in `/`: the file keeps its
-  name inside), or `-` to stream it to stdout (any `-o`: komando's own
+  name inside), or `-` to stream it to stdout (any `-o`: Komando's own
   answer then goes to stderr). A folder download keeps files that are
   already there.
 - `komando copy - CONN:KEY` streams
@@ -156,7 +156,7 @@ A copy into a folder (`-r`) sends only new and changed files with `--sync`:
   and WebDAV store a file whole and cannot add to one, so a cut file there
   stops with `RESUME_UNSUPPORTED` (upload it again without
   `--continue`). Storage
-  cannot work out the sum of part of an object, so komando reads the part
+  cannot work out the sum of part of an object, so Komando reads the part
   already copied once more to check it.
 - `komando copy` also copies between two storage conns, or between a conn
   and a server: `komando copy backups:2026/db.sql.gz dr-backups:2026/`. The
@@ -193,7 +193,7 @@ komando storage s3 object link backups 2026/app.sql.gz --endpoint https://files.
   password. It is not written to the audit history.
 - On a protected conn, `link` asks a person at a terminal first; an AI
   agent or a script adds `--yes` after a person agrees.
-- The link uses the address in the conn URL. When komando reaches the
+- The link uses the address in the conn URL. When Komando reaches the
   storage through `--via`, the result warns that people outside that network
   cannot open it. Use `--endpoint` to sign it for the public address.
 - The download keeps the file's name, also with non-ASCII letters.
@@ -240,7 +240,7 @@ would move db/old.sql.gz -> archive/old.sql.gz (48.1 MiB, by a copy that is chec
 - `chmod` sets the Unix mode of a file or folder, in digits (`0644`,
   `640`, `2775`), and the result says the old mode too. Only SFTP servers
   have modes; on any other kind it stops with `STORAGE_UNSUPPORTED` before
-  komando contacts the storage.
+  Komando contacts the storage.
 - All three are changes, like `copy`: try them with `--dry-run`, a
   protected conn asks a person first (an AI agent or a script adds `--yes`
   after a person agrees), and each run is in `komando audit list`.
@@ -261,7 +261,7 @@ would delete 2 objects (96.1 MiB)
 ```
 
 Deleted objects are gone (unless the bucket keeps old versions, see
-below). At your terminal komando asks you first: you type the key's name,
+below). At your terminal Komando asks you first: you type the key's name,
 or for several objects how many. With `--prefix` it first lists what
 would go (the first 20 objects, the count and the size). Anything else
 cancels and deletes nothing. An AI agent or a script adds
@@ -309,7 +309,7 @@ komando storage azblob add files azblob://mystorageacct@uploads/2026 --credentia
   key is the JSON file from the console.
 - Azure Blob Storage takes the storage account's key (`key1` or `key2`)
   or a SAS token (the part after `?`, starting with `sv=`). A SAS token that
-  can only read and list keeps komando to reading.
+  can only read and list keeps Komando to reading.
 - Links (`storage s3 object link`) need a key that can sign them: a service
   account key for Google Cloud, the account key for Azure. gcloud's own login
   and a SAS token cannot.
@@ -322,7 +322,7 @@ komando storage azblob add files azblob://mystorageacct@uploads/2026 --credentia
 - gcloud's own login goes only to Google (`https://…googleapis.com`), never
   to an emulator or another endpoint. A service account key needs an
   `https://` endpoint: over `http://` its token would travel unencrypted,
-  so komando refuses it (`INSECURE_PROTOCOL`).
+  so Komando refuses it (`INSECURE_PROTOCOL`).
   A SAS token is refused over `http://` for the same reason; the Azure
   account key only signs, so an emulator like Azurite works with it.
 
@@ -375,8 +375,8 @@ komando copy ./q3.pdf team:2026/q3.pdf
   form `smb://CORP;alice@host/share` works too; use one of them, not both.
   A local account on the server needs no domain.
 - **The password** goes in the vault (`--credential`), never in the URL.
-  komando logs in with NTLMv2.
-- **Safe on the wire:** komando speaks SMB 2 and 3 and signs every message,
+  Komando logs in with NTLMv2.
+- **Safe on the wire:** Komando speaks SMB 2 and 3 and signs every message,
   so nobody on the way can change what the server sends. The traffic is
   encrypted when the server asks for it (SMB 3 encryption, which Azure Files
   turns on by default; on Windows, "Encrypt data access" on the share; on
@@ -423,7 +423,7 @@ komando storage s3 remove backups             # komando forgets it; the files st
   adds a delete marker), they still cost storage, and they can be brought
   back in the provider's console or CLI. On S3, `--all-versions` lists and
   removes them (see [Old versions](#old-versions-s3-versioning)); on Google
-  Cloud and Azure komando does not, and a lifecycle rule on the bucket does.
+  Cloud and Azure Komando does not, and a lifecycle rule on the bucket does.
 - File servers (WebDAV, FTPS, SFTP, FTP, SMB) have no temporary links:
   `storage s3 object link` is for S3, Google Cloud and Azure. gcloud's own login and
   an Azure SAS token cannot sign a link either.
@@ -433,7 +433,7 @@ komando storage s3 remove backups             # komando forgets it; the files st
 - FTP and FTPS: a listing can end early and still look complete. On plain
   FTP, and on FTPS when the connection closes after the encryption is set
   up, the only sign is the server's answer at the end, and a server that
-  says "226 Transfer complete" anyway is believed. komando stops when the
+  says "226 Transfer complete" anyway is believed. Komando stops when the
   connection closes before the encryption is set up, and `copy --sync --delete`
   stops before it empties a folder the source lists as empty
   (`EMPTY_FOLDER_CONFIRM_REQUIRED`, see [files.md](files.md)). A folder
@@ -446,7 +446,7 @@ komando storage s3 remove backups             # komando forgets it; the files st
 | Error | What it means | What to do |
 |-------|---------------|------------|
 | `STORAGE_AUTH` | the storage refused the login, or there is none (Google Cloud) | check the key with `komando storage s3 show backups`, or log in with gcloud |
-| `STORAGE_CONNECT` | komando could not reach the bucket or file server | `komando test backups`; reach it `--via` a server or a VPN |
+| `STORAGE_CONNECT` | Komando could not reach the bucket or file server | `komando test backups`; reach it `--via` a server or a VPN |
 | `STORAGE_TLS` | the certificate does not check out | name your CA with `?ca=credential:NAME` |
 | `STORAGE_ERROR` | for example, another program has the file open | close it there and run it again |
 | `BUCKET_NOT_FOUND` | the bucket (or SMB share) does not exist | check the name in the conn URL |

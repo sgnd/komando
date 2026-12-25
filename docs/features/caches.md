@@ -54,9 +54,9 @@ komando cache redis add prod-redis 'rediss://default@cache.internal:6380/1?ca=cr
 ### Redis Cluster and Sentinel
 
 Add a Redis Cluster (or a Valkey cluster, or ElastiCache and MemoryDB in
-cluster mode) by one node's address with `?cluster=1`: komando finds the
+cluster mode) by one node's address with `?cluster=1`: Komando finds the
 other nodes from it. Behind Sentinels, add a Sentinel's address with
-`?sentinel=` and the master's name: komando asks the Sentinels where the
+`?sentinel=` and the master's name: Komando asks the Sentinels where the
 master is now, so a failover needs no change.
 
 ```bash
@@ -144,7 +144,7 @@ more: komando cache redis key list prod-redis --cursor 48213
   to the cache and opens no window, whatever flags it adds: it shows what
   the real run would ask. For you, and for the Mac app acting for you,
   they are reads.
-- What the output still hides is what komando can recognize: the values
+- What the output still hides is what Komando can recognize: the values
   of its vault, for everyone; for an AI agent also what has the name or
   the shape of a secret (a hash field named `password` or `token`, a value
   that looks like a key). An opaque session ID has neither, which is why
@@ -173,7 +173,7 @@ komando cache redis raw prod-redis --write -- SET maintenance on EX 1800
 - Never use `KEYS`: it blocks the server on a big cache. Use `SCAN`.
 - A command that deletes keys (`DEL`, `UNLINK`, `FLUSHALL`, ...) needs
   `--allow-dangerous` as well, and a deleted key cannot come back. At your
-  terminal komando does not ask you to type the key's name any more: the
+  terminal Komando does not ask you to type the key's name any more: the
   `--allow-dangerous` flag is the person's extra yes. See
   [Safety](safety.md#what-needs-a-yes).
 
@@ -265,7 +265,7 @@ komando cache redis remove prod-redis          # remove it from your list (the c
 
 ### Back up a cache
 
-komando has no backup command for caches. Redis saves its own snapshot,
+Komando has no backup command for caches. Redis saves its own snapshot,
 which you can then fetch from its server:
 
 ```bash
@@ -291,7 +291,7 @@ komando cache memcached raw prod-memcached -- stats slabs
   `--write`. `flush_all` and commands that change or stop the server are
   destructive.
 - A store command (`set`, `add`, `replace`, `append`, `cas`, ...) needs a data
-  block, which raw does not send: komando cannot store a memcached value
+  block, which raw does not send: Komando cannot store a memcached value
   (a known loss: the typed store commands are gone). Redis `SET` works.
 - The line is split at spaces the way memcached reads it, and the command
   word is sent in lower case.
@@ -313,14 +313,14 @@ komando cache memcached raw prod-memcached -- stats slabs
   names.
 - Listing keys on memcached needs the LRU crawler (on by default since
   memcached 1.5).
-- komando has no backup command for caches (see
+- Komando has no backup command for caches (see
   [Back up a cache](#back-up-a-cache)).
 
 ## Troubleshooting
 
 | Error | What it means | What to do |
 |-------|---------------|------------|
-| `CACHE_CONNECT` | komando cannot reach the cache, or cannot check its certificate | `komando test prod-redis`; for a private CA add `?ca=credential:NAME`, or reach it `--via` a server |
+| `CACHE_CONNECT` | Komando cannot reach the cache, or cannot check its certificate | `komando test prod-redis`; for a private CA add `?ca=credential:NAME`, or reach it `--via` a server |
 | `CACHE_AUTH` | the cache refused the login | check the user in the URL and the password reference (`komando cache redis show prod-redis`) |
 | `CACHE_ERROR` | memcached cannot list keys | start memcached with the LRU crawler on; `get KEY` works without it |
 | `INSECURE_PROTOCOL` | `redis://` or `memcached://` crosses the network unencrypted | use `rediss://` or `memcacheds://`, or `--via`, or add `?insecure=1` |

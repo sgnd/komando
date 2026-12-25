@@ -1,6 +1,6 @@
 # Rotate keys and passwords, and when someone leaves
 
-Change a key or a password everywhere komando uses it, in the right order,
+Change a key or a password everywhere Komando uses it, in the right order,
 and take away access when someone leaves. [All docs](README.md)
 
 ## Rotate an SSH key
@@ -24,14 +24,14 @@ A key that servers use under different users has a copy per user
 is rotated and removed by its own name: `credential key remove deploy` leaves
 `deploy-admin`.
 
-`credential key uninstall` stops before it removes the key komando itself still logs in
+`credential key uninstall` stops before it removes the key Komando itself still logs in
 with (you would lock yourself out): at your terminal you type the name to
 go on; an AI agent or a script adds `--allow-dangerous` after a person
 agrees.
 
 ## Rotate a server's password
 
-Change the password on the server as you always do, then give komando the
+Change the password on the server as you always do, then give Komando the
 new one. It replaces the old value under the same name, so every server
 that uses it follows:
 
@@ -80,14 +80,14 @@ person agrees (see [Safety](safety.md#what-needs-a-yes)).
 4. Did they know the vault's passphrase? Give it a new one:
    `komando config vault passphrase` (then set the new `KOMANDO_VAULT_PASS`
    wherever you use it).
-5. See what they did with komando:
+5. See what they did with Komando:
 
    ```bash
    komando audit list --actor alice --since 30d
    ```
 
 `--actor` matches the name in `KOMANDO_ACTOR`, the AI agent (`claude`,
-`codex` ...) or the computer account that ran komando.
+`codex` ...) or the computer account that ran Komando.
 
 ## Limits
 
@@ -95,14 +95,14 @@ person agrees (see [Safety](safety.md#what-needs-a-yes)).
   servers at the new key first (`credential key install --set-default` does it).
 - `credential key uninstall` removes the key from `~/.ssh/authorized_keys` of the login
   user, or of `--user NAME` (with sudo). Keys in other users' files stay.
-- `audit list --actor` finds only what was done through komando.
+- `audit list --actor` finds only what was done through Komando.
 
 ## Troubleshooting
 
 | Error | What it means | What to do |
 |-------|---------------|------------|
-| `POLICY_BLOCKED` (exit 6) | `credential key uninstall` of the key komando logs in with | deploy another key with `--set-default` first |
+| `POLICY_BLOCKED` (exit 6) | `credential key uninstall` of the key Komando logs in with | deploy another key with `--set-default` first |
 | `KEY_IN_USE` (exit 8) | `credential key remove` of a key a server still uses | point the server at another key first |
 | `KEY_EXISTS` (exit 8) | `credential key create` to a name that is taken | choose another name, or `komando credential key remove NAME` first |
-| `PROTECTED_TARGET`, `PROTECTED_TARGET` (exit 6) | a change on a protected server or conn | at your terminal komando asks first; a script adds `--yes` |
+| `PROTECTED_TARGET`, `PROTECTED_TARGET` (exit 6) | a change on a protected server or conn | at your terminal Komando asks first; a script adds `--yes` |
 | `AUTH_FAILED` (exit 4) | the new key or password does not log in | check it before you remove the old one; see [Results and errors](output.md#troubleshooting) |

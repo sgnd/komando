@@ -3,7 +3,7 @@
 Manage Windows servers next to your Linux ones: run PowerShell, read and
 write files, copy files, and start and stop services. [All docs](README.md)
 
-This page is about Windows servers that komando manages. To run komando
+This page is about Windows servers that Komando manages. To run Komando
 itself on a Windows computer, see [Install on Windows](install.md#install-on-windows).
 
 ## Add a Windows server
@@ -15,11 +15,11 @@ komando snippet exec facts win1                     # Windows version, support, 
 ```
 
 Typed alone at your terminal, `komando host ssh add` asks for each part,
-including what the server runs (Linux, or Windows over OpenSSH: komando runs
+including what the server runs (Linux, or Windows over OpenSSH: Komando runs
 commands in PowerShell on Windows). `komando host winrm add` typed alone asks
 the WinRM parts: the address, the user, how WinRM encrypts and the port.
 
-komando reaches Windows over OpenSSH or WinRM. Both give the same
+Komando reaches Windows over OpenSSH or WinRM. Both give the same
 commands; pick WinRM when the server already has it on, for example for
 Ansible.
 
@@ -47,7 +47,7 @@ A domain user is written `user@domain`, for example
 
 ### Over WinRM
 
-Give the address as `winrm://USER@HOST` and a password. komando uses HTTPS
+Give the address as `winrm://USER@HOST` and a password. Komando uses HTTPS
 (port 5986), checks the server's certificate, and logs in with NTLM, which
 never sends the password itself.
 
@@ -63,13 +63,13 @@ Options go after `?`, joined with `&`:
 |--------|-------|
 | `ca=credential:NAME` | the certificate comes from your own CA: store its PEM with `komando credential token add NAME < ca.crt` (the check stays on) |
 | `auth=basic` | Basic login (local accounts only) instead of NTLM; over plain HTTP (`tls=off`) it is refused (`WINRM_INSECURE`) |
-| `tls=skip-verify` | do not check the certificate (komando warns: anyone in between can pose as the server) |
+| `tls=skip-verify` | do not check the certificate (Komando warns: anyone in between can pose as the server) |
 | `tls=off` | plain HTTP on port 5985: commands and output travel unencrypted, and the server must allow it |
 | `:PORT` | another port than 5986 (5985 with `tls=off`) |
 
 `auth=basic`, `tls=skip-verify` and `tls=off` give up a protection of the
 password or of the server check, so an AI agent that sets one (with `host ssh add`,
-`host ssh edit --address` or `import`) needs your yes in komando's
+`host ssh edit --address` or `import`) needs your yes in Komando's
 window (`SAFETY_SETTING` without it). A server that has the setting
 already asks nothing again.
 
@@ -118,7 +118,7 @@ komando host ssh exec win1 --script ./deploy.ps1 --arg staging  # --arg values g
 
 ### `--read-only` on Windows
 
-`--read-only` on a Windows server fails closed: komando accepts only a
+`--read-only` on a Windows server fails closed: Komando accepts only a
 small part of PowerShell that it reads exactly as PowerShell does, and
 refuses everything else, even a command that would only read. A command
 it accepts never changes anything, so a protected server does not ask for
@@ -184,7 +184,7 @@ parameter names, `-Name:value`, `-ComputerName`, `-Credential`,
 to another computer (`\\server\share`), and any character outside plain
 ASCII (typographic quotes and dashes).
 
-When a command is refused, run it without `--read-only`: komando then
+When a command is refused, run it without `--read-only`: Komando then
 treats it as a change, so a protected server asks before it runs.
 
 The safety rules have Windows forms: `Remove-Item -Recurse C:\`,
@@ -243,7 +243,7 @@ runs. Instead, run PowerShell with `exec`, for example
 
 ## Limits
 
-- komando's PowerShell scripts are tested with PowerShell 7 on Linux, not
+- Komando's PowerShell scripts are tested with PowerShell 7 on Linux, not
   on a real Windows server: Windows PowerShell 5.1, Windows OpenSSH, WinRM
   with NTLM, services and Windows Update have not been run there. Please
   report anything that does not work.
@@ -257,7 +257,7 @@ runs. Instead, run PowerShell with `exec`, for example
 - A target that picks Windows and other servers at once is refused for
   `exec` (`MIXED_OS`).
 - `--read-only` accepts only the small part of PowerShell listed above.
-- komando runs PowerShell without your profile (`-NoProfile`).
+- Komando runs PowerShell without your profile (`-NoProfile`).
 
 ## Troubleshooting
 
@@ -266,13 +266,13 @@ runs. Instead, run PowerShell with `exec`, for example
 | `NOT_SUPPORTED` | the command does not work on Windows servers yet | run PowerShell with `komando host ssh exec SERVER -- ...`, or leave them out: `TARGET,!os:windows` |
 | `MIXED_OS` | the target picks Windows and other servers | run it twice, with `TARGET,os:windows` and `TARGET,!os:windows` |
 | `READ_ONLY_VIOLATION` | the PowerShell is not in the small part `--read-only` accepts | drop `--read-only`; a protected server then asks first |
-| `POWERSHELL_FAILED` | komando could log in but PowerShell did not answer | check that `powershell.exe` is on the login user's PATH |
+| `POWERSHELL_FAILED` | Komando could log in but PowerShell did not answer | check that `powershell.exe` is on the login user's PATH |
 | `WINRM_TLS` | the server's WinRM certificate is not trusted | from your company's CA: add `?ca=credential:NAME` to the address |
 | `WINRM_INSECURE` | Basic login over plain HTTP would send the password unencrypted | use HTTPS, or NTLM (leave `auth=basic` out) |
 | `AUTH_FAILED` over WinRM | wrong user or password, or the user may not use WinRM | check them; Basic login works for local accounts only, and the user must be an administrator or in Remote Management Users |
 
 - **`pending updates unknown`** in `facts`: Windows does not let many remote
   logins search Windows Update. The last installed update is still shown.
-- **A command works in your own PowerShell but not through komando**:
-  komando runs PowerShell without your profile (`-NoProfile`), so aliases
+- **A command works in your own PowerShell but not through Komando**:
+  Komando runs PowerShell without your profile (`-NoProfile`), so aliases
   and modules from your profile are not there.

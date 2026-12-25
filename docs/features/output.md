@@ -1,6 +1,6 @@
 # Results and errors
 
-How komando answers, what the exit codes mean, how to fix common errors,
+How Komando answers, what the exit codes mean, how to fix common errors,
 and how to see what is still running. [All docs](README.md)
 
 ## Read a result
@@ -13,13 +13,13 @@ komando doctor                           # check the local setup
 ```
 
 In a terminal you get readable text. When another program (such as an AI
-agent or a script) runs komando through a pipe, it gets one JSON object
+agent or a script) runs Komando through a pipe, it gets one JSON object
 instead. Force either with `-o text` or `-o json`, or set `KOMANDO_OUTPUT`.
 `--pretty` indents the JSON.
 
 An agent or script that only wants to read what ran on a server can ask
 for text too: `komando host ssh exec web1 --read-only -o text -- cat /etc/hosts`
-prints the server's output as it is. komando's exit code stays its own (5
+prints the server's output as it is. Komando's exit code stays its own (5
 when the command exits non-zero), not the command's. With several servers,
 each one gets a block headed `=== web1 [ok, exit 0]` (or `[failed: exit 1]`,
 `[skipped]` ...). Use JSON when you need each server's exit code or error
@@ -40,7 +40,7 @@ stays, so progress bars work, except on a line that starts with a server's
 or pod's name (`[web1] ...`): there it shows as `\r`, so a server cannot
 print over the name. In JSON, `data` keeps the bytes as they are, escaped
 the JSON way: it is the file, the row or the output itself. The words
-komando writes about a result are made safe there too, because whoever
+Komando writes about a result are made safe there too, because whoever
 reads the JSON shows them to a person: `error.message`, `error.hint` and
 `error.suggestion` (also in the error objects of a result, one per
 server), `meta.warnings`, `meta.skipped`, `meta.would_be_blocked` and the
@@ -70,9 +70,9 @@ messages.
 | `data` | the result. Commands that run on many servers use `data.results[]` (one per server) and `data.summary`. Each result names its server in `host` (`exec`, `test`, `copy` ...) |
 | `error` | `{code, message, hint}` when `ok` is false. `data` can still be there when servers failed (`PARTIAL_FAILURE`) |
 | `error.details` | fixed words a program reads instead of the text, for some codes: `reason` of `VPN_LOGIN_REQUIRED`, `VPN_LOGIN_FAILED` and `AUDIT_UNAVAILABLE` (`vault_locked`), and `asks`, the kind of question a VPN's server asked ([VPN](vpn.md#a-sign-in-shown-by-the-desktop-app)). Left out otherwise |
-| `error.suggestion` | for a typo: the name komando thinks you meant (a command, a server, a flag). The hint is then the whole command line with it in place. A word from another tool (`ps`, `kubectl`, `psql`) gets the komando command that does that job. Left out otherwise |
-| `error.hint` | always says what to try next. Most codes give their own hint; when one gives none, komando puts in a general hint for the exit code (for example, exit 7 suggests `--timeout` or a session: `komando host ssh exec TARGET -- COMMAND`) |
-| `null` | komando could not find out (for example `facts` without the rights to read something). It never stands in for `0` or `false` |
+| `error.suggestion` | for a typo: the name Komando thinks you meant (a command, a server, a flag). The hint is then the whole command line with it in place. A word from another tool (`ps`, `kubectl`, `psql`) gets the Komando command that does that job. Left out otherwise |
+| `error.hint` | always says what to try next. Most codes give their own hint; when one gives none, Komando puts in a general hint for the exit code (for example, exit 7 suggests `--timeout` or a session: `komando host ssh exec TARGET -- COMMAND`) |
+| `null` | Komando could not find out (for example `facts` without the rights to read something). It never stands in for `0` or `false` |
 | `meta` | `contract`, `version`, `duration_ms`; `dry_run` and `would_be_blocked` on a dry run, `would_need` (every approval flag the real run needs) and `not_simulated` (steps the dry run could not try without making them, such as a MySQL DDL statement or sqlite's VACUUM); `skipped` when the target picked things this command cannot use, with the reason (also when the command then fails); `host_keys_pinned` when the command trusted a server's SSH host key for the first time (`host`, `address`, `key_type`, `fingerprint`), for the person to compare with the server's own; `truncated` when a list stopped at `--limit` and there is more (`--limit 0` shows all); `body_sha256` when the command sent a script or content: its full SHA-256, whose first 16 hex characters the approval window shows ([what each command's hash covers](safety.md#history)) |
 
 ## Exit codes
@@ -96,7 +96,7 @@ machine-readable reference is `komando schema`.
 
 `komando status` lists the VPNs, logins, tunnels and exec sessions still running
 (see [See what is still running](commands.md#see-what-is-still-running)),
-and the line komando prints before `shell` and similar commands is in
+and the line Komando prints before `shell` and similar commands is in
 [Where am I?](commands.md#where-am-i-status-lines).
 
 ## Will my scripts keep working?
@@ -105,7 +105,7 @@ The fields of the answers of the queue commands, of backup and restore, and of
 a database user change are listed on [their own page](answers.md).
 
 Every JSON answer has `meta.contract`, and `komando schema` has it as
-`contract`. It is 3 since v0.19.0. Within one contract, komando only adds;
+`contract`. It is 3 since v0.19.0. Within one contract, Komando only adds;
 it never renames or removes:
 
 | Part of the contract | Where it shows |
@@ -118,7 +118,7 @@ it never renames or removes:
 | The field names of `komando schema` itself | `komando schema` |
 
 Not part of it: the flags of a single command (read them from `komando schema`
-each time), text output, and the values in a field. komando is used
+each time), text output, and the values in a field. Komando is used
 internally for now, so a renamed command or flag keeps no old name, and the
 changelog lists each one.
 
@@ -159,7 +159,7 @@ komando schema                           # everything, also every exit code and 
 ```
 
 Each command in `komando schema` has a `kind` (`read`, `change` or
-`depends`) and a `confirm` list from komando's rule table: first the tier
+`depends`) and a `confirm` list from Komando's rule table: first the tier
 it always has, then each tier it reaches only sometimes, with the flag an
 agent or a script adds and when, for example
 `[{"tier":"change"},{"tier":"dangerous","flag":"--allow-dangerous","when":"with --remove-home"}]`.
@@ -182,7 +182,7 @@ as `komando vpn KIND add --help`.
 
 ## Troubleshooting
 
-The table below has the errors people meet most. Every code komando gives,
+The table below has the errors people meet most. Every code Komando gives,
 with its exit code, the message it shows and the usual next step, is in
 [Error codes](error-codes.md), and in `komando schema` under `error_codes`:
 
@@ -190,7 +190,7 @@ with its exit code, the message it shows and the usual next step, is in
 komando schema -o json | python3 -c 'import json,sys; [print(c["code"], c["exit"], c.get("example","")) for c in json.load(sys.stdin)["data"]["error_codes"]]'
 ```
 
-For a stop for safety (exit 6): at your terminal komando asks you first; an
+For a stop for safety (exit 6): at your terminal Komando asks you first; an
 AI agent or a script adds `--yes` (or `--allow-dangerous`) after a person
 agrees. See [Safety](safety.md#when-you-are-at-the-terminal).
 
@@ -198,12 +198,12 @@ agrees. See [Safety](safety.md#when-you-are-at-the-terminal).
 |-------|---------------|-----|
 | `AUTH_FAILED` | wrong user, key or password; or the server asks for a two-factor code and no person is at a terminal to answer it (the message quotes its question) | `komando host ssh show NAME`; a changed password: `komando credential password add NAME`; a two-factor login: `komando test NAME` once in your terminal (it asks the code and keeps the login, 8h; an AI agent asks the user to run it) |
 | `NO_AUTH` | the server has no key, identity or password, ssh-agent holds no key, and no person is at a terminal to type a password (the message says if `~/.ssh/id_ed25519` is encrypted and not loaded) | `ssh-add` (or `ssh-add ~/.ssh/id_ed25519`), or save a password: `komando credential password add NAME`, then `komando host ssh edit NAME --credential NAME` (or `--key KEY`); start ssh-agent first if `SSH_AUTH_SOCK` is not set |
-| `KEY_PASSPHRASE_REQUIRED` | the server's key (`--key` or `--identity`) is encrypted, has no passphrase in the vault, and ssh-agent does not hold it (komando uses the agent's copy, as `ssh` does) | `ssh-add PATH`, or store the passphrase: `komando credential password add NAME`, `komando credential key add NAME PATH --passphrase-credential NAME`, then `komando host ssh edit HOST --key NAME --unset identity` (for a `--key` key: `komando credential key edit NAME --passphrase-credential NAME`) |
+| `KEY_PASSPHRASE_REQUIRED` | the server's key (`--key` or `--identity`) is encrypted, has no passphrase in the vault, and ssh-agent does not hold it (Komando uses the agent's copy, as `ssh` does) | `ssh-add PATH`, or store the passphrase: `komando credential password add NAME`, `komando credential key add NAME PATH --passphrase-credential NAME`, then `komando host ssh edit HOST --key NAME --unset identity` (for a `--key` key: `komando credential key edit NAME --passphrase-credential NAME`) |
 | `KEY_EXISTS` | `credential key create`, `credential key add` or `credential key rename` to a key name that is taken | choose another name, or `komando credential key remove NAME` first |
 | `CONNECTION_REFUSED`, `CONNECT_TIMEOUT`, `DNS_ERROR` | the server is down, the address or port is wrong, a firewall drops the connection, or nothing listens on the port | `komando host ssh show NAME` to check the address and port; a slow link: `--connect-timeout 30s`; a private server: add `--via BASTION` or a VPN |
 | `HOSTKEY_MISMATCH` | the server was rebuilt, or someone is intercepting; the message shows the pinned fingerprint and the one the server shows now | compare the new fingerprint with the server's console or your provider first, then `komando host ssh trust NAME --reset` in a terminal, or `@group` for many at once (only a person replaces a key; an agent reports it and gets `NEEDS_PERSON`) |
 | `HOSTKEY_UNKNOWN` | host keys are strict and this server's key is not pinned yet; the message shows its fingerprint | compare it with what the server's owner sees, then `komando host ssh trust NAME` |
-| `HOSTKEY_REVOKED` | the server shows a host key on komando's list of revoked keys | treat the server as compromised and tell its owner; nothing was sent |
+| `HOSTKEY_REVOKED` | the server shows a host key on Komando's list of revoked keys | treat the server as compromised and tell its owner; nothing was sent |
 | `SECRET_UNRESOLVED` | the stored password or environment variable is missing | `komando credential list` |
 | `SECRET_IN_USE` | `credential password remove` of a secret that something still uses | point them elsewhere, or rename it with `komando credential password rename OLD NEW` |
 | `SECRET_EXISTS` | `credential password rename` to a name that is taken; `vpn KIND add` whose keys would go into a secret that exists (`NAME-key`, `NAME-psk`, `NAME-config`) and is not that VPN's own | pick another name, or add `--overwrite` (`credential password rename`); for `vpn add`, pick another VPN name or move the secret away with `komando credential password rename` |
@@ -215,11 +215,11 @@ agrees. See [Safety](safety.md#when-you-are-at-the-terminal).
 | `AZURE_LOGIN_REQUIRED` | no Azure login was found (for an Azure Container Registry) | set a service principal (`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`), run on Azure with a managed identity, or a person runs `az login` |
 | `GCP_LOGIN_REQUIRED` | the Google login has run out (for Google Artifact Registry) | a person runs `gcloud auth application-default login`, or set `GOOGLE_APPLICATION_CREDENTIALS` to a key file |
 | `POLICY_BLOCKED` | the command looks destructive | double-check it; at your terminal you type the name of what goes, a script adds `--allow-dangerous` |
-| `PROTECTED_TARGET`, `PROTECTED_TARGET` | a change to something marked protected | at your terminal komando asks; a script adds `--yes` |
-| `SAFETY_SETTING` | a change that turns a seatbelt off | at your terminal komando asks; a script adds `--yes` |
+| `PROTECTED_TARGET`, `PROTECTED_TARGET` | a change to something marked protected | at your terminal Komando asks; a script adds `--yes` |
+| `SAFETY_SETTING` | a change that turns a seatbelt off | at your terminal Komando asks; a script adds `--yes` |
 | `SECRET_DESTINATION` | an AI agent asked to send a secret somewhere new (`--env K=credential:NAME`, a password on a new address) | tell the user which secret goes where; once they agree, add `--yes` |
 | `NEEDS_PERSON` | something only a person can do: type a password (`credential password add`, `--ask-password`, a `--login ask` server), log in (`komando test NAME`), set the approval code. An AI agent and a script get it alike | ask the user to run the command in their own terminal; no flag lets a program do it |
-| `DECLINED` | a person answered no to komando's question | nothing was changed; run it again to be asked again |
+| `DECLINED` | a person answered no to Komando's question | nothing was changed; run it again to be asked again |
 | `WRITE_REQUIRES_FLAG` | a database, cache or cluster command that changes data | `--write --dry-run`, then `--write` |
 | `SENSITIVE_FILE` | an AI agent tried to copy a secret file (`.env`, a private key) here | read it with `komando host ssh exec TARGET --read-only -- cat PATH` (values hidden); a person may allow `--reveal` |
 | `HIDDEN_VALUE` | the text holds `[hidden]` or `[credential:NAME]` | change only the lines you need; a person sets a secret |
@@ -237,7 +237,7 @@ agrees. See [Safety](safety.md#when-you-are-at-the-terminal).
 
 `komando doctor` checks your local setup, the inventory and its security.
 
-In `-o json`, a doctor check that one komando command puts right has
+In `-o json`, a doctor check that one Komando command puts right has
 `fix`: the words to run, as a list (`["komando", "database", "postgres",
 "edit", "db2", "--protected"]`). The `detail` says the same in prose. A program that
 offers the fix reads `fix` and never takes a command out of `detail`.
