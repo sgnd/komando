@@ -9,7 +9,7 @@ first pull request is merged, please sign the
 description (every commit author signs), and a check looks for it. You keep the
 copyright of what you wrote.
 
-komando is one command line for DevOps work, for people and their AI agents. It stays simple on purpose: one static binary, no menus or windows, safe by default. People and agents type the same commands; at a person's terminal komando only asks for what a command is missing.
+komando is one command line for DevOps work, for people and their AI agents. It stays simple on purpose: one static binary, safe by default. People and agents type the same commands. At a person's terminal Komando also offers a menu, asks for what a command is missing, and shows its own window to approve an agent's step.
 
 ## Report a bug or suggest a feature
 
@@ -20,7 +20,7 @@ Use the [Bug report](https://github.com/sgnd/komando/issues/new?template=bug-rep
 A change fits when all of these are true:
 
 - It is DevOps work on a server, database, cache, queue, storage, cluster, registry or VPN.
-- It works as a command, for a person and for an AI agent. No windows, and no prompt an agent or a script can meet.
+- It works as a command, for a person and for an AI agent, with no prompt an agent or a script can meet.
 - It is safe by default: it only reads unless the user says otherwise.
 - It needs no new dependency, or the dependency is small and well kept.
 

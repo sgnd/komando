@@ -27,11 +27,13 @@ A known limit, not a new report: a program that runs as your own user, an AI age
 
 ## How komando keeps you safe
 
-- komando sends nothing on its own: no usage statistics, no crash reports,
-  no background update check. It connects only to what you added or named
-  (servers, conns, clusters, registries, VPNs, a password manager or cloud
-  in a password reference), to AWS for `komando login aws`, and to GitHub
-  when you run `komando update`.
+- Komando has no usage statistics and no crash reports. It connects to what
+  you added or named (servers, conns, clusters, registries, VPNs, a password
+  manager or cloud in a password reference), to AWS for `komando login aws`,
+  and to GitHub when you run `komando update`. It also asks GitHub at most
+  once a day for the newest release's tag, only for a person at a terminal;
+  `komando config set update_notice off` stops it
+  ([When a newer release is out](docs/features/install.md#when-a-newer-release-is-out)).
 
 - Passwords and keys live in an encrypted vault in `~/.komando/`. A new vault keeps its key in the OS keychain (the macOS keychain, the Secret Service on Linux), so a backup or a copy of the folder does not open it. Where there is no keychain, the key is a file beside the vault and `komando doctor` warns. The keychain does not keep the key from a program that runs as your user, an AI agent's shell included ([Limits](docs/features/settings.md#limits)). An AI agent refers to a secret as `credential:NAME`. An agent komando recognises (Claude Code, Codex, Cursor, Gemini CLI, or any agent with `KOMANDO_AGENT=1` set) gets no command that shows a value, and a value in what a server sends back is hidden on a best-effort basis (see `docs/features/safety.md`, Limits). When an agent sends a secret somewhere (into a file on a server, a command's environment, or as the password of a new or moved server, conn or VPN), a person allows it in a window that names the secret and the place.
 - An AI agent's komando uses your usual data folder: with another `KOMANDO_HOME` its commands stop, a dry run too.
