@@ -776,9 +776,11 @@ the same user could change a link between that check and the command.
 komando reaches the network only where you send it, and for one thing of
 its own: at most once a day it asks GitHub for the newest release's tag,
 sending nothing but komando's version, so `komando` alone can say when a
-newer release is out. It never downloads or runs anything for that, never
-asks for an AI agent or in CI, and `komando config set update_notice off`
-stops it ([Install](install.md#when-a-newer-release-is-out)).
+newer release is out. It asks when a person runs `komando` alone or
+`komando version` at a terminal, or when an app that sets
+`KOMANDO_UPDATE_CHECK=1` runs `komando version`. It never downloads or runs
+anything for that, never asks for an AI agent, in CI or as root, and
+`komando config set update_notice off` stops it ([Install](install.md#when-a-newer-release-is-out)).
 
 The vault is sealed on disk; with its key in the keychain or behind a
 passphrase, a copy of komando's folder does not open it. It is not sealed

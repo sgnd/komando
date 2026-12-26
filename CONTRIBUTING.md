@@ -2,14 +2,14 @@
 
 Thank you for helping. Please write issues, pull requests and docs in English.
 
-komando is open source under the [AGPL-3.0](LICENSE), and is also sold under a
+Komando is open source under the [AGPL-3.0](LICENSE), and is also sold under a
 [commercial license](COMMERCIAL_LICENSE.md) that pays for its work. Before your
 first pull request is merged, please sign the
 [Contributor License Agreement](CLA.md): type its sentence in the pull request
 description (every commit author signs), and a check looks for it. You keep the
 copyright of what you wrote.
 
-komando is one command line for DevOps work, for people and their AI agents. It stays simple on purpose: one static binary, no menus or windows, safe by default. People and agents type the same commands; at a person's terminal komando only asks for what a command is missing.
+Komando is one command line for DevOps work, for people and their AI agents. It stays simple on purpose: one static binary, safe by default. People and agents type the same commands. At a person's terminal Komando also offers a menu and asks for what a command is missing. When an agent's step needs a yes, Komando asks the person in its own window on their screen (on a Linux or BSD desktop only with the approval code).
 
 ## Report a bug or suggest a feature
 
@@ -20,7 +20,7 @@ Use the [Bug report](https://github.com/sgnd/komando/issues/new?template=bug-rep
 A change fits when all of these are true:
 
 - It is DevOps work on a server, database, cache, queue, storage, cluster, registry or VPN.
-- It works as a command, for a person and for an AI agent. No windows, and no prompt an agent or a script can meet.
+- It works as a command, for a person and for an AI agent, with no prompt an agent or a script can meet.
 - It is safe by default: it only reads unless the user says otherwise.
 - It needs no new dependency, or the dependency is small and well kept.
 
@@ -56,7 +56,7 @@ Snippets are ready-made checks (`komando snippet list`). They live in one list i
 
 ## Add or change a command
 
-Each command has its own files in `internal/cli/`, named for its noun (`host.go`, `database_dump.go`, `cluster_swarm.go`, ...). Where code goes and how packages and files are named is in [docs/design/code-layout.md](docs/design/code-layout.md), with every contributor rule in one list. Follow these rules. They are what makes komando usable by AI agents:
+Each command has its own files in `internal/cli/`, named for its noun (`host.go`, `database_dump.go`, `cluster_swarm.go`, ...). Where code goes and how packages and files are named is in [docs/design/code-layout.md](docs/design/code-layout.md), with every contributor rule in one list. Follow these rules. They are what makes Komando usable by AI agents:
 
 1. **Print results only via `out.P.Print`.** It writes one JSON envelope when piped (agents) and readable text in a terminal (humans). Give a result type a `Text() string` method if the generic text view is not clear enough.
 2. **Never prompt an agent or a script.** Missing input is an error with a `hint`. A person at a terminal is asked only for what a flag or argument can also give, through the prompter (`promptable` in `internal/cli/prompter.go` decides who may be asked). A question never adds `--yes`, `--allow-dangerous`, `--reveal` or `--write`.
@@ -64,7 +64,7 @@ Each command has its own files in `internal/cli/`, named for its noun (`host.go`
 4. **Multi-host commands** return `data.results[]` + `data.summary` (use `fanout`, `probe` or `runFleet` in `common.go` / `host_exec.go`).
 5. **Safety**: anything that changes a server must call `guard(...)` with `mutating=true`, respect `--dry-run`, and call `audit(...)`.
 6. **Quote everything** sent to a remote shell with `sshx.Q`.
-7. Add a unit test for pure logic and, when it touches SSH, a check in `test/e2e/checks/`, listed in the right area of `test/e2e/run.sh` (`make e2e AREA=NAME` runs that area alone). The e2e lab runs in CI or on Linux only; it does not start on macOS, and that refusal is not worked around; a failing e2e check is investigated from the CI logs. The lab runs komando on the machine that runs it and gives every call an empty home of its own, with no desktop keyring and no ssh-agent; on macOS an AI agent's checks would read your login keychain.
+7. Add a unit test for pure logic and, when it touches SSH, a check in `test/e2e/checks/`, listed in the right area of `test/e2e/run.sh` (`make e2e AREA=NAME` runs that area alone). The e2e lab runs in CI or on Linux only; it does not start on macOS, and that refusal is not worked around; a failing e2e check is investigated from the CI logs. The lab runs Komando on the machine that runs it and gives every call an empty home of its own, with no desktop keyring and no ssh-agent; on macOS an AI agent's checks would read your login keychain.
 8. **Say what it does**: add the command to `commandKinds` in [`internal/cli/kinds.go`](internal/cli/kinds.go) (`reads`, `changes` or `dependsOn("why")`). A test fails on a command without one.
 9. **Keep pieces small**: a function up to 100 lines, a file up to 800. Split instead of growing ([`internal/codesize`](internal/codesize/codesize_test.go) checks it).
 10. **Never break the JSON**: fields may be added, never renamed or removed. `TestOutputShapes` keeps the shape of the answers; after adding a field, run `go test ./internal/cli -run TestOutputShapes -update-shapes`. An entry whose key ends in ` (recorded)` is a recording of a real server's answer; the update keeps it as it is.
@@ -92,7 +92,7 @@ A test also reads every `komando ...` example in the docs (`README.md`, `AGENTS.
    make e2e      # needs Docker; where it runs: item 7 above; run it when the change talks to a server or service
    ```
 
-   VPN changes also have `make e2e-openvpn`, `make e2e-ipsec` and `make e2e-vpnclients` (GitHub runs them every night and on VPN pull requests). Changes to the Windows commands have `make e2e-windows`, which runs komando's PowerShell in a PowerShell container.
+   VPN changes also have `make e2e-openvpn`, `make e2e-ipsec` and `make e2e-vpnclients` (GitHub runs them every night and on VPN pull requests). Changes to the Windows commands have `make e2e-windows`, which runs Komando's PowerShell in a PowerShell container.
 
    Some packages also have tests against a live service that you start yourself. They are skipped by default; each one's `t.Skip` line names the variable to set.
 
@@ -157,7 +157,7 @@ Pick the version number from what `## [Unreleased]` holds:
 
 ### The release signing key
 
-`komando update` installs a release only when its `checksums.txt` is signed with a key whose public half is built into komando (`Keys` in [`internal/releasesig`](internal/releasesig/releasesig.go)). The private half is the secret `RELEASE_SIGNING_KEY` of the GitHub environment `release`, which only `v*` tags may use. The release workflow signs with it and writes `checksums.txt.sig`; it stops before publishing when the secret is missing or its public key is not in `Keys`.
+`komando update` installs a release only when its `checksums.txt` is signed with a key whose public half is built into Komando (`Keys` in [`internal/releasesig`](internal/releasesig/releasesig.go)). The private half is the secret `RELEASE_SIGNING_KEY` of the GitHub environment `release`, which only `v*` tags may use. The release workflow signs with it and writes `checksums.txt.sig`; it stops before publishing when the secret is missing or its public key is not in `Keys`.
 
 Set it up once, in a terminal in this repository (Go and `gh` installed, `gh auth login` done):
 
@@ -193,7 +193,7 @@ Set it up once, in a terminal in this repository (Go and `gh` installed, `gh aut
 
    Role 5 is the repository admin: you can still push and delete tags (step 4 of [Release a version](#release-a-version)); nobody else can.
 
-To change the key (it leaked, or you lost it): make a new one, add its public key to `Keys` beside the old one, and release that komando signed with the old key. Then put both private keys in the secret, one per line (each adds a signature), so komandos that know either key update. Once most people run a komando with the new key, remove the old one from `Keys` and from the secret. A leaked key that must stop working at once: remove it from `Keys` and the secret right away; komandos that know only that key must reinstall with the install line.
+To change the key (it leaked, or you lost it): make a new one, add its public key to `Keys` beside the old one, and release that Komando signed with the old key. Then put both private keys in the secret, one per line (each adds a signature), so komandos that know either key update. Once most people run a Komando with the new key, remove the old one from `Keys` and from the secret. A leaked key that must stop working at once: remove it from `Keys` and the secret right away; komandos that know only that key must reinstall with the install line.
 
 ### macOS signing
 

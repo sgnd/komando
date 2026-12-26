@@ -72,8 +72,9 @@ komando database postgres query prod-db "select 1"
 komando copy ./dump.sql.gz backups:
 ```
 
-- **There is one interface.** `komando` alone prints the commands by group.
-  There is no menu, no TUI and no full-screen app.
+- **There is one interface: the command.** For a person at a terminal,
+  `komando` alone opens a menu that builds a command and shows it before it
+  runs. There is no full-screen app.
 - **The noun is a work area in plain words** (`host`, `db`,
   `cache`, `queue`, `storage`, `cluster`, `registry`, `secret`, `vpn`).
   Product names are only aliases (`s3`, `redis`, `k8s`, `kafka`).
@@ -266,11 +267,13 @@ komando export [--to FILE]
 
 ## 11. Help and ease of use
 
-- **People use commands, not a menu.** `komando` alone, for a person at a
-  terminal, prints the commands by group with START first (and, with
-  nothing added yet, how to add the first server). For agents and scripts
-  it prints the first steps; piped, one `USAGE` envelope. Each command's
-  own help is `komando COMMAND --help`.
+- **The menu leads to commands.** `komando` alone, for a person at a
+  terminal that can draw it, opens a menu of six groups. With
+  `prompt_style` set to `lines`, or in another terminal, it prints the
+  commands by group with START first (and, with nothing added yet, how to
+  add the first server). Agents and scripts never get the menu: they get
+  the first steps, and piped, one `USAGE` envelope. Each command's own help
+  is `komando COMMAND --help`.
 - **A typed command asks a person for what is missing**, and nobody else.
   It asks only when stdin, stdout and stderr are terminals, no AI agent
   runs komando, `CI` is not set, `TERM` is not `dumb` and the output is
@@ -405,7 +408,7 @@ A family is done when:
   everything they do. komando handles the common daily work safely; the
   rest runs through `exec` or the original tool.
 - Infrastructure as code, cloud provisioning, GitOps.
-- GUI, TUI, menus, dashboards or full-screen apps.
+- A graphical app, dashboards or full-screen apps.
 - Monitoring or alerting that runs all the time.
 
 ## Anti-slop checklist
