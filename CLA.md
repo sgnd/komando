@@ -85,4 +85,4 @@ Signatures given before 2026-11-23, by a comment to the old bot, are kept
 on the `cla-signatures` branch. That branch is never deleted: it is the only
 record of those signatures.
 
-Signing for a company? Email **sugandaletters@gmail.com** first.
+Signing for a company? Email **hi@efolusi.com** first.

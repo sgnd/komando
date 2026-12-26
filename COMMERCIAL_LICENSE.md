@@ -50,7 +50,7 @@ holder license them this way.
 
 ## Contact
 
-Email **sugandaletters@gmail.com** with your company name, how you plan to
+Email **hi@efolusi.com** with your company name, how you plan to
 use komando, and roughly how many people will use it.
 
 komando is © Sugeng Agung Suganda. "komando" is the name of this project;
