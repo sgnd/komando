@@ -77,3 +77,21 @@ func TestAccessibilityTrustCached(t *testing.T) {
 		t.Errorf("runs %d", runs)
 	}
 }
+
+// The real macOS checks stop at once when their deadline has already passed:
+// they return the context error and no output, and never start osascript.
+// accessibilityTrusted and ownerCheckAvailable rely on that error to end
+// within their 3-second limit.
+func TestMacChecksStopOnDoneContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for name, run := range map[string]func(context.Context) ([]byte, error){
+		"accessibility": realAXTrust,
+		"owner check":   realOwnerCheck,
+	} {
+		out, err := run(ctx)
+		if !errors.Is(err, context.Canceled) || len(out) != 0 {
+			t.Errorf("%s: got %q, %v; want no output and context.Canceled", name, out, err)
+		}
+	}
+}
