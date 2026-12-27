@@ -433,7 +433,7 @@ func withoutGuard(v any) []any {
 	for _, e := range l {
 		m, ok := e.(map[string]any)
 		if ok {
-			if c, _ := m["command"].(string); strings.Contains(c, " guide guard") {
+			if c, _ := m["command"].(string); isGuardCommand(c) {
 				continue
 			}
 			if isGuardEntry(m) {
@@ -580,50 +580,11 @@ func saveBackup(name string, old []byte) error {
 	return store.WriteFileAtomic(name, old, 0o600)
 }
 
-// guardDidNotRun is the reason a harness reads when komando's guard could
-// not answer: the program is gone, is not a program, crashed or failed.
-const guardDidNotRun = "it did not run, so the call is refused: run komando doctor"
-
-// hookOS is the system the hook line is written for; tests set it.
-var hookOS = runtime.GOOS
-
-// guardHookLine is the hook command for harness h (claude, cursor, gemini,
-// codex). sh runs komando's guard on the call (stdin passes through) and
-// prints its answer only when the guard ran to the end; on any failure it
-// prints h's own deny instead, so the harness refuses the call rather than
-// going on without the guard.
-func guardHookLine(prog, h string) string {
-	if hookOS == "windows" {
-		// no /bin/sh: komando's guard is called directly, as before 0.17.2,
-		// and a call goes through when komando is missing (doctor says so;
-		// a PowerShell wrapper is row C419)
-		line := shellQuote(prog) + " guide guard"
-		if h != "claude" {
-			line += " --for " + h
-		}
-		return line
-	}
-	refuse := strings.TrimSpace(string(guardAnswer(h, deny(guardDidNotRun))))
-	script := `out=$("$0" guide guard --for ` + h + `) && printf %s "$out" || { printf %s ` + shellQuote(refuse) +
-		`; echo ` + shellQuote("komando guard: "+guardDidNotRun) + ` >&2; }`
-	return "/bin/sh -c " + shellQuote(script) + " " + shellQuote(prog)
-}
-
-// hookLineProgram is the komando program a guard hook line runs, and
-// whether the line is guardHookLine's form; an older line names the
-// program as its first word.
-func hookLineProgram(line string) (prog string, wrapped bool) {
-	if w := shellWords(line); len(w) == 4 && w[0] == "/bin/sh" && w[1] == "-c" && strings.Contains(w[2], `"$0" guide guard --for `) {
-		return w[3], true
-	}
-	return firstWord(line), false
-}
-
 func isGuardEntry(m map[string]any) bool {
 	hs, _ := m["hooks"].([]any)
 	for _, h := range hs {
 		if hm, ok := h.(map[string]any); ok {
-			if c, _ := hm["command"].(string); strings.HasSuffix(c, " guide guard") || strings.Contains(c, " guide guard --for ") {
+			if c, _ := hm["command"].(string); strings.HasSuffix(c, " guide guard") || strings.Contains(c, " guide guard --for ") || isPSGuardLine(c) {
 				return true
 			}
 		}
@@ -690,7 +651,7 @@ func claudeGuard(path string) (found bool, problem string) {
 	}
 	var settings any
 	if json.Unmarshal(b, &settings) != nil {
-		return strings.Contains(string(b), " guide guard"), path + " is not valid JSON, so the agent reads no hooks from it"
+		return strings.Contains(string(b), " guide guard") || strings.Contains(string(b), psHookOptions), path + " is not valid JSON, so the agent reads no hooks from it"
 	}
 	for _, c := range guardHookCommands(settings) {
 		found = true
@@ -707,7 +668,7 @@ func guardHookCommands(v any) []string {
 	var lines []string
 	switch v := v.(type) {
 	case map[string]any:
-		if c, ok := v["command"].(string); ok && strings.Contains(c, " guide guard") {
+		if c, ok := v["command"].(string); ok && isGuardCommand(c) {
 			lines = append(lines, c)
 		}
 		for _, k := range slices.Sorted(maps.Keys(v)) {
@@ -731,7 +692,7 @@ func guardHookProblem(line string) string {
 		return why + ", so the agent's every tool call is refused"
 	case why != "":
 		return why + ", so the agent goes on without the guard"
-	case !wrapped && hookOS != "windows":
+	case !wrapped:
 		return "it uses the old hook line, which lets a call through when komando is missing"
 	}
 	return ""
