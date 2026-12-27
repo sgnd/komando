@@ -192,13 +192,24 @@ func checkVarChanges(words []string, depth int, watch varWatch) guardDecision {
 				i++
 			}
 		case envAssign.MatchString(w):
+			if agentSetOK(w) {
+				continue
+			}
 			if name, ok := agentVarIn(assignName(w)); ok {
 				return why(name)
 			}
 		case w == "unset" || w == "export" || w == "declare" || w == "typeset" || w == "local" || w == "readonly" || w == "integer" || w == "float":
+			flags := false
 			for _, a := range words[i+1:] {
 				if strings.HasPrefix(a, "-") || strings.HasPrefix(a, "+") {
+					flags = true
 					continue // -n, -x, +x, -m: the names are what count
+				}
+				if w == "export" && !flags && agentSetOK(a) {
+					// export KOMANDO_AGENT=1, but not export -n; a flag after
+					// the name (export KOMANDO_AGENT=1 -n) is an error in bash,
+					// sh, zsh and dash, and the variable stays exported
+					continue
 				}
 				if name, ok := agentVarIn(assignName(a)); ok {
 					return why(name)
@@ -497,17 +508,6 @@ func watchedVars() []string {
 		names = append(names, a.env)
 	}
 	return names
-}
-
-// varChangeDenied is the guard's answer to a line that changes name.
-func varChangeDenied(name string) guardDecision {
-	if slices.Contains(startFileVars, name) {
-		return startFileVarDenied(name)
-	}
-	if name == homeVar {
-		return deny("%s moves komando's data folder: komando would use another list of servers, without the user's protected servers, deny rules, host keys and audit log. Leave it as it is; ask the user if komando should use another folder", name)
-	}
-	return deny("%s tells komando that an AI agent is running it; changing or clearing it would switch off komando's safety stops for agents. Leave it as it is", name)
 }
 
 // assignName is the variable name of NAME=value or NAME+=value.

@@ -557,7 +557,8 @@ func isWrapper(w string) bool { return wrapperNames[w] }
 // two tables ranges over this one).
 var wrapperNames = map[string]bool{"env": true, "sudo": true, "doas": true, "time": true, "nohup": true, "exec": true, "command": true,
 	"nice": true, "xargs": true, "timeout": true, "setsid": true, "stdbuf": true, "chrt": true, "ionice": true, "taskset": true,
-	"caffeinate": true, "busybox": true, "toybox": true, "unbuffer": true, "rtk": true, "arch": true, "sandbox-exec": true, "xcrun": true}
+	"caffeinate": true, "busybox": true, "toybox": true, "unbuffer": true, "rtk": true, "arch": true, "sandbox-exec": true, "xcrun": true,
+	"wsl": true, "wsl.exe": true}
 
 // wrapperValue are the wrappers' flags that take the next word as a value.
 var wrapperValue = map[string]map[string]bool{
@@ -582,7 +583,17 @@ var wrapperValue = map[string]map[string]bool{
 	"arch":         {"-arch": true, "-e": true, "-d": true},
 	"sandbox-exec": {"-f": true, "-n": true, "-p": true, "-D": true},
 	"xcrun":        {"-sdk": true, "--sdk": true, "-toolchain": true, "--toolchain": true},
+	// Windows: wsl.exe runs the command after its options (and --) inside
+	// WSL; -e runs the next word without a shell, so it is a flag here
+	"wsl":     wslValue,
+	"wsl.exe": wslValue,
 }
+
+// wslValue are wsl.exe's options that take the next word as a value.
+var wslValue = map[string]bool{"-d": true, "--distribution": true, "-u": true, "--user": true, "--cd": true, "--shell-type": true}
+
+// wslFlag are wsl.exe's options that take no value.
+var wslFlag = map[string]bool{"-e": true, "--exec": true, "--system": true}
 
 // wholeWordOptions are the wrappers whose single-dash options are whole
 // words (arch -arm64, xcrun -sdk NAME), not groups of letters.
@@ -617,6 +628,8 @@ var wrapperFlag = map[string]map[string]bool{
 		"--all-tasks": true, "--max": true, "--pid": true, "--verbose": true, "--batch": true, "--deadline": true, "--fifo": true,
 		"--idle": true, "--other": true, "--rr": true, "--reset-on-fork": true},
 	"unbuffer": {"-p": true},
+	"wsl":      wslFlag,
+	"wsl.exe":  wslFlag,
 }
 
 // wrapperPositional are the wrappers that take words before the program:

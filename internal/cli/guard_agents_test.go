@@ -51,7 +51,7 @@ func TestGuardOtherAgents(t *testing.T) {
 				t.Errorf("%s allow prints %s", c.agent, ans)
 			}
 		case c.agent == "gemini":
-			if json.Unmarshal(ans, &m) != nil || m["decision"] != "deny" || !strings.HasPrefix(m["reason"].(string), "komando guard: ") {
+			if json.Unmarshal(ans, &m) != nil || m["decision"] != "deny" || !strings.HasPrefix(m["reason"].(string), "komando's agent guard: ") {
 				t.Errorf("gemini answer %s", ans)
 			}
 		case c.agent == "codex":
