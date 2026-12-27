@@ -145,7 +145,7 @@ Pick the version number from what `## [Unreleased]` holds:
 
    Every release tags only after all of those files have run, with one exception. A security release (one that ships a security fix) may tag once the target files changed by its security pull requests, and every other changed target file whose run takes one hour or less on one machine, are killed. In a security release the other changed target files run after the tag, each named in the release notes; a survivor found there ships as a fix in the next patch.
 
-   Estimate the time of a file's run before you start it: the file's mutant count (from `mewt mutate`, then `mewt status`) times the seconds per mutant measured on the package's last mutation run on one machine, or on a run of 20 mutants if it has none. Until the one-hour limit is confirmed against a measured run, a file whose estimate is over one hour runs before the tag.
+   Estimate the time of a file's run before you start it: the file's mutant count (from `mewt mutate`, then `mewt status`) times the seconds per mutant measured on the package's last full run on one machine. A file of a package with no earlier full run has no estimate, so it runs before the tag. Until the one-hour limit is confirmed against a measured run, a file whose estimate is over one hour runs before the tag.
 
    One mutant costs one test run, so many files can take a day or more on one machine. GitHub can run it too (Actions, Mutation, Run workflow: one job per family), but not while a survivor on a refusal path is open, because the run's artifacts are public: see [The campaign in CI](docs/design/mutation-testing.md#the-campaign-in-ci).
 
