@@ -206,7 +206,10 @@ func checkVarChanges(words []string, depth int, watch varWatch) guardDecision {
 					continue // -n, -x, +x, -m: the names are what count
 				}
 				if w == "export" && !flags && agentSetOK(a) {
-					continue // export KOMANDO_AGENT=1, but not export -n
+					// export KOMANDO_AGENT=1, but not export -n; a flag after
+					// the name (export KOMANDO_AGENT=1 -n) is an error in bash,
+					// sh, zsh and dash, and the variable stays exported
+					continue
 				}
 				if name, ok := agentVarIn(assignName(a)); ok {
 					return why(name)

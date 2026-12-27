@@ -20,6 +20,8 @@ func TestGuardAgentVarSetIsAllowedClearIsNot(t *testing.T) {
 		`KOMANDO_AGENT=1 komando list`,
 		`export KOMANDO_AGENT=1; komando test web -o json`,
 		`export KOMANDO_AGENT=yes && komando list`,
+		// a flag after the name is a shell error; the variable stays exported
+		`export KOMANDO_AGENT=1 -n`,
 		`bash -lc 'export KOMANDO_AGENT=1; komando test web -o json'`,
 		`wsl.exe -d Ubuntu-24.04 -- bash -lc 'export KOMANDO_AGENT=1; komando test web -o json'`,
 	}, false)

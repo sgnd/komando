@@ -51,7 +51,7 @@ func varChangeDenied(name string) guardDecision {
 		return deny("%s moves komando's data folder: komando would use another list of servers, without the user's protected servers, deny rules, host keys and audit log. Leave it as it is; ask the user if komando should use another folder", name)
 	}
 	if name == agentSetVar {
-		return deny("%s tells komando that an AI agent is running it; clearing it, setting it empty or to a value the guard cannot read would switch off komando's safety stops for agents. %s", name, agentSetNext)
+		return deny("%s tells komando that an AI agent is running it; clearing it, or setting it empty or to a value set by the shell such as $X, would switch off komando's safety stops for agents. %s", name, agentSetNext)
 	}
 	return deny("%s tells komando that an AI agent is running it; changing or clearing it would switch off komando's safety stops for agents. Leave it as it is", name)
 }
