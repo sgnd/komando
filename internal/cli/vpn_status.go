@@ -269,3 +269,35 @@ func needsPersonLogin(v *store.Vpn) bool {
 	ownClient := v.Kind == "openvpn" || oneOf(v.Kind, "l2tp", "ipsec", "ikev2")
 	return ownClient && v.KeyRef == "" && v.User != ""
 }
+
+// sessionReusable: s runs and its SOCKS port is its own (netx.SocksHeld).
+// A session whose ocproxy is gone is stopped so a new one starts (C131);
+// an error when komando cannot stop it.
+func sessionReusable(v *store.Vpn, s *store.VpnSession) (bool, error) {
+	if s == nil || !netx.SessionAlive(s) {
+		return false, nil
+	}
+	if netx.SocksHeld(s) {
+		return true, nil
+	}
+	if err := netx.StopSession(s); err != nil {
+		return false, netx.Down(v, fmt.Errorf("the session's SOCKS port is no longer its own and komando cannot stop it: %v", err))
+	}
+	return false, nil
+}
+
+// ocproxyUp waits for the ocproxy openconnect started to open the SOCKS
+// port, and checks that the listener there is that ocproxy; otherwise it
+// stops openconnect.
+func ocproxyUp(v *store.Vpn, s *store.VpnSession) error {
+	s.ProcStart = netx.ProcessStart(s.PID) // so StopSession knows the process
+	if !waitFor(10*time.Second, func() bool { return listening(s.Socks) }) {
+		netx.StopSession(s)
+		return netx.Down(v, fmt.Errorf("ocproxy did not open its SOCKS port"))
+	}
+	if !netx.SocksHeld(s) {
+		netx.StopSession(s)
+		return netx.Down(v, fmt.Errorf("another program listens on ocproxy's SOCKS port"))
+	}
+	return nil
+}

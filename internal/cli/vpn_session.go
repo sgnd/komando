@@ -179,8 +179,8 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 	}
 	defer unlock()
 	if cur, err := store.Load(); err == nil {
-		if s := cur.Sessions[v.Name]; s != nil && netx.SessionAlive(s) {
-			return s, nil // another command started it meanwhile
+		if ok, err := sessionReusable(v, cur.Sessions[v.Name]); ok || err != nil {
+			return cur.Sessions[v.Name], err // another command started it meanwhile
 		}
 	}
 	logFile := filepath.Join(dir, v.Name+".log")
@@ -258,9 +258,8 @@ func startSession(cl *call, ctx context.Context, st *store.State, v *store.Vpn, 
 			return nil, netx.Down(v, fmt.Errorf("openconnect wrote no pid; it may still run, see %s", logFile))
 		}
 		s.Socks, s.Exe = fmt.Sprintf("127.0.0.1:%d", port), "openconnect"
-		if !waitFor(10*time.Second, func() bool { return listening(s.Socks) }) {
-			netx.StopSession(s)
-			return nil, netx.Down(v, fmt.Errorf("ocproxy did not open its SOCKS port"))
+		if err := ocproxyUp(v, s); err != nil {
+			return nil, err
 		}
 	case v.Kind == "openvpn", oneOf(v.Kind, "l2tp", "ipsec", "ikev2"):
 		// komando's own OpenVPN or IPsec client in a `komando vpn serve` process

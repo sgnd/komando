@@ -123,8 +123,9 @@ func LoginFailed(v *store.Vpn, reason, why, hint string) error {
 	return e
 }
 
-// LiveSession returns the VPN's background session if it is running and
-// not idle for longer than the vpn_idle setting. An idle one is stopped.
+// LiveSession returns the VPN's background session if it is running, its
+// SOCKS port is its own (SocksHeld), and it is not idle for longer than
+// the vpn_idle setting. Any other one is stopped.
 // It marks the session used, unless the command of ctx only previews
 // (WriteFor).
 func LiveSession(ctx context.Context, v *store.Vpn) *store.VpnSession {
@@ -139,7 +140,8 @@ func LiveSession(ctx context.Context, v *store.Vpn) *store.VpnSession {
 	}
 	idle, _ := time.ParseDuration(st.Settings.VpnIdle)
 	stale := func(x *store.VpnSession) bool {
-		return !SessionAlive(x) || (idle > 0 && time.Since(x.LastUsed) > idle)
+		// an openconnect session whose ocproxy no longer holds the SOCKS port is down (C131)
+		return !SessionAlive(x) || !SocksHeld(x) || (idle > 0 && time.Since(x.LastUsed) > idle)
 	}
 	if stale(s) {
 		stopIfStale(w, v.Name, s, stale)

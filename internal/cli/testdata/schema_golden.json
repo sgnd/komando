@@ -20351,6 +20351,12 @@
         "hint": "run `komando --help` for the groups, or `komando schema --compact cluster` for the commands of one group"
       },
       {
+        "code": "COMPOSE_COPY_FAILED",
+        "exit": 1,
+        "example": "komando cannot write its copy of the compose files on …: …",
+        "hint": "check that the home folder is writable and has free space: `komando host ssh exec TARGET --read-only -- df -h ~`"
+      },
+      {
         "code": "CONFIRM_REQUIRED",
         "exit": 6,
         "example": "deleting group … takes … entries out of it",

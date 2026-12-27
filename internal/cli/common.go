@@ -338,7 +338,9 @@ func Guard(cl *call, st *store.State, hosts []*store.Host, command string, mutat
 		for i, h := range hits {
 			ids[i], reasons[i] = h.ID, h.Reason
 		}
-		if why := execComposeReason(cl, st, hosts, command); why != "" {
+		if command == cl.pinnedCompose {
+			// rated before the line was built; "-" is those bytes (C121)
+		} else if why := execComposeReason(cl, st, hosts, command); why != "" {
 			ids, reasons = append(ids, "compose-file"), append(reasons, why)
 		}
 		// one window for both stops: it names the protected servers too

@@ -330,19 +330,22 @@ func TestRealBrowser(t *testing.T) {
 	}
 }
 
-// On Windows the browsers are not on PATH: Find looks where they install.
+// On Windows the browsers are not on PATH: Find looks where they install,
+// in the folders Windows names (windowsBrowserRoots), each path with the
+// folder its check walks up to.
 func TestWindowsBrowsers(t *testing.T) {
-	env := map[string]string{`ProgramFiles`: `C:\Program Files`, `LOCALAPPDATA`: `C:\Users\me\AppData\Local`}
-	got := windowsBrowsers(func(k string) string { return env[k] })
-	want := []string{
-		filepath.Join(`C:\Program Files`, "Google", "Chrome", "Application", "chrome.exe"),
-		filepath.Join(`C:\Users\me\AppData\Local`, "Google", "Chrome", "Application", "chrome.exe"),
-		filepath.Join(`C:\Program Files`, "Microsoft", "Edge", "Application", "msedge.exe"),
-		filepath.Join(`C:\Users\me\AppData\Local`, "Microsoft", "Edge", "Application", "msedge.exe"),
-		filepath.Join(`C:\Program Files`, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
-		filepath.Join(`C:\Users\me\AppData\Local`, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+	pf := browserRoot{dir: `C:\Program Files`}
+	x86 := browserRoot{dir: `C:\Program Files (x86)`}
+	got := windowsBrowsers([]browserRoot{pf, x86})
+	want := []browserCandidate{
+		{filepath.Join(pf.dir, "Google", "Chrome", "Application", "chrome.exe"), pf},
+		{filepath.Join(x86.dir, "Google", "Chrome", "Application", "chrome.exe"), x86},
+		{filepath.Join(pf.dir, "Microsoft", "Edge", "Application", "msedge.exe"), pf},
+		{filepath.Join(x86.dir, "Microsoft", "Edge", "Application", "msedge.exe"), x86},
+		{filepath.Join(pf.dir, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"), pf},
+		{filepath.Join(x86.dir, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"), x86},
 	}
 	if !slices.Equal(got, want) {
-		t.Fatalf("windowsBrowsers =\n%q\nwant\n%q", got, want)
+		t.Fatalf("windowsBrowsers =\n%v\nwant\n%v", got, want)
 	}
 }
