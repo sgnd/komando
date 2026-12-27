@@ -59,13 +59,8 @@ func Find() string {
 		if home, err := os.UserHomeDir(); err == nil {
 			roots = append(roots, filepath.Join(home, "Applications"))
 		}
-		for _, app := range []string{"Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium", "Vivaldi"} {
-			for _, root := range roots {
-				p := filepath.Join(root, app+".app", "Contents", "MacOS", app)
-				if st, err := os.Stat(p); err == nil && !st.IsDir() {
-					return p
-				}
-			}
+		if p := firstFile(macBrowsers(roots)); p != "" {
+			return p
 		}
 	}
 	if runtime.GOOS == "windows" {
@@ -121,6 +116,29 @@ func windowsBrowsers(roots []browserRoot) []browserCandidate {
 		}
 	}
 	return out
+}
+
+// macBrowsers are where Chromium-family browsers install themselves on
+// macOS, in the order Find tries them: each browser in every root in turn.
+func macBrowsers(roots []string) []string {
+	var out []string
+	for _, app := range []string{"Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium", "Vivaldi"} {
+		for _, root := range roots {
+			out = append(out, filepath.Join(root, app+".app", "Contents", "MacOS", app))
+		}
+	}
+	return out
+}
+
+// firstFile returns the first of paths that is a regular file, "" when
+// none is.
+func firstFile(paths []string) string {
+	for _, p := range paths {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
+	}
+	return ""
 }
 
 type message struct {
