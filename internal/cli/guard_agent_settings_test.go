@@ -268,7 +268,7 @@ func TestGuideInstallFollowsTheSettingsVariable(t *testing.T) {
 		filepath.Join(gem, ".gemini", "settings.json"): "guide guard --for gemini",
 		filepath.Join(home, ".cursor", "hooks.json"):   "guide guard --for cursor",
 	} {
-		if b, err := os.ReadFile(p); err != nil || !strings.Contains(string(b), line) {
+		if b, err := os.ReadFile(p); err != nil || !strings.Contains(hookText(string(b)), line) {
 			t.Errorf("%s: want the hook %q, got %v %s", p, line, err, b)
 		}
 	}

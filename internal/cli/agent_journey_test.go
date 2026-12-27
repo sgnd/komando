@@ -135,7 +135,7 @@ func TestGuideUninstall(t *testing.T) {
 		b, _ := os.ReadFile(filepath.Join(home, ".claude", "settings.json"))
 		return string(b)
 	}
-	if !strings.Contains(settings(), " guide guard") {
+	if !strings.Contains(hookText(settings()), " guide guard") {
 		t.Fatalf("install: %s", settings())
 	}
 	asAgent(t, false, true) // the person says no
@@ -143,13 +143,13 @@ func TestGuideUninstall(t *testing.T) {
 	if _, e := invRun(t, "agent", "skill", "uninstall"); e == nil || e.Code != "SAFETY_SETTING" {
 		t.Fatalf("an agent removes its guard: %+v", e)
 	}
-	if !strings.Contains(settings(), " guide guard") {
+	if !strings.Contains(hookText(settings()), " guide guard") {
 		t.Fatal("the guard went without the person's yes")
 	}
 	noAgent(t)
 	mustRun(t, "agent", "skill", "uninstall", "--yes")
 	s := settings()
-	if strings.Contains(s, "guide guard") || !strings.Contains(s, "my-own-check") || !strings.Contains(s, `"model": "x"`) {
+	if strings.Contains(hookText(s), "guide guard") || !strings.Contains(s, "my-own-check") || !strings.Contains(s, `"model": "x"`) {
 		t.Errorf("after uninstall: %s", s)
 	}
 	for _, p := range []string{filepath.Join(home, ".claude", "skills", "komando"), filepath.Join(home, ".agents", "skills", "komando")} {
@@ -157,7 +157,7 @@ func TestGuideUninstall(t *testing.T) {
 			t.Errorf("%s is still there", p)
 		}
 	}
-	if b, _ := os.ReadFile(filepath.Join(home, ".codex", "hooks.json")); strings.Contains(string(b), "guide guard") {
+	if b, _ := os.ReadFile(filepath.Join(home, ".codex", "hooks.json")); strings.Contains(hookText(string(b)), "guide guard") {
 		t.Errorf("codex: %s", b)
 	}
 	if d := mustRun(t, "agent", "skill", "uninstall"); len(d["files"].([]any)) != 0 {
