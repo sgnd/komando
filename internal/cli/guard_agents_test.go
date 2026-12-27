@@ -92,20 +92,20 @@ func TestGuideInstallOtherAgents(t *testing.T) {
 		return m
 	}
 	cur := read(".cursor/hooks.json")
-	if cur["version"] != float64(1) || !strings.Contains(jsonStr(cur), "guide guard --for cursor") || !strings.Contains(jsonStr(cur), "beforeReadFile") {
+	if cur["version"] != float64(1) || !strings.Contains(hookText(jsonStr(cur)), "guide guard --for cursor") || !strings.Contains(jsonStr(cur), "beforeReadFile") {
 		t.Errorf("cursor %s", jsonStr(cur))
 	}
 	gem := read(".gemini/settings.json")
-	if gem["theme"] != "dark" || !strings.Contains(jsonStr(gem), `"mine"`) || !strings.Contains(jsonStr(gem), "guide guard --for gemini") {
+	if gem["theme"] != "dark" || !strings.Contains(jsonStr(gem), `"mine"`) || !strings.Contains(hookText(jsonStr(gem)), "guide guard --for gemini") {
 		t.Errorf("gemini %s", jsonStr(gem))
 	}
-	if !strings.Contains(jsonStr(read(".codex/hooks.json")), "guide guard --for codex") {
+	if !strings.Contains(hookText(jsonStr(read(".codex/hooks.json"))), "guide guard --for codex") {
 		t.Error("codex")
 	}
 	before, _ := os.ReadFile(filepath.Join(home, ".gemini", "settings.json"))
 	run()
 	after, _ := os.ReadFile(filepath.Join(home, ".gemini", "settings.json"))
-	if string(before) != string(after) || strings.Count(string(after), "guide guard") != 1 {
+	if string(before) != string(after) || strings.Count(hookText(string(after)), "guide guard") != 1 {
 		t.Errorf("a second install changed it:\n%s", after)
 	}
 }
@@ -276,10 +276,8 @@ func TestClaudeGuardChecksTheProgram(t *testing.T) {
 	if found, problem := claudeGuard(p); !found || !strings.Contains(problem, gone+" does not exist") {
 		t.Errorf("missing program: %v %q", found, problem)
 	}
-	// on Windows the hook keeps the old line (no /bin/sh), and doctor does
-	// not call it old
 	write(shellQuote(self) + " guide guard")
-	if found, problem := claudeGuard(p); !found || hookOS != "windows" && !strings.Contains(problem, "old hook line") || hookOS == "windows" && problem != "" {
+	if found, problem := claudeGuard(p); !found || !strings.Contains(problem, "old hook line") {
 		t.Errorf("this program, old line: %v %q", found, problem)
 	}
 	write(guardHookLine(self, "claude"))
@@ -564,7 +562,7 @@ func TestInstallGuardHookRefusals(t *testing.T) {
 		if got["theme"] != "dark" || hooks["PostToolUse"] == nil {
 			t.Errorf("the person's settings are gone: %v", got)
 		}
-		if pre, _ := hooks["PreToolUse"].([]any); len(pre) != 2 || !strings.Contains(jsonStr(pre[0]), `"mine"`) || !strings.Contains(jsonStr(pre[1]), "guide guard") {
+		if pre, _ := hooks["PreToolUse"].([]any); len(pre) != 2 || !strings.Contains(jsonStr(pre[0]), `"mine"`) || !strings.Contains(hookText(jsonStr(pre[1])), "guide guard") {
 			t.Errorf("PreToolUse %v", hooks["PreToolUse"])
 		}
 	})

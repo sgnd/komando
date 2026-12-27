@@ -2,8 +2,10 @@ package cli
 
 import (
 	"encoding/base64"
+	"errors"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -12,6 +14,20 @@ import (
 
 	"github.com/sgnd/komando/internal/out"
 )
+
+// psLineInText matches a Windows hook line as it stands in a settings file.
+var psLineInText = regexp.MustCompile(regexp.QuoteMeta(psHookProgram+psHookOptions) + `[A-Za-z0-9+/=]+`)
+
+// hookText is a settings file's text with every Windows hook line written
+// out as its script, so a test reads "guide guard --for h" on every system.
+func hookText(s string) string {
+	return psLineInText.ReplaceAllStringFunc(s, func(line string) string {
+		if script, ok := psHookScript(line); ok {
+			return script
+		}
+		return line
+	})
+}
 
 // withHookOS runs the rest of the test with hookOS set to goos.
 func withHookOS(t *testing.T, goos string) {
@@ -149,8 +165,14 @@ func TestWindowsGuardHookLineRuns(t *testing.T) {
 		cmd := exec.Command(w[0], w[1:]...)
 		cmd.Stdin = strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"ls"}}`)
 		b, err := cmd.Output()
-		if want := strings.TrimSpace(string(guardAnswer(h, deny(guardDidNotRun)))); err != nil || string(b) != want {
-			t.Errorf("%s: %q %v, want %q", h, b, err, want)
+		// the refusal is the deny on stdout (Write-Output ends it with a
+		// line break) and exit status 2
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.ExitCode() != 2 {
+			t.Errorf("%s: %v, want exit status 2", h, err)
+		}
+		if want := strings.TrimSpace(string(guardAnswer(h, deny(guardDidNotRun)))); strings.TrimRight(string(b), "\r\n") != want {
+			t.Errorf("%s: %q, want %q", h, b, want)
 		}
 	}
 }
