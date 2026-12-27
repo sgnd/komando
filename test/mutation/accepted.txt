@@ -3,6 +3,7 @@
 # Lines are grouped by family, then sorted by path, line and slug.
 
 # policy
+internal/policy/commands.go:133:IF	the readings disagree on cd only when the branch reads cd: main takes the same wrappers off and keeps the expansion-only word or program variable the branch takes off, so main never reads cd where the branch does not
 internal/policy/encoded.go:177:IT	flush (the next call) drops a block under encodedMin, so a run of fewer characters is dropped either way
 internal/policy/shell.go:424:IT	l.fail with an empty text sets the empty text only when none is set, and changes nothing otherwise
 internal/policy/shell_heredoc.go:49:IT	l.fail with an empty text sets the empty text only when none is set, and changes nothing otherwise
