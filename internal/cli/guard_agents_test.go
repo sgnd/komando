@@ -850,3 +850,39 @@ func TestHookFolderAndHomeHookFiles(t *testing.T) {
 		t.Errorf("homeHookFiles with the variable set = %v, want the moved and the default settings file", got)
 	}
 }
+
+// When the old copy of a settings file cannot be kept, the settings file
+// is left as it was and the install fails: a backup name one character too
+// long for the file system is the failing copy.
+func TestGuardHookInstallStopsWhenTheBackupFails(t *testing.T) {
+	const old = `{"env":{"A":"b"}}` + "\n"
+	setup := func(t *testing.T) string {
+		dir := t.TempDir()
+		path := filepath.Join(dir, strings.Repeat("s", 246)+".json") // .bak fits, .bak.<time> does not
+		for _, p := range []string{path, path + ".bak"} {
+			if err := os.WriteFile(p, []byte(old), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return path
+	}
+	check := func(t *testing.T, path string, f skillFile, err error) {
+		t.Helper()
+		if err == nil {
+			t.Errorf("no error, backup %q", f.Backup)
+		}
+		if got, _ := os.ReadFile(path); string(got) != old {
+			t.Errorf("the settings file was changed to %q", got)
+		}
+	}
+	t.Run("claude", func(t *testing.T) {
+		path := setup(t)
+		f, err := installGuardHook(path, "/usr/local/bin/k", false)
+		check(t, path, f, err)
+	})
+	t.Run("other agent", func(t *testing.T) {
+		path := setup(t)
+		f, err := installAgentHook(path, func(m map[string]any, c string) { m["hooks"] = c }, "k guide guard --for codex", false)
+		check(t, path, f, err)
+	})
+}

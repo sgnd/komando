@@ -712,3 +712,50 @@ func TestGuardRecursiveReadAboveTheRunFolderSaysSo(t *testing.T) {
 	// the home folder holds the keys too: its reason stays
 	checkRefusedBy(t, home, root, []string{"grep -rn theme " + quotedSpellings(home)[0]}, "private keys")
 }
+
+// komando's own write for an agent into the place a moved settings
+// folder's link leads to is refused naming the folder as the variable
+// writes it; one into the folder as named does not say it leads anywhere.
+func TestGuardMovedAgentFolderReasonNamesTheLink(t *testing.T) {
+	unixOnly(t, "a folder link needs no rights on Unix")
+	root, _ := homeWithSpace(t)
+	real := filepath.Join(root, "dotfiles", "claude")
+	makeFiles(t, real, "notes.txt")
+	link := filepath.Join(root, "cfg link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []string{"CODEX_HOME", "GEMINI_CLI_HOME", "CURSOR_CONFIG_DIR"} {
+		t.Setenv(e, "")
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", link)
+	leads := "(where " + link + " leads)"
+	if why := localWriteProtected(tcl, filepath.Join(real, "notes.txt")); !strings.Contains(why, leads) {
+		t.Errorf("a write where the link leads: want a reason with %q, got %q", leads, why)
+	}
+	if why := localWriteProtected(tcl, filepath.Join(link, "notes.txt")); why == "" || strings.Contains(why, "leads)") {
+		t.Errorf("a write in the folder as named: want a reason that names no link, got %q", why)
+	}
+}
+
+// A line that names a moved settings folder in other letter case names it
+// where the file system folds case (macOS, Windows), and not where it does
+// not (Linux).
+func TestGuardFileNamedInMovedFolderLetterCase(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("HOME", filepath.Join(root, "home"))
+	cfg := filepath.Join(root, "claude-cfg")
+	t.Setenv("CLAUDE_CONFIG_DIR", cfg)
+	for _, e := range []string{"CODEX_HOME", "GEMINI_CLI_HOME", "CURSOR_CONFIG_DIR"} {
+		t.Setenv(e, "")
+	}
+	line := "echo x > " + strings.ToUpper(filepath.ToSlash(filepath.Join(cfg, "settings.json")))
+	saved := caseFoldFS
+	t.Cleanup(func() { caseFoldFS = saved })
+	for _, fold := range []bool{true, false} {
+		caseFoldFS = fold
+		if got := guardFileNamedIn(line); (got != "") != fold {
+			t.Errorf("case folding %v: %s: found %q", fold, line, got)
+		}
+	}
+}
