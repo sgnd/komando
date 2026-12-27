@@ -1,7 +1,7 @@
 # The documented keys of komando's JSON output at the newest release.
 # TestContractNumber (contract_test.go) compares this tree with it.
 # Recorded, never edited by hand: see the comment above TestContractNumber.
-release v0.33.1
+release v0.34.0
 contract 3
 command agent
 command agent skill
@@ -1147,6 +1147,7 @@ error_code CHMOD_FAILED
 error_code CODE_WRONG
 error_code COMMAND_FAILED
 error_code COMMAND_NOT_FOUND
+error_code COMPOSE_COPY_FAILED
 error_code CONFIRM_REQUIRED
 error_code CONNECTION_LOST
 error_code CONNECTION_REFUSED
