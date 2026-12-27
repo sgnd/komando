@@ -92,6 +92,10 @@ no mewt, jq, go or scratch copy (`TestMutationPlan` runs it).
 
 ## Run it
 
+Before a release tag, run the target files the release changed. A security
+release may leave some of them for after the tag: the rule is in
+[Release a version](../../CONTRIBUTING.md#release-a-version).
+
 ```bash
 make mutation                                   # every file in targets.txt (a day or more on one machine)
 make mutation FILES=internal/cli/risk_keys.go   # one file or a few
@@ -133,7 +137,7 @@ once.
 
 The survivor list is a map of the lines no test notices, and the repository is public: the run log and the job summary show counts only (`MUTATION_QUIET=1`), and the full list lives in the artifacts, kept for 14 days.
 
-Dispatch the first campaign only after every open fix of a survivor on a refusal path is on main, and never while such a survivor is still open, because any signed-in GitHub user can download the artifacts of a public repository for as long as they are kept.
+Dispatch a campaign only after every fix of a survivor on a refusal path is on main, and never while such a survivor is still open, because any signed-in GitHub user can download the artifacts of a public repository for as long as they are kept.
 
 mewt is installed in the job at the pinned version, checked against the sha256
 in the workflow. A job should end in about 90 minutes: when a line grows past about 90 estimated minutes, split it (see "Split a big file").
