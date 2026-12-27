@@ -7,14 +7,34 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-27
+
+### Highlights
+
+- **Security fixes.** This release fixes security issues in komando's guard and checks. Update, then run `komando agent skill install` once to refresh the guard hook in your AI agents' settings; `komando doctor` says when a hook needs it.
+- **Scripts and AI agents.** One error code is added (`COMPOSE_COPY_FAILED`), and the guard's refusals start with new words; none is removed or renamed. Update with `komando update`; [the install page](docs/features/install.md#update-to-v0340) says what changed.
+
 ### Security
 
 - **Security fixes.** Run `komando agent skill install` once after the update to refresh the guard hook; `komando doctor` says when a hook needs it.
 
+### Added
+
+- `COMPOSE_COPY_FAILED` (exit 1): a compose file could not be staged for the run. See [error codes](docs/features/error-codes.md).
+
 ### Changed
 
+- The guard's refusals now start with `komando's agent guard:` (was `komando guard:`).
+- A command line may set `KOMANDO_AGENT` to a plain value; `wsl` and `wsl.exe` are read as wrappers, so the command after them is read as usual.
+- `komando doctor` flags a guard hook that still uses the older line, on every system; `komando agent skill install` replaces it.
+- The install docs have a section for WSL.
+- README, SECURITY and CONTRIBUTING describe the project as it is today; the contact address is the company mailbox.
 - On Windows the guard hook line runs through Windows PowerShell.
-- `komando doctor` inside WSL explains how AI agents on Windows that call komando through `wsl.exe` are covered.
+- `komando doctor` inside WSL explains how AI agents on Windows that call komando through `wsl.exe` are covered, and what to do.
+- Swarm: a raw docker command on a Swarm manager (`cluster swarm raw`) hands docker the compose or stack files komando read; extra files are staged for the run and removed after it. A file that cannot be staged stops the run with the new error `COMPOSE_COPY_FAILED`.
+- Windows: the sign-in browser for VPN logins is looked for in Program Files (Chrome, then Edge, then Brave).
+- openconnect: an existing session's SOCKS port is checked before each use on macOS and Linux.
+- Windows approval window: on a screen too small for the whole script, **Allow once** turns on after the script's last line shows; with a code field, Enter after the code allows.
 
 ## [0.33.1] - 2026-12-22
 
@@ -6343,7 +6363,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.33.1...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/sgnd/komando/compare/v0.33.1...v0.34.0
 [0.33.1]: https://github.com/sgnd/komando/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/sgnd/komando/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/sgnd/komando/compare/v0.31.0...v0.32.0
