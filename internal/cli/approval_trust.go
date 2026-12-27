@@ -71,3 +71,37 @@ func ownerCheckAvailable() bool {
 
 // resetOwnerCheck forgets the kept answer (tests).
 func resetOwnerCheck() { ownerCheck.once = sync.Once{} }
+
+// winScrolledToEnd: a scrolling text box whose scroll bar reads min, max,
+// page and pos shows its last line (pos+page past max), or holds all its
+// text. Until then the Windows window keeps "Allow once" off (C212).
+// Without a page size it says no and winLastCharShown decides.
+func winScrolledToEnd(min, max, page, pos int) bool {
+	if max <= min {
+		return true
+	}
+	return page > 0 && pos+page > max
+}
+
+// winLastCharShown: the last character of the box, y pixels from the top
+// of its client area h pixels tall, is on screen inside the box.
+func winLastCharShown(y, h int) bool {
+	return y >= 0 && y < h
+}
+
+// winPersonScrolled: keyboard or mouse input came after the window showed
+// (GetLastInputInfo against the tick it showed at), so the scroll to the
+// end was a person's, not a message another program sent. Ticks wrap.
+func winPersonScrolled(lastInput, shown uint32) bool {
+	d := lastInput - shown
+	return d > 0 && d < 1<<31
+}
+
+// winButtons says whether "Allow once" is on and whether it is the
+// default button (Enter presses it). A box that scrolls keeps Allow off
+// until seen; with a code field Allow is the default once it is on, so
+// Enter after the code allows, as on macOS; otherwise Deny is.
+func winButtons(scrolls, seen, withCode bool) (allowOn, allowDefault bool) {
+	allowOn = !scrolls || seen
+	return allowOn, allowOn && withCode
+}

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -330,19 +331,101 @@ func TestRealBrowser(t *testing.T) {
 	}
 }
 
-// On Windows the browsers are not on PATH: Find looks where they install.
+// On Windows the browsers are not on PATH: Find looks where they install,
+// in the folders Windows names (windowsBrowserRoots), each path with the
+// folder its check walks up to.
 func TestWindowsBrowsers(t *testing.T) {
-	env := map[string]string{`ProgramFiles`: `C:\Program Files`, `LOCALAPPDATA`: `C:\Users\me\AppData\Local`}
-	got := windowsBrowsers(func(k string) string { return env[k] })
-	want := []string{
-		filepath.Join(`C:\Program Files`, "Google", "Chrome", "Application", "chrome.exe"),
-		filepath.Join(`C:\Users\me\AppData\Local`, "Google", "Chrome", "Application", "chrome.exe"),
-		filepath.Join(`C:\Program Files`, "Microsoft", "Edge", "Application", "msedge.exe"),
-		filepath.Join(`C:\Users\me\AppData\Local`, "Microsoft", "Edge", "Application", "msedge.exe"),
-		filepath.Join(`C:\Program Files`, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
-		filepath.Join(`C:\Users\me\AppData\Local`, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+	pf := browserRoot{dir: `C:\Program Files`}
+	x86 := browserRoot{dir: `C:\Program Files (x86)`}
+	got := windowsBrowsers([]browserRoot{pf, x86})
+	want := []browserCandidate{
+		{filepath.Join(pf.dir, "Google", "Chrome", "Application", "chrome.exe"), pf},
+		{filepath.Join(x86.dir, "Google", "Chrome", "Application", "chrome.exe"), x86},
+		{filepath.Join(pf.dir, "Microsoft", "Edge", "Application", "msedge.exe"), pf},
+		{filepath.Join(x86.dir, "Microsoft", "Edge", "Application", "msedge.exe"), x86},
+		{filepath.Join(pf.dir, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"), pf},
+		{filepath.Join(x86.dir, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"), x86},
 	}
 	if !slices.Equal(got, want) {
-		t.Fatalf("windowsBrowsers =\n%q\nwant\n%q", got, want)
+		t.Fatalf("windowsBrowsers =\n%v\nwant\n%v", got, want)
+	}
+}
+
+// On macOS Find tries each browser in both Applications folders before
+// the next browser, so a Chrome in the home folder wins over an Edge for
+// all users.
+func TestMacBrowsers(t *testing.T) {
+	got := macBrowsers([]string{"/Applications", "/Users/a/Applications"})
+	want := []string{
+		"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+		"/Users/a/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+		"/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+		"/Users/a/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+		"/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+		"/Users/a/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+		"/Applications/Chromium.app/Contents/MacOS/Chromium",
+		"/Users/a/Applications/Chromium.app/Contents/MacOS/Chromium",
+		"/Applications/Vivaldi.app/Contents/MacOS/Vivaldi",
+		"/Users/a/Applications/Vivaldi.app/Contents/MacOS/Vivaldi",
+	}
+	for i := range want {
+		want[i] = filepath.FromSlash(want[i])
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("macBrowsers =\n%q\nwant\n%q", got, want)
+	}
+	if got := macBrowsers(nil); len(got) != 0 {
+		t.Errorf("macBrowsers(nil) = %q, want none", got)
+	}
+}
+
+// firstFile skips a missing path and a folder with the browser's name,
+// and takes the first regular file in the order given.
+func TestFirstFile(t *testing.T) {
+	dir := t.TempDir()
+	folder := filepath.Join(dir, "folder")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+	for _, p := range []string{a, b} {
+		if err := os.WriteFile(p, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	missing := filepath.Join(dir, "missing")
+	for _, tc := range []struct {
+		paths []string
+		want  string
+	}{
+		{nil, ""},
+		{[]string{missing, folder}, ""},
+		{[]string{missing, folder, b, a}, b},
+		{[]string{a, b}, a},
+	} {
+		if got := firstFile(tc.paths); got != tc.want {
+			t.Errorf("firstFile(%q) = %q, want %q", tc.paths, got, tc.want)
+		}
+	}
+}
+
+// On Linux the browsers are on PATH: Find takes the first known name it
+// finds there.
+func TestFindOnPath(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("PATH is the only place Find looks on Linux")
+	}
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "chromium")
+	if err := os.WriteFile(exe, []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	if got := Find(); got != exe {
+		t.Errorf("Find() = %q, want %q", got, exe)
+	}
+	t.Setenv("PATH", t.TempDir())
+	if got := Find(); got != "" {
+		t.Errorf("Find() with no browser on PATH = %q, want none", got)
 	}
 }

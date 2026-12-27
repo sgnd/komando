@@ -205,7 +205,7 @@ risky verbs also need --allow-dangerous.`,
 			if strings.HasPrefix(args[1], "-") {
 				return out.Usage("start with the command (for example `-- get pods -n shop`); put flags after it")
 			}
-			risk, reason, err := clusterRunRisk(cl, st, t, args[1:])
+			risk, reason, rated, err := clusterRunRisk(cl, st, t, args[1:])
 			if err != nil {
 				return err
 			}
@@ -222,11 +222,15 @@ risky verbs also need --allow-dangerous.`,
 				}
 			}
 			if t.host != nil {
-				line := dockerLine(args[1:])
+				line, stdin, done, err := pinSwarmRun(cl, cmd.Context(), st, t.host, args[1:], rated) // the rated compose bytes (C121)
+				if err != nil {
+					return err
+				}
+				defer done()
 				if err := guardSwarmRun(cl, st, t.host.Name, risk, strings.TrimSuffix(verb+": "+reason, ": ")); err != nil {
 					return err
 				}
-				return runOne(cl, cmd.Context(), "cluster.run", t.host.Name, line, false, risk > driver.RiskRead)
+				return runFleet(cl, cmd.Context(), "cluster.run", t.host.Name, line, stdin, execOpts{}, risk > driver.RiskRead)
 			}
 			// under --dry-run every stop only lands in meta.would_be_blocked
 			if err := guardKubectlRun(cl, st, t.conn, risk, verb, reason, args[1:]); err != nil {
@@ -546,18 +550,21 @@ func psaPrivileged(k, v string) bool {
 
 // clusterRunRisk rates a `cluster kubernetes raw` command line: docker's rules on a
 // Swarm manager (with the stack files there read first), kubectl's
-// otherwise.
-func clusterRunRisk(cl *call, st *store.State, t clusterTarget, args []string) (driver.Risk, string, error) {
+// otherwise. It returns the stack files it rated safe, with their bytes.
+func clusterRunRisk(cl *call, st *store.State, t clusterTarget, args []string) (driver.Risk, string, []ratedFile, error) {
 	if t.host == nil {
-		return kubectlRunRisk(cl, args)
+		risk, reason, err := kubectlRunRisk(cl, args)
+		return risk, reason, nil, err
 	}
 	risk := classifyDocker(args)
 	if risk < driver.RiskDestructive {
-		if why := serverComposeReason(cl, st, []*store.Host{t.host}, args); why != "" {
-			return driver.RiskDestructive, why, nil // a stack file on the manager that gets the host (C113)
+		why, rated := serverComposeRated(cl, st, t.host, args)
+		if why != "" {
+			return driver.RiskDestructive, why, nil, nil // a stack file on the manager that gets the host (C113)
 		}
+		return risk, "", rated, nil
 	}
-	return risk, "", nil
+	return risk, "", nil, nil
 }
 
 // kubectlRunRisk is the rating and the reason a person reads for a kubectl

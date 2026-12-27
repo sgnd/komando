@@ -413,6 +413,13 @@ code. The window closes by itself and the VPN connects. Later commands, and
 AI agents, use that session; komando never types a password or a code into
 the page.
 
+On Windows komando looks for the browser in Program Files, then Program
+Files (x86), as Windows names them (not as the environment names them):
+Chrome, then Edge, then Brave. It uses one only when the administrators
+alone can change it and its folders. A browser installed only in your
+own user folder (AppData) is not used: any program you run, an AI agent
+too, can write there.
+
 - The portal lists its gateways. komando takes the one the portal ranks
   first for your region, and the next one when that gateway cannot be
   reached.

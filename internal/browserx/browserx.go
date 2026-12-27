@@ -59,19 +59,14 @@ func Find() string {
 		if home, err := os.UserHomeDir(); err == nil {
 			roots = append(roots, filepath.Join(home, "Applications"))
 		}
-		for _, app := range []string{"Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium", "Vivaldi"} {
-			for _, root := range roots {
-				p := filepath.Join(root, app+".app", "Contents", "MacOS", app)
-				if st, err := os.Stat(p); err == nil && !st.IsDir() {
-					return p
-				}
-			}
+		if p := firstFile(macBrowsers(roots)); p != "" {
+			return p
 		}
 	}
 	if runtime.GOOS == "windows" {
-		for _, p := range windowsBrowsers(os.Getenv) {
-			if st, err := os.Stat(p); err == nil && !st.IsDir() {
-				return p
+		for _, c := range windowsBrowsers(windowsBrowserRoots()) {
+			if st, err := os.Stat(c.path); err == nil && !st.IsDir() && browserSafe(c) {
+				return c.path
 			}
 		}
 	}
@@ -89,24 +84,61 @@ func Find() string {
 // own browser instead and they paste the answer.
 const canWatch = runtime.GOOS != "windows"
 
+// browserRoot is a folder browsers install under on Windows for all users
+// (Program Files).
+type browserRoot struct {
+	dir string
+}
+
+// browserCandidate is where a browser would be, with the folder its owner
+// check walks up to (browserSafe).
+type browserCandidate struct {
+	path string
+	root browserRoot
+}
+
 // windowsBrowsers are where Chrome, Edge (on every Windows 10 and 11) and
-// Brave install themselves on Windows: for all users under Program Files,
-// or for one user under their local AppData. They are not on PATH there.
-func windowsBrowsers(getenv func(string) string) []string {
+// Brave install themselves on Windows for all users, under Program Files;
+// they are not on PATH there. Find tries them in this order: Chrome, Edge,
+// Brave, each in every root in turn. The roots come from Windows
+// (windowsBrowserRoots), never from ProgramFiles in the environment, which
+// the caller sets; a copy in one user's own folder is never tried.
+func windowsBrowsers(roots []browserRoot) []browserCandidate {
 	apps := [][]string{
 		{"Google", "Chrome", "Application", "chrome.exe"},
 		{"Microsoft", "Edge", "Application", "msedge.exe"},
 		{"BraveSoftware", "Brave-Browser", "Application", "brave.exe"},
 	}
-	var out []string
+	var out []browserCandidate
 	for _, app := range apps {
-		for _, v := range []string{"ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"} {
-			if root := getenv(v); root != "" {
-				out = append(out, filepath.Join(append([]string{root}, app...)...))
-			}
+		for _, r := range roots {
+			out = append(out, browserCandidate{filepath.Join(append([]string{r.dir}, app...)...), r})
 		}
 	}
 	return out
+}
+
+// macBrowsers are where Chromium-family browsers install themselves on
+// macOS, in the order Find tries them: each browser in every root in turn.
+func macBrowsers(roots []string) []string {
+	var out []string
+	for _, app := range []string{"Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium", "Vivaldi"} {
+		for _, root := range roots {
+			out = append(out, filepath.Join(root, app+".app", "Contents", "MacOS", app))
+		}
+	}
+	return out
+}
+
+// firstFile returns the first of paths that is a regular file, "" when
+// none is.
+func firstFile(paths []string) string {
+	for _, p := range paths {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
+	}
+	return ""
 }
 
 type message struct {

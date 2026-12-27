@@ -2,15 +2,18 @@ package cli
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/sgnd/komando/internal/cli/kit/term"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/policy"
 	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
@@ -122,50 +125,73 @@ func flagFiles(args []string, names ...string) [][]string {
 // (composeEscapes), or one komando cannot read and so cannot check. ""
 // when every file is checked and stays in its containers.
 func composeFilesRisk(read func(p string) ([]byte, error), groups [][]string) string {
+	why, _ := composeFilesRated(read, groups)
+	return why
+}
+
+// ratedFile is a compose file as komando read and rated it.
+type ratedFile struct {
+	path string
+	data []byte
+}
+
+// composeFilesRated is composeFilesRisk plus, when every file is safe, the
+// compose files docker reads with the bytes komando rated, in compose's
+// order (the file, then its override), so the run can hand docker those
+// bytes (pinnedDockerLine, C121).
+func composeFilesRated(read func(p string) ([]byte, error), groups [][]string) (string, []ratedFile) {
+	var used []ratedFile
 	for _, g := range groups {
 		if e, ok := strings.CutPrefix(g[0], envFileMark); ok {
 			if why := envFileRisk(read, e, false); why != "" {
-				return why
+				return why, nil
 			}
 			continue
 		}
 		found := false
 		for i, p := range g {
 			if p == "-" || p == "" {
-				return "the compose file comes from standard input, which komando cannot check"
+				return "the compose file comes from standard input, which komando cannot check", nil
 			}
 			b, err := read(p)
 			if errors.Is(err, os.ErrNotExist) && i < len(g)-1 {
 				continue // the next of compose's default names
 			}
 			if err != nil {
-				return fmt.Sprintf("komando cannot read %s on the server (%s), so it cannot check what the services get", p, firstLine(err.Error()))
+				return fmt.Sprintf("komando cannot read %s on the server (%s), so it cannot check what the services get", p, firstLine(err.Error())), nil
 			}
 			if esc := composeEscapes(b); esc != "" {
-				return p + ": " + esc
+				return p + ": " + esc, nil
 			}
+			used = append(used, ratedFile{p, b})
 			found = true
 			break
 		}
 		if found && len(g) > 1 {
-			if why := composeDefaultsRisk(read, path.Dir(g[0])); why != "" {
-				return why
+			why, over := composeDefaultsRisk(read, path.Dir(g[0]))
+			if why != "" {
+				return why, nil
+			}
+			if over != nil {
+				used = append(used, *over)
 			}
 		}
 		if !found {
-			return "komando found no compose file on the server to check"
+			return "komando found no compose file on the server to check", nil
 		}
 	}
-	return ""
+	return "", used
 }
 
 // composeDefaultsRisk checks what compose adds to its own file names when
 // no -f is given: the override files it merges, and a COMPOSE_FILE in the
-// folder's .env that names other files.
-func composeDefaultsRisk(read func(p string) ([]byte, error), dir string) string {
+// folder's .env that names other files. It returns the first override
+// file there, the one compose merges.
+func composeDefaultsRisk(read func(p string) ([]byte, error), dir string) (string, *ratedFile) {
 	if dir == "." {
 		dir = ""
 	}
+	var first *ratedFile
 	for _, n := range []string{"compose.override.yaml", "compose.override.yml", "docker-compose.override.yaml", "docker-compose.override.yml"} {
 		p := path.Join(dir, n)
 		b, err := read(p)
@@ -173,13 +199,16 @@ func composeDefaultsRisk(read func(p string) ([]byte, error), dir string) string
 			continue
 		}
 		if err != nil {
-			return fmt.Sprintf("komando cannot read %s on the server (%s), so it cannot check what the services get", p, firstLine(err.Error()))
+			return fmt.Sprintf("komando cannot read %s on the server (%s), so it cannot check what the services get", p, firstLine(err.Error())), nil
 		}
 		if esc := composeEscapes(b); esc != "" {
-			return p + ": " + esc
+			return p + ": " + esc, nil
+		}
+		if first == nil {
+			first = &ratedFile{p, b}
 		}
 	}
-	return envFileRisk(read, path.Join(dir, ".env"), true)
+	return envFileRisk(read, path.Join(dir, ".env"), true), first
 }
 
 // envFileRisk reads an env file compose reads and says why it counts as
@@ -220,40 +249,81 @@ func dockerLine(args []string) string {
 	return "docker " + quoteAll(args)
 }
 
+// pinnedDockerLine is dockerLine for a command whose compose files komando
+// rated (files): docker reads the rated bytes, not what the server's files
+// hold when docker starts (C121). The first file goes on standard input
+// (-c - from its own folder, or -f - with --project-directory), so
+// relative paths in it resolve as before; each further file is the copy
+// at copies[i-1] that stageComposeCopies wrote to a folder only komando's
+// login can change. Without files, or without a copy for each further
+// file, it is dockerLine.
+func pinnedDockerLine(args []string, files []ratedFile, copies []string) (string, []byte) {
+	rest, err := skipGlobals(args, dockerGlobalFlags, "docker")
+	if len(files) == 0 || len(copies) != len(files)-1 || err != nil || len(rest) < 2 {
+		return dockerLine(args), nil
+	}
+	globals := args[:len(args)-len(rest)]
+	const env = "env -u COMPOSE_FILE -u COMPOSE_PATH_SEPARATOR docker "
+	dir := path.Dir(files[0].path)
+	if strings.ToLower(rest[0]) == "stack" {
+		// stack deploy reads relative paths from the folder it runs in when the file is "-"
+		words := append(append(slices.Clone(globals), rest[:2]...), "-c", "-")
+		for _, c := range copies {
+			words = append(words, "-c", c)
+		}
+		words = append(words, dropFlags(rest[2:], map[string]bool{"-c": true, "--compose-file": true}, "-c")...)
+		return "cd " + sshx.Q(dir) + " && " + env + quoteAll(words), files[0].data
+	}
+	// compose: its global flags without -f and --project-directory, then the pinned ones
+	tail := rest[1:]
+	var kept []string
+	for len(tail) > 0 && strings.HasPrefix(tail[0], "-") {
+		name, val, glued := strings.Cut(tail[0], "=")
+		n := 1
+		if composeGlobalFlags[name] && !glued && len(tail) > 1 {
+			val, n = tail[1], 2
+		}
+		switch name {
+		case "--project-directory":
+			dir = val
+		case "-f", "--file":
+		default:
+			kept = append(kept, tail[:n]...)
+		}
+		tail = tail[n:]
+	}
+	words := append(append(slices.Clone(globals), "compose"), kept...)
+	words = append(words, "--project-directory", dir, "-f", "-")
+	for _, c := range copies {
+		words = append(words, "-f", c)
+	}
+	return env + quoteAll(append(words, tail...)), files[0].data
+}
+
+// dropFlags removes the flags in names, with their values, from args;
+// short is the one-letter form that may be glued to its value (-cFILE).
+func dropFlags(args []string, names map[string]bool, short string) []string {
+	var out []string
+	for i := 0; i < len(args); i++ {
+		name, _, glued := strings.Cut(args[i], "=")
+		switch {
+		case names[name] && glued:
+		case names[name]:
+			i++
+		case short != "" && strings.HasPrefix(args[i], short) && len(args[i]) > len(short) && !strings.HasPrefix(args[i], "--"):
+		default:
+			out = append(out, args[i])
+		}
+	}
+	return out
+}
+
 // serverComposeReason reads the compose files a docker command uses on
 // each host (SFTP, at most composeFileMax each, no sudo) and rates them
 // with composeFilesRisk. "" when the command uses none or all are safe.
 func serverComposeReason(cl *call, st *store.State, hosts []*store.Host, args []string) string {
-	groups := serverComposeFiles(args)
-	if len(groups) == 0 {
-		return ""
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
 	for _, h := range hosts {
-		why := ""
-		err := withClient(cl, ctx, st, h, func(c *sshx.Client) error {
-			sc, err := sftpClient(c)
-			if err != nil {
-				return err
-			}
-			defer sc.Close()
-			why = composeFilesRisk(func(p string) ([]byte, error) {
-				if _, err := sc.Stat(p); err != nil {
-					return nil, err
-				}
-				b, trunc, err := readRemote(cl, ctx, c, sc, p, false, composeFileMax)
-				if err == nil && trunc {
-					err = fmt.Errorf("larger than %s", term.HumanBytes(composeFileMax))
-				}
-				return b, err
-			}, groups)
-			return nil
-		})
-		if err != nil {
-			why = fmt.Sprintf("komando cannot read the compose file on %s (%s), so it cannot check what the services get", h.Name, firstLine(err.Error()))
-		}
-		if why != "" {
+		if why, _ := serverComposeRated(cl, st, h, args); why != "" {
 			if len(hosts) > 1 {
 				why = "[" + h.Name + "] " + why
 			}
@@ -261,6 +331,40 @@ func serverComposeReason(cl *call, st *store.State, hosts []*store.Host, args []
 		}
 	}
 	return ""
+}
+
+// serverComposeRated is serverComposeReason on one host, plus the files
+// it rated safe with their bytes (composeFilesRated).
+func serverComposeRated(cl *call, st *store.State, h *store.Host, args []string) (string, []ratedFile) {
+	groups := serverComposeFiles(args)
+	if len(groups) == 0 {
+		return "", nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	why, files := "", []ratedFile(nil)
+	err := withClient(cl, ctx, st, h, func(c *sshx.Client) error {
+		sc, err := sftpClient(c)
+		if err != nil {
+			return err
+		}
+		defer sc.Close()
+		why, files = composeFilesRated(func(p string) ([]byte, error) {
+			if _, err := sc.Stat(p); err != nil {
+				return nil, err
+			}
+			b, trunc, err := readRemote(cl, ctx, c, sc, p, false, composeFileMax)
+			if err == nil && trunc {
+				err = fmt.Errorf("larger than %s", term.HumanBytes(composeFileMax))
+			}
+			return b, err
+		}, groups)
+		return nil
+	})
+	if err != nil {
+		return fmt.Sprintf("komando cannot read the compose file on %s (%s), so it cannot check what the services get", h.Name, firstLine(err.Error())), nil
+	}
+	return why, files
 }
 
 // execComposeReason reads the compose files that docker commands in exec
@@ -335,4 +439,101 @@ func composeArgsIn(args []string, dir string) []string {
 		}
 	}
 	return out
+}
+
+// pinSwarmRun is the line `cluster swarm raw` runs on the manager h, with
+// what it sends on standard input: for a command whose compose files were
+// rated, the pinned line (pinnedDockerLine), with copies of the second and
+// later files staged on h. done removes the copies. A dry run stages
+// nothing and shows the line as typed.
+func pinSwarmRun(cl *call, ctx context.Context, st *store.State, h *store.Host, args []string, rated []ratedFile) (line string, stdin []byte, done func(), err error) {
+	done = func() {}
+	if len(rated) == 0 || cl.dryRun() {
+		return dockerLine(args), nil, done, nil
+	}
+	copies, done, err := stageComposeCopies(cl, ctx, st, h, rated[1:])
+	if err != nil {
+		return "", nil, nil, out.Errf(out.ExitError, "COMPOSE_COPY_FAILED", "check that the home folder is writable and has free space: `komando host ssh exec TARGET --read-only -- df -h ~`",
+			"komando cannot write its copy of the compose files on %s: %s", h.Name, firstLine(err.Error()))
+	}
+	line, stdin = pinnedDockerLine(args, rated, copies)
+	cl.pinnedCompose = line
+	return line, stdin, done, nil
+}
+
+// stageComposeCopies writes files, as rated, into a new folder in the
+// login's home on h that only the login may open (0700, each file 0600,
+// none there before), and returns their paths and a func that removes
+// them. Docker reads these copies, never the files a writer of their
+// own folder could change after the rating.
+func stageComposeCopies(cl *call, ctx context.Context, st *store.State, h *store.Host, files []ratedFile) ([]string, func(), error) {
+	if len(files) == 0 {
+		return nil, func() {}, nil
+	}
+	var paths []string
+	var dir string
+	err := withClient(cl, ctx, st, h, func(c *sshx.Client) error {
+		sc, err := sftpClient(c)
+		if err != nil {
+			return err
+		}
+		defer sc.Close()
+		home, err := sc.Getwd()
+		if err != nil {
+			return err
+		}
+		var rnd [8]byte
+		if _, err := rand.Read(rnd[:]); err != nil {
+			return err
+		}
+		d := path.Join(home, fmt.Sprintf(".komando-compose-%x", rnd))
+		if err := sc.Mkdir(d); err != nil { // fails when anything is there
+			return err
+		}
+		dir = d
+		if err := sc.Chmod(d, 0o700); err != nil {
+			return err
+		}
+		for i, f := range files {
+			p := path.Join(d, strconv.Itoa(i+1)+path.Ext(f.path))
+			w, err := sc.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL)
+			if err != nil {
+				return err
+			}
+			if err := w.Chmod(0o600); err != nil {
+				w.Close()
+				return err
+			}
+			if _, err := w.Write(f.data); err != nil {
+				w.Close()
+				return err
+			}
+			if err := w.Close(); err != nil {
+				return err
+			}
+			paths = append(paths, p)
+		}
+		return nil
+	})
+	done := func() {
+		if dir == "" {
+			return
+		}
+		_ = withClient(cl, context.Background(), st, h, func(c *sshx.Client) error {
+			sc, err := sftpClient(c)
+			if err != nil {
+				return err
+			}
+			defer sc.Close()
+			for _, p := range paths {
+				_ = sc.Remove(p)
+			}
+			return sc.RemoveDirectory(dir)
+		})
+	}
+	if err != nil {
+		done()
+		return nil, nil, err
+	}
+	return paths, done, nil
 }

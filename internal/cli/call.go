@@ -51,6 +51,10 @@ type call struct {
 	// paste), for the audit; "" when none was
 	signInWay string
 	stdin     io.Reader
+	// pinnedCompose is the docker line whose compose files this command
+	// rated and hands docker as rated bytes (pinnedDockerLine): Guard does
+	// not rate them a second time
+	pinnedCompose string
 
 	g     atomic.Pointer[gate] // the running command's gate: never nil (newCall), replaced whole (startGate)
 	sess  *engine.Session      // made once (newCall), reset in place (begin)

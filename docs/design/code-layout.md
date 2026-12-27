@@ -129,6 +129,7 @@ or a listed one is gone.
 | `internal/tmpclean` | the temporary files of one run, removed on a second Ctrl-C; old leftovers swept |
 | `internal/vault` | the encrypted secrets |
 | `internal/version` | komando's version: set at link time with `-X` (the Makefile), else from the module version `go install` records |
+| `internal/winacl` | whether only the administrators can change a file on Windows: its owner and access list, walked up to a folder Windows names |
 | `internal/winrm` | komando's own WinRM client for Windows servers |
 | `sync` | prototype only, its own Go module: the open sync format and cryptography used by the Komando apps, tested against a hostile in-memory server ([sync-prototype.md](sync-prototype.md)); the CLI never imports it |
 
