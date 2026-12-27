@@ -702,10 +702,3 @@ func exitCodes(rs []execHostResult) map[string]int {
 	}
 	return codes
 }
-
-// runOne is the building block for module commands (svc, docker, pkg ...):
-// run a fixed command on a target, honouring policy and dry-run.
-func runOne(cl *call, ctx context.Context, name, target, command string, sudo, mutating bool) error {
-	o := execOpts{sudo: sudo}
-	return runFleet(cl, ctx, name, target, command, nil, o, mutating)
-}
