@@ -168,6 +168,13 @@ internal/cli/guard_vars.go:376:ER	the switch in outputValue has a case for each 
 # guard-14
 internal/cli/guard_shell.go:125:IF	without a \ before a line break the loop finds no line join to drop, so the early return gives the same edits: none
 
+# guard-16
+internal/cli/guard_agents.go:47:IF	the tool input is only read (str and input[k] on a nil map give "" and nil, as on an empty one), never written
+internal/cli/guard_agents.go:471:IF	settings comes from json.Unmarshal into map[string]any and the agent's add puts in only strings, ints, maps and slices of them, so json.Encoder cannot fail on it
+internal/cli/guard_agents.go:489:IF	MkdirAll fails only when the folder is missing or not a folder; WriteFileAtomic then fails to make its temporary file there too, so an error is returned and nothing is written either way
+internal/cli/guard_agents.go:542:IF	settings comes from json.Unmarshal into map[string]any plus strings, maps and slices of them, so json.Encoder cannot fail on it
+internal/cli/guard_agents.go:560:IF	MkdirAll fails only when the folder is missing or not a folder; WriteFileAtomic then fails to make its temporary file there too, so an error is returned and nothing is written either way
+
 # guard-19
 internal/cli/guard_shell.go:494:IT	the line sets only variable names (setName, varName), never the guard's own notes, so the in-use note held with no folders reads as no note: agentFolders gives nil, false either way, and forget keeps it
 internal/cli/guard_shell.go:659:IT	checkFind gives allow() whenever it does not refuse, and after the switch checkProgram gives the same cwd with allow()
