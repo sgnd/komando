@@ -364,7 +364,10 @@ func (r *doctorReport) safe() {
 // Code's, and every other agent's hook line that is there.
 func agentGuardChecks(installed []string, add func(name string, ok bool, detail string, fix ...string)) {
 	if hookOS == "windows" && len(installed) > 0 {
-		add("agent_guard_windows", false, "on Windows the hook lets a call through when komando is missing, and doctor cannot tell whether other users may change the komando program: keep komando where the hook names it, in a folder only you can change")
+		add("agent_guard_windows", false, "on Windows the hook needs Windows PowerShell: when PowerShell cannot start, the hook cannot refuse a call. doctor also cannot tell whether other users may change the komando program: keep komando where the hook names it, in a folder only you can change")
+	}
+	if runtime.GOOS == "linux" {
+		wslCheck(kernelRelease, add)
 	}
 	if home, err := os.UserHomeDir(); err == nil && len(installed) > 0 && slices.ContainsFunc(installed, func(p string) bool { return strings.Contains(p, ".claude") }) {
 		switch found, problem := claudeGuard(filepath.Join(agentSettingsDir(".claude", home), "settings.json")); {
@@ -382,5 +385,20 @@ func agentGuardChecks(installed []string, add func(name string, ok bool, detail 
 				add("agent_guard_"+h.name, false, "komando's guard for "+h.name+" needs fixing: "+problem+"; `komando agent skill install` sets it up again", komandoFix("agent", "skill", "install")...)
 			}
 		}
+	}
+}
+
+// kernelRelease is Linux's kernel release, or "" when it cannot be read.
+func kernelRelease() string {
+	b, _ := os.ReadFile("/proc/sys/kernel/osrelease")
+	return string(b)
+}
+
+// wslCheck warns inside WSL (its kernel release names Microsoft): komando's
+// guard hooks are in the Linux home, so an agent on Windows that calls this
+// komando through wsl.exe runs without them.
+func wslCheck(release func() string, add func(name string, ok bool, detail string, fix ...string)) {
+	if strings.Contains(strings.ToLower(release()), "microsoft") {
+		add("agent_guard_wsl", false, "this komando runs inside WSL: an AI agent on Windows that calls it through wsl.exe runs without komando's guard. Install the Windows build and run `komando agent skill install` there, or run the agent inside WSL")
 	}
 }

@@ -2,13 +2,17 @@ package cli
 
 import (
 	_ "embed"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"slices"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -606,4 +610,142 @@ var schemaEnvelope = map[string]string{
 	"data":    "command-specific result; multi-host commands use data.results[] + data.summary",
 	"error":   "{code, message, hint} when ok=false (data may still be present for partial failures)",
 	"meta":    "{contract, version, duration_ms, dry_run}, and when they apply: would_be_blocked (a dry run's stop), skipped (targets a command cannot use), host_keys_pinned, truncated (a list stopped at --limit; --limit 0 shows all)",
+}
+
+// guardDidNotRun is the reason a harness reads when komando's guard could
+// not answer: the program is gone, is not a program, crashed or failed.
+const guardDidNotRun = "it did not run, so the call is refused: run komando doctor"
+
+// hookOS is the system the hook line is written for; tests set it.
+var hookOS = runtime.GOOS
+
+// guardHookLine is the hook command for harness h (claude, cursor, gemini,
+// codex). A shell (sh, or Windows PowerShell on Windows) runs komando's
+// guard on the call (stdin passes through) and prints its answer only when
+// the guard ran to the end; on any failure it prints h's own deny instead,
+// so the harness refuses the call rather than going on without the guard.
+func guardHookLine(prog, h string) string {
+	if hookOS == "windows" {
+		return psHookLine(prog, h)
+	}
+	script := `out=$("$0" guide guard --for ` + h + `) && printf %s "$out" || { printf %s ` + shellQuote(hookRefusal(h)) +
+		`; echo ` + shellQuote("komando guard: "+guardDidNotRun) + ` >&2; }`
+	return "/bin/sh -c " + shellQuote(script) + " " + shellQuote(prog)
+}
+
+// hookRefusal is harness h's deny, as one line, for a guard that did not run.
+func hookRefusal(h string) string {
+	return strings.TrimSpace(string(guardAnswer(h, deny(guardDidNotRun))))
+}
+
+// psHookProgram is Windows PowerShell by its full path, with / so that
+// cmd, PowerShell and Git Bash (which harnesses use to run a hook) read it
+// alike; never a bare name, which cmd looks up in the agent's folder first.
+var psHookProgram = psWindowsDir() + "/System32/WindowsPowerShell/v1.0/powershell.exe"
+
+// psWindowsDir is Windows' folder as the system reports it (not from a
+// variable an agent could set), with /, or C:/Windows elsewhere or when it
+// holds a character a shell would read.
+func psWindowsDir() string {
+	if d := filepath.ToSlash(windowsDir()); plainShellWord.MatchString(d) {
+		return d
+	}
+	return "C:/Windows"
+}
+
+// psHookOptions come before the encoded script on the Windows hook line.
+const psHookOptions = " -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand "
+
+// psRefusalNote writes the reason to stderr, where a harness that reads
+// exit 2 looks for it, inside a try of its own: in ConstrainedLanguage
+// mode the [Console] call fails and the refusal goes on without it.
+var psRefusalNote = `try {[Console]::Error.WriteLine(` + out.PSQ("komando guard: "+guardDidNotRun) + `)} catch {}`
+
+// psHookLine is guardHookLine on Windows. The script is passed encoded
+// (base64 of UTF-16LE), so no shell between the harness and PowerShell can
+// change it. Every step that can fail is inside try. The catch uses only
+// Write-Output, which also works in ConstrainedLanguage mode (AppLocker,
+// WDAC), where the [Console] calls fail; and every way that does not end
+// at the guard's answer ends with exit 2, which Claude Code, Cursor,
+// Gemini CLI and Codex read as a refusal.
+func psHookLine(prog, h string) string {
+	script := `try {` +
+		`try {$u = New-Object System.Text.UTF8Encoding $false; [Console]::InputEncoding = $u; [Console]::OutputEncoding = $u; $OutputEncoding = $u} catch {}; ` +
+		`$in = [Console]::In.ReadToEnd(); ` +
+		`$out = $in | & ` + out.PSQ(prog) + ` guide guard --for ` + h + `; ` +
+		`if ($LASTEXITCODE -ne 0) { throw 'komando failed' }; ` +
+		"[Console]::Out.Write(($out -join \"`n\")); exit 0" +
+		`} catch {Write-Output ` + out.PSQ(hookRefusal(h)) + `; ` + psRefusalNote + `}; exit 2`
+	u := utf16.Encode([]rune(script))
+	b := make([]byte, 0, 2*len(u))
+	for _, c := range u {
+		b = append(b, byte(c), byte(c>>8))
+	}
+	return psHookProgram + psHookOptions + base64.StdEncoding.EncodeToString(b)
+}
+
+// psHookScript is the script of a line psHookLine wrote, and whether line
+// is that form.
+func psHookScript(line string) (string, bool) {
+	enc, ok := strings.CutPrefix(line, psHookProgram+psHookOptions)
+	if !ok {
+		return "", false
+	}
+	b, err := base64.StdEncoding.DecodeString(enc)
+	if err != nil || len(b)%2 != 0 {
+		return "", false
+	}
+	u := make([]uint16, len(b)/2)
+	for i := range u {
+		u[i] = uint16(b[2*i]) | uint16(b[2*i+1])<<8
+	}
+	return string(utf16.Decode(u)), true
+}
+
+// psHookCall finds the program in a psHookLine script: & 'PROG' guide guard.
+var psHookCall = regexp.MustCompile(`\$in \| & '((?:[^']|'')*)' guide guard --for `)
+
+// psHookProgramOf is the komando program of a line psHookLine wrote, and
+// whether line is exactly that line, written again from the program found.
+func psHookProgramOf(line string) (string, bool) {
+	script, ok := psHookScript(line)
+	if !ok {
+		return "", false
+	}
+	m := psHookCall.FindStringSubmatch(script)
+	if m == nil {
+		return "", false
+	}
+	prog := strings.ReplaceAll(m[1], "''", "'")
+	for _, h := range []string{"claude", "cursor", "gemini", "codex"} {
+		if psHookLine(prog, h) == line {
+			return prog, true
+		}
+	}
+	return "", false
+}
+
+// isPSGuardLine says whether c is a guard hook line psHookLine wrote.
+func isPSGuardLine(c string) bool {
+	_, ok := psHookProgramOf(c)
+	return ok
+}
+
+// isGuardCommand says whether a hook command is komando's guard, in any
+// form komando wrote.
+func isGuardCommand(c string) bool {
+	return strings.Contains(c, " guide guard") || isPSGuardLine(c)
+}
+
+// hookLineProgram is the komando program a guard hook line runs, and
+// whether the line is guardHookLine's form; an older line names the
+// program as its first word.
+func hookLineProgram(line string) (prog string, wrapped bool) {
+	if w := shellWords(line); len(w) == 4 && w[0] == "/bin/sh" && w[1] == "-c" && strings.Contains(w[2], `"$0" guide guard --for `) {
+		return w[3], true
+	}
+	if prog, ok := psHookProgramOf(line); ok {
+		return prog, true
+	}
+	return firstWord(line), false
 }

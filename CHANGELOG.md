@@ -7,6 +7,15 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+### Security
+
+- **Security fixes.** Run `komando agent skill install` once after the update to refresh the guard hook; `komando doctor` says when a hook needs it.
+
+### Changed
+
+- On Windows the guard hook line runs through Windows PowerShell.
+- `komando doctor` inside WSL explains how AI agents on Windows that call komando through `wsl.exe` are covered.
+
 ## [0.33.1] - 2026-12-22
 
 ### Highlights

@@ -178,38 +178,6 @@ func TestGuardAgentChecksEveryToolItNames(t *testing.T) {
 
 func jsonStr(v any) string { b, _ := json.Marshal(v); return string(b) }
 
-// On Windows (no /bin/sh) the hook keeps the line of 0.17.1, doctor does not
-// call it old, and says what it cannot do.
-func TestGuardHookOnWindows(t *testing.T) {
-	unixOnly(t, "program checks read Unix modes")
-	prog := fakeKomando(t, t.TempDir(), "komando", "exit 0")
-	was := hookOS
-	hookOS = "windows"
-	t.Cleanup(func() { hookOS = was })
-	if got, want := guardHookLine(prog, "claude"), shellQuote(prog)+" guide guard"; got != want {
-		t.Errorf("claude: %q, want %q", got, want)
-	}
-	if got, want := guardHookLine(prog, "codex"), shellQuote(prog)+" guide guard --for codex"; got != want {
-		t.Errorf("codex: %q, want %q", got, want)
-	}
-	if p := guardHookProblem(guardHookLine(prog, "claude")); p != "" {
-		t.Errorf("on Windows the line is not a problem: %q", p)
-	}
-	var lines []string
-	agentGuardChecks([]string{"/x/.claude/skills/komando/SKILL.md"}, func(name string, ok bool, detail string, _ ...string) {
-		lines = append(lines, name+": "+detail)
-	})
-	if !slices.ContainsFunc(lines, func(l string) bool {
-		return strings.HasPrefix(l, "agent_guard_windows: on Windows the hook lets a call through when komando is missing")
-	}) {
-		t.Errorf("doctor on Windows: %q", lines)
-	}
-	hookOS = "linux"
-	if p := guardHookProblem(shellQuote(prog) + " guide guard"); !strings.Contains(p, "old hook line") {
-		t.Errorf("elsewhere the old line is flagged: %q", p)
-	}
-}
-
 // agent skill install writes the hook line for every harness, replaces an old
 // line, and the readers find both forms; doctor flags the old form and a
 // missing program.
@@ -755,7 +723,7 @@ func TestGuardHookProblemPerForm(t *testing.T) {
 		{"old line, program gone", "linux", gone + " guide guard", "so the agent goes on without the guard"},
 		{"old line, program there", "linux", good + " guide guard", "it uses the old hook line, which lets a call through when komando is missing"},
 		{"wrapped, program there", "linux", guardHookLine(good, "codex"), ""},
-		{"old line on Windows", "windows", good + " guide guard", ""},
+		{"old line on Windows", "windows", good + " guide guard", "it uses the old hook line, which lets a call through when komando is missing"},
 	} {
 		hookOS = c.os
 		line := c.line
