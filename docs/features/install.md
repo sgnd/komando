@@ -80,6 +80,26 @@ You can also run the Linux version inside
 [WSL](https://learn.microsoft.com/windows/wsl/install), with the macOS and
 Linux steps above.
 
+### Command line in WSL, the AI assistant on Windows
+
+When komando is installed inside WSL and your AI assistant runs on Windows,
+the assistant calls komando through `wsl.exe`:
+
+```bash
+wsl.exe -d <distro> -- bash -lc 'komando <command> -o json'
+```
+
+Tell komando once that an AI agent runs it there. Either add
+`export KOMANDO_AGENT=1` to `~/.profile` inside WSL, or pass the variable from
+Windows with `WSLENV=KOMANDO_AGENT/u` and `KOMANDO_AGENT=1` set in the
+assistant's environment. Setting `KOMANDO_AGENT` to a value that is not empty
+on the line is allowed too; clearing it is refused.
+
+komando's agent guard reads `wsl.exe [-d <distro>] -- <command>` and
+`bash -lc '<command>'` as the command inside them, and checks that command as
+it checks any other. `komando agent skill install` installs the guard for
+Claude Code, Codex, Cursor and Gemini CLI.
+
 ## Other ways to install
 
 - With Go installed: `go install github.com/sgnd/komando/cmd/komando@latest`.

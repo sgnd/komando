@@ -218,7 +218,7 @@ type wrapper struct {
 
 // newWrappers are the wrappers this table has that main's had not:
 // mainReading does not read them (it is main's reading).
-var newWrappers = map[string]bool{"chrt": true, "taskset": true, "caffeinate": true, "busybox": true, "toybox": true, "rtk": true}
+var newWrappers = map[string]bool{"chrt": true, "taskset": true, "caffeinate": true, "busybox": true, "toybox": true, "rtk": true, "wsl": true, "wsl.exe": true}
 
 var wrappers = map[string]wrapper{
 	"sudo":       {valued: "ugpCDhrtUTR", long: []string{"--user", "--group", "--prompt", "--close-from", "--chdir", "--host", "--role", "--type", "--other-user", "--command-timeout", "--chroot"}},
@@ -247,7 +247,10 @@ var wrappers = map[string]wrapper{
 	"arch":         {valued: "ed", long: []string{"-arch"}},
 	"sandbox-exec": {valued: "fnpD"},
 	"xcrun":        {long: []string{"-sdk", "--sdk", "-toolchain", "--toolchain"}},
-	"then":         {}, "do": {}, "else": {}, "elif": {}, "if": {}, "while": {}, "until": {}, "!": {}, "{": {},
+	// Windows: wsl.exe runs the command after its options inside WSL
+	"wsl":     {valued: "du", long: []string{"--distribution", "--user", "--cd", "--shell-type"}},
+	"wsl.exe": {valued: "du", long: []string{"--distribution", "--user", "--cd", "--shell-type"}},
+	"then":    {}, "do": {}, "else": {}, "elif": {}, "if": {}, "while": {}, "until": {}, "!": {}, "{": {},
 }
 
 // xargsInput stands for the words xargs adds from its input.

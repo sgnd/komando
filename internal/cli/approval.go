@@ -42,6 +42,37 @@ var agentVars = func() []struct{ env, name string } {
 	return out
 }()
 
+// varChangeDenied is the guard's answer to a line that changes name.
+func varChangeDenied(name string) guardDecision {
+	if slices.Contains(startFileVars, name) {
+		return startFileVarDenied(name)
+	}
+	if name == homeVar {
+		return deny("%s moves komando's data folder: komando would use another list of servers, without the user's protected servers, deny rules, host keys and audit log. Leave it as it is; ask the user if komando should use another folder", name)
+	}
+	if name == agentSetVar {
+		return deny("%s tells komando that an AI agent is running it; clearing it, setting it empty or to a value the guard cannot read would switch off komando's safety stops for agents. %s", name, agentSetNext)
+	}
+	return deny("%s tells komando that an AI agent is running it; changing or clearing it would switch off komando's safety stops for agents. Leave it as it is", name)
+}
+
+// agentSetVar is the agent variable a line may set: a value that is not
+// empty only turns agent mode on. agentSetNext is the next step of a
+// refusal of any other change to it.
+const (
+	agentSetVar  = "KOMANDO_AGENT"
+	agentSetNext = "Leave it as it is: set KOMANDO_AGENT in the agent's environment (or your shell profile), not on the line"
+)
+
+// agentSetOK says whether the word w sets agentSetVar to a value the guard
+// can read and that is not empty (KOMANDO_AGENT=1): that only turns agent
+// mode on. KOMANDO_AGENT+=, an empty value or one the shell changes
+// ($X, `...`, a glob) is a change the guard refuses.
+func agentSetOK(w string) bool {
+	v, ok := strings.CutPrefix(w, agentSetVar+"=")
+	return ok && v != "" && !strings.ContainsAny(v, "$`*?[{~")
+}
+
 // isAgent reports an AI agent (or an ssh-gate key) as the caller. A
 // variable that is there counts whatever its value: an agent told to run
 // `CLAUDECODE=0 komando ...` must not turn its own safety stops off.

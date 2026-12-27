@@ -133,7 +133,7 @@ func patchFiles(patch string) []string {
 
 // guardAnswer is the harness's way to deny (or, for Cursor, to allow).
 func guardAnswer(agent string, d guardDecision) []byte {
-	reason := "komando guard: " + d.Reason
+	reason := "komando's agent guard: " + d.Reason
 	var v any
 	switch agent {
 	case "cursor":
