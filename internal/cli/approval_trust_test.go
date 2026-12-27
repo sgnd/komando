@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"runtime"
 	"testing"
 
 	"github.com/sgnd/komando/internal/engine"
@@ -75,5 +76,31 @@ func TestAccessibilityTrustCached(t *testing.T) {
 	first, second := accessibilityTrusted(), accessibilityTrusted()
 	if first || second || runs != 1 {
 		t.Errorf("runs %d", runs)
+	}
+}
+
+// The real macOS checks stop at once when their deadline has already passed:
+// they return an error and no output, and never start osascript.
+// accessibilityTrusted and ownerCheckAvailable rely on that error to end
+// within their 3-second limit. On Unix the error is the context's. On
+// Windows, exec resolves the path /usr/bin/osascript before it looks at the
+// context, so the error is "not found" instead; the checks still compile and
+// run there, so the test runs too and only accepts that other error. The
+// test cannot see cmd.WaitDelay work: that needs a started child that holds
+// the pipe open, and the command is fixed to osascript.
+func TestMacChecksStopOnDoneContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	for name, run := range map[string]func(context.Context) ([]byte, error){
+		"accessibility": realAXTrust,
+		"owner check":   realOwnerCheck,
+	} {
+		out, err := run(ctx)
+		if err == nil || len(out) != 0 {
+			t.Errorf("%s: got %q, %v; want no output and an error", name, out, err)
+		}
+		if runtime.GOOS != "windows" && !errors.Is(err, context.Canceled) {
+			t.Errorf("%s: got error %v; want context.Canceled", name, err)
+		}
 	}
 }
