@@ -537,10 +537,10 @@ func TestGuardHookOutputValuesNameNoPlace(t *testing.T) {
 			t.Skip("Unix only: mktemp's output is proved only at /usr/bin/mktemp")
 		}
 		checkLineSets(t, home, home, nil, []string{"tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT", "tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT; echo x > \"$tmp\""})
+		checkLineSets(t, home, t.TempDir(), nil, []string{"tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT"})
 	})
 	checkLineSets(t, home, t.TempDir(), nil, []string{
 		"x=$(cat f); echo \"$x\"",
-		"tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT",
 		"pid=1; trap 'kill $pid' INT TERM",
 		"x=$(git rev-parse --show-toplevel); cd \"$x\" && ls",
 		"y=notes.txt; cat \"${y:-a}\" \"$y\"",

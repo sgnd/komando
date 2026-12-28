@@ -29,8 +29,8 @@ func TestGuardToolLines(t *testing.T) {
 		// gh: a word the shell splits differently is no repository slug
 		{"gh slug before a split word", home, `gh pr view 1 -R sgnd/komando --search ${x:-a b} > /tmp/o`, true},
 		// curl and wget: a short option joined by = keeps the = in its value
-		{"curl -D= keeps the =", clean, "curl -D=" + filepath.Join(home, ".bashrc") + " https://example.com/a", false},
-		{"curl -c= keeps the =", clean, "curl -c=" + filepath.Join(home, ".profile") + " https://example.com/a", false},
+		{"curl -D= keeps the =", clean, "curl -D=" + filepath.ToSlash(filepath.Join(home, ".bashrc")) + " https://example.com/a", false},
+		{"curl -c= keeps the =", clean, "curl -c=" + filepath.ToSlash(filepath.Join(home, ".profile")) + " https://example.com/a", false},
 		// docker: a global option's value is not the command
 		{"docker -H then build of a kept folder", clean, `docker -H tcp://h:2375 build ~/.ssh`, true},
 		{"docker --context then build of a kept folder", clean, `docker --context x build ~/.ssh`, true},
