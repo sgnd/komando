@@ -655,7 +655,7 @@ func checkContainerMounts(cl *call, base string, args []string, vars lineVars, h
 				if !strings.ContainsRune(shortValued, rune(a[k])) {
 					continue
 				}
-				v := a[k+1:]
+				v := strings.TrimPrefix(a[k+1:], "=") // pflag drops the = of a short option: -v=. mounts .
 				if v == "" && j+1 < len(sub) {
 					j++
 					v = sub[j]
