@@ -602,14 +602,17 @@ func outputPlaceDeny(w string) guardDecision {
 }
 
 // checkTrapMoves refuses a trap whose text can move the shell while the
-// line runs, which the guard could not follow for the commands after it:
-// any trap on DEBUG, RETURN or ERR (they run between the line's commands),
-// a text with cd, pushd, popd or chdir, or with code that runs other text
-// (eval, source, ., exec, builtin, command). A trap on a signal other than
-// EXIT runs mid-line when the signal comes: its text must start with a
-// plain trapPlain command and hold no output. Options before the text
-// (--) are skipped; the text itself is read as its own line.
-func checkTrapMoves(base string, args []string) guardDecision {
+// line runs, which the guard could not follow for the commands after it.
+// Whatever the signal, its text is one plain command: no ; & | newline,
+// backslash, backquote, output, { or ( group, no function the line
+// defines (funcs), no cd, pushd, popd, chdir and no code that runs other
+// text (eval, source, ., exec, builtin, command). A trap on DEBUG, RETURN
+// or ERR runs between the line's commands and is refused. A trap on a
+// signal other than EXIT runs mid-line when the signal comes, and so does
+// one set in a body (inBody: zsh runs a function's EXIT trap when the
+// function returns): its command must be one of trapPlain. Options before
+// the text (--) are skipped; the text itself is read as its own line.
+func checkTrapMoves(base string, args []string, inBody bool, funcs map[string]bool) guardDecision {
 	if base != "trap" {
 		return allow()
 	}
@@ -624,7 +627,12 @@ func checkTrapMoves(base string, args []string) guardDecision {
 		return allow() // trap -p, or a text with no signal
 	}
 	text, refuse := args[0], deny("the trap's text can run between the line's commands and move the shell to another folder, which komando's guard cannot follow; run the commands without the trap")
-	early := false
+	words := strings.Fields(text)
+	if strings.ContainsAny(text, ";&|\n\\`{()"+unknownOutput) || trapMove.MatchString(text) || trapRunsText.MatchString(text) ||
+		slices.ContainsFunc(words, func(w string) bool { return funcs[w] }) {
+		return refuse
+	}
+	early := inBody
 	for _, s := range args[1:] {
 		switch n := strings.TrimPrefix(strings.ToUpper(s), "SIG"); n {
 		case "DEBUG", "RETURN", "ERR":
@@ -634,12 +642,27 @@ func checkTrapMoves(base string, args []string) guardDecision {
 			early = true
 		}
 	}
-	first, _, _ := strings.Cut(strings.TrimSpace(text), " ")
-	if trapMove.MatchString(text) || trapRunsText.MatchString(text) ||
-		early && (!trapPlain[first] || strings.ContainsAny(text, "`\\"+unknownOutput)) {
+	if early && (len(words) > 0 && !trapPlain[words[0]]) {
 		return refuse
 	}
 	return allow()
+}
+
+// bodyOpen finds a { } or ( ) body or a function on a line whose outputs
+// are written as bare marks (not ${NAME}); functionName finds the name of
+// a function the line defines.
+var (
+	bodyOpen     = regexp.MustCompile(`(^|[^$])[{(]|(^|\s)function\s`)
+	functionName = regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_.:-]*)\s*\(\s*\)|function\s+([A-Za-z_][A-Za-z0-9_.:-]*)`)
+)
+
+// lineFunctions are the names of the functions line defines.
+func lineFunctions(line string) map[string]bool {
+	funcs := map[string]bool{}
+	for _, m := range functionName.FindAllStringSubmatch(line, -1) {
+		funcs[m[1]+m[2]] = true
+	}
+	return funcs
 }
 
 // trapMove and trapRunsText find a folder move and code that runs other

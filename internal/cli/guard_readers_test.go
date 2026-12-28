@@ -468,6 +468,13 @@ func TestGuardHookOutputValuesNameNoPlace(t *testing.T) {
 		"trap 'cd ~/.ssh' DEBUG; cat id_x",
 		"trap 'cd ~/.ssh' DEBUG\ncat id_x",
 		"trap 'cd ~/.ssh' RETURN; f() { :; }; f; cat id_x",
+		"trap 'echo x && g' USR1; g() { cd ~/.ssh; }; kill -USR1 $$; cat id_x",
+		"trap 'echo x; g' USR1; g() { cd ~/.ssh; }; kill -USR1 $$; cat id_x",
+		"trap 'rm -f /tmp/a; g' USR1; g() { cd ~/.ssh; }; kill -USR1 $$; cat id_x",
+		"trap 'kill -0 1; g' USR1; g() { cd ~/.ssh; }; kill -USR1 $$; cat id_x",
+		"f() { trap 'c\\d ~/.ssh' EXIT; }; f; cat id_x",
+		"f() { trap 'g' EXIT; }; g() { cd ~/.ssh; }; f; cat id_x",
+		"trap 'kill $(cat f)' INT",
 		"trap -- 'cd ~/.ssh' DEBUG; cat id_x",
 		"trap 'g' DEBUG; g() { cd ~/.ssh; }; cat id_x",
 		"trap 'c\\d ~/.ssh' DEBUG; cat id_x",
@@ -524,6 +531,8 @@ func TestGuardHookOutputValuesNameNoPlace(t *testing.T) {
 		"x=$(cat f); cd \"$x/.ssh\" && cat id_x",
 		"f=$(grep -rln x .); wc -l $f",
 	}, nil)
+	// a temp file's cleanup runs from any folder, the home folder too
+	checkLineSets(t, home, home, nil, []string{"tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT", "tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT; echo x > \"$tmp\""})
 	checkLineSets(t, home, t.TempDir(), nil, []string{
 		"x=$(cat f); echo \"$x\"",
 		"tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT",
