@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -531,11 +532,27 @@ func knownProgram(cl *call, w, cwd string) bool {
 		if d != "" && !filepath.IsAbs(d) {
 			return false // a relative folder: the line can put a program there
 		}
-		if fi, err := os.Stat(filepath.Join(d, w)); err == nil && !fi.IsDir() && fi.Mode()&0o111 != 0 {
-			return filepath.IsAbs(w) || !strings.Contains(w, "/")
+		for _, ext := range programExts(cl) {
+			if fi, err := os.Stat(filepath.Join(d, w+ext)); err == nil && !fi.IsDir() && (runtime.GOOS == "windows" || fi.Mode()&0o111 != 0) {
+				return filepath.IsAbs(w) || !strings.Contains(w, "/")
+			}
 		}
 	}
 	return false
+}
+
+// programExts are the endings a program name is looked up with: none on
+// Unix, and on Windows none and each of PATHEXT (.EXE, .CMD and so on),
+// where a program has no x bit.
+func programExts(cl *call) []string {
+	if runtime.GOOS != "windows" {
+		return []string{""}
+	}
+	exts := cl.getenv("PATHEXT")
+	if exts == "" {
+		exts = ".COM;.EXE;.BAT;.CMD"
+	}
+	return append([]string{""}, strings.Split(strings.ToLower(exts), ";")...)
 }
 
 // shellBuiltins are the builtins of bash and zsh a plain line runs that

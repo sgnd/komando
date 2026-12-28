@@ -101,6 +101,7 @@ func TestFedShellTextIsRead(t *testing.T) {
 // The everyday forms of the same commands still run.
 func TestFedShellEverydayFormsRun(t *testing.T) {
 	home, _ := guardLineHome(t)
+	t.Setenv("SHELL", "/bin/bash") // a Windows runner has no SHELL: the lines name the user's shell
 	checkLines(t, home, home, []string{
 		"cat > y.sh <<'F'\nls\nF\nbash \"$PWD/y.sh\"",
 		`python3 -c 'print(1)'`,
