@@ -452,7 +452,7 @@ func workingFolderWord(h string) bool {
 // driveLen is 2 when w starts with a drive letter and a separator (D:/,
 // D:\), else 0.
 func driveLen(w string) int {
-	if len(w) > 2 && w[1] == ':' && (w[2] == '/' || w[2] == '\\') {
+	if len(w) > 2 && (w[0]|0x20 >= 'a' && w[0]|0x20 <= 'z') && w[1] == ':' && (w[2] == '/' || w[2] == '\\') {
 		return 2
 	}
 	return 0
