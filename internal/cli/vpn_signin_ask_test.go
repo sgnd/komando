@@ -352,7 +352,9 @@ func TestAppAnswersThroughVpnStart(t *testing.T) {
 		got = []string{pw, code}
 		return "", &sslvpn.LoginError{Msg: "stand-in portal refused " + pw}
 	}
+	read := make(chan struct{})
 	go func() {
+		defer close(read)
 		for _, answer := range []string{"pw-0f-ana", "482913"} {
 			readMsg(t, r)
 			_, _ = io.WriteString(app, answer+"\n")
@@ -362,6 +364,9 @@ func TestAppAnswersThroughVpnStart(t *testing.T) {
 		}
 	}()
 	_, e := invRun(t, "vpn", "anyconnect", "start", "corp", "--sign-in-to-app")
+	// the stand-in app reads the waiting message before the test ends and
+	// its cleanup closes the app's end
+	<-read
 	if strings.Join(got, " ") != "pw-0f-ana 482913" || e == nil || strings.Contains(tcl.out.ScrubText(e.Message), "pw-0f-ana") {
 		t.Fatalf("answers %q, error %+v", got, e)
 	}
