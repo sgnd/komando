@@ -367,12 +367,10 @@ func TestVpnChangeText(t *testing.T) {
 // proxy that does not answer, while `vpn status` said it was down.
 func TestVpnTestProxyMustAnswer(t *testing.T) {
 	invHome(t)
-	dead, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	deadAddr := dead.Addr().String()
-	dead.Close()
+	// a port that was listened on and closed is free again: another
+	// listener on the machine can take it before the start dials it. Port 1
+	// is privileged and nothing in the tests listens there.
+	const deadAddr = "127.0.0.1:1"
 	live, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
