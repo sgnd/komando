@@ -108,10 +108,17 @@ func TestGuardNestedTextsAreReadToTheSameDepth(t *testing.T) {
 		"watch":   func(s string) string { return "watch " + quote(s) },
 		"su -c":   func(s string) string { return "su -c " + quote(s) },
 	}
-	// a trap's text is one plain command: a trap in a trap is refused at
-	// once, as a text with quotes in it, before any depth is reached
-	checkLines(t, home, repo, []string{"trap " + quote("uptime") + " EXIT"}, false)
-	checkLines(t, home, repo, []string{"trap " + quote("trap "+quote("uptime")+" EXIT") + " EXIT"}, true)
+	// a trap's text is one plain command with no backslash: a deep nest of
+	// traps is refused for its quoting before the depth counts
+	trapNest := func(n int) string {
+		s := "uptime"
+		for range n {
+			s = "trap " + quote(s) + " EXIT"
+		}
+		return s
+	}
+	checkLines(t, home, repo, []string{trapNest(2)}, false)
+	checkLines(t, home, repo, []string{trapNest(guardDepth + 1)}, true)
 	for name, wrap := range forms {
 		nest := func(n int) string {
 			s := "uptime"
