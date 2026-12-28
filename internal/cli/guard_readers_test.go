@@ -473,6 +473,14 @@ func TestGuardHookOutputValuesNameNoPlace(t *testing.T) {
 		"trap 'cd ~/.ssh' DEBUG; cat id_x",
 		"trap 'cd ~/.ssh' DEBUG\ncat id_x",
 		"trap 'cd ~/.ssh' RETURN; f() { :; }; f; cat id_x",
+		"trap -- 'cd ~/.ssh' DEBUG; cat id_x",
+		"trap 'g' DEBUG; g() { cd ~/.ssh; }; cat id_x",
+		"trap 'c\\d ~/.ssh' DEBUG; cat id_x",
+		"echo 'cd ~/.ssh' > m; trap '. ./m' DEBUG; cat id_x",
+		"echo 'cd ~/.ssh' > m; trap 'source ./m' debug; cat id_x",
+		"trap 'g' SIGRETURN; cat id_x",
+		"t='cd ~/.ssh'; trap \"$t\" INT; kill -INT $$; cat id_x",
+		"x=$(cat f); trap 'cat \"$x\"' EXIT",
 		"x=$(cat f); cat \"${x:-a}\"",
 		"x=$(cat f); cat \"${x:+$x}\"",
 		"x=$(cat f); cat \"${x-}\"",
@@ -523,6 +531,8 @@ func TestGuardHookOutputValuesNameNoPlace(t *testing.T) {
 	}, nil)
 	checkLineSets(t, home, t.TempDir(), nil, []string{
 		"x=$(cat f); echo \"$x\"",
+		"tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT",
+		"pid=1; trap 'kill $pid' INT TERM",
 		"x=$(git rev-parse --show-toplevel); cd \"$x\" && ls",
 		"y=notes.txt; cat \"${y:-a}\" \"$y\"",
 		"cat \"${HOME}/notes.txt\"",

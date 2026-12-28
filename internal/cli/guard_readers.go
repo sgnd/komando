@@ -740,7 +740,7 @@ func checkOutputPlaces(line string, outs []textEdit) guardDecision {
 // a file an output option writes, and nothing after a comment's #.
 func openedArgs(base string, args []string) map[int]bool {
 	opened := map[int]bool{}
-	if base == "" || strings.HasPrefix(base, "#") || outputArgsFree[base] || declareFamily[base] || base == "eval" || removingPrograms[base] || placeMovers[base] {
+	if base == "" || strings.HasPrefix(base, "#") || outputArgsFree[base] || declareFamily[base] || base == "eval" || base == "trap" || removingPrograms[base] || placeMovers[base] {
 		return opened
 	}
 	if base == "gh" && ghNamesNoFile(args) {

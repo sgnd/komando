@@ -599,3 +599,53 @@ func unknownIn(w string) bool {
 func outputPlaceDeny(w string) guardDecision {
 	return deny("%s names a place by a command's output, which komando's guard cannot know before the line runs; run the command first and name the place by its full path"+komandoValueHint, strings.ReplaceAll(w, unknownOutput, "$(...)"))
 }
+
+// checkTrapMoves refuses a trap whose text can move the shell while the
+// line runs, which the guard could not follow for the commands after it:
+// any trap on DEBUG, RETURN or ERR (they run between the line's commands),
+// a text with cd, pushd, popd or chdir, or with code that runs other text
+// (eval, source, ., exec, builtin, command). A trap on a signal other than
+// EXIT runs mid-line when the signal comes: its text must start with a
+// plain trapPlain command and hold no output. Options before the text
+// (--) are skipped; the text itself is read as its own line.
+func checkTrapMoves(base string, args []string) guardDecision {
+	if base != "trap" {
+		return allow()
+	}
+	for len(args) > 0 && strings.HasPrefix(args[0], "-") && args[0] != "-" {
+		opt := args[0]
+		args = args[1:]
+		if opt == "--" {
+			break
+		}
+	}
+	if len(args) < 2 {
+		return allow() // trap -p, or a text with no signal
+	}
+	text, refuse := args[0], deny("the trap's text can run between the line's commands and move the shell to another folder, which komando's guard cannot follow; run the commands without the trap")
+	early := false
+	for _, s := range args[1:] {
+		switch n := strings.TrimPrefix(strings.ToUpper(s), "SIG"); n {
+		case "DEBUG", "RETURN", "ERR":
+			return refuse
+		case "EXIT", "0":
+		default:
+			early = true
+		}
+	}
+	first, _, _ := strings.Cut(strings.TrimSpace(text), " ")
+	if trapMove.MatchString(text) || trapRunsText.MatchString(text) ||
+		early && (!trapPlain[first] || strings.ContainsAny(text, "`\\"+unknownOutput)) {
+		return refuse
+	}
+	return allow()
+}
+
+// trapMove and trapRunsText find a folder move and code that runs other
+// text in a trap's text; trapPlain are the commands a signal's trap may
+// start with ("" ignores the signal, - resets it).
+var (
+	trapMove     = regexp.MustCompile(`(^|[^A-Za-z0-9_.-])(cd|pushd|popd|chdir)([^A-Za-z0-9_.-]|$)`)
+	trapRunsText = regexp.MustCompile(`(^|[;&|(\s])(eval|source|\.|exec|builtin|command)(\s|$)`)
+	trapPlain    = map[string]bool{"": true, "-": true, "kill": true, "rm": true, "echo": true, "printf": true, "exit": true, "true": true, ":": true, "wait": true}
+)
