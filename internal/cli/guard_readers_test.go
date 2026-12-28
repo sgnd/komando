@@ -532,7 +532,12 @@ func TestGuardHookOutputValuesNameNoPlace(t *testing.T) {
 		"f=$(grep -rln x .); wc -l $f",
 	}, nil)
 	// a temp file's cleanup runs from any folder, the home folder too
-	checkLineSets(t, home, home, nil, []string{"tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT", "tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT; echo x > \"$tmp\""})
+	t.Run("cleanup", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("Unix only: mktemp's output is proved only at /usr/bin/mktemp")
+		}
+		checkLineSets(t, home, home, nil, []string{"tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT", "tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT; echo x > \"$tmp\""})
+	})
 	checkLineSets(t, home, t.TempDir(), nil, []string{
 		"x=$(cat f); echo \"$x\"",
 		"tmp=$(mktemp); trap 'rm -f \"$tmp\"' EXIT",
