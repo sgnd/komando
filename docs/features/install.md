@@ -100,6 +100,10 @@ komando's agent guard reads `wsl.exe [-d <distro>] -- <command>` and
 it checks any other. `komando agent skill install` installs the guard for
 Claude Code, Codex, Cursor and Gemini CLI.
 
+When the command line is installed only inside WSL, an assistant that
+runs on Windows has no agent guard of its own: install the Windows build
+too, or run the assistant inside WSL. [Safety](safety.md) says more.
+
 ## Other ways to install
 
 - With Go installed: `go install github.com/sgnd/komando/cmd/komando@latest`.
