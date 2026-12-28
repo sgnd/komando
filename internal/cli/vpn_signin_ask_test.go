@@ -352,7 +352,9 @@ func TestAppAnswersThroughVpnStart(t *testing.T) {
 		got = []string{pw, code}
 		return "", &sslvpn.LoginError{Msg: "stand-in portal refused " + pw}
 	}
+	read := make(chan struct{})
 	go func() {
+		defer close(read)
 		for _, answer := range []string{"pw-0f-ana", "482913"} {
 			readMsg(t, r)
 			_, _ = io.WriteString(app, answer+"\n")
@@ -365,6 +367,10 @@ func TestAppAnswersThroughVpnStart(t *testing.T) {
 	if strings.Join(got, " ") != "pw-0f-ana 482913" || e == nil || strings.Contains(tcl.out.ScrubText(e.Message), "pw-0f-ana") {
 		t.Fatalf("answers %q, error %+v", got, e)
 	}
+	// both answers went through, so the waiting message was sent: the
+	// stand-in app reads it before the test ends and its cleanup closes the
+	// app's end
+	<-read
 	if shown := tcl.out.ScrubText("code 482913"); shown != "code 482913" {
 		t.Errorf("an answer that was not hidden is hidden: %q", shown)
 	}
