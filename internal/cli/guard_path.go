@@ -774,3 +774,24 @@ func (v lineVars) forget() {
 	}
 	v[anyVar] = nil
 }
+
+// checkHandedIn reads the text the line raw hands to a shell
+// (feedReader, checkHandedText) in each folder of seen, the folders a
+// command of the line may run in, where the text runs as the shell does.
+// start, end and inFront are handedContext's.
+func checkHandedIn(cl *call, feeds *feedReader, raw string, seen []string, start, end, inFront lineVars, home, cwd string, depth int, own ownTexts) guardDecision {
+	var dirs []string
+	for _, d := range seen {
+		dirs = addDir(dirs, d)
+	}
+	if len(dirs) > maxDirs {
+		return deny("the line moves between folders in more ways than komando's guard follows (more than %d); run its commands as separate lines", maxDirs)
+	}
+	_, vars := handedContext(cl, start, end, inFront, home, cwd, false)
+	for _, d := range dirs {
+		if r := firstDeny(feeds.check(cl, home, d, depth, vars, own), checkHandedText(cl, raw, home, d, depth, vars, own)); r.Deny {
+			return r
+		}
+	}
+	return allow()
+}

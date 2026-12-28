@@ -283,7 +283,7 @@ func TestGuardEnvSplitBehindAnyEnvOption(t *testing.T) {
 // guardWrapperNames are the programs the guard reads as running the program
 // after them, written out: wrapperNames must hold exactly these, so a name
 // dropped from the map fails here and not only in what runs behind it.
-var guardWrapperNames = []string{"arch", "busybox", "caffeinate", "chrt", "command", "doas", "env", "exec", "ionice", "nice", "nohup",
+var guardWrapperNames = []string{"arch", "busybox", "caffeinate", "chroot", "chrt", "command", "doas", "env", "exec", "flock", "ionice", "nice", "nohup",
 	"rtk", "sandbox-exec", "setsid", "stdbuf", "sudo", "taskset", "time", "timeout", "toybox", "unbuffer", "wsl", "wsl.exe", "xargs", "xcrun"}
 
 // The guard and komando's command policy read the same wrappers' options

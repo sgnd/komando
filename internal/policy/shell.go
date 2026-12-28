@@ -230,7 +230,12 @@ func (l *lexer) line(inSub bool) []Token {
 			word()
 			l.i++
 		case c == '\n':
-			op(";", 1)
+			// after |, && or || the command goes on past the line break
+			if word(); len(toks) > 0 && toks[len(toks)-1].Op && (toks[len(toks)-1].Text == "|" || toks[len(toks)-1].Text == "&&" || toks[len(toks)-1].Text == "||") {
+				l.i++
+			} else {
+				op(";", 1)
+			}
 			l.heredocBodies()
 		case c == ';':
 			n := 1
@@ -546,7 +551,7 @@ func IsShell(name string) bool { return shells[name] }
 
 // shells run the text after -c (or a flag group with c in it) as commands.
 var shells = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true, "ash": true, "ksh": true,
-	"mksh": true, "fish": true, "csh": true, "tcsh": true, "rbash": true, "su": true, "runuser": true}
+	"mksh": true, "yash": true, "fish": true, "csh": true, "tcsh": true, "rbash": true, "su": true, "runuser": true}
 
 // Plain is the command line as the shell runs it, for matching: quotes and
 // backslashes removed, every redirect that writes a file shown as >,

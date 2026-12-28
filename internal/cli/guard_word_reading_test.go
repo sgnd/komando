@@ -136,7 +136,9 @@ func TestGuardPrintedHomeWordIsText(t *testing.T) {
 		`echo k >> $(printf '%s' "~")/../.ssh/authorized_keys`,
 	}, true)
 	checkLines(t, home, wd, []string{`echo "$(printf '~')"`, `cat $(printf '~')/x.txt`, `ls $(echo '~')`}, false)
-	checkLines(t, home, filepath.Join(home, "proj"), []string{`cat $(echo ~)/notes.txt`, `cat "$(echo "$HOME")"/notes.txt`, `cat $(printf '%s' ~)/notes.txt`}, false)
+	// the home folder an output prints is not filled in: the line can set
+	// HOME before it, so a file named inside such an output is refused
+	checkLines(t, home, filepath.Join(home, "proj"), []string{`cat $(echo ~)/notes.txt`, `cat "$(echo "$HOME")"/notes.txt`, `cat $(printf '%s' ~)/notes.txt`}, true)
 }
 
 // The output the guard proves (mktemp's file, date's format) keeps a ~ or $

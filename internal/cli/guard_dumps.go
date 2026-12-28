@@ -28,10 +28,11 @@ var namedOperand = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*($|=|\+=|\[)`)
 // the forms that cannot print a value they were not named:
 //
 //   - declare, typeset, export, local, readonly with at least one NAME or
-//     NAME=VALUE written out, and no -m (zsh: the names are patterns);
+//     NAME=VALUE written out, no -m (zsh: the names are patterns) and no
+//     operand that expandsToNames (the words of NAME=(...) are values);
 //   - set with arguments other than zsh's lone +, where -A or +A (zsh:
 //     set an array) has a NAME after it;
-//   - printenv with a NAME written out;
+//   - printenv with a NAME written out and no operand expandsToNames;
 //   - env that runs a program (envListsAll).
 //
 // Lists of variable names count too: compgen's (compgenNamesVariables)
@@ -41,15 +42,16 @@ func listsVariables(base string, args []string) bool {
 	case "compgen":
 		return compgenNamesVariables(args)
 	case "declare", "typeset", "export", "local", "readonly":
-		named := false
+		named, list := false, false
 		for _, a := range args {
-			if strings.HasPrefix(a, "-") || strings.HasPrefix(a, "+") {
-				if strings.Contains(a, "m") {
-					return true
-				}
-				continue
+			switch {
+			case list || namedOperand.MatchString(a) && strings.Contains(a, "=("):
+				list, named = !strings.HasSuffix(a, ")"), true
+			case strings.ContainsAny(a[:min(1, len(a))], "-+") && strings.Contains(a, "m") || expandsToNames(a):
+				return true
+			default:
+				named = named || namedOperand.MatchString(a)
 			}
-			named = named || namedOperand.MatchString(a)
 		}
 		return !named
 	case "set":
@@ -67,7 +69,8 @@ func listsVariables(base string, args []string) bool {
 		}
 		return false
 	case "printenv":
-		return !slices.ContainsFunc(args, func(a string) bool { return !strings.HasPrefix(a, "-") && namedOperand.MatchString(a) })
+		return slices.ContainsFunc(args, expandsToNames) ||
+			!slices.ContainsFunc(args, func(a string) bool { return !strings.HasPrefix(a, "-") && namedOperand.MatchString(a) })
 	case "env":
 		return envListsAll(append([]string{"env"}, args...))
 	case "ps":
@@ -574,9 +577,9 @@ var valueSetters = map[string]bool{"printf": true, "print": true, "read": true, 
 // check runs.
 func checkWithOutputs(cl *call, prep preparedLine, raw, home, cwd string, depth int, vars lineVars) guardDecision {
 	line := prep.text
-	outs := outputEdits(cl, line, vars, 0)
-	if applyEdits(line, outs) == line {
-		return allow()
+	outs := outputEdits(cl, line, withPwdOutput(cl, line, vars, cwd), 0)
+	if d := checkOutputPlaces(line, outs); d.Deny || applyEdits(line, outs) == line {
+		return d
 	}
 	if depth >= guardDepth {
 		return tooDeep()

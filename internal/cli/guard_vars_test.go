@@ -483,7 +483,6 @@ func TestGuardAliasedCommandIsCheckedAsAWriter(t *testing.T) {
 	// and can change files itself: the commands after it keep their own check.
 	checkLines(t, home, home, []string{
 		`alias ll='ls -l'; ll > /tmp/out`,
-		`alias ll='ls -l'; read d < /tmp/n; ls "$d"`,
 		`source ./env.sh; echo "$NAME" > /tmp/out`,
 		"source ./aliases.sh\ncat \"$X\"",
 		". ./env.sh\necho $OUT",
@@ -491,6 +490,9 @@ func TestGuardAliasedCommandIsCheckedAsAWriter(t *testing.T) {
 	// eval of a command's output runs a line the guard cannot read: refused
 	// for an agent
 	checkRefusedBy(t, home, home, []string{"eval \"$(cat /tmp/n)\"\n[ -n \"$err\" ] && echo \"$err\""}, plainFormLead)
+	// a whole value a command's output or input gives may name any file:
+	// it is refused where a program may open it, as $(cmd) itself is
+	checkLines(t, home, home, []string{`alias ll='ls -l'; read d < /tmp/n; ls "$d"`}, true)
 }
 
 // mktemp and date are proven only when their name runs /usr/bin/mktemp or
@@ -544,8 +546,6 @@ func TestGuardScriptTextNamesNoWrittenFile(t *testing.T) {
 		`sed -i.bak 's/^$1$/x/' notes.md`,
 		`echo x > '$HOME-notes.txt'`,
 		`read x < /tmp/n; echo x > '/tmp/$x'`,
-		`a=$(grep -n x notes.md | cut -d: -f1); sed -n "${a},$((a+5))p" notes.md`,
-		`f=$(grep -rln x .); sed -n "$(grep -n y $f | cut -d: -f1),+45p" $f`,
 		`read n < /tmp/n; sed -i '' "s/a/$n/" notes.md`,
 		`read n < /tmp/n; sed -i -e "s/a/$n/" notes.md`,
 		`read n < /tmp/n; awk -v n="$n" '{print > "/tmp/out.txt"}' notes.md`,
@@ -559,6 +559,13 @@ func TestGuardScriptTextNamesNoWrittenFile(t *testing.T) {
 		`read f < /tmp/n; sed -i -e "s/a/$f/" $f`,
 		`read f < /tmp/n; sed -i "s/a/$f/" notes.md $f`,
 	}, true)
+	// $((a+5)) runs a's value as an arithmetic expression, which can run a
+	// command (a[$(cmd)]); the guard reads that for every word of the line,
+	// so a sed address made with it is refused too
+	checkLines(t, home, repo, []string{`a=$(grep -n x notes.md | cut -d: -f1); sed -n "${a},$((a+5))p" notes.md`}, true)
+	// a whole value a command's output or input gives may name any file:
+	// it is refused where a program may open it, as $(cmd) itself is
+	checkLines(t, home, repo, []string{`f=$(grep -rln x .); sed -n "$(grep -n y $f | cut -d: -f1),+45p" $f`}, true)
 }
 
 // $'...' ends where bash and zsh end it: a \ pairs with the next character,
@@ -678,5 +685,61 @@ func TestGuardElementSetMakesTheVariableUnknown(t *testing.T) {
 	}, true)
 	checkLines(t, home, repo, []string{
 		`X=/tmp; read 'Y[0]' <<< ~; rm -rf "$X/.ssh"`,
+	}, false)
+}
+
+// A word that assigns a variable in front of the program stays one word
+// with a blank inside its ${...}: the program is the word after it.
+func TestGuardAssignmentWordWithBlankInBraces(t *testing.T) {
+	home, repo := shellHome(t)
+	checkLines(t, home, repo, []string{
+		`X=${A:-a b} ssh example.com`,
+		`X=${A:-a b} rm -rf ~/.ssh`,
+		`X=${A:-a b} Y=1 rm -rf ~/.ssh`,
+		`X=${A:-a  b} cat ~/.ssh/id_ed25519`,
+		// a ${ that is not a closed parameter leaves the words as before
+		`X=$${ ssh example.com`, `X=$${ rm -rf ~/.ssh`, `X=\$${ rm -rf ~/.ssh`, `X=${ rm -rf ~/.ssh`,
+		`X=${ :; } rm -rf ~/.ssh`,
+	}, true)
+	checkLines(t, home, repo, []string{
+		`X=${A:-a b} make build`,
+		`X=${A:-a b} echo hi`,
+		`echo ${A:-a b} done`,
+		`X=${A:-ab} make build`,
+	}, false)
+}
+
+// Arithmetic over a variable the line sets from a command output or input
+// is refused with the plain way to compare or count; arithmetic over the
+// line's own values, and a number test with [ ], stay allowed.
+func TestGuardArithmeticOverOutsideValue(t *testing.T) {
+	home, repo := shellHome(t)
+	checkRefusedBy(t, home, repo, []string{
+		`v=$(cat f); echo $((v))`,
+		`v=$(cat f); (( v > 1 )) && echo big`,
+		`read v < f; echo $((v + 1))`,
+		"v=`cat f`; let v+1",
+		`n=$(wc -l < f); [[ $n -gt 3 ]] && echo many`,
+		`printf -v v %s "$(cat f)"; echo $(( v ))`,
+		`v=$(cat f); echo $(($v))`,
+		`read -t 5 v < f; echo $((v))`, `read -u 3 v; (( v > 1 ))`, `read -d '' v < f; echo $((v))`,
+		`read -p x v; echo $((v))`, `read -rt5 v < f; echo $((v))`, `read -r -a arr < f; echo $(( arr[0] ))`,
+		`v=${x:-$(cat f)}; echo $((v))`, `mapfile -t arr < f; echo $(( arr[0] + 1 ))`, `readarray arr < f; let arr[1]+1`,
+		`v=$(cat f); echo ${a[v]}`, `v=$(cat f); a[v]=1`, `v=$(cat f); declare -i n=v`, `v=$(cat f); local -i n=$v`,
+		`v=$(cat f); echo ${s:v}`, `v=$(cat f); echo ${s:v:2}`, `v=$(cat f); [[ -v a[$v] ]]`,
+		`v=$(cat f); w=$v; echo $((w))`, `v=$(cat f); declare -n r=v; (( r > 1 ))`, `v=$(cat f); p=v; echo $(( ${!p} ))`,
+		`v=$(cat f) bash -c 'echo $((v))'`,
+		`v=$(cat f); echo "$v" ; (( v > 1 )) ; echo "done"`, `v=$(cat f); echo '"'; (( v > 1 )); echo '"'`, `read v < f; export v; bash -c 'echo $((v + 1))'`,
+	}, "arithmetic on this line reads")
+	checkLines(t, home, repo, []string{
+		`n=$(wc -l < f); [ "$n" -gt 3 ] && echo many`,
+		`n=$(wc -l < f); expr "$n" + 1`,
+		`i=0; echo $((i + 1))`,
+		`v=$(cat f); echo "$v"`,
+		`for i in 1 2 3; do echo $((i * 2)); done`,
+		`t=$(date +%s); n=$(( $(grep -c x f) + 1 )); echo "$t $n"`,
+		`mapfile -t lines < f; echo "${lines[0]}"`, `s=$(cat f); echo "${s:0:3}"`, `read -r name < f; echo "$name"`,
+		`i=0; for f in a b; do i=$((i+1)); done; echo $i`,
+		`i=0; j=$i; echo $((j + 1))`,
 	}, false)
 }
