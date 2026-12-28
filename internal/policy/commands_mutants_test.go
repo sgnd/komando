@@ -116,3 +116,51 @@ func TestValuedOptionsOfAWrapper(t *testing.T) {
 		t.Error("ValuedOptions hands out a map the policy keeps")
 	}
 }
+
+// A command whose first word only the branch's reading takes off
+// ($X cd /srv: the branch reads cd, main reads $X) leaves the folder
+// unknown, is not judged as cd, and is judged as main reads it.
+func TestSimpleCommandsReadingsDisagreeOnCd(t *testing.T) {
+	for _, line := range []string{"$X cd /srv", `"$X" cd /srv`, "$@ cd /srv"} {
+		cmds, whole := simpleCommands(line + " && rm x")
+		if !whole {
+			t.Errorf("%q: not read whole", line)
+		}
+		if len(cmds) != 2 {
+			t.Fatalf("%q: commands %v, want main's reading and rm", line, cmds)
+		}
+		if first := cmds[0]; first.name() == "cd" || len(first.args) != 3 || first.args[1] != "cd" || first.at.known {
+			t.Errorf("%q: first command %q at %+v, want main's reading in an unknown folder", line, first.args, first.at)
+		}
+		if rm := cmds[1]; rm.name() != "rm" || rm.at.known {
+			t.Errorf("%q: then %q at %+v, want rm in an unknown folder", line, rm.args, rm.at)
+		}
+	}
+}
+
+// Past wrapperLimit wrappers the program that runs is not known: both
+// readings say the line is not whole, each on its own.
+func TestReadingsPastWrapperLimitNotWhole(t *testing.T) {
+	args := append(slices.Repeat([]string{"nice"}, wrapperLimit+1), "ls")
+	if got, _, whole, _ := unwrapProgram(args); whole || slices.Equal(got, []string{"ls"}) {
+		t.Errorf("unwrapProgram: %q whole=%v, want a wrapper in front and not whole", got, whole)
+	}
+	if got, _, whole := mainReading(args); whole || slices.Equal(got, []string{"ls"}) {
+		t.Errorf("mainReading: %q whole=%v, want a wrapper in front and not whole", got, whole)
+	}
+	at := append(slices.Repeat([]string{"nice"}, wrapperLimit), "ls")
+	if got, _, whole, _ := unwrapProgram(at); !whole || !slices.Equal(got, []string{"ls"}) {
+		t.Errorf("unwrapProgram at the limit: %q whole=%v, want ls, whole", got, whole)
+	}
+	if got, _, whole := mainReading(at); !whole || !slices.Equal(got, []string{"ls"}) {
+		t.Errorf("mainReading at the limit: %q whole=%v, want ls, whole", got, whole)
+	}
+}
+
+func TestWrapperOperandsCount(t *testing.T) {
+	for name, want := range map[string]int{"timeout": 1, "nice": 0, "ls": 0} {
+		if got := WrapperOperands(name); got != want {
+			t.Errorf("WrapperOperands(%q) = %d, want %d", name, got, want)
+		}
+	}
+}
