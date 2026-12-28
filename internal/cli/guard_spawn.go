@@ -446,8 +446,16 @@ var (
 // read whole.
 func workingFolderWord(h string) bool {
 	h = strings.TrimLeft(h, "\"'")
-	drive := len(h) > 2 && h[1] == ':' && (h[2] == '/' || h[2] == '\\')
-	return !drive && !strings.HasPrefix(h, "/") && !strings.HasPrefix(h, "~") && !strings.Contains(h, "HOME")
+	return driveLen(h) == 0 && !strings.HasPrefix(h, "/") && !strings.HasPrefix(h, "~") && !strings.Contains(h, "HOME")
+}
+
+// driveLen is 2 when w starts with a drive letter and a separator (D:/,
+// D:\), else 0.
+func driveLen(w string) int {
+	if len(w) > 2 && w[1] == ':' && (w[2] == '/' || w[2] == '\\') {
+		return 2
+	}
+	return 0
 }
 
 // pwdOutput gives the folder the output body prints when it is the

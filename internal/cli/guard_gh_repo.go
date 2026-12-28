@@ -608,10 +608,7 @@ func checkContainerMounts(cl *call, base string, args []string, vars lineVars, h
 	}
 	var hosts, operands []string
 	mount := func(v string) {
-		at := 0
-		if len(v) > 2 && v[1] == ':' && (v[2] == '/' || v[2] == '\\') {
-			at = 2 // D:/x:/k: the host side keeps its drive
-		}
+		at := driveLen(v) // D:/x:/k: the host side keeps its drive
 		h, _, _ := strings.Cut(v[at:], ":")
 		hosts = append(hosts, v[:at]+h)
 	}
