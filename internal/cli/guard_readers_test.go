@@ -392,6 +392,14 @@ func TestGuardHookContainerHostFolders(t *testing.T) {
 	})
 	// from the home folder: a project-style word names the place itself
 	checkLineSets(t, home, home, []string{
+		"docker run -v .:/w alpine ls /w",
+		"docker run -v $PWD:/w alpine ls /w",
+		"docker run -v ~:/h alpine ls /h",
+		"docker run -v $HOME:/h alpine ls /h",
+		"docker run -v \"$(pwd)\":/w alpine ls /w",
+		"podman run --mount type=bind,source=.,target=/w alpine ls /w",
+		"docker build .",
+		"docker run --rm -v \"$PWD\":/src alpine ls /src",
 		"docker run -v ./.ssh:/k alpine ls /k",
 		"docker run -v \"$PWD/.ssh\":/k alpine ls /k",
 		"docker build .ssh",
@@ -427,8 +435,6 @@ func TestGuardHookContainerHostFolders(t *testing.T) {
 		"cat < \"$(cat f)/.ssh/id_x\"",
 		"wc -l < $(cat f)",
 	}, []string{
-		"docker build .",
-		"docker run --rm -v \"$PWD\":/src alpine ls /src",
 	})
 	// a word that names a folder in the working folder may move the shell
 	proj := filepath.Join(home, "proj")

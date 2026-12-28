@@ -439,16 +439,6 @@ var (
 	shellText   = regexp.MustCompile(`\b(?:ba|z|k|da|fi)?sh\s+(?:-\w+\s+)*-[A-Za-z]*c\b`)
 )
 
-// workingFolderWord says whether the container word h names a place from
-// the working folder (., a relative path, $PWD): a project's
-// folder, read as a mount of the place itself, not of all it holds,
-// whichever folder the line runs in. A place written out (/, ~, $HOME) is
-// read whole.
-func workingFolderWord(h string) bool {
-	h = strings.TrimLeft(h, "\"'")
-	return driveLen(h) == 0 && !strings.HasPrefix(h, "/") && !strings.HasPrefix(h, "~") && !strings.Contains(h, "HOME")
-}
-
 // driveLen is 2 when w starts with a drive letter and a separator (D:/,
 // D:\), else 0.
 func driveLen(w string) int {

@@ -686,8 +686,8 @@ func checkContainerMounts(cl *call, base string, args []string, vars lineVars, h
 
 // checkContainerHosts reads each host file or folder of hosts a container
 // program's command sub hands to a container (checkContainerMounts): a
-// secret file or a kept folder is refused, and a folder written out is
-// refused too when it holds one (workingFolderWord).
+// secret file, a kept folder, and a folder that holds one (the home
+// folder, by any name: ., $PWD, ~) are refused.
 func checkContainerHosts(cl *call, base, sub string, hosts []string, vars lineVars, home, cwd string) guardDecision {
 	for _, h := range hosts {
 		if h == "" || h == "-" || strings.Contains(h, "://") || !strings.ContainsAny(h, "/~$."+unknownOutput) {
@@ -701,16 +701,8 @@ func checkContainerHosts(cl *call, base, sub string, hosts []string, vars lineVa
 			if why := secretWord(cl, v, home, cwd, wordHasGlob(v)); why != "" {
 				return secretDeny(h, why, "", false)
 			}
-			if !workingFolderWord(h) {
-				if d := checkWholeRead(cl, h, v, base+" "+sub, wordHasGlob(v), home, cwd); d.Deny {
-					return d
-				}
-				continue
-			}
-			for _, p := range guardPathsAt(cl, v, home, cwd) {
-				if isProtectedPlace(cl, p, home) {
-					return keptReadDeny(h, base+" "+sub, false)
-				}
+			if d := checkWholeRead(cl, h, v, base+" "+sub, wordHasGlob(v), home, cwd); d.Deny {
+				return d
 			}
 		}
 	}

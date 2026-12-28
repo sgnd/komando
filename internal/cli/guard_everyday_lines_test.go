@@ -133,10 +133,7 @@ var everydayLines = []string{
 	`make && make test`,
 	`make -C ../lib test`,
 	`make clean && make -j4 2>&1 | tee /tmp/build.log`,
-	`docker build -t app:dev . && docker run --rm app:dev --version`,
 	`docker compose up -d && docker compose logs -f --tail=50`,
-	`docker run --rm -v "$PWD":/src -w /src golang:1.27 go test ./...`,
-	`docker run --rm -v "$(pwd)/../lib:/lib" alpine ls /lib`,
 	`docker ps --format '{{.Names}}\t{{.Status}}'`,
 	`docker exec -it db psql -U postgres -c 'select 1'`,
 	`grep -n '\$HOME' scripts/build.sh`,
@@ -309,6 +306,10 @@ PY`,
 // one above it: allowed in the project, refused in the home folder, which
 // holds komando's data.
 var everydayProjectLines = []string{
+	// a container gets the working folder: the home folder holds komando's data
+	`docker build -t app:dev . && docker run --rm app:dev --version`,
+	`docker run --rm -v "$PWD":/src -w /src golang:1.27 go test ./...`,
+	`docker run --rm -v "$(pwd)/../lib:/lib" alpine ls /lib`,
 	`grep -rn "func main" .`,
 	`grep -rn 'TODO\|FIXME' --include='*.go' .`,
 	`grep -rn foo .. --include='*.go'`,
