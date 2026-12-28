@@ -611,6 +611,24 @@ func ghFileValue(a string) (w, glued string, next bool) {
 	return a, "", false
 }
 
+// checkTrapMoves refuses a trap whose text can move the shell while the
+// line runs: a cd, pushd, popd or chdir in it, or, for a trap that runs
+// before the end (DEBUG, RETURN, ERR, a signal), text built from a value
+// or an output. The guard would read the commands after it in the wrong
+// folder.
+func checkTrapMoves(base string, args []string) guardDecision {
+	if base != "trap" || len(args) < 2 || strings.HasPrefix(args[0], "-") {
+		return allow()
+	}
+	early := slices.ContainsFunc(args[1:], func(s string) bool { return s != "EXIT" && s != "0" && s != "SIGEXIT" })
+	if trapMove.MatchString(args[0]) || early && strings.ContainsAny(args[0], "$`"+unknownOutput) {
+		return deny("the trap's text can move the shell to another folder while the line runs, which komando's guard cannot follow; run the cd as a command of its own")
+	}
+	return allow()
+}
+
+var trapMove = regexp.MustCompile(`(^|[^A-Za-z0-9_.-])(cd|pushd|popd|chdir)([^A-Za-z0-9_.-]|$)`)
+
 // fdNumber is the file descriptor of >&N, or the - of >&-.
 var fdNumber = regexp.MustCompile(`^([0-9]+|-)$`)
 

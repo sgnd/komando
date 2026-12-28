@@ -529,8 +529,8 @@ func knownProgram(cl *call, w, cwd string) bool {
 		dirs = []string{""}
 	}
 	for _, d := range dirs {
-		if d != "" && !filepath.IsAbs(d) {
-			return false // a relative folder: the line can put a program there
+		if !filepath.IsAbs(d) && !(d == "" && strings.Contains(w, "/")) {
+			return false // an empty or relative folder: the line can put a program there
 		}
 		for _, ext := range programExts(cl) {
 			if fi, err := os.Stat(filepath.Join(d, w+ext)); err == nil && !fi.IsDir() && (runtime.GOOS == "windows" || fi.Mode()&0o111 != 0) {
@@ -588,4 +588,14 @@ func expandsToNames(a string) bool {
 		return false
 	}
 	return strings.ContainsAny(a, "$`*?[{"+unknownOutput)
+}
+
+// unknownIn says whether the word w holds an unknown command output that
+// is no lookup of a program's path.
+func unknownIn(w string) bool {
+	return strings.Contains(lookupOutput.ReplaceAllString(w, ""), unknownOutput)
+}
+
+func outputPlaceDeny(w string) guardDecision {
+	return deny("%s names a place by a command's output, which komando's guard cannot know before the line runs; run the command first and name the place by its full path"+komandoValueHint, strings.ReplaceAll(w, unknownOutput, "$(...)"))
 }

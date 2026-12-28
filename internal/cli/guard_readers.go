@@ -712,6 +712,9 @@ func checkOutputPlaces(line string, outs []textEdit) guardDecision {
 	}
 	for _, seg := range splitShell(dropHeredocs(applyEdits(line, bare), true)) {
 		prog, args := program(shellWords(dropRedirects(seg)))
+		if d := checkTrapMoves(filepath.Base(prog), args); d.Deny {
+			return d
+		}
 		opened := openedArgs(filepath.Base(prog), args)
 		for k, a := range args {
 			place := shellDirCommands[filepath.Base(prog)] && strings.ContainsAny(strings.ReplaceAll(a, unknownOutput, ""), "/~")
@@ -737,7 +740,7 @@ func checkOutputPlaces(line string, outs []textEdit) guardDecision {
 // a file an output option writes, and nothing after a comment's #.
 func openedArgs(base string, args []string) map[int]bool {
 	opened := map[int]bool{}
-	if base == "" || strings.HasPrefix(base, "#") || outputArgsFree[base] || declareFamily[base] || base == "eval" || base == "trap" || removingPrograms[base] || placeMovers[base] {
+	if base == "" || strings.HasPrefix(base, "#") || outputArgsFree[base] || declareFamily[base] || base == "eval" || removingPrograms[base] || placeMovers[base] {
 		return opened
 	}
 	if base == "gh" && ghNamesNoFile(args) {
@@ -778,16 +781,6 @@ var outputFileOptions = map[string]map[string]bool{
 
 // placeMovers move or link the places they name without reading them.
 var placeMovers = map[string]bool{"mv": true, "ln": true, "link": true}
-
-// unknownIn says whether the word w holds an unknown command output that
-// is no lookup of a program's path.
-func unknownIn(w string) bool {
-	return strings.Contains(lookupOutput.ReplaceAllString(w, ""), unknownOutput)
-}
-
-func outputPlaceDeny(w string) guardDecision {
-	return deny("%s names a place by a command's output, which komando's guard cannot know before the line runs; run the command first and name the place by its full path"+komandoValueHint, strings.ReplaceAll(w, unknownOutput, "$(...)"))
-}
 
 // outputArgsFree are the programs whose arguments name no file the
 // program opens: they print or test them, or name a folder, a process or

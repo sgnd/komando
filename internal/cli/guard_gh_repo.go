@@ -736,7 +736,7 @@ func checkOutputVars(base string, args []string, seg string, vars lineVars) guar
 		words = append(words, m[1])
 	}
 	refuse := func(w, name string) guardDecision {
-		return deny("%s names a place by $%s, which the line set from a command's output or input that komando's guard cannot know before the line runs; name the place by its full path"+komandoValueHint, w, name)
+		return deny("%s names a place by $%s, which the line set from a command's output or input: komando's guard cannot read it before the line runs; name the place by its full path"+komandoValueHint, w, name)
 	}
 	for _, w := range places {
 		for _, m := range outputVarRef.FindAllStringSubmatch(w, -1) {
