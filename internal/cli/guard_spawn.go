@@ -446,7 +446,8 @@ var (
 // read whole.
 func workingFolderWord(h string) bool {
 	h = strings.TrimLeft(h, "\"'")
-	return !strings.HasPrefix(h, "/") && !strings.HasPrefix(h, "~") && !strings.Contains(h, "HOME")
+	drive := len(h) > 2 && h[1] == ':' && (h[2] == '/' || h[2] == '\\')
+	return !drive && !strings.HasPrefix(h, "/") && !strings.HasPrefix(h, "~") && !strings.Contains(h, "HOME")
 }
 
 // pwdOutput gives the folder the output body prints when it is the

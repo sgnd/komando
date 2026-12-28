@@ -1,6 +1,9 @@
 package cli
 
-import "testing"
+import (
+	"runtime"
+	"testing"
+)
 
 // Text a line feeds to a shell is read wherever the shell stands on the line.
 func TestFedShellTextIsRead(t *testing.T) {
@@ -105,7 +108,6 @@ func TestFedShellEverydayFormsRun(t *testing.T) {
 	checkLines(t, home, home, []string{
 		"cat > y.sh <<'F'\nls\nF\nbash \"$PWD/y.sh\"",
 		`python3 -c 'print(1)'`,
-		`/usr/bin/python3 -c 'print(1)'`,
 		`node -e 'console.log(1)'`,
 		`GIT_SEQUENCE_EDITOR=true git rebase main`,
 		`EDITOR=vim git commit`,
@@ -127,4 +129,13 @@ func TestFedShellEverydayFormsRun(t *testing.T) {
 		`echo ls | $SHELL # x`,
 		`bash -c 'echo hi' # a note`,
 	}, false)
+}
+
+// A program named by its Unix path runs as the same program by its name.
+func TestFedShellUnixPathFormRuns(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix only: /usr/bin/python3 is a Unix path")
+	}
+	home, _ := guardLineHome(t)
+	checkLines(t, home, home, []string{`/usr/bin/python3 -c 'print(1)'`}, false)
 }

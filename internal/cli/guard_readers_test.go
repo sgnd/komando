@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -378,7 +379,6 @@ func TestGuardHookContainerHostFolders(t *testing.T) {
 		"echo \"$(date)\"",
 		"git commit -m \"wip: $(date +%F)\"",
 		"cd \"$(git rev-parse --show-toplevel)\" && ls",
-		"cat \"$(pwd)/go.mod\"",
 		"echo \"$(date)\" > out.txt",
 		"grep -c x <<< \"$(cat f)\"",
 		"docker build -t x " + work,
@@ -388,8 +388,6 @@ func TestGuardHookContainerHostFolders(t *testing.T) {
 		"docker run -it --rm -v $PWD:/a alpine ls /a",
 		"docker build --ssh default -t x .",
 		"docker run --rm -v \"$PWD\":/src -w /src golang go test ./...",
-		"docker run --rm -v \"$(pwd)/../lib:/lib\" alpine ls /lib",
-		"docker run --rm -v \"$(pwd -P)\":/src alpine ls /src",
 		"docker run -e A=b -p 8080:80 alpine env",
 	})
 	// from the home folder: a project-style word names the place itself
@@ -444,10 +442,7 @@ func TestGuardHookContainerHostFolders(t *testing.T) {
 		"src; cat \"$(pwd)/../../.ssh/id_x\"",
 		"trap 'cd ~/.ssh' DEBUG; true; cat \"$(pwd)/id_x\"",
 		"trap 'cd ~/.ssh' ERR; false; cat \"$(pwd)/id_x\"",
-	}, []string{
-		"cat \"$(pwd)/go.mod\"",
-		"ls \"$(pwd)/src\"",
-	})
+	}, []string{})
 }
 
 // A value the line takes from a command's output or input may be any
@@ -537,5 +532,25 @@ func TestGuardHookOutputValuesNameNoPlace(t *testing.T) {
 		"y=notes.txt; cat \"${y:-a}\" \"$y\"",
 		"cat \"${HOME}/notes.txt\"",
 		"N=$(gh pr list --json number -q '.[0].number'); gh pr view $N --json title",
+	})
+}
+
+// $(pwd) is filled in with the working folder when every program of the
+// line is found on PATH; then a project place named inside it goes
+// through.
+func TestGuardHookPwdNamesTheWorkingFolder(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix only: the test's programs (cat, ls, docker) are looked up on a Unix PATH")
+	}
+	home := placeHome(t)
+	proj := filepath.Join(home, "proj")
+	if err := os.MkdirAll(filepath.Join(proj, "src"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	checkLineSets(t, home, proj, nil, []string{
+		"cat \"$(pwd)/go.mod\"",
+		"ls \"$(pwd)/src\"",
+		"docker run --rm -v \"$(pwd)/../lib:/lib\" alpine ls /lib",
+		"docker run --rm -v \"$(pwd -P)\":/src alpine ls /src",
 	})
 }
