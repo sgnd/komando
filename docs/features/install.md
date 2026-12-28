@@ -100,6 +100,10 @@ komando's agent guard reads `wsl.exe [-d <distro>] -- <command>` and
 it checks any other. `komando agent skill install` installs the guard for
 Claude Code, Codex, Cursor and Gemini CLI.
 
+When the command line is installed only inside WSL, an assistant that
+runs on Windows has no agent guard of its own: install the Windows build
+too, or run the assistant inside WSL. [Safety](safety.md) says more.
+
 ## Other ways to install
 
 - With Go installed: `go install github.com/sgnd/komando/cmd/komando@latest`.
@@ -195,7 +199,7 @@ your AI agents get the skill of the new version. Until then
   them, use the install line with `KOMANDO_VERSION=v0.13.0`.
 - The signature covers the version too. From 0.15.0 on, the first line of
   `checksums.txt` names the release and the day it was made
-  (`komando-release v0.34.0 2026-12-27`). `update` and the install line
+  (`komando-release v0.34.0 2026-12-28`). `update` and the install line
   install a release only as the version that line names, so the signed
   files of an older release cannot pass as a newer one
   (`RELEASE_SIGNATURE_INVALID`). 0.14.0 and 0.14.1 were signed before the

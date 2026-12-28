@@ -7,7 +7,7 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
-## [0.34.0] - 2026-12-27
+## [0.34.0] - 2026-12-28
 
 ### Highlights
 
@@ -30,9 +30,9 @@ its highlights; the sections below them give the details. Versions follow
 - The install docs have a section for WSL.
 - README, SECURITY and CONTRIBUTING describe the project as it is today; the contact address is the company mailbox.
 - On Windows the guard hook line runs through Windows PowerShell.
-- `komando doctor` inside WSL explains how AI agents on Windows that call komando through `wsl.exe` are covered, and what to do.
+- `komando doctor` inside WSL warns when an AI agent on Windows that calls komando through `wsl.exe` runs without the agent guard, and says what to do.
 - Swarm: a raw docker command on a Swarm manager (`cluster swarm raw`) hands docker the compose or stack files komando read; extra files are staged for the run and removed after it. A file that cannot be staged stops the run with the new error `COMPOSE_COPY_FAILED`.
-- Windows: the sign-in browser for VPN logins is looked for in Program Files (Chrome, then Edge, then Brave).
+- Windows: the sign-in browser for VPN logins is looked for in Program Files (Chrome, then Edge, then Brave); a browser installed only in the user's own folder is no longer used.
 - openconnect: an existing session's SOCKS port is checked before each use on macOS and Linux.
 - Windows approval window: on a screen too small for the whole script, **Allow once** turns on after the script's last line shows; with a code field, Enter after the code allows.
 
