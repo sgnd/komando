@@ -434,8 +434,7 @@ func TestGuardHookContainerHostFolders(t *testing.T) {
 		"echo k > \"$(cat f)/authorized_keys\"",
 		"cat < \"$(cat f)/.ssh/id_x\"",
 		"wc -l < $(cat f)",
-	}, []string{
-	})
+	}, []string{})
 	// a word that names a folder in the working folder may move the shell
 	proj := filepath.Join(home, "proj")
 	if err := os.MkdirAll(filepath.Join(proj, "src"), 0o700); err != nil {
