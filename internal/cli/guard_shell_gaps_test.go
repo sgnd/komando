@@ -104,11 +104,14 @@ func TestGuardNestedTextsAreReadToTheSameDepth(t *testing.T) {
 	forms := map[string]func(string) string{
 		"bash -c": func(s string) string { return "bash -c " + quote(s) },
 		"eval":    func(s string) string { return "eval " + quote(s) },
-		"trap":    func(s string) string { return "trap " + quote(s) + " EXIT" },
 		"alias":   func(s string) string { return "alias a=" + quote(s) },
 		"watch":   func(s string) string { return "watch " + quote(s) },
 		"su -c":   func(s string) string { return "su -c " + quote(s) },
 	}
+	// a trap's text is one plain command: a trap in a trap is refused at
+	// once, as a text with quotes in it, before any depth is reached
+	checkLines(t, home, repo, []string{"trap " + quote("uptime") + " EXIT"}, false)
+	checkLines(t, home, repo, []string{"trap " + quote("trap "+quote("uptime")+" EXIT") + " EXIT"}, true)
 	for name, wrap := range forms {
 		nest := func(n int) string {
 			s := "uptime"
