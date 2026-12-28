@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -296,7 +297,7 @@ func commandScript(base string, args []string) string {
 // with no command, the values themselves. A value goes in place of each
 // replacement string ({}, {.}, {/}, {1}: the group's value), else after the
 // command, quoted as parallel quotes it. Past maxValues ways to take one
-// value of each group, each value is read on its own.
+// value of each group the line is refused before (checkParallelValues).
 func parallelLines(args []string) string {
 	k := slices.IndexFunc(args, isParallelGroup)
 	if k < 0 {
@@ -320,13 +321,7 @@ func parallelLines(args []string) string {
 		}
 		tails = next
 		if len(tails) > maxValues {
-			tails = nil
-			break
-		}
-	}
-	for _, g := range groups {
-		for _, v := range g {
-			tails = append(tails, []string{v})
+			return "" // refused by checkParallelValues
 		}
 	}
 	var lines []string
@@ -339,6 +334,28 @@ func parallelLines(args []string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// checkParallelValues refuses GNU parallel ARGS when its ::: groups give
+// more than maxValues ways to take one value of each: the guard reads
+// them all or not at all.
+func checkParallelValues(base string, args []string) guardDecision {
+	k := slices.IndexFunc(args, isParallelGroup)
+	if base != "parallel" || k < 0 {
+		return allow()
+	}
+	total, n := 1, 0
+	for _, a := range args[k+1:] {
+		if isParallelGroup(a) {
+			total, n = min(total*max(n, 1), maxValues+1), 0
+		} else {
+			n++
+		}
+	}
+	if min(total*max(n, 1), maxValues+1) > maxValues {
+		return plainFormDeny(fmt.Sprintf("parallel's ::: values give more than %d commands to read", maxValues), "run fewer values at a time")
+	}
+	return allow()
 }
 
 // parallelReplace is a replacement string of parallel: {}, {.}, {/}, {//},
@@ -457,6 +474,9 @@ func checkFedPrograms(cl *call, segs []string, ends []byte, k int, vars lineVars
 	if fed == "parallel" {
 		values := append(slices.Clone(args), ":::")
 		values = append(values, strings.FieldsFunc(text, func(r rune) bool { return r == '\n' || r == 0 })...)
+		if d := checkParallelValues("parallel", values); d.Deny {
+			return d
+		}
 		lines = strings.Split(parallelLines(values), "\n")
 	} else {
 		lines = xargsLines(words[r.at:], args, text)

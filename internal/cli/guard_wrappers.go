@@ -670,8 +670,8 @@ func shellScript(args []string) string {
 // checkSplitArgs checks the program base again with each of its args that
 // is a variable outside quotes ($NAME, ${NAME}) put in as the fields of
 // each value the guard knows, or reads, for it: bash $X runs the -c line X
-// holds. Past maxValues readings of all of them together, each variable is
-// read on its own, the other words as written.
+// holds. Past maxValues readings of all of them together the line is
+// refused.
 func checkSplitArgs(cl *call, base, seg string, args []string, vars, child lineVars, home, cwd string, depth int) guardDecision {
 	_, _, bare := shellWordsFlags(dropRedirects(seg))
 	first := len(bare) - len(args)
@@ -709,12 +709,7 @@ func checkSplitArgs(cl *call, base, seg string, args []string, vars, child lineV
 			readings = next
 		}
 	} else {
-		for i, alt := range alts {
-			for _, a := range alt {
-				r := append(slices.Clone(args[:i]), a...)
-				readings = append(readings, append(r, args[i+1:]...))
-			}
-		}
+		return plainFormDeny(fmt.Sprintf("the values of the variables on this line give more than %d ways to read %s", maxValues, base), "write the words out")
 	}
 	for _, r := range readings {
 		if _, d := checkProgram(cl, base, r, r, make([]bool, len(r)), vars, child, home, cwd, depth, nil); d.Deny {

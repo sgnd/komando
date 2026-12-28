@@ -552,7 +552,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 		prog = unknownOutput // "$(...)": a program the guard cannot name
 	}
 	base := filepath.Base(prog)
-	if d := firstDeny(checkRunLaterSettings(cl, base, margs, vars, home, cwd), checkContainerMounts(cl, base, margs, vars, home, cwd), checkOutputVars(filepath.Base(mprog), margs, seg, vars)); d.Deny {
+	if d := firstDeny(checkRunLaterSettings(cl, base, margs, vars, home, cwd), checkContainerMounts(cl, base, margs, vars, home, cwd), checkOutputVars(filepath.Base(mprog), margs, seg, vars), checkParallelValues(base, margs)); d.Deny {
 		return cwd, d
 	}
 	// env -C DIR and sudo -D DIR run the program in DIR; the shell stays

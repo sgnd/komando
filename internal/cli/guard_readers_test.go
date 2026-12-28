@@ -471,6 +471,8 @@ func TestGuardHookOutputValuesNameNoPlace(t *testing.T) {
 		"cat \"${ pwd; }/x\"",
 		"cat ~/${ cat f; }",
 		"cat ${| REPLY=x; }/.ssh/id_x",
+		"parallel cat {1}{2} ::: ~/.ne a b c d e f g h ::: trc 1 2 3 4 5 6 7 8",
+		"parallel echo {1}{2} ::: a b c d e f g h i ::: 1 2 3 4 5 6 7 8",
 		"x=$(cat f); trap \"cd $x\" DEBUG; cat id_x",
 		"trap \"cd $(cat f)\" DEBUG; cat id_x",
 		"trap 'cd ~/.ssh' DEBUG; cat id_x",
