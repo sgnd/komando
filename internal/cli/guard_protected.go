@@ -170,6 +170,9 @@ func installFolder(cl *call, base string, args []string, vars lineVars, home, cw
 // in front of the command only (GOBIN=DIR go install, npm_config_prefix=DIR
 // npm i -g): the words before args, read as the shell reads them there.
 func checkFrontInstall(cl *call, base string, words, args []string, vars lineVars, home, cwd string) guardDecision {
+	if base != "go" && base != "npm" && base != "pnpm" && base != "yarn" && base != "pip" && base != "pip3" {
+		return allow() // only an install reads its folder from its front
+	}
 	front := maps.Clone(vars)
 	if front == nil {
 		front = lineVars{}
