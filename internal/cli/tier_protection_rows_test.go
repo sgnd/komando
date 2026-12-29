@@ -11,7 +11,7 @@ import (
 )
 
 // Turning protection off is a safety step on every type whose edit leaf has
-// a --protected option (design rule R6, row C609). The rows are listed by
+// a --protected option (design rule R6). The rows are listed by
 // hand in internal/capability (typesWithEdit, editTypesToday); these tests
 // derive the same sets from the leaves, so a type that gains a protected
 // field cannot ship without its safety row, and after the v0.18.0 cut the

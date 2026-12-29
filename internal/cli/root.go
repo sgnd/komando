@@ -238,7 +238,7 @@ func outputFlag(cl *call) string {
 	return "auto"
 }
 
-// storesLater is row C624: outside secret stores come after v0.18.0 as
+// storesLater is planned work: outside secret stores come after v0.18.0 as
 // `credential store` (C332); the noun and --store and --item say so.
 func storesLater() *out.Error {
 	e := out.Usage("outside stores are not in this version; they come as credential store")

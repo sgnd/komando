@@ -14,7 +14,7 @@ import (
 	"github.com/sgnd/komando/internal/out"
 )
 
-// Cut step D, the callers (row C488): what komando runs or tells a person to
+// Cut step D, the callers: what komando runs or tells a person to
 // type after the conn group left names the entry's own TYPE PROVIDER path.
 
 // doctor's fix for a conn is its type's edit, and running it does the fix.

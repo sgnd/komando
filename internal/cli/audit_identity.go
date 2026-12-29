@@ -8,7 +8,7 @@ import (
 	"github.com/sgnd/komando/internal/capability"
 )
 
-// Chief rule R1 (row C604): every audit record names the leaf that ran
+// Rule R1: every audit record names the leaf that ran
 // (command) and its safety key (safety_key: type, area, verb); a record the call
 // names itself, an event, adds its name (event) from auditEvents. Records
 // already written are never rewritten: `audit --command` finds a v0.17

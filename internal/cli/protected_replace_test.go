@@ -55,7 +55,7 @@ func wantProtectedAfterReplace(t *testing.T, host, conn, vpn string) {
 }
 
 // A replace keeps the protected mark: a person's yes to replace an entry is
-// not a yes to take its protection away (row C728).
+// not a yes to take its protection away.
 func TestImportReplaceKeepsProtected(t *testing.T) {
 	invHome(t)
 	noAgent(t)

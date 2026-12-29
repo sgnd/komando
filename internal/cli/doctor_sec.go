@@ -481,7 +481,7 @@ func storeFileThere() bool {
 // (commonWord), never the values.
 func commonSecretsCheck(add func(name string, ok, warn bool, detail string, fix ...string)) {
 	// one read of the vault for every value, as the hide list does: a
-	// read per credential made doctor take seconds with many (C1220)
+	// read per credential made doctor take seconds with many
 	vals, err := vault.Values()
 	if err != nil {
 		return

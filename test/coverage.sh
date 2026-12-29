@@ -9,7 +9,7 @@
 #                                     profiles of its parts (make cover-cli PROFILES="P ...")
 #
 # CI runs internal/cli in three jobs, each writing a cover profile, because
-# the package alone takes 10 to 16 minutes there (C1168). The profiles are
+# the package alone takes 10 to 16 minutes there. The profiles are
 # merged here (a block counts as covered when any part covered it), so the
 # floor is read from the whole package's coverage, not from one part's.
 set -euo pipefail

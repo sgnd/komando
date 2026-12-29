@@ -37,7 +37,7 @@ jobs:
   # internal/cli on Linux, in three parts that run side by side, each with its
   # own job limit and its own Go timeout: alone with the rest of the unit
   # tests it took 629 to 984 s of one 25-minute job, and on a slow runner
-  # the job was cancelled at its limit with no test named (C1168). Each part
+  # the job was cancelled at its limit with no test named. Each part
   # writes a cover profile; the "Lint and unit tests" job merges them and
   # reads internal/cli's coverage floor (test/coverage.sh gate-cli).
   # -timeout 15m is Go's own, from the start of the tests: a hang ends in a
@@ -355,7 +355,7 @@ jobs:
       # alone, no child process, nothing printed). The cache never hits here
       # (no "(cached)" line in the logs of 20 runs). Every test still runs.
       # internal/cli runs in two parts, each under the same 20-minute limit:
-      # alone it took 950 to 1200 s of one 20-minute run here (C1165). The
+      # alone it took 950 to 1200 s of one 20-minute run here. The
       # second part skips exactly what the first runs, so every test,
       # example and fuzz seed of it still runs once. Each part runs also
       # after an earlier one failed, so one red part hides no other.

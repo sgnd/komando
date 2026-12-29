@@ -533,7 +533,7 @@ func TestGuardMktempAndDateAreProvedAtOnePathEach(t *testing.T) {
 
 // Text in single quotes is literal: $0 and $1 in an awk program or a sed
 // script are no shell values. A sed script or an awk program is code, not a
-// file name: a value in it names no written file (code is row C534's), and
+// file name: a value in it names no written file (code is an interpreter's), and
 // sed without -i only reads its files. A file sed -i edits stays checked.
 func TestGuardScriptTextNamesNoWrittenFile(t *testing.T) {
 	home, repo := guardLineHome(t)

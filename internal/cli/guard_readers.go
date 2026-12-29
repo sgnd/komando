@@ -283,7 +283,7 @@ func sedScriptReadsOnly(sc string) bool {
 
 // scriptWords are the arguments of sed or awk, by index, that name no file
 // the program writes: sed's script and, without -i, the files it reads;
-// awk's options and program. Code in them is an interpreter's (row C534).
+// awk's options and program. Code in them is an interpreter's.
 // It is nil for an option the guard does not read.
 func scriptWords(base string, args []string) map[int]bool {
 	text := map[int]bool{}

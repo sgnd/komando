@@ -17,7 +17,7 @@ import (
 	"github.com/sgnd/komando/internal/sshx"
 )
 
-// Chief rule R1 (row C604): every audit record names the leaf that ran and
+// Rule R1: every audit record names the leaf that ran and
 // its safety key; an event adds a name from the closed list (auditEvents).
 
 // wantIdentity fails unless r names the leaf id, the key of id and the
@@ -187,7 +187,7 @@ func auditRecords(t *testing.T) []map[string]any {
 	return rs
 }
 
-// After the conn verbs left (row C488) no audit record or envelope may
+// After the conn verbs left no audit record or envelope may
 // name a conn command that is gone: the bodies run under the leaf's ID
 // (runBody), and a name of their own is wrong data when they do not.
 func TestNoAuditOrEnvelopeNameOfAConnVerb(t *testing.T) {

@@ -67,7 +67,7 @@ func TestExecConnectionLost(t *testing.T) {
 }
 
 // A run its stop ended reads as stopped, with the signal and the output up
-// to the stop: never as a run that ended without an exit code (row C652).
+// to the stop: never as a run that ended without an exit code.
 func TestExecSessionStoppedSaysStopped(t *testing.T) {
 	srv := startSessionServer(t, "a\n", false)
 	srv.mu.Lock()

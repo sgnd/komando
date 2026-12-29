@@ -125,7 +125,7 @@ func TestSampleEntryPath(t *testing.T) {
 }
 
 // Every conn kind has moved to the table, so its path is one the tree
-// has: entryPath has no other answer left (row C488).
+// has: entryPath has no other answer left.
 func TestEveryConnKindHasItsPath(t *testing.T) {
 	root := newRoot(tcl)
 	for _, k := range driver.Kinds() {

@@ -222,7 +222,7 @@ func gateServerRoot() *out.Error {
 
 // gateServerNotYet refuses a command the server mode allows but cannot
 // run yet: komando acts on its own server only through the local
-// transport (row C549), so until then the gate answers ssh-gate status
+// transport, so until then the gate answers ssh-gate status
 // and runs nothing else. No komando is started for the key meanwhile.
 func gateServerNotYet(name string) *out.Error {
 	return out.Errf(out.ExitPolicy, "SSH_GATE_REFUSED", "update komando on this server; this version answers `komando ssh-gate status` only",

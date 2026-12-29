@@ -880,7 +880,7 @@ func relaxedEntryOK(name string, l capability.Leaf, had func(old string) bool) b
 
 // For localReads and gateNoNetwork an entry is the relaxed state, and
 // joinEntry gives a leaf the entry of any ID it carries: a moved leaf may
-// hold such an entry only where relaxedEntryOK says so. (row C535)
+// hold such an entry only where relaxedEntryOK says so.
 func TestMovedLeavesGetRelaxedEntriesOnlyFromToday(t *testing.T) {
 	had := func(name string) func(string) bool {
 		return func(old string) bool {
