@@ -739,10 +739,11 @@ func checkOutputPlaces(line string, outs []textEdit) guardDecision {
 // outputArgsFree, eval, an assignment builtin, a remover or a program
 // that moves or links a place (placeMovers; their own checks read them),
 // not a reader in a form that writes, not an assignment, a -m message or
-// a file an output option writes, and nothing after a comment's #.
+// a file an output option writes. The word reader drops a comment; a
+// quoted or escaped # is a word like any other.
 func openedArgs(base string, args []string) map[int]bool {
 	opened := map[int]bool{}
-	if base == "" || strings.HasPrefix(base, "#") || outputArgsFree[base] || declareFamily[base] || base == "eval" || base == "trap" || removingPrograms[base] || placeMovers[base] {
+	if base == "" || outputArgsFree[base] || declareFamily[base] || base == "eval" || base == "trap" || removingPrograms[base] || placeMovers[base] {
 		return opened
 	}
 	if base == "gh" && ghNamesNoFile(args) {
@@ -760,9 +761,6 @@ func openedArgs(base string, args []string) map[int]bool {
 		return opened
 	}
 	for k, a := range args {
-		if strings.HasPrefix(a, "#") {
-			break
-		}
 		opt, _, _ := strings.Cut(a, "=")
 		message := k > 0 && (args[k-1] == "-m" || args[k-1] == "--message" || outputFileOptions[base][args[k-1]]) ||
 			strings.HasPrefix(a, "--message=") || strings.HasPrefix(a, "--") && outputFileOptions[base][opt] // a write: checkWritten reads it
