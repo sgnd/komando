@@ -703,7 +703,7 @@ func recursiveReader(base string, args []string) bool {
 // unknown output is read bare, without the words its command names. A <
 // file that holds one is refused too. A program's path the guard looks up
 // ($(which x)) stays; a write's place is read by checkWritten.
-func checkOutputPlaces(cl *call, line string, outs []textEdit, home, cwd string) guardDecision {
+func checkOutputPlaces(cl *call, line string, outs []textEdit, vars lineVars, home, cwd string) guardDecision {
 	bare := slices.Clone(outs)
 	for i, e := range bare {
 		if strings.Contains(e.with, unknownOutput) && !lookupOutput.MatchString(e.with) {
@@ -712,7 +712,7 @@ func checkOutputPlaces(cl *call, line string, outs []textEdit, home, cwd string)
 	}
 	text := dropHeredocs(applyEdits(line, bare), true)
 	inBody, funcs := bodyOpen.MatchString(text), lineFunctions(text) // where a trap may be set, what it may call
-	var unpacked []string                                            // folders an extract or a clone on the line fills
+	unpacked := &unpackState{}                                       // what an extract or a clone on the line fills
 	for _, seg := range splitShell(text) {
 		plain := dropRedirects(seg)
 		prog, args := program(beforeComment(plain, shellWords(plain), rawWordSpans(plain)))
@@ -722,18 +722,18 @@ func checkOutputPlaces(cl *call, line string, outs []textEdit, home, cwd string)
 		opened := openedArgs(filepath.Base(prog), args)
 		for k, a := range args {
 			place := shellDirCommands[filepath.Base(prog)] && strings.ContainsAny(strings.ReplaceAll(a, unknownOutput, ""), "/~")
-			moves := shellDirCommands[filepath.Base(prog)] && belowUnpacked(cl, a, unpacked, home, cwd, true)
-			if (opened[k] || place) && (unknownIn(a) || belowUnpacked(cl, a, unpacked, home, cwd, false)) || moves {
+			if (opened[k] || place) && unknownIn(a) {
 				return outputPlaceDeny(a)
 			}
 		}
+		var files []string
 		for _, m := range readRedirect.FindAllStringSubmatch(seg, -1) {
-			if unknownIn(m[1]) || belowUnpacked(cl, m[1], unpacked, home, cwd, false) {
+			if files = append(files, m[1]); unknownIn(m[1]) {
 				return outputPlaceDeny(m[1])
 			}
 		}
-		if t, ok := unpackTarget(filepath.Base(prog), args); ok {
-			unpacked = append(unpacked, t)
+		if d := unpacked.check(cl, filepath.Base(prog), args, opened, files, vars, home, cwd); d.Deny {
+			return d
 		}
 	}
 	return allow()

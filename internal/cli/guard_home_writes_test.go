@@ -737,10 +737,20 @@ func TestGuardHookFetchNamesInHome(t *testing.T) {
 		"git clone https://h/r.git && cat r/k",
 		"7z x /tmp/a.7z -oz && cat z/k",
 		"tar xf /tmp/a.tar -C t && cp t/k /tmp/k",
-		// a cd into what a clone fills, then reads there
+		"git clone https://h/r r && docker run -v ./r:/r alpine cat /r/k",
+		"git clone https://h/r r && docker run --mount type=bind,source=./r,target=/r alpine ls /r",
+		"git clone https://h/r r && cat $PWD/r/k",
+		"git clone https://h/r r && ln -s r/k /tmp/l && cat /tmp/l",
+		"git clone https://h/r r && cp -s r/k /tmp/l",
+		"git clone https://h/r r && cd r && cat k",
+		"tar xzf a.tgz && cd a && cat k",
+	}, []string{
 		"git clone https://github.com/example/repo.git /tmp/repo && cd /tmp/repo && make",
 		"git clone https://github.com/example/repo.git && cd repo && ls ..",
-	}, []string{
+		"git clone https://h/r r && cd r && make",
+		"git clone https://h/r r && cd r && npm install",
+		"tar xzf a.tgz && cd a && ./configure && make",
+		"tar xzf a.tgz && ls a",
 		"tar -xzf a.tar.gz -C /tmp/extract && ls /tmp/extract",
 		"tar xf /tmp/a.tar -C t && ls",
 		"cat t/k",

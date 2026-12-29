@@ -578,7 +578,7 @@ var valueSetters = map[string]bool{"printf": true, "print": true, "read": true, 
 func checkWithOutputs(cl *call, prep preparedLine, raw, home, cwd string, depth int, vars lineVars) guardDecision {
 	line := prep.text
 	outs := outputEdits(cl, line, withPwdOutput(cl, line, vars, cwd), 0)
-	if d := checkOutputPlaces(cl, line, outs, home, cwd); d.Deny || applyEdits(line, outs) == line {
+	if d := checkOutputPlaces(cl, line, outs, vars, home, cwd); d.Deny || applyEdits(line, outs) == line {
 		return d
 	}
 	if depth >= guardDepth {

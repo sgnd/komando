@@ -272,6 +272,66 @@ func unpackTarget(base string, args []string) (string, bool) {
 	return "", false
 }
 
+// unpackState follows, along one line, the folders an extract or a clone
+// fills (targets) and whether a cd moved the shell into one (in): a link
+// they make is not on disk when the guard reads the line.
+type unpackState struct {
+	targets []string
+	in      bool
+}
+
+// check refuses a word of the command base with args that reads, copies,
+// mounts or links a place in or below a filled folder (opened words, <
+// files, ln's sources), its variables expanded; after a cd into one, any
+// relative word a reader opens or that names a path. A listing (ls) and a
+// program that opens no named file pass. Then it notes what base fills.
+func (u *unpackState) check(cl *call, base string, args []string, opened map[int]bool, files []string, vars lineVars, home, cwd string) guardDecision {
+	_, spec := readerSpecs[base]
+	reader := readOnlyPrograms[base] || spec
+	below := func(w string, orAt bool) bool {
+		vals, known := vars.expand(cl, w, home, cwd)
+		if !known {
+			vals = []string{w}
+		}
+		return slices.ContainsFunc(vals, func(v string) bool {
+			c := []string{v}
+			if h, _, ok := strings.Cut(v, ":"); ok { // a mount's host side
+				c = append(c, h)
+			}
+			for _, f := range strings.Split(v, ",") { // --mount source=DIR
+				if k, val, ok := strings.Cut(f, "="); ok && (k == "src" || k == "source" || k == "--from-file") {
+					c = append(c, val)
+				}
+			}
+			return slices.ContainsFunc(c, func(p string) bool {
+				rel := !filepath.IsAbs(guardPath(cl, p, home))
+				return belowUnpacked(cl, p, u.targets, home, cwd, orAt) || u.in && rel && (reader || strings.Contains(p, "/"))
+			})
+		})
+	}
+	if len(u.targets) > 0 {
+		linker := base == "ln" || base == "link" || base == "cp" && shortGroup(args, 's', false)
+		for k, a := range args {
+			source := linker && k < len(args)-1 && !strings.HasPrefix(a, "-")
+			if (opened[k] && base != "ls" || source) && below(a, true) {
+				return outputPlaceDeny(a)
+			}
+		}
+		for _, f := range files {
+			if below(f, true) {
+				return outputPlaceDeny(f)
+			}
+		}
+		if shellDirCommands[base] && slices.ContainsFunc(args, func(a string) bool { return below(a, true) }) {
+			u.in = true // the shell now stands in a filled folder
+		}
+	}
+	if t, ok := unpackTarget(base, args); ok {
+		u.targets = append(u.targets, t)
+	}
+	return allow()
+}
+
 // belowUnpacked says whether the word w names a place below one of
 // targets (or the target itself, with orAt: a cd into it), read from cwd:
 // a link the extract or clone made there is not on disk yet when the guard
