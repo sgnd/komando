@@ -671,3 +671,93 @@ var (
 	trapRunsText = regexp.MustCompile(`(^|[;&|(\s])(eval|source|\.|exec|builtin|command)(\s|$)`)
 	trapPlain    = map[string]bool{"": true, "-": true, "kill": true, "rm": true, "echo": true, "printf": true, "exit": true, "true": true, ":": true, "wait": true}
 )
+
+// programFolder says whether a program written into the folder dir may
+// run as a command by its name: a folder named bin, one on PATH, or the
+// folder of the program that runs the guard.
+func programFolder(cl *call, dir string) bool {
+	dir = filepath.Clean(filepath.FromSlash(dir))
+	if filepath.Base(dir) == "bin" || dir == "~" {
+		return true
+	}
+	for _, d := range filepath.SplitList(cl.getenv("PATH")) {
+		if d != "" && sameDir(d, dir) {
+			return true
+		}
+	}
+	return guardFolder(dir)
+}
+
+// checkChosenNames refuses a program that writes files whose names come
+// from elsewhere (the server, a repository, a package) into a folder
+// where a protected name can land: the home folder, one that is or holds
+// protected paths, or a program folder (programFolder). aria2c's -d (the
+// working folder by default), git clone's target and git -C for a command
+// that changes files, pip's --target, --prefix and --root, npm's --prefix.
+func checkChosenNames(cl *call, base string, args []string, vars lineVars, home, cwd string) guardDecision {
+	if archiveLeavesFolder(base, args) {
+		return deny("%s may write the archive's names outside the folder (absolute or parent paths); extract without that option", base)
+	}
+	var dirs []string
+	value := func(k int, names ...string) {
+		name, val, eq := strings.Cut(args[k], "=")
+		switch {
+		case !slices.Contains(names, name):
+		case eq:
+			dirs = append(dirs, val)
+		case k+1 < len(args):
+			dirs = append(dirs, args[k+1])
+		}
+	}
+	switch base {
+	case "aria2c":
+		dirs = append(dirs, ".")
+		for k := range args {
+			value(k, "-d", "--dir")
+		}
+	case "git":
+		i := gitSubcommand(args)
+		for k := range args[:i] {
+			if !gitReadsOnly(args) {
+				value(k, "-C")
+			}
+		}
+		if i < len(args) && gitTreeWriters[args[i]] && !slices.Contains(args[:i], "-C") {
+			dirs = append(dirs, ".") // the working folder's files
+		}
+		if ops := slices.DeleteFunc(slices.Clone(args[min(i+1, len(args)):]), func(a string) bool { return strings.HasPrefix(a, "-") }); i < len(args) && args[i] == "clone" && len(ops) > 1 {
+			dirs = append(dirs, ops[len(ops)-1])
+		}
+	case "7z", "7za", "7zz":
+		if len(args) > 0 && (args[0] == "x" || args[0] == "e") {
+			dirs = append(dirs, ".")
+			for _, a := range args {
+				if o, ok := strings.CutPrefix(a, "-o"); ok {
+					dirs = append(dirs, o)
+				}
+			}
+		}
+	case "pip", "pip3", "npm", "pnpm", "yarn":
+		for k := range args {
+			value(k, "--target", "-t", "--prefix", "--root")
+		}
+	}
+	if d := installFolder(cl, base, args, vars, home, cwd); d != "" {
+		return deny("%s installs programs into %s, the folder of the program komando's guard runs; install them somewhere else", base, d)
+	}
+	for _, d := range dirs {
+		vals, known := vars.expand(cl, d, home, cwd)
+		if !known {
+			return deny("%s writes names chosen elsewhere into %s, a folder komando's guard cannot know before the line runs; name the folder on the line", base, d)
+		}
+		for _, v := range vals {
+			for _, p := range guardPathsAt(cl, v, home, cwd) {
+				held := d != "." && touchesProtected(cl, p, home, vars) // a project holds agent settings
+				if sameDir(p, home) || held || isProtectedPlace(cl, p, home) || programFolder(cl, p) {
+					return deny("%s writes names chosen elsewhere into %s, where a protected name or a program can land; use a project folder instead", base, d)
+				}
+			}
+		}
+	}
+	return allow()
+}
