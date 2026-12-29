@@ -324,7 +324,7 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 		})
 	}
 	if len(u.targets) > 0 {
-		if u.in && (isShell(base) || base == "eval" || base == "source" || base == ".") {
+		if u.in && len(args)+1 <= len(words) && (isShell(base) || base == "eval" || base == "source" || words[len(words)-len(args)-1] == ".") {
 			return deny("%s runs text in a folder this line fills from an archive or a repository before it runs; run it on a later line", base)
 		}
 		linker := base == "ln" || base == "link" || base == "cp" && shortGroup(args, 's', false)
