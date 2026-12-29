@@ -145,8 +145,10 @@ func TestGuardFolderRulePastTheChoicesReadsEveryOperand(t *testing.T) {
 	checkRefusedBy(t, home, home, []string{
 		`C=-f; B=-f; true || C=-v; true || B=-S; mv $C $C $C $C $C $C $B ~/.ssh /tmp/k`,
 	}, treeRefusal)
+	// past 64 readings of the values the guard reads none: the line is
+	// refused, though each reading would be allowed
+	checkLines(t, home, repo, []string{`C=-f; true || C=-v; mv $C $C $C $C $C $C $C build /tmp/out`}, true)
 	checkLines(t, home, repo, []string{
-		`C=-f; true || C=-v; mv $C $C $C $C $C $C $C build /tmp/out`,
 		// cp copies its operands, it does not remove or move them
 		`true || W=/tmp/w; for f in 1 2 3 4 5 6 7 8 9; do cp "$W/$f" "$f"; done`,
 	}, false)
