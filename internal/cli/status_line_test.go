@@ -19,8 +19,8 @@ func TestStatusLineFormat(t *testing.T) {
 		want  string
 	}{
 		{statusLine{What: "shell", Target: "web1"}, false, "komando: shell on web1"},
-		{statusLine{What: "shell", Target: "web1", Detail: "deploy@10.0.1.5", Route: []string{"vpn telkomsel", "bastion1"}}, false,
-			"komando: shell on web1 (deploy@10.0.1.5) via vpn telkomsel → bastion1"},
+		{statusLine{What: "shell", Target: "web1", Detail: "deploy@10.0.1.5", Route: []string{"vpn corp-vpn", "bastion1"}}, false,
+			"komando: shell on web1 (deploy@10.0.1.5) via vpn corp-vpn → bastion1"},
 		{statusLine{What: "shell", Target: "prod", Protected: true}, false, "komando: shell on prod · PROTECTED"},
 		{statusLine{What: "shell", Target: "prod", Protected: true}, true, "komando: shell on prod · \x1b[1;31mPROTECTED\x1b[0m"},
 		{statusLine{What: "psql", Target: "app-db", Detail: "read-only", Route: []string{"bastion1"}}, false,
