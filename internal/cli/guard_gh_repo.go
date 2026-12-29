@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -535,8 +536,19 @@ func checkFetchedNames(cl *call, dir string, dirGlob bool, addrs []string, anyNa
 		names = append(names, fetchName(u))
 	}
 	if anyName || len(addrs) == 0 || slices.Contains(names, "") {
-		// any name: the ones that run later and a protected folder's own files
-		names = append(names, ".profile", ".bashrc", "config")
+		// any name: a glob of the folder, and each dot name that runs later
+		if d := checkWritten(cl, join("*"), true, true, vars, home, cwd); d.Deny {
+			return d
+		}
+		names = append(names, "config")
+		if programFolder(cl, cmp.Or(dir, cwd)) {
+			names = append(names, "komando", "komando.exe") // a program the guard hook may run
+		}
+		for _, e := range runLaterEntries {
+			if !strings.Contains(e, "/") {
+				names = append(names, e)
+			}
+		}
 	}
 	for _, n := range names {
 		if n == "" {
@@ -548,11 +560,6 @@ func checkFetchedNames(cl *call, dir string, dirGlob bool, addrs []string, anyNa
 	}
 	return allow()
 }
-
-// fetchFiles are curl's options that name a file it writes besides its
-// output.
-var fetchFiles = map[string]bool{"-D": true, "--dump-header": true, "-c": true, "--cookie-jar": true, "--trace": true,
-	"--trace-ascii": true, "--stderr": true, "--etag-save": true, "--libcurl": true, "--hsts": true, "--alt-svc": true}
 
 // curlValued and wgetValued are the short options that take a value.
 const (

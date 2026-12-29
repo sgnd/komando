@@ -679,4 +679,35 @@ func TestGuardHookFetchNamesInHome(t *testing.T) {
 		"wget -a log.txt https://e.x/f.tar.gz",
 		"curl -H 'Accept: x' -O https://e.x/f.json",
 	})
+	// a name the server picks may be any name in the folder
+	bin := filepath.Join(home, "bin")
+	if err := os.MkdirAll(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	checkLineSets(t, home, home, []string{
+		"curl -OJ http://h/a --output-dir ~/bin",
+		"wget --content-disposition -P ~/bin http://h/a",
+		"curl --remote-header-name -O http://h/a --output-dir ~",
+		"wget --content-disposition http://h/a",
+		"wget --trust-server-names -P ~/bin http://h/a",
+		"curl -LOJ http://h/a --output-dir ~/bin",
+		"aria2c -d ~/bin http://h/a",
+		"aria2c -d ~ http://h/a",
+		"aria2c http://h/a",
+		"tar xf /tmp/a.tar -C ~/bin",
+		"unzip /tmp/a.zip -d ~/bin",
+		"git clone https://h/r ~/bin",
+		"git -C ~/bin checkout x",
+		"pip install --target ~/bin x",
+		"pip install --target ~ x",
+		"npm install --prefix ~ x",
+	}, nil)
+	checkLineSets(t, home, work, nil, []string{
+		"curl -OJ http://h/a --output-dir /tmp/x",
+		"curl -OJ http://h/a",
+		"wget --content-disposition http://h/a",
+		"aria2c -d /tmp/x http://h/a",
+		"git clone https://h/r",
+		"pip install --target ./vendor x",
+	})
 }
