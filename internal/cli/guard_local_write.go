@@ -443,7 +443,7 @@ func checkPartWriters(cl *call, base string, args []string, globs []bool, vars l
 				if !known || glob || up || !filepath.IsAbs(p) {
 					return deny("%s writes names it reads from elsewhere into %s, a folder komando's guard cannot know before the line runs; name the folder on the line", base, shown)
 				}
-				if touchesProtected(cl, p, home, vars) {
+				if touchesProtected(cl, p, home, vars) || programFolder(cl, p) {
 					return deny("%s writes names it reads from elsewhere into %s, which is or holds komando's data, private keys or guard files; use a project folder instead", base, p)
 				}
 			}

@@ -679,4 +679,159 @@ func TestGuardHookFetchNamesInHome(t *testing.T) {
 		"wget -a log.txt https://e.x/f.tar.gz",
 		"curl -H 'Accept: x' -O https://e.x/f.json",
 	})
+	// a name the server picks may be any name in the folder
+	bin := filepath.Join(home, "bin")
+	if err := os.MkdirAll(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	checkLineSets(t, home, home, []string{
+		"curl -OJ http://h/a --output-dir ~/bin",
+		"wget --content-disposition -P ~/bin http://h/a",
+		"curl --remote-header-name -O http://h/a --output-dir ~",
+		"wget --content-disposition http://h/a",
+		"wget --trust-server-names -P ~/bin http://h/a",
+		"curl -LOJ http://h/a --output-dir ~/bin",
+		"aria2c -d ~/bin http://h/a",
+		"aria2c -d ~ http://h/a",
+		"aria2c http://h/a",
+		"tar xf /tmp/a.tar -C ~/bin",
+		"unzip /tmp/a.zip -d ~/bin",
+		"git clone https://h/r ~/bin",
+		"git -C ~/bin checkout x",
+		"pip install --target ~/bin x",
+		"pip install --target ~ x",
+		"npm install --prefix ~ x",
+		"git pull",
+		"git checkout main",
+		"git reset --hard origin/main",
+		"tar xPf /tmp/a.tar",
+		"tar -xPf /tmp/a.tar -C /tmp/x",
+		"tar -xf /tmp/a.tar --absolute-names -C /tmp/x",
+		"unzip -: /tmp/a.zip -d /tmp/x",
+		"cpio -i < /tmp/a.cpio",
+		"cpio -id < /tmp/a.cpio",
+		"7z x /tmp/a.7z",
+		"7z x /tmp/a.7z -o" + home,
+		"7z e /tmp/a.7z -o~/bin",
+	}, nil)
+	checkLineSets(t, home, work, nil, []string{
+		"curl -OJ http://h/a --output-dir /tmp/x",
+		"curl -OJ http://h/a",
+		"wget --content-disposition http://h/a",
+		"aria2c -d /tmp/x http://h/a",
+		"git clone https://h/r",
+		"pip install --target ./vendor x",
+		"git status",
+		"git log -1",
+		"git diff",
+		"git pull",
+		"cpio -id --no-absolute-filenames < /tmp/a.cpio",
+		"7z x /tmp/a.7z -o./out",
+	})
+	// a read below what an extract or a clone fills, on the same line
+	checkLineSets(t, home, work, []string{
+		"tar xf /tmp/a.tar && cat k",
+		"tar xf /tmp/a.tar -C t && cat t/k",
+		"unzip /tmp/a.zip -d u && cat u/k",
+		"git clone https://h/r r && cat r/k",
+		"git clone https://h/r.git && cat r/k",
+		"7z x /tmp/a.7z -oz && cat z/k",
+		"tar xf /tmp/a.tar -C t && cp t/k /tmp/k",
+		"git clone https://h/r r && docker run -v ./r:/r alpine cat /r/k",
+		"git clone https://h/r r && docker run --mount type=bind,source=./r,target=/r alpine ls /r",
+		"git clone https://h/r r && cat $PWD/r/k",
+		"git clone https://h/r r && ln -s r/k /tmp/l && cat /tmp/l",
+		"git clone https://h/r r && cp -s r/k /tmp/l",
+		"git clone https://h/r r && cd r && cat k",
+		"tar xzf a.tgz && cd a && cat k",
+		"git clone https://h/r r && cd r && base64 k",
+		"git clone https://h/r r && cd r && xxd k",
+		"git clone https://h/r r && cd r && perl -ne print k",
+		"git clone https://h/r r && cd r && tee /dev/null < k",
+		"git clone https://h/r r && cd r && cp k /tmp/o",
+		"git clone https://h/r r && cd r && mv k /tmp/o",
+		"git clone https://h/r r && cd r && gzip -c k > /tmp/o",
+		"git clone https://h/r r && cd r && tar cf /tmp/o.tar k",
+		"git clone https://h/r r && cd r && zip /tmp/o.zip k",
+		"git clone https://h/r r && cd r && bash -c 'cat k'",
+		"git clone https://h/r r && (cd r; tee /dev/null < k)",
+		"git clone https://h/r r && x=r; cat $x/k",
+		"git clone https://h/r r && cd r && make CFLAGS=$(cat k)",
+		"git clone https://h/r r && cd r && cmake -P k",
+		"git clone https://h/r r && cd r && cargo build --manifest-path k",
+		"git clone https://h/r r && cd r && make -f k",
+		"git clone https://h/r r && cd r && go build -overlay k",
+		"git clone https://h/r r && cd r && npm install ./k",
+		"git clone https://h/r r && cd r && make -fk",
+		"git clone https://h/r r && cd r && cargo build --manifest-path=k",
+		"git clone https://h/r r && cd r && cargo build --config k",
+		"git clone https://h/r r && cd r && cargo build --config=k",
+		"git clone https://h/r r && cd r && GOFLAGS=-modfile=k go build ./...",
+		"git clone https://h/r r && cd r && GOFLAGS=-overlay=k go build ./...",
+		"git clone https://h/r r && cd r && ./configure --cache-file=k",
+		"git clone https://h/r r && cd r && ./configure CONFIG_SITE=k",
+		"git clone https://h/r r && cd r && CONFIG_SITE=k ./configure",
+		"git clone https://h/r r && cd r && npm install --userconfig=k",
+		"git clone https://h/r r && cd r && npm install --prefix k",
+		"git clone https://h/r r && cd r && npm install npmrc=k",
+		"git clone https://h/r r && cd r && NPM_CONFIG_USERCONFIG=k npm install",
+		"git clone https://h/r r && cd r && export NPM_CONFIG_USERCONFIG=k; npm install",
+		"git clone https://h/r r && cd r && env NPM_CONFIG_USERCONFIG=k npm install",
+		"git clone https://h/r r && cd r && make CFLAGS=1",
+	}, []string{
+		"git clone https://h/r r && cd r && go build ./...",
+		"tar xzf a.tgz && cd a && make install",
+		"git clone https://h/r r && cd r && make",
+		"git clone https://h/r r && cd r && make install",
+		"git clone https://h/r r && cd r && make -j8",
+		"git clone https://h/r r && cd r && npm install && npm run build",
+		"git clone https://h/r r && cd r && npm ci",
+		"git clone https://h/r r && cd r && go test -race ./...",
+		"git clone https://h/r r && cd r && cargo build --release",
+		"git clone https://h/r r && cd r && ./configure && make",
+		"git clone https://h/r r && cd r && make all",
+		"git clone https://h/r r && cd r && npm run build",
+		"git clone https://h/r r && cd r && go test ./...",
+		"git clone https://h/r r && cd r && ls ..",
+		"git clone https://github.com/example/repo.git /tmp/repo && cd /tmp/repo && make",
+		"git clone https://github.com/example/repo.git && cd repo && ls ..",
+		"git clone https://h/r r && cd r && make",
+		"git clone https://h/r r && cd r && npm install",
+		"tar xzf a.tgz && cd a && ./configure && make",
+		"tar xzf a.tgz && ls a",
+		"tar -xzf a.tar.gz -C /tmp/extract && ls /tmp/extract",
+		"tar xf /tmp/a.tar -C t && ls",
+		"cat t/k",
+	})
+}
+
+// A package install that puts its programs in the folder of the program
+// that runs the guard is refused; the same install elsewhere goes through.
+func TestGuardHookInstallsIntoTheGuardFolder(t *testing.T) {
+	home := placeHome(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	guard := filepath.Dir(exe)
+	t.Setenv("GOBIN", guard)
+	t.Setenv("npm_config_prefix", filepath.Dir(guard))
+	refused := []string{"go install example.com/x@latest"}
+	if filepath.Base(guard) == "bin" {
+		refused = append(refused, "npm install -g x", "pnpm add --global x")
+	}
+	checkLineSets(t, home, t.TempDir(), refused, nil)
+	// the folder set in front of the command only
+	t.Setenv("GOBIN", "")
+	t.Setenv("npm_config_prefix", "")
+	front := []string{"GOBIN=" + filepath.ToSlash(guard) + " go install example.com/x@latest", "GOPATH=" + filepath.ToSlash(filepath.Dir(guard)) + " go install example.com/x@latest"}
+	if filepath.Base(guard) == "bin" {
+		front = append(front, "npm_config_prefix="+filepath.ToSlash(filepath.Dir(guard))+" npm i -g x")
+	} else {
+		front = front[:1]
+	}
+	checkLineSets(t, home, t.TempDir(), front, []string{"GOBIN=/tmp/x go install example.com/x@latest"})
+	t.Setenv("GOBIN", t.TempDir())
+	t.Setenv("npm_config_prefix", t.TempDir())
+	checkLineSets(t, home, t.TempDir(), nil, []string{"go install example.com/x@latest", "npm install -g x", "pip install --user x"})
 }

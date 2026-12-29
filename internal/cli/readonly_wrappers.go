@@ -469,6 +469,10 @@ func checkFedPrograms(cl *call, segs []string, ends []byte, k int, vars lineVars
 		return allow()
 	case depth >= guardDepth:
 		return tooDeep()
+	case len(strings.Fields(text)) > maxValues && fed == "parallel":
+		return plainFormDeny(fmt.Sprintf("parallel's ::: values give more than %d commands to read", maxValues), "run fewer values at a time")
+	case len(strings.Fields(text)) > maxValues:
+		return plainFormDeny(fmt.Sprintf("%s is fed more than %d values to read", fed, maxValues), "feed fewer values at a time")
 	}
 	var lines []string
 	if fed == "parallel" {

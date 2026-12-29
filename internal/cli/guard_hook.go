@@ -537,7 +537,7 @@ func checkOutputOptions(cl *call, base string, args []string, globs []bool, vars
 	if readOnlyPrograms[base] || base == "komando" {
 		return allow()
 	}
-	if d := firstDeny(checkFetchNames(cl, base, args, globs, vars, home, cwd), checkGhFileValues(cl, base, args, vars, home, cwd)); d.Deny {
+	if d := firstDeny(checkFetchNames(cl, base, args, globs, vars, home, cwd), checkGhFileValues(cl, base, args, vars, home, cwd), checkChosenNames(cl, base, args, vars, home, cwd)); d.Deny {
 		return d
 	}
 	for j := 0; j < len(args); j++ {
@@ -610,6 +610,11 @@ func ghFileValue(a string) (w, glued string, next bool) {
 	}
 	return a, "", false
 }
+
+// fetchFiles are curl's options that name a file it writes besides its
+// output.
+var fetchFiles = map[string]bool{"-D": true, "--dump-header": true, "-c": true, "--cookie-jar": true, "--trace": true,
+	"--trace-ascii": true, "--stderr": true, "--etag-save": true, "--libcurl": true, "--hsts": true, "--alt-svc": true}
 
 // fdNumber is the file descriptor of >&N, or the - of >&-.
 var fdNumber = regexp.MustCompile(`^([0-9]+|-)$`)

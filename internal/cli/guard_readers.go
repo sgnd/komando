@@ -703,7 +703,7 @@ func recursiveReader(base string, args []string) bool {
 // unknown output is read bare, without the words its command names. A <
 // file that holds one is refused too. A program's path the guard looks up
 // ($(which x)) stays; a write's place is read by checkWritten.
-func checkOutputPlaces(line string, outs []textEdit) guardDecision {
+func checkOutputPlaces(cl *call, line string, outs []textEdit, vars lineVars, home, cwd string) guardDecision {
 	bare := slices.Clone(outs)
 	for i, e := range bare {
 		if strings.Contains(e.with, unknownOutput) && !lookupOutput.MatchString(e.with) {
@@ -712,9 +712,11 @@ func checkOutputPlaces(line string, outs []textEdit) guardDecision {
 	}
 	text := dropHeredocs(applyEdits(line, bare), true)
 	inBody, funcs := bodyOpen.MatchString(text), lineFunctions(text) // where a trap may be set, what it may call
+	unpacked := &unpackState{}                                       // what an extract or a clone on the line fills
 	for _, seg := range splitShell(text) {
 		plain := dropRedirects(seg)
-		prog, args := program(beforeComment(plain, shellWords(plain), rawWordSpans(plain)))
+		words := beforeComment(plain, shellWords(plain), rawWordSpans(plain))
+		prog, args := program(words)
 		if d := checkTrapMoves(filepath.Base(prog), args, inBody, funcs); d.Deny {
 			return d
 		}
@@ -725,10 +727,14 @@ func checkOutputPlaces(line string, outs []textEdit) guardDecision {
 				return outputPlaceDeny(a)
 			}
 		}
+		var files []string
 		for _, m := range readRedirect.FindAllStringSubmatch(seg, -1) {
-			if unknownIn(m[1]) {
+			if files = append(files, m[1]); unknownIn(m[1]) {
 				return outputPlaceDeny(m[1])
 			}
+		}
+		if d := unpacked.check(cl, filepath.Base(prog), words, args, opened, files, vars, home, cwd); d.Deny {
+			return d
 		}
 	}
 	return allow()
