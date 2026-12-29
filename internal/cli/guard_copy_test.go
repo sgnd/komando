@@ -380,12 +380,12 @@ func TestGuardFolderRuleSplitsValuesAsTheShellDoes(t *testing.T) {
 // The folder rule checks each word once, however many argument lists and
 // program values a line gives: a line of 64 lists and 8 program values
 // takes about as long as one of a single list or of a single program, and
-// well under a second. The words name no path, so the other checks pass
+// well under a few seconds. The words name no path, so the other checks pass
 // over them.
 func TestGuardFolderRuleChecksEachWordOnce(t *testing.T) {
 	home, repo := guardLineHome(t)
 	var words string
-	for i := range 32 {
+	for i := range 320 {
 		words += fmt.Sprintf(" f%d", i)
 	}
 	took := func(line string) time.Duration {
@@ -408,16 +408,16 @@ func TestGuardFolderRuleChecksEachWordOnce(t *testing.T) {
 	many := took(values + "$P -Rf $A $A $A $A $A $A" + words)
 	single := took("P=rm; A=a; true || A=b; $P -Rf $A $A $A $A $A $A" + words)
 	t.Logf("64 lists %v, one list %v, one program %v", many, one, single)
-	wall := time.Second
+	wall := 3 * time.Second        // the line has 320 words; the ratios below do the real check
 	if runtime.GOOS == "windows" { // the Windows runner is slower; the ratios hold there too
 		wall = 20 * time.Second
 	}
-	// The ratios get a fixed allowance: at a few milliseconds a busy runner's
-	// scheduling noise alone exceeds 4 times one program, while a check that
-	// ran each word per combination would take hundreds of times longer.
-	slack := 50 * time.Millisecond
-	if many > wall || many > 8*one+slack || many > 4*single+slack {
-		t.Errorf("64 lists took %v, one list %v, one program %v: want under %v, under 8 times one list and under 4 times one program (plus %v)", many, one, single, wall, slack)
+	// 320 words make the work large next to a busy runner's scheduling
+	// noise; a small fixed allowance covers what noise is left. A check that
+	// ran each word once per program value takes over 4 times one program.
+	slack := 20 * time.Millisecond
+	if many > wall || many > 8*one+slack || many > 3*single+slack {
+		t.Errorf("64 lists took %v, one list %v, one program %v: want under %v, under 8 times one list and under 3 times one program (plus %v)", many, one, single, wall, slack)
 	}
 }
 
