@@ -752,7 +752,8 @@ func checkChosenNames(cl *call, base string, args []string, vars lineVars, home,
 		}
 		for _, v := range vals {
 			for _, p := range guardPathsAt(cl, v, home, cwd) {
-				if sameDir(p, home) || touchesProtected(cl, p, home, vars) || programFolder(cl, p) {
+				held := d != "." && touchesProtected(cl, p, home, vars) // a project holds agent settings
+				if sameDir(p, home) || held || isProtectedPlace(cl, p, home) || programFolder(cl, p) {
 					return deny("%s writes names chosen elsewhere into %s, where a protected name or a program can land; use a project folder instead", base, d)
 				}
 			}

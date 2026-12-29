@@ -103,13 +103,13 @@ func TestFedShellTextIsRead(t *testing.T) {
 
 // The everyday forms of the same commands still run.
 func TestFedShellEverydayFormsRun(t *testing.T) {
-	home, _ := guardLineHome(t)
+	home, repo := guardLineHome(t)
+	checkLines(t, home, repo, []string{`GIT_SEQUENCE_EDITOR=true git rebase main`}, false)
 	t.Setenv("SHELL", "/bin/bash") // a Windows runner has no SHELL: the lines name the user's shell
 	checkLines(t, home, home, []string{
 		"cat > y.sh <<'F'\nls\nF\nbash \"$PWD/y.sh\"",
 		`python3 -c 'print(1)'`,
 		`node -e 'console.log(1)'`,
-		`GIT_SEQUENCE_EDITOR=true git rebase main`,
 		`EDITOR=vim git commit`,
 		`NODE_OPTIONS=--max-old-space-size=4096 node -e 1`,
 		`git -ccolor.ui=never log`,

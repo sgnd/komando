@@ -722,12 +722,13 @@ func checkOutputPlaces(cl *call, line string, outs []textEdit, home, cwd string)
 		opened := openedArgs(filepath.Base(prog), args)
 		for k, a := range args {
 			place := shellDirCommands[filepath.Base(prog)] && strings.ContainsAny(strings.ReplaceAll(a, unknownOutput, ""), "/~")
-			if (opened[k] || place) && (unknownIn(a) || belowUnpacked(cl, a, unpacked, home, cwd)) {
+			moves := shellDirCommands[filepath.Base(prog)] && belowUnpacked(cl, a, unpacked, home, cwd, true)
+			if (opened[k] || place) && (unknownIn(a) || belowUnpacked(cl, a, unpacked, home, cwd, false)) || moves {
 				return outputPlaceDeny(a)
 			}
 		}
 		for _, m := range readRedirect.FindAllStringSubmatch(seg, -1) {
-			if unknownIn(m[1]) || belowUnpacked(cl, m[1], unpacked, home, cwd) {
+			if unknownIn(m[1]) || belowUnpacked(cl, m[1], unpacked, home, cwd, false) {
 				return outputPlaceDeny(m[1])
 			}
 		}

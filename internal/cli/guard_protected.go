@@ -272,10 +272,11 @@ func unpackTarget(base string, args []string) (string, bool) {
 	return "", false
 }
 
-// belowUnpacked says whether the word w names a place in or below one of
-// targets, read from cwd: a link the extract or clone made there is not on
-// disk yet when the guard reads the line.
-func belowUnpacked(cl *call, w string, targets []string, home, cwd string) bool {
+// belowUnpacked says whether the word w names a place below one of
+// targets (or the target itself, with orAt: a cd into it), read from cwd:
+// a link the extract or clone made there is not on disk yet when the guard
+// reads the line.
+func belowUnpacked(cl *call, w string, targets []string, home, cwd string, orAt bool) bool {
 	abs := func(p string) string {
 		p = guardPath(cl, p, home)
 		if !filepath.IsAbs(p) {
@@ -286,6 +287,6 @@ func belowUnpacked(cl *call, w string, targets []string, home, cwd string) bool 
 	p := abs(w)
 	return slices.ContainsFunc(targets, func(t string) bool {
 		t = abs(t)
-		return p == t || strings.HasPrefix(p, t+string(filepath.Separator))
+		return orAt && p == t || strings.HasPrefix(p, t+string(filepath.Separator))
 	})
 }
