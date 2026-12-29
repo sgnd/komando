@@ -412,8 +412,12 @@ func TestGuardFolderRuleChecksEachWordOnce(t *testing.T) {
 	if runtime.GOOS == "windows" { // the Windows runner is slower; the ratios hold there too
 		wall = 20 * time.Second
 	}
-	if many > wall || many > 8*one || many > 4*single {
-		t.Errorf("64 lists took %v, one list %v, one program %v: want under %v, under 8 times one list and under 4 times one program", many, one, single, wall)
+	// The ratios get a fixed allowance: at a few milliseconds a busy runner's
+	// scheduling noise alone exceeds 4 times one program, while a check that
+	// ran each word per combination would take hundreds of times longer.
+	slack := 50 * time.Millisecond
+	if many > wall || many > 8*one+slack || many > 4*single+slack {
+		t.Errorf("64 lists took %v, one list %v, one program %v: want under %v, under 8 times one list and under 4 times one program (plus %v)", many, one, single, wall, slack)
 	}
 }
 
