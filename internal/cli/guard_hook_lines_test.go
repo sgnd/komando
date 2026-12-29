@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/store"
 )
 
 type refusingWriter struct{}
@@ -70,5 +72,27 @@ func TestGuardHookLines(t *testing.T) {
 		if d.Deny != c.deny {
 			t.Errorf("%s: want deny=%v, got deny=%v %q", c.line, c.deny, d.Deny, d.Reason)
 		}
+	}
+}
+
+// With two guard homes, a refusal from the first home stands: checking the
+// second home, where the same call is harmless, does not undo it.
+func TestGuardHookTwoHomesKeepTheFirstRefusal(t *testing.T) {
+	home, _ := guardLineHome(t)
+	t.Setenv("USERPROFILE", home) // the first home on Windows
+	other := t.TempDir()
+	saved := store.AccountHome
+	store.AccountHome = func() (string, error) { return other, nil }
+	t.Cleanup(func() { store.AccountHome = saved })
+	if got := guardHomes(); len(got) != 2 || got[0] != home || got[1] != other {
+		t.Fatalf("guardHomes() = %q, want [%q %q]", got, home, other)
+	}
+	// .bashrc in the working folder is the first home's; for the second
+	// home it is a plain file, so only the first home refuses the line.
+	in := `{"tool_name":"Bash","tool_input":{"command":"echo x > .bashrc"},"cwd":` + jsonString(home) + `}`
+	cl := testCall()
+	cl.stdin = strings.NewReader(in)
+	if d := guardDecide(cl, "claude"); !d.Deny {
+		t.Errorf("a write to the first home's .bashrc, with a second home: %+v", d)
 	}
 }
