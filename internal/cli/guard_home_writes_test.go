@@ -701,6 +701,18 @@ func TestGuardHookFetchNamesInHome(t *testing.T) {
 		"pip install --target ~/bin x",
 		"pip install --target ~ x",
 		"npm install --prefix ~ x",
+		"git pull",
+		"git checkout main",
+		"git reset --hard origin/main",
+		"tar xPf /tmp/a.tar",
+		"tar -xPf /tmp/a.tar -C /tmp/x",
+		"tar -xf /tmp/a.tar --absolute-names -C /tmp/x",
+		"unzip -: /tmp/a.zip -d /tmp/x",
+		"cpio -i < /tmp/a.cpio",
+		"cpio -id < /tmp/a.cpio",
+		"7z x /tmp/a.7z",
+		"7z x /tmp/a.7z -o" + home,
+		"7z e /tmp/a.7z -o~/bin",
 	}, nil)
 	checkLineSets(t, home, work, nil, []string{
 		"curl -OJ http://h/a --output-dir /tmp/x",
@@ -709,6 +721,25 @@ func TestGuardHookFetchNamesInHome(t *testing.T) {
 		"aria2c -d /tmp/x http://h/a",
 		"git clone https://h/r",
 		"pip install --target ./vendor x",
+		"git status",
+		"git log -1",
+		"git diff",
+		"git pull",
+		"cpio -id --no-absolute-filenames < /tmp/a.cpio",
+		"7z x /tmp/a.7z -o./out",
+	})
+	// a read below what an extract or a clone fills, on the same line
+	checkLineSets(t, home, work, []string{
+		"tar xf /tmp/a.tar && cat k",
+		"tar xf /tmp/a.tar -C t && cat t/k",
+		"unzip /tmp/a.zip -d u && cat u/k",
+		"git clone https://h/r r && cat r/k",
+		"git clone https://h/r.git && cat r/k",
+		"7z x /tmp/a.7z -oz && cat z/k",
+		"tar xf /tmp/a.tar -C t && cp t/k /tmp/k",
+	}, []string{
+		"tar xf /tmp/a.tar -C t && ls",
+		"cat t/k",
 	})
 }
 

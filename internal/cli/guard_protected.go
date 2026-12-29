@@ -197,3 +197,95 @@ func checkFrontInstall(cl *call, base string, words, args []string, vars lineVar
 	}
 	return allow()
 }
+
+// shortGroup says whether a word of args is a group of short options (or
+// tar's first word, its letters without a dash) that holds the letter c.
+func shortGroup(args []string, c byte, tarFirst bool) bool {
+	return slices.ContainsFunc(args, func(a string) bool {
+		return len(a) > 1 && a[0] == '-' && a[1] != '-' && strings.IndexByte(a[1:], c) >= 0
+	}) || tarFirst && len(args) > 0 && !strings.HasPrefix(args[0], "-") && strings.IndexByte(args[0], c) >= 0
+}
+
+// archiveLeavesFolder says whether an extract keeps the absolute or parent
+// paths its archive names: tar -P or --absolute-names, unzip -:, cpio -i
+// without --no-absolute-filenames, 7z -spf.
+func archiveLeavesFolder(base string, args []string) bool {
+	switch base {
+	case "tar", "bsdtar", "gtar":
+		return shortGroup(args, 'P', true) || slices.Contains(args, "--absolute-names")
+	case "unzip":
+		return shortGroup(args, ':', false)
+	case "cpio":
+		return (shortGroup(args, 'i', false) || slices.Contains(args, "--extract")) && !slices.Contains(args, "--no-absolute-filenames")
+	case "7z", "7za", "7zz":
+		return slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "-spf") })
+	}
+	return false
+}
+
+// unpackTarget is the folder an extract or a clone of base with args
+// fills with names and links its content chooses, and whether it is one.
+func unpackTarget(base string, args []string) (string, bool) {
+	after := func(names ...string) string {
+		for k, a := range args {
+			name, val, eq := strings.Cut(a, "=")
+			switch {
+			case !slices.Contains(names, name):
+			case eq:
+				return val
+			case k+1 < len(args):
+				return args[k+1]
+			}
+		}
+		return "."
+	}
+	switch base {
+	case "tar", "bsdtar", "gtar":
+		if shortGroup(args, 'x', true) || slices.Contains(args, "--extract") || slices.Contains(args, "--get") {
+			return after("-C", "--directory"), true
+		}
+	case "unzip":
+		return after("-d"), true
+	case "cpio":
+		if shortGroup(args, 'i', false) || slices.Contains(args, "--extract") {
+			return after("-D", "--directory"), true
+		}
+	case "7z", "7za", "7zz":
+		if len(args) > 0 && (args[0] == "x" || args[0] == "e") {
+			for _, a := range args {
+				if o, ok := strings.CutPrefix(a, "-o"); ok {
+					return o, true
+				}
+			}
+			return ".", true
+		}
+	case "git":
+		i := gitSubcommand(args)
+		ops := slices.DeleteFunc(slices.Clone(args[min(i+1, len(args)):]), func(a string) bool { return strings.HasPrefix(a, "-") })
+		if i < len(args) && args[i] == "clone" && len(ops) > 0 {
+			if len(ops) > 1 {
+				return ops[len(ops)-1], true
+			}
+			return strings.TrimSuffix(filepath.Base(ops[0]), ".git"), true
+		}
+	}
+	return "", false
+}
+
+// belowUnpacked says whether the word w names a place in or below one of
+// targets, read from cwd: a link the extract or clone made there is not on
+// disk yet when the guard reads the line.
+func belowUnpacked(cl *call, w string, targets []string, home, cwd string) bool {
+	abs := func(p string) string {
+		p = guardPath(cl, p, home)
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(cwd, p)
+		}
+		return filepath.Clean(p)
+	}
+	p := abs(w)
+	return slices.ContainsFunc(targets, func(t string) bool {
+		t = abs(t)
+		return p == t || strings.HasPrefix(p, t+string(filepath.Separator))
+	})
+}

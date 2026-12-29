@@ -695,6 +695,9 @@ func programFolder(cl *call, dir string) bool {
 // working folder by default), git clone's target and git -C for a command
 // that changes files, pip's --target, --prefix and --root, npm's --prefix.
 func checkChosenNames(cl *call, base string, args []string, vars lineVars, home, cwd string) guardDecision {
+	if archiveLeavesFolder(base, args) {
+		return deny("%s may write the archive's names outside the folder (absolute or parent paths); extract without that option", base)
+	}
 	var dirs []string
 	value := func(k int, names ...string) {
 		name, val, eq := strings.Cut(args[k], "=")
@@ -719,8 +722,20 @@ func checkChosenNames(cl *call, base string, args []string, vars lineVars, home,
 				value(k, "-C")
 			}
 		}
+		if i < len(args) && gitTreeWriters[args[i]] && !slices.Contains(args[:i], "-C") {
+			dirs = append(dirs, ".") // the working folder's files
+		}
 		if ops := slices.DeleteFunc(slices.Clone(args[min(i+1, len(args)):]), func(a string) bool { return strings.HasPrefix(a, "-") }); i < len(args) && args[i] == "clone" && len(ops) > 1 {
 			dirs = append(dirs, ops[len(ops)-1])
+		}
+	case "7z", "7za", "7zz":
+		if len(args) > 0 && (args[0] == "x" || args[0] == "e") {
+			dirs = append(dirs, ".")
+			for _, a := range args {
+				if o, ok := strings.CutPrefix(a, "-o"); ok {
+					dirs = append(dirs, o)
+				}
+			}
 		}
 	case "pip", "pip3", "npm", "pnpm", "yarn":
 		for k := range args {
