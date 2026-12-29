@@ -715,7 +715,8 @@ func checkOutputPlaces(cl *call, line string, outs []textEdit, vars lineVars, ho
 	unpacked := &unpackState{}                                       // what an extract or a clone on the line fills
 	for _, seg := range splitShell(text) {
 		plain := dropRedirects(seg)
-		prog, args := program(beforeComment(plain, shellWords(plain), rawWordSpans(plain)))
+		words := beforeComment(plain, shellWords(plain), rawWordSpans(plain))
+		prog, args := program(words)
 		if d := checkTrapMoves(filepath.Base(prog), args, inBody, funcs); d.Deny {
 			return d
 		}
@@ -732,7 +733,7 @@ func checkOutputPlaces(cl *call, line string, outs []textEdit, vars lineVars, ho
 				return outputPlaceDeny(m[1])
 			}
 		}
-		if d := unpacked.check(cl, filepath.Base(prog), args, opened, files, vars, home, cwd); d.Deny {
+		if d := unpacked.check(cl, filepath.Base(prog), words, args, opened, files, vars, home, cwd); d.Deny {
 			return d
 		}
 	}

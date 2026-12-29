@@ -278,6 +278,7 @@ func unpackTarget(base string, args []string) (string, bool) {
 type unpackState struct {
 	targets []string
 	in      bool
+	vars    lineVars // the line's own plain assignments so far
 }
 
 // check refuses a word of the command base with args that reads, copies,
@@ -285,11 +286,24 @@ type unpackState struct {
 // files, ln's sources), its variables expanded; after a cd into one, any
 // relative word a reader opens or that names a path. A listing (ls) and a
 // program that opens no named file pass. Then it notes what base fills.
-func (u *unpackState) check(cl *call, base string, args []string, opened map[int]bool, files []string, vars lineVars, home, cwd string) guardDecision {
-	_, spec := readerSpecs[base]
-	reader := readOnlyPrograms[base] || spec
+func (u *unpackState) check(cl *call, base string, words, args []string, opened map[int]bool, files []string, vars lineVars, home, cwd string) guardDecision {
+	if u.vars == nil {
+		u.vars = maps.Clone(vars)
+		if u.vars == nil {
+			u.vars = lineVars{}
+		}
+	}
+	for _, w := range words[:len(words)-len(args)] { // NAME=value: read later words with it
+		if name, val, ok := strings.Cut(w, "="); ok && varName.MatchString(name) {
+			vals, known := u.vars.expand(cl, val, home, cwd)
+			if !known {
+				vals = []string{val}
+			}
+			u.vars[name] = vals
+		}
+	}
 	below := func(w string, orAt bool) bool {
-		vals, known := vars.expand(cl, w, home, cwd)
+		vals, known := u.vars.expand(cl, w, home, cwd)
 		if !known {
 			vals = []string{w}
 		}
@@ -304,21 +318,24 @@ func (u *unpackState) check(cl *call, base string, args []string, opened map[int
 				}
 			}
 			return slices.ContainsFunc(c, func(p string) bool {
-				rel := !filepath.IsAbs(guardPath(cl, p, home))
-				return belowUnpacked(cl, p, u.targets, home, cwd, orAt) || u.in && rel && (reader || strings.Contains(p, "/"))
+				rel := !filepath.IsAbs(guardPath(cl, p, home)) && !strings.HasPrefix(p, "-")
+				return belowUnpacked(cl, p, u.targets, home, cwd, orAt) || u.in && rel && !standsFree(base, args)
 			})
 		})
 	}
 	if len(u.targets) > 0 {
+		if u.in && (isShell(base) || base == "eval" || base == "source" || base == ".") {
+			return deny("%s runs text in a folder this line fills from an archive or a repository before it runs; run it on a later line", base)
+		}
 		linker := base == "ln" || base == "link" || base == "cp" && shortGroup(args, 's', false)
 		for k, a := range args {
 			source := linker && k < len(args)-1 && !strings.HasPrefix(a, "-")
-			if (opened[k] && base != "ls" || source || containerPrograms[base]) && below(a, true) {
+			if (opened[k] && base != "ls" || source || containerPrograms[base] || u.in) && below(a, true) {
 				return outputPlaceDeny(a)
 			}
 		}
 		for _, f := range files {
-			if below(f, true) {
+			if u.in || below(f, true) {
 				return outputPlaceDeny(f)
 			}
 		}
@@ -330,6 +347,28 @@ func (u *unpackState) check(cl *call, base string, args []string, opened map[int
 		u.targets = append(u.targets, t)
 	}
 	return allow()
+}
+
+// standsFree says whether base with args, run in a filled folder, opens
+// no file its words name: a build, an install, a listing.
+func standsFree(base string, args []string) bool {
+	sub := ""
+	if len(args) > 0 {
+		sub = args[0]
+	}
+	switch base {
+	case "make", "cmake", "configure", "ls", "cd":
+		return true
+	case "npm", "pnpm", "yarn":
+		return sub == "install" || sub == "i" || sub == "ci" || sub == "run"
+	case "go":
+		return sub == "build" || sub == "test" || sub == "vet"
+	case "cargo":
+		return sub == "build"
+	case "git":
+		return sub == "status" || sub == "log"
+	}
+	return false
 }
 
 // belowUnpacked says whether the word w names a place below one of
