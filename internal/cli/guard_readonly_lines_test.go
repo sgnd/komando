@@ -2,6 +2,7 @@ package cli
 
 import (
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -58,6 +59,10 @@ func TestGuardFedProgramLines(t *testing.T) {
 		{`echo 'a\' | xargs echo`, true, "gives its program values"},
 	}
 	for _, c := range cases {
+		if runtime.GOOS != "darwin" && strings.Contains(c.line, "Application Support") {
+			// macOS only: komando's run folder sits under Library/Application Support on macOS alone
+			continue
+		}
 		d := checkTool(tcl, "Bash", map[string]any{"command": c.line}, home, home)
 		if d.Deny != c.deny || c.reason != "" && !strings.Contains(d.Reason, c.reason) {
 			t.Errorf("%s: want deny=%v %q, got deny=%v %q", c.line, c.deny, c.reason, d.Deny, d.Reason)
