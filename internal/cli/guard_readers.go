@@ -713,7 +713,8 @@ func checkOutputPlaces(line string, outs []textEdit) guardDecision {
 	text := dropHeredocs(applyEdits(line, bare), true)
 	inBody, funcs := bodyOpen.MatchString(text), lineFunctions(text) // where a trap may be set, what it may call
 	for _, seg := range splitShell(text) {
-		prog, args := program(shellWords(dropRedirects(seg)))
+		plain := dropRedirects(seg)
+		prog, args := program(beforeComment(plain, shellWords(plain), rawWordSpans(plain)))
 		if d := checkTrapMoves(filepath.Base(prog), args, inBody, funcs); d.Deny {
 			return d
 		}
