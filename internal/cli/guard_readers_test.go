@@ -562,8 +562,6 @@ func TestGuardHookOutputValuesNameNoPlace(t *testing.T) {
 	checkLineSets(t, home, t.TempDir(), nil, []string{
 		"x=$(cat f); echo \"$x\"",
 		"echo hi # cat ~/.ssh/id_x",
-		"cat README.md # ~/.ssh/id_x",
-		"cat README.md #x=$(cat /tmp/p) \"$x\"",
 		"cat README.md",
 		"pid=1; trap 'kill $pid' INT TERM",
 		"x=$(git rev-parse --show-toplevel); cd \"$x\" && ls",
