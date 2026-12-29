@@ -313,7 +313,7 @@ func (u *unpackState) check(cl *call, base string, args []string, opened map[int
 		linker := base == "ln" || base == "link" || base == "cp" && shortGroup(args, 's', false)
 		for k, a := range args {
 			source := linker && k < len(args)-1 && !strings.HasPrefix(a, "-")
-			if (opened[k] && base != "ls" || source) && below(a, true) {
+			if (opened[k] && base != "ls" || source || containerPrograms[base]) && below(a, true) {
 				return outputPlaceDeny(a)
 			}
 		}
