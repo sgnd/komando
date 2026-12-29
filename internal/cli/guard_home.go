@@ -454,7 +454,7 @@ var shellVarBuiltins = map[string]bool{"unset": true, "export": true, "declare":
 // env -u, env -i), and a segment that only sets variables or is a shell
 // builtin that changes them (unset, export).
 func checkShellVars(words []string, rline string, depth int) guardDecision {
-	if d := checkAgentVars(words, depth); d.Deny {
+	if d := firstDeny(wrappedDeclaration(words), checkAgentVars(words, depth)); d.Deny {
 		return d
 	}
 	prog, args := program(words)

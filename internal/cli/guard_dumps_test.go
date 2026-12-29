@@ -24,6 +24,12 @@ func TestGuardVariableDumpForms(t *testing.T) {
 		"env -0", "env --null", "env -u PATH", "env -i", "env -i A=1", "env A=1", "env -v",
 		"printenv -0", "set -A", "set +A",
 		"sudo env -0", "nice env A=1", "env -u PATH env",
+		// one name written out does not cover an operand the shell expands into names
+		"declare -p PATH $(compgen -v)", "export -n A $(compgen -e)", "typeset -p A ${(k)parameters}",
+		"printenv PATH $(compgen -e)", "declare -p A ${!B*}", "declare -p A `compgen -v`", "local -p A *",
+		"declare -p PATH $NAMES", "printenv PATH $NAMES", "declare -p PATH $(cat names.txt)",
+		"x=$(cat names.txt); typeset -p PATH $x", "export -p PATH `cat names.txt`", "printenv HOME $(cat names.txt)",
+		"builtin typeset A=$NAMES", "X=1 builtin typeset -p A=$NAMES", "command -p typeset A=$NAMES", "command declare A=$(cat names.txt)", "builtin export A=`cat names.txt`",
 	}, true)
 }
 
@@ -38,6 +44,28 @@ func TestGuardVariableNameFormsStayAllowed(t *testing.T) {
 		"declare -f myfn", "set -e", "set -euo pipefail", "set -- a b", "set -o", "set -A arr a b",
 		"printenv PATH", "printenv -0 PATH", "unset FOO",
 		"set -x", "export PATH", "readonly X=1",
+		"declare -p A B", "export PATH=$HOME/bin:$PATH", "local dir=$(pwd)", "declare -a list=(a b)", "export A[1]=x",
+		"declare -a files=(a *.go)", "local -a parts=(a b)",
+		"builtin export A=1", "command export PATH=/opt/bin:/usr/bin",
+	}, false)
+}
+
+// The callback of mapfile and readarray is code the guard does not read:
+// refused in every spelling, while reading lines into an array stays allowed.
+func TestGuardMapfileCallbackForms(t *testing.T) {
+	home, _ := guardLineHome(t)
+	checkRefusedBy(t, home, home, []string{
+		`mapfile -C 'env; :' -c 1 a < /etc/hosts`,
+		`readarray -t -C "set; :" -c1 a < /etc/hosts`,
+		`mapfile -C"env;:" a < /etc/hosts`,
+		`readarray -tC f a < /etc/hosts`,
+		`builtin mapfile -C f a < /etc/hosts`,
+		`command mapfile -C f a < /etc/hosts`,
+	}, "callback")
+	checkLines(t, home, home, []string{"mapfile $OPTS a < /etc/hosts", "mapfile $(echo -Cx) a < /etc/hosts"}, true)
+	checkLines(t, home, home, []string{
+		"mapfile -t lines < /etc/hosts", "readarray -t arr < <(ls)", "mapfile -d , -t parts < /etc/hosts",
+		"mapfile -n 10 -s 1 -t a < /etc/hosts", "readarray -u 3 a",
 	}, false)
 }
 

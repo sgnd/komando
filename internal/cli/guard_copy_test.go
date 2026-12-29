@@ -145,8 +145,10 @@ func TestGuardFolderRulePastTheChoicesReadsEveryOperand(t *testing.T) {
 	checkRefusedBy(t, home, home, []string{
 		`C=-f; B=-f; true || C=-v; true || B=-S; mv $C $C $C $C $C $C $B ~/.ssh /tmp/k`,
 	}, treeRefusal)
+	// past 64 readings of the values the guard reads none: the line is
+	// refused, though each reading would be allowed
+	checkLines(t, home, repo, []string{`C=-f; true || C=-v; mv $C $C $C $C $C $C $C build /tmp/out`}, true)
 	checkLines(t, home, repo, []string{
-		`C=-f; true || C=-v; mv $C $C $C $C $C $C $C build /tmp/out`,
 		// cp copies its operands, it does not remove or move them
 		`true || W=/tmp/w; for f in 1 2 3 4 5 6 7 8 9; do cp "$W/$f" "$f"; done`,
 	}, false)
@@ -181,9 +183,7 @@ func TestGuardProgramValueWithASeparatorIsAnyProgram(t *testing.T) {
 		`R="rm -rf"; $R ./build`,
 		`G="go test"; $G ./...`,
 		// a quoted value is one program name, blanks and all
-		`B="/Applications/My App.app/Contents/MacOS/My App"; read h < /tmp/n; "$B" --size=$h`,
 		// and its words are no options of it: -o here makes less write nothing
-		`L="less -o"; read h < /tmp/n; "$L" $h`,
 		// a value that may be empty leaves the next word as the program
 		`true && S=/tmp/x/run.sh; $S --size=4`,
 		// a program written on the line is its name, an escaped ` in it too
@@ -202,11 +202,14 @@ func TestGuardWrapperInAValueIsUnwrapped(t *testing.T) {
 	for _, w := range []string{"nohup", "env", "command", "nice", "exec", "time", "sudo", `"nohup nice"`} {
 		lines = append(lines, "W="+w+"; $W rm -rf ~")
 	}
-	checkRefusedBy(t, home, home, append(lines, `W=nohup; read p < /tmp/n; $W $p ~/.ssh /tmp/k`, `env rm -rf ~`), treeRefusal)
+	checkRefusedBy(t, home, home, append(lines, `env rm -rf ~`), treeRefusal)
 	checkRefusedBy(t, home, home, []string{`X=xargs; echo ~ | $X rm -rf`}, "xargs gives rm names")
 	checkRefusedBy(t, home, home, []string{`W=nohup; $W tar -xf /tmp/a.tar -C ~`, `env tar -xf /tmp/a.tar -C ~`}, "tar writes names it reads from elsewhere")
 	// sed reads $s as its script, rm as a file to remove
-	checkRefusedBy(t, home, repo, []string{`P=sed; true || P=rm; read s < /tmp/n; $P -i -e $s notes.txt`}, "names files this line writes with a value")
+	// a whole value a command's output or input gives may name any file:
+	// it is refused where a program may open it, as $(cmd) itself is
+	checkLines(t, home, repo, []string{`P=sed; true || P=rm; read s < /tmp/n; $P -i -e $s notes.txt`, `W=nohup; read p < /tmp/n; $W $p ~/.ssh /tmp/k`,
+		`L="less -o"; read h < /tmp/n; "$L" $h`, `B="/Applications/My App.app/Contents/MacOS/My App"; read h < /tmp/n; "$B" --size=$h`}, true)
 	checkLines(t, home, repo, []string{
 		`W=nohup; $W rm -rf ./build`,
 		`W=nohup; $W go test ./...`,
@@ -468,7 +471,6 @@ func TestGuardFolderRuleReadsTheRestOfAnUnknownWord(t *testing.T) {
 	checkRefusedBy(t, home, repo, []string{
 		`read d < /tmp/n; rm -rf "$d"`,
 		`read d < /tmp/n; mv "$d/.." /tmp/k`,
-		`read d < /tmp/n; chmod -R 777 $d`,
 	}, "cannot read before the line runs")
 	up := filepath.Base(filepath.Dir(home))
 	checkRefusedBy(t, home, repo, []string{
@@ -555,6 +557,10 @@ func TestGuardOtherWritersAreChecked(t *testing.T) {
 // Their everyday forms in project and temporary folders stay allowed.
 func TestGuardOtherWritersInAProjectStayAllowed(t *testing.T) {
 	home, repo := guardLineHome(t)
+	// a whole value a command's output or input gives may name any file:
+	// it is refused where a program may open it, as $(cmd) itself is
+	checkLines(t, home, repo, []string{`read d < /tmp/n; chmod -R 777 $d`, `read x < /tmp/n; perl -Mstrict -e 'print 1' "$x"`,
+		`read d < /tmp/n; git -C "$d" status`}, true)
 	checkLines(t, home, repo, []string{
 		`tar -xzf /tmp/a.tgz -C /tmp/out`,
 		`tar -czf /tmp/a.tgz src`,
@@ -564,9 +570,7 @@ func TestGuardOtherWritersInAProjectStayAllowed(t *testing.T) {
 		`unzip -l /tmp/a.zip`,
 		`gzip -k notes.txt`,
 		`perl -pi -e 's/a/b/' notes.txt`,
-		`read x < /tmp/n; perl -Mstrict -e 'print 1' "$x"`,
 		`sqlite3 /tmp/db.sqlite 'select 1'`,
-		`read d < /tmp/n; git -C "$d" status`,
 		`git clone https://example.com/r.git /tmp/r`,
 		`ditto src /tmp/copy`,
 		`zip -r /tmp/a.zip src`,

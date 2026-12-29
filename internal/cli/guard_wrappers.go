@@ -47,6 +47,7 @@ type wrapperRead struct {
 	timeAt  int
 	wrapAt  int
 	resets  []int
+	unsets  map[string]int
 }
 
 // wrapperFile is a file a wrapper opens itself (time -o FILE): the value
@@ -91,7 +92,7 @@ func readWrappers(words []string, valued map[int]bool) wrapperRead {
 				r.assigns = append(r.assigns, i)
 			}
 			continue
-		case isWrapper(base) && base != "env":
+		case isWrapper(base) && base != "env" && !flockText(base, words[i+1:]):
 			wrapper, pos, opening = base, 0, false
 			if r.wrapAt < 0 {
 				r.wrapAt = i
@@ -117,6 +118,12 @@ func readWrappers(words []string, valued map[int]bool) wrapperRead {
 				i++
 				value = words[i]
 			}
+			if wrapper == "env" && (name == "-u" || name == "--unset") && value != "" {
+				if r.unsets == nil {
+					r.unsets = map[string]int{}
+				}
+				r.unsets[value] = i // env -u NAME: the program starts without NAME
+			}
 			if outputOption[wrapper][name] && value != "" {
 				r.outputs = append(r.outputs, wrapperFile{i, value})
 			}
@@ -138,6 +145,38 @@ func readWrappers(words []string, valued map[int]bool) wrapperRead {
 		return r
 	}
 	return r
+}
+
+// flockText says whether flock with the words rest after it runs a -c
+// text (flock FILE -c TEXT, read by checkProgram) rather than the words
+// after FILE as a program: flock stops reading options at FILE, so -c
+// counts only in the word right after it.
+func flockText(base string, rest []string) bool {
+	if base != "flock" {
+		return false
+	}
+	i := 0
+	for ; i < len(rest) && strings.HasPrefix(rest[i], "-") && rest[i] != "-"; i++ {
+		if rest[i] == "--" {
+			i++
+			break
+		}
+		if _, _, next, _ := wrapperOption("flock", rest[i]); next {
+			i++
+		}
+	}
+	return i+1 < len(rest) && (rest[i+1] == "-c" || strings.HasPrefix(rest[i+1], "--command"))
+}
+
+// addUnsets gives each name env -u takes away from the program of words
+// (r) the empty value in out (prefixVars), unless a NAME=value word of
+// env after it sets it again.
+func addUnsets(out map[string][]string, r wrapperRead, words []string) {
+	for name, at := range r.unsets {
+		if !slices.ContainsFunc(r.assigns, func(i int) bool { return i > at && strings.HasPrefix(words[i], name+"=") }) {
+			out[name] = []string{""}
+		}
+	}
 }
 
 // timeBinary says whether time with the words rest after it is the program
@@ -487,6 +526,11 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 			return cwd, plainFormDeny(fmt.Sprintf("the program comes from %s, a value it cannot read before the line runs", shownWord(prog)), writeProgramName)
 		}
 	}
+	if _, aliased := vars[aliasVar]; known && !aliased {
+		if d := checkValueLines(cl, seg, first-1, len(rawWordSpans(seg)) == len(words), prog, progs, bare[first-1], seps, vars, home, cwd, depth); d.Deny {
+			return cwd, d
+		}
+	}
 	after, set := cwd, false
 	for _, r := range runs {
 		for _, b := range r.bases {
@@ -504,6 +548,38 @@ func checkValuePrograms(cl *call, seg string, vars, child lineVars, home, cwd st
 		}
 	}
 	return after, allow()
+}
+
+// checkValueLines reads seg again as a line with its program word (the
+// word at, prog) written as each value progs it may have, quoted field by
+// field: a wrapper a value names (W=nice; GIT_DIR=X $W git init) runs the
+// words after it with the variables and redirects of seg. Where seg's
+// words cannot be placed (placed false) or the value holds a value of its
+// own, a wrapper it names is refused.
+func checkValueLines(cl *call, seg string, at int, placed bool, prog string, progs []string, split bool, seps string, vars lineVars, home, cwd string, depth int) guardDecision {
+	for _, p := range progs {
+		if f := strings.Fields(p); p == prog || len(f) == 0 || !isWrapper(filepath.Base(f[0])) {
+			continue // a program that runs no other: valueRuns reads it
+		}
+		if !placed || strings.ContainsAny(p, "$`") || strings.Contains(p, unknownOutput) {
+			return deny("the program comes from %s, a value that names the wrapper %s, and komando's guard cannot read the line it runs; write the wrapper's name instead of the value", shownWord(prog), strings.Fields(p)[0])
+		}
+		if depth >= guardDepth {
+			return tooDeep()
+		}
+		fields := []string{p}
+		if split {
+			fields = splitAt(p, seps)
+		}
+		for i, f := range fields {
+			fields[i] = shellQuote(f)
+		}
+		sp := rawWordSpans(seg)[at]
+		if d := checkShellIn(cl, seg[:sp[0]]+strings.Join(fields, " ")+seg[sp[1]:], home, cwd, depth+1, vars); d.Deny {
+			return d
+		}
+	}
+	return allow()
 }
 
 // checkValueProgram is checkValuePrograms for one program b of the run r.
@@ -550,95 +626,9 @@ func isXargs(w string) bool { return filepath.Base(w) == "xargs" }
 // next word is the line a shell runs.
 var dashC = regexp.MustCompile(`^-[A-Za-z]*c[A-Za-z]*$`)
 
-func isWrapper(w string) bool { return wrapperNames[w] }
-
-// wrapperNames are the programs the guard reads as running the program
-// after them; the policy's table must hold each (the guard's test of the
-// two tables ranges over this one).
-var wrapperNames = map[string]bool{"env": true, "sudo": true, "doas": true, "time": true, "nohup": true, "exec": true, "command": true,
-	"nice": true, "xargs": true, "timeout": true, "setsid": true, "stdbuf": true, "chrt": true, "ionice": true, "taskset": true,
-	"caffeinate": true, "busybox": true, "toybox": true, "unbuffer": true, "rtk": true, "arch": true, "sandbox-exec": true, "xcrun": true,
-	"wsl": true, "wsl.exe": true}
-
-// wrapperValue are the wrappers' flags that take the next word as a value.
-var wrapperValue = map[string]map[string]bool{
-	"env": {"-u": true, "--unset": true, "-C": true, "--chdir": true, "-S": true, "--split-string": true, "-a": true, "--argv0": true,
-		"-P": true, "-L": true, "-U": true},
-	"sudo": {"-u": true, "-g": true, "-h": true, "-p": true, "-C": true, "-D": true, "-r": true, "-t": true, "-U": true, "-T": true, "-R": true,
-		"--user": true, "--group": true, "--host": true, "--prompt": true, "--close-from": true, "--chdir": true, "--role": true,
-		"--type": true, "--other-user": true, "--command-timeout": true, "--chroot": true},
-	"doas": {"-u": true, "-C": true, "-a": true},
-	"nice": {"-n": true, "--adjustment": true},
-	"exec": {"-a": true},
-	"time": {"-f": true, "-o": true, "--format": true, "--output": true},
-	"xargs": {"-I": true, "-n": true, "-P": true, "-L": true, "-d": true, "-E": true, "-s": true, "-a": true, "-J": true, "-R": true, "-S": true,
-		"--max-args": true, "--max-procs": true, "--delimiter": true, "--max-chars": true, "--arg-file": true, "--process-slot-var": true},
-	"timeout":    {"-s": true, "--signal": true, "-k": true, "--kill-after": true},
-	"stdbuf":     {"-i": true, "-o": true, "-e": true, "--input": true, "--output": true, "--error": true},
-	"ionice":     {"-c": true, "-n": true, "-p": true, "-P": true, "-u": true, "--class": true, "--classdata": true, "--pid": true, "--pgid": true, "--uid": true},
-	"chrt":       {"-T": true, "-P": true, "-D": true, "--sched-runtime": true, "--sched-period": true, "--sched-deadline": true},
-	"caffeinate": {"-t": true, "-w": true},
-	// macOS: arch -arch NAME, -e NAME=VALUE, -d NAME; sandbox-exec's
-	// profile; xcrun's SDK and toolchain
-	"arch":         {"-arch": true, "-e": true, "-d": true},
-	"sandbox-exec": {"-f": true, "-n": true, "-p": true, "-D": true},
-	"xcrun":        {"-sdk": true, "--sdk": true, "-toolchain": true, "--toolchain": true},
-	// Windows: wsl.exe runs the command after its options (and --) inside
-	// WSL; -e runs the next word without a shell, so it is a flag here
-	"wsl":     wslValue,
-	"wsl.exe": wslValue,
-}
-
-// wslValue are wsl.exe's options that take the next word as a value.
-var wslValue = map[string]bool{"-d": true, "--distribution": true, "-u": true, "--user": true, "--cd": true, "--shell-type": true}
-
-// wslFlag are wsl.exe's options that take no value.
-var wslFlag = map[string]bool{"-e": true, "--exec": true, "--system": true}
-
-// wholeWordOptions are the wrappers whose single-dash options are whole
-// words (arch -arm64, xcrun -sdk NAME), not groups of letters.
-var wholeWordOptions = map[string]bool{"arch": true, "xcrun": true}
-
-// wrapperFlag are the wrappers' options that take no value. An option in
-// neither table is read both ways (wrapperReadings).
-var wrapperFlag = map[string]map[string]bool{
-	"env": {"-i": true, "-0": true, "-v": true, "--ignore-environment": true, "--null": true, "--debug": true, "--block-signal": true,
-		"--default-signal": true, "--ignore-signal": true, "--list-signal-handling": true},
-	"sudo": {"-A": true, "-B": true, "-b": true, "-E": true, "-e": true, "-H": true, "-i": true, "-K": true, "-k": true, "-l": true, "-N": true,
-		"-n": true, "-P": true, "-S": true, "-s": true, "-V": true, "-v": true, "--askpass": true, "--background": true, "--bell": true,
-		"--edit": true, "--login": true, "--list": true, "--non-interactive": true, "--no-update": true, "--preserve-env": true,
-		"--preserve-groups": true, "--remove-timestamp": true, "--reset-timestamp": true, "--set-home": true, "--shell": true,
-		"--stdin": true, "--validate": true, "--version": true},
-	"doas":    {"-n": true, "-s": true, "-L": true},
-	"exec":    {"-c": true, "-l": true},
-	"command": {"-p": true, "-v": true, "-V": true},
-	"time":    {"-p": true, "-l": true, "-v": true, "-a": true, "-q": true, "-h": true, "--portability": true, "--verbose": true, "--append": true, "--quiet": true},
-	"xargs": {"-0": true, "-r": true, "-t": true, "-p": true, "-x": true, "-o": true, "-e": true, "-i": true, "-l": true, "--null": true,
-		"--no-run-if-empty": true, "--verbose": true, "--interactive": true, "--exit": true, "--open-tty": true, "--replace": true,
-		"--max-lines": true, "--eof": true},
-	"timeout":    {"-v": true, "-f": true, "-p": true, "--foreground": true, "--preserve-status": true, "--verbose": true},
-	"setsid":     {"-c": true, "-f": true, "-w": true, "--ctty": true, "--fork": true, "--wait": true},
-	"caffeinate": {"-d": true, "-i": true, "-m": true, "-s": true, "-u": true},
-	"arch":       {"-arm64": true, "-arm64e": true, "-x86_64": true, "-x86_64h": true, "-i386": true, "-c": true, "-32": true, "-64": true},
-	"xcrun": {"-r": true, "--run": true, "-l": true, "--log": true, "-n": true, "--no-cache": true, "-k": true, "--kill-cache": true,
-		"-v": true, "--verbose": true},
-	"ionice":  {"-t": true, "--ignore": true},
-	"taskset": {"-a": true, "-c": true, "-p": true, "--all-tasks": true, "--cpu-list": true, "--pid": true},
-	"chrt": {"-a": true, "-m": true, "-p": true, "-v": true, "-b": true, "-d": true, "-f": true, "-i": true, "-o": true, "-r": true, "-R": true,
-		"--all-tasks": true, "--max": true, "--pid": true, "--verbose": true, "--batch": true, "--deadline": true, "--fifo": true,
-		"--idle": true, "--other": true, "--rr": true, "--reset-on-fork": true},
-	"unbuffer": {"-p": true},
-	"wsl":      wslFlag,
-	"wsl.exe":  wslFlag,
-}
-
-// wrapperPositional are the wrappers that take words before the program:
-// timeout DURATION, chrt PRIORITY, taskset MASK.
-var wrapperPositional = map[string]int{"timeout": 1, "chrt": 1, "taskset": 1}
-
 func isShell(base string) bool {
 	switch base {
-	case "sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "fish":
+	case "sh", "bash", "zsh", "dash", "ksh", "mksh", "ash", "fish", "yash":
 		return true
 	}
 	return false
@@ -677,54 +667,11 @@ func shellScript(args []string) string {
 	return ""
 }
 
-// scriptOption are programs that run the text of their -c (or --command)
-// option as a shell line.
-var scriptOption = map[string]bool{"script": true, "su": true, "runuser": true, "flock": true}
-
-// commandScript is the shell line base ARGS runs: watch's words after its
-// options, the -c text of a scriptOption program, or the command BSD's
-// script FILE COMMAND runs; "" when there is none.
-func commandScript(base string, args []string) string {
-	if base == "script" && !slices.ContainsFunc(args, func(a string) bool { return a == "-c" || strings.HasPrefix(a, "--command") }) {
-		for i, a := range args {
-			if !strings.HasPrefix(a, "-") {
-				if i+1 < len(args) {
-					return findCommandLine(args[i+1:], "{}")
-				}
-				return ""
-			}
-		}
-		return ""
-	}
-	if base == "watch" {
-		for i := 0; i < len(args); i++ {
-			switch a := args[i]; {
-			case a == "-n" || a == "--interval" || a == "-q" || a == "--equexit":
-				i++
-			case a == "--":
-				return strings.Join(args[i+1:], " ")
-			case !strings.HasPrefix(a, "-"):
-				return strings.Join(args[i:], " ")
-			}
-		}
-		return ""
-	}
-	for i, a := range args {
-		if (a == "-c" || a == "--command") && i+1 < len(args) {
-			return args[i+1]
-		}
-		if v, ok := strings.CutPrefix(a, "--command="); ok {
-			return v
-		}
-	}
-	return ""
-}
-
 // checkSplitArgs checks the program base again with each of its args that
 // is a variable outside quotes ($NAME, ${NAME}) put in as the fields of
 // each value the guard knows, or reads, for it: bash $X runs the -c line X
-// holds. Past maxValues readings of all of them together, each variable is
-// read on its own, the other words as written.
+// holds. Past maxValues readings of all of them together the line is
+// refused.
 func checkSplitArgs(cl *call, base, seg string, args []string, vars, child lineVars, home, cwd string, depth int) guardDecision {
 	_, _, bare := shellWordsFlags(dropRedirects(seg))
 	first := len(bare) - len(args)
@@ -762,12 +709,7 @@ func checkSplitArgs(cl *call, base, seg string, args []string, vars, child lineV
 			readings = next
 		}
 	} else {
-		for i, alt := range alts {
-			for _, a := range alt {
-				r := append(slices.Clone(args[:i]), a...)
-				readings = append(readings, append(r, args[i+1:]...))
-			}
-		}
+		return plainFormDeny(fmt.Sprintf("the values of the variables on this line give more than %d ways to read %s", maxValues, base), "write the words out")
 	}
 	for _, r := range readings {
 		if _, d := checkProgram(cl, base, r, r, make([]bool, len(r)), vars, child, home, cwd, depth, nil); d.Deny {

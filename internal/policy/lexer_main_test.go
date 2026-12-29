@@ -1,7 +1,8 @@
 package policy
 
 // The lexer as it is on main (a774c77d, internal/policy/shell.go and
-// shell_heredoc.go), copied with its type and its entry renamed: the
+// shell_heredoc.go, with the line break after |, && or || read as a blank),
+// copied with its type and its entry renamed: the
 // oracle of TestLexerMatchesMain. Do not change it; when main's lexer
 // changes on purpose, copy it again.
 
@@ -133,7 +134,12 @@ func (l *mainLexer) line(inSub bool) []Token {
 			word()
 			l.i++
 		case c == '\n':
-			op(";", 1)
+			// after |, && or || the command goes on past the line break
+			if word(); len(toks) > 0 && toks[len(toks)-1].Op && (toks[len(toks)-1].Text == "|" || toks[len(toks)-1].Text == "&&" || toks[len(toks)-1].Text == "||") {
+				l.i++
+			} else {
+				op(";", 1)
+			}
 			l.heredocBodies()
 		case c == ';':
 			n := 1

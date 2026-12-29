@@ -270,3 +270,523 @@ func lineExpands(line string) bool {
 	}
 	return false
 }
+
+// orcaNamesNoFile says whether orca, run with args, names only Orca's own
+// records (a repo, a worktree, a session: --repo komando): no output and
+// no path flag.
+func orcaNamesNoFile(args []string) bool {
+	for _, a := range args {
+		if writesOutput(a) || strings.HasPrefix(a, "--path") || strings.HasPrefix(a, "--file") {
+			return false
+		}
+	}
+	return len(args) > 0
+}
+
+// writesOutput is a flag that names a file a program writes: -o, -O, -D,
+// --output, --dir (also joined to its value).
+func writesOutput(a string) bool {
+	return a == "-O" || a == "-D" || strings.HasPrefix(a, "--output") || strings.HasPrefix(a, "--dir") ||
+		strings.HasPrefix(a, "-o") && !strings.HasPrefix(a, "--")
+}
+
+// ghReadsOnly says whether gh, run with args, writes no local file: a
+// command group that talks to GitHub only, with no download, clone,
+// checkout or copy, and no output flag.
+func ghReadsOnly(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	switch args[0] {
+	case "pr", "issue", "run", "release", "repo", "search", "api", "workflow", "label", "status", "auth", "cache", "variable", "ruleset", "project":
+	default:
+		return false
+	}
+	for _, a := range args[1:] {
+		if writesOutput(a) || ghWritesLocal(a) {
+			return false
+		}
+	}
+	return true
+}
+
+// ghWritesLocal is a gh word that makes a command write a local file:
+// download, checkout, cp, and any clone.
+func ghWritesLocal(a string) bool {
+	return a == "download" || a == "checkout" || a == "cp" || strings.Contains(a, "clone")
+}
+
+// gitReadOnlyCommands only read the repository and the remote.
+var gitReadOnlyCommands = map[string]bool{"status": true, "log": true, "show": true, "diff": true, "ls-remote": true, "ls-files": true,
+	"ls-tree": true, "rev-parse": true, "rev-list": true, "remote": true, "describe": true, "blame": true, "grep": true,
+	"cat-file": true, "shortlog": true, "branch": true, "tag": true, "merge-base": true, "for-each-ref": true, "show-ref": true, "reflog": true}
+
+// gitReadsOnly says whether git, run with args, writes no file outside
+// .git: a command in gitReadOnlyCommands, after git's own flags, and no
+// output flag.
+func gitReadsOnly(args []string) bool {
+	i := 0
+	for ; i < len(args) && strings.HasPrefix(args[i], "-"); i++ {
+		if gitValuedOptions[args[i]] {
+			i++
+		}
+	}
+	if i >= len(args) || !gitReadOnlyCommands[args[i]] { // past the end: an option's value is missing
+		return false
+	}
+	for _, a := range args[i+1:] {
+		if writesOutput(a) {
+			return false
+		}
+	}
+	return true
+}
+
+// checkGitLineSettings refuses git's words that hand git a program to run
+// now, outside the line komando's guard reads: a setting for this one run
+// (-c KEY=VALUE, --config-env KEY=VAR, clone's -c and --config) with a key
+// not in gitPlainKey, gitLinePlainKey or an empty value; --exec-path=DIR;
+// the options that name the program git runs on the other side or for
+// each commit (--upload-pack, --receive-pack, --exec, and any start of
+// them, which git takes too; clone's -u, rebase's -x, also in a group of
+// letters), and an ext:: address, which runs its text as a command. An
+// alias such a setting makes (alias.NAME=!...) runs its text in a shell.
+func checkGitLineSettings(args []string) guardDecision {
+	i := gitSubcommand(args)
+	sub := ""
+	if i < len(args) {
+		sub = args[i]
+	}
+	for j := 0; j < len(args); j++ {
+		a := args[j]
+		name, val, eq := strings.Cut(a, "=")
+		before, clone := j < i, j > i && sub == "clone"
+		config := clone && len(name) > 3 && strings.HasPrefix("--config", name) // git takes the start of a long option
+		var kv string
+		switch {
+		case before && (a == "-c" || a == "--config-env") || clone && (a == "-c" || config && !eq):
+			if j+1 < len(args) {
+				j++
+				kv = args[j]
+			}
+		case before && name == "--config-env" || config:
+			kv = val
+		case (before || clone) && strings.HasPrefix(a, "-c") && len(a) > 2:
+			kv = a[2:]
+		case before && name == "--exec-path" && eq:
+			return deny("git --exec-path=DIR runs git's commands from DIR, which komando's guard does not read; run git without it")
+		case j > i && len(name) > 2 && strings.HasPrefix(name, "--") && !before &&
+			(strings.HasPrefix("--upload-pack", name) || strings.HasPrefix("--receive-pack", name) || strings.HasPrefix("--exec", name)),
+			j > i && len(a) > 1 && a[0] == '-' && a[1] != '-' && (sub == "clone" && strings.ContainsAny(a[1:], "uc") || sub == "rebase" && strings.ContainsRune(a[1:], 'x')):
+			return deny("git %s %s names a program git runs, which komando's guard does not read; run git without it, or give the user the exact line to run", sub, name)
+		case strings.HasPrefix(strings.ToLower(a), "ext::"):
+			return deny("git's ext:: address runs its text as a command, which komando's guard does not read; use an ssh or https address")
+		default:
+			continue
+		}
+		k, v, _ := strings.Cut(kv, "=")
+		if v != "" && !gitPlainKey(k) && !gitLinePlainKey(k, v) {
+			return deny("the git setting %s for this run may name a program git runs, which komando's guard does not read; run git without it, or give the user the exact line to run", k)
+		}
+	}
+	return allow()
+}
+
+// gitLinePlainKey says whether a setting for one git run holds plain data
+// beyond gitPlainKey: the common ones that turn a feature off or name a
+// protocol, never ext (which runs a command).
+func gitLinePlainKey(k, v string) bool {
+	k = strings.ToLower(k)
+	if sec, rest, ok := strings.Cut(k, "."); ok && sec == "advice" && !strings.Contains(rest, ".") {
+		return true
+	}
+	if k == "protocol.allow" {
+		return strings.ToLower(v) != "always"
+	}
+	if p, ok := strings.CutPrefix(k, "protocol."); ok {
+		name, _ := strings.CutSuffix(p, ".allow")
+		return p == "version" || strings.HasSuffix(p, ".allow") && name != "ext" && !strings.Contains(name, ".")
+	}
+	return gitLineKeys[k]
+}
+
+// gitLineKeys are more plain keys an agent sets for one git run.
+var gitLineKeys = map[string]bool{"gc.auto": true, "core.abbrev": true, "core.commentchar": true, "core.untrackedcache": true,
+	"http.sslverify": true, "transfer.fsckobjects": true, "diff.noprefix": true, "submodule.recurse": true, "maintenance.auto": true}
+
+// checkFetchNames checks, as checkWritten does, the files curl and wget
+// write that no output option names: curl's other output files (-D, -c,
+// --trace and the like), and a file named by the address (curl -O, wget
+// without -O) in the folder --output-dir or -P names, or the working
+// folder. The name is read as any name in that folder when the guard
+// cannot tell it: the server may choose it (curl -J, wget's
+// --content-disposition), a word is no plain address (no ://, a curl {a,b}
+// or [a-z] range), a list or config file gives the addresses (curl -K,
+// wget -i, -e, --config), or wget makes folders (-r, -m, -x, -nH). wget
+// takes the start of a long option for the whole (--directory-p=).
+func checkFetchNames(cl *call, base string, args []string, globs []bool, vars lineVars, home, cwd string) guardDecision {
+	if base != "curl" && base != "wget" {
+		return allow()
+	}
+	dir, dirGlob, remote, named, anyName := "", false, false, false, false
+	var addrs []string
+	for j := 0; j < len(args); j++ {
+		a := args[j]
+		name, val, eq := strings.Cut(a, "=")
+		if !strings.HasPrefix(a, "--") {
+			name, eq = a, false
+		}
+		value := func() (string, bool, bool) {
+			if eq {
+				return val, globs[j], true
+			}
+			if j+1 < len(args) {
+				j++
+				return args[j], globs[j], true
+			}
+			return "", false, false
+		}
+		long := func(full string, least int) bool {
+			if base == "wget" {
+				return len(name) >= least && strings.HasPrefix(full, name)
+			}
+			return name == full
+		}
+		switch {
+		case a == "--":
+		case base == "curl" && fetchFiles[name], base == "wget" && (long("--output-file", 10) || long("--append-output", 4)):
+			if f, g, ok := value(); ok {
+				if d := checkWritten(cl, f, g, true, vars, home, cwd); d.Deny {
+					return d
+				}
+			}
+		case base == "curl" && name == "--output-dir", base == "wget" && (name == "-P" || long("--directory-prefix", 4)):
+			dir, dirGlob, _ = value()
+		case base == "curl" && (name == "-O" || name == "--remote-name" || name == "--remote-name-all"):
+			remote = true
+		case base == "curl" && (name == "-J" || name == "--remote-header-name" || name == "-K" || name == "--config"),
+			base == "wget" && (long("--content-disposition", 4) || long("--trust-server-names", 4) || long("--recursive", 4) ||
+				long("--mirror", 4) || long("--force-directories", 4) || long("--no-host-directories", 6) || long("--input-file", 4) ||
+				long("--execute", 4) || long("--config", 6) || long("--base", 4)):
+			anyName = true
+		case base == "curl" && (name == "-o" || name == "--output"), base == "wget" && (name == "-O" || long("--output-document", 10)):
+			named = true
+			value()
+		case strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && len(a) > 1:
+			// short letters, joined as -sSLO or -sDFILE: a letter that takes a
+			// value takes the rest of the word, or the next word
+			valued := curlValued
+			if base == "wget" {
+				valued = wgetValued
+			}
+			for k := 1; k < len(a); k++ {
+				c := a[k]
+				remote = remote || base == "curl" && c == 'O'
+				anyName = anyName || strings.ContainsRune(map[string]string{"curl": "JK", "wget": "rmxien"}[base], rune(c))
+				if base == "wget" && c == 'n' {
+					k++ // -n takes the one letter after it: -nv, -nH
+					continue
+				}
+				if !strings.ContainsRune(valued, rune(c)) {
+					continue
+				}
+				f, g, ok := a[k+1:], globs[j], k+1 < len(a)
+				if !ok && j+1 < len(args) {
+					j++
+					f, g, ok = args[j], globs[j], true
+				}
+				switch {
+				case !ok:
+				case base == "curl" && (c == 'D' || c == 'c'), base == "wget" && (c == 'o' || c == 'a'):
+					if d := checkWritten(cl, f, g, true, vars, home, cwd); d.Deny {
+						return d
+					}
+				case base == "wget" && c == 'P':
+					dir, dirGlob = f, g
+				}
+				named = named || c == 'o' && base == "curl" || c == 'O' && base == "wget"
+				break
+			}
+		case base == "wget" && strings.HasPrefix(a, "--"):
+		case !strings.HasPrefix(a, "-"):
+			addrs = append(addrs, a)
+		}
+	}
+	if base == "wget" {
+		remote = !named
+	}
+	if !remote {
+		return allow()
+	}
+	return checkFetchedNames(cl, dir, dirGlob, addrs, anyName, vars, home, cwd)
+}
+
+// checkFetchedNames checks the files curl -O or wget write in dir (the
+// working folder when ""), named after addrs, or any name (checkFetchNames).
+func checkFetchedNames(cl *call, dir string, dirGlob bool, addrs []string, anyName bool, vars lineVars, home, cwd string) guardDecision {
+	join := func(n string) string {
+		if dir == "" {
+			return n
+		}
+		return strings.TrimSuffix(dir, "/") + "/" + n
+	}
+	var names []string
+	for _, u := range addrs {
+		names = append(names, fetchName(u))
+	}
+	if anyName || len(addrs) == 0 || slices.Contains(names, "") {
+		// any name: the ones that run later and a protected folder's own files
+		names = append(names, ".profile", ".bashrc", "config")
+	}
+	for _, n := range names {
+		if n == "" {
+			continue
+		}
+		if d := checkWritten(cl, join(n), dirGlob, true, vars, home, cwd); d.Deny {
+			return d
+		}
+	}
+	return allow()
+}
+
+// fetchFiles are curl's options that name a file it writes besides its
+// output.
+var fetchFiles = map[string]bool{"-D": true, "--dump-header": true, "-c": true, "--cookie-jar": true, "--trace": true,
+	"--trace-ascii": true, "--stderr": true, "--etag-save": true, "--libcurl": true, "--hsts": true, "--alt-svc": true}
+
+// curlValued and wgetValued are the short options that take a value.
+const (
+	curlValued = "ACDEFHKPQTUXYbcdeoruwxyz"
+	wgetValued = "ABDIOPQRTUXYaeilotw"
+)
+
+// fetchName is the file name curl -O and wget give the address u: the
+// last part of its path, without a query; "" when the guard cannot tell
+// (no ://, a variable, curl's {a,b} and [a-z] ranges).
+func fetchName(u string) string {
+	_, rest, ok := strings.Cut(u, "://")
+	if !ok || strings.ContainsAny(rest, "$`{}[]") {
+		return ""
+	}
+	rest, _, _ = strings.Cut(rest, "?")
+	rest, _, _ = strings.Cut(rest, "#")
+	_, p, hasPath := strings.Cut(rest, "/")
+	if !hasPath || p == "" || strings.HasSuffix(p, "/") {
+		return "index.html"
+	}
+	return p[strings.LastIndex(p, "/")+1:]
+}
+
+// checkContainerMounts refuses a container program's word that hands a
+// host file or folder to a container, which reads it there, each read as
+// checkWholeRead reads it: the host side of a bind mount (-v, --volume,
+// --mount src=, also in a group of letters: -itv), every operand of a
+// build (any may be its context), a build's --build-context, --secret
+// src=, --ssh, --env-file and -f files, and a cp source. A named volume
+// (no / in its name) is no host folder.
+func checkContainerMounts(cl *call, base string, args []string, vars lineVars, home, cwd string) guardDecision {
+	if !containerPrograms[base] {
+		return allow()
+	}
+	i := 0
+	for ; i < len(args) && strings.HasPrefix(args[i], "-"); i++ {
+		if containerGlobalValued[args[i]] {
+			i++
+		}
+	}
+	sub := args[min(i, len(args)):]
+	for len(sub) > 0 && (sub[0] == "container" || sub[0] == "image" || sub[0] == "buildx" || sub[0] == "builder") {
+		sub = sub[1:]
+	}
+	if len(sub) == 0 {
+		return allow()
+	}
+	build := sub[0] == "build"
+	shortValued := "vepwuhlcm" // run's and create's letters that take a value
+	if build {
+		shortValued = "ft"
+	}
+	var hosts, operands []string
+	mount := func(v string) {
+		at := driveLen(v) // D:/x:/k: the host side keeps its drive
+		h, _, _ := strings.Cut(v[at:], ":")
+		hosts = append(hosts, v[:at]+h)
+	}
+	fields := func(v string, keys ...string) { // k=DIR or KEY,src=FILE
+		for _, f := range strings.Split(v, ",") {
+			if k, v, ok := strings.Cut(f, "="); ok && (len(keys) == 0 || slices.Contains(keys, k)) {
+				hosts = append(hosts, v)
+			} else if !ok && len(keys) == 0 {
+				hosts = append(hosts, f)
+			}
+		}
+	}
+	for j := 1; j < len(sub); j++ {
+		a := sub[j]
+		name, val, eq := strings.Cut(a, "=")
+		if !strings.HasPrefix(a, "--") {
+			name, val, eq = a, "", false
+		}
+		next := func() string {
+			if eq {
+				return val
+			}
+			if j+1 < len(sub) {
+				j++
+				return sub[j]
+			}
+			return ""
+		}
+		switch {
+		case name == "--volume":
+			mount(next())
+		case name == "--mount":
+			fields(next(), "src", "source")
+		case build && name == "--secret":
+			fields(next(), "src", "source", "env")
+		case build && (name == "--build-context" || name == "--ssh"):
+			fields(next())
+		case name == "--env-file" || build && name == "--file":
+			hosts = append(hosts, next())
+		case containerValued[name]:
+			next()
+		case strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") && len(a) > 1:
+			for k := 1; k < len(a); k++ {
+				if !strings.ContainsRune(shortValued, rune(a[k])) {
+					continue
+				}
+				v := strings.TrimPrefix(a[k+1:], "=") // pflag drops the = of a short option: -v=. mounts .
+				if v == "" && j+1 < len(sub) {
+					j++
+					v = sub[j]
+				}
+				switch a[k] {
+				case 'v':
+					mount(v)
+				case 'f':
+					hosts = append(hosts, v)
+				}
+				break
+			}
+		case strings.HasPrefix(a, "-"):
+		default:
+			operands = append(operands, a)
+		}
+	}
+	switch {
+	case build:
+		hosts = append(hosts, operands...)
+	case sub[0] == "cp":
+		if len(operands) > 0 && !strings.Contains(strings.SplitN(operands[0], "/", 2)[0], ":") {
+			hosts = append(hosts, operands[0])
+		}
+	}
+	return checkContainerHosts(cl, base, sub[0], hosts, vars, home, cwd)
+}
+
+// checkContainerHosts reads each host file or folder of hosts a container
+// program's command sub hands to a container (checkContainerMounts): a
+// secret file, a kept folder, and a folder that holds one (the home
+// folder, by any name: ., $PWD, ~) are refused.
+func checkContainerHosts(cl *call, base, sub string, hosts []string, vars lineVars, home, cwd string) guardDecision {
+	for _, h := range hosts {
+		if h == "" || h == "-" || strings.Contains(h, "://") || !strings.ContainsAny(h, "/~$."+unknownOutput) {
+			continue // a named volume, a context read from the input or an address
+		}
+		values, known := vars.expand(cl, h, home, cwd) // $(pwd) reads as $PWD (outputText)
+		if !known || strings.Contains(h, unknownOutput) {
+			return deny("%s %s hands a folder komando's guard cannot read before the line runs to a container; name the folder on the line", base, sub)
+		}
+		for _, v := range values {
+			if why := secretWord(cl, v, home, cwd, wordHasGlob(v)); why != "" {
+				return secretDeny(h, why, "", false)
+			}
+			if d := checkWholeRead(cl, h, v, base+" "+sub, wordHasGlob(v), home, cwd); d.Deny {
+				return d
+			}
+		}
+	}
+	return allow()
+}
+
+// checkOutputVars refuses an argument the program base may open
+// (openedArgs) or a < file of seg that names a place inside or around a
+// variable the line set from a command output or input (x=$(cmd), read x,
+// mapfile x): such a value may be any folder, as the output itself
+// (checkOutputPlaces). A whole "$x" stays.
+func checkOutputVars(base string, args []string, seg string, vars lineVars) guardDecision {
+	var words, places []string // whole values count in opened words; a cd counts a place
+	opened := openedArgs(base, args)
+	for k, a := range args {
+		switch {
+		case opened[k]:
+			words = append(words, a)
+		case shellDirCommands[base]:
+			places = append(places, a)
+		}
+	}
+	for _, m := range readRedirect.FindAllStringSubmatch(seg, -1) {
+		words = append(words, m[1])
+	}
+	refuse := func(w, name string) guardDecision {
+		return deny("%s names a place by $%s, which the line set from a command's output or input, which komando's guard cannot read before the line runs; name the place by its full path"+komandoValueHint, w, name)
+	}
+	for _, w := range places {
+		for _, m := range outputVarRef.FindAllStringSubmatch(w, -1) {
+			if markedVar(vars, m[1]) && strings.ContainsAny(strings.Replace(w, m[0], "", 1), "/~") {
+				return refuse(w, m[1])
+			}
+		}
+	}
+	// in a word a program may open, any form of a marked value counts
+	// (${x:-a}, ${#x}, "$x$y", --file=$x): what is left is not worked out
+	for _, w := range words {
+		for _, m := range markedRef.FindAllStringSubmatch(w, -1) {
+			if markedVar(vars, m[1]) {
+				return refuse(w, m[1])
+			}
+		}
+	}
+	return allow()
+}
+
+// markedVar says whether the line set name from a command's output or
+// input: a value the guard does not know, or one that holds an output.
+func markedVar(vars lineVars, name string) bool {
+	vals, set := vars[name]
+	return set && (vals == nil || slices.ContainsFunc(vals, func(v string) bool { return strings.Contains(v, unknownOutput) }))
+}
+
+// outputVarRef is a $NAME or ${NAME...} in a word; declareFamily are the
+// builtins whose arguments are assignments.
+var (
+	outputVarRef  = regexp.MustCompile(`\$\{?([A-Za-z_][A-Za-z0-9_]*)(\[[^]]*\])?\}?`)
+	markedRef     = regexp.MustCompile(`\$\{?[!#]?([A-Za-z_][A-Za-z0-9_]*)`)
+	declareFamily = map[string]bool{"export": true, "local": true, "declare": true, "typeset": true, "readonly": true}
+)
+
+// checkFunctionOutputs refuses bash 5.3's command outputs that run in
+// this shell, ${ cmd; } and ${| cmd; }: komando's guard does not read them
+// as outputs.
+func checkFunctionOutputs(raw string) guardDecision {
+	if functionOutput.MatchString(raw) {
+		return deny("the line holds a ${ ...; } or ${| ...; } command output, which komando's guard does not read; use $( ... ) or run the command on its own")
+	}
+	return allow()
+}
+
+var functionOutput = regexp.MustCompile(`\$\{[\s|]`)
+
+// ghNamesNoFile says whether gh with args is a command whose plain words
+// are numbers, names or branches, never files: view, list, checks, diff,
+// merge, comment, status of a pr, an issue, a run or a repo. Its file
+// options (ghFileOption) are still read.
+func ghNamesNoFile(args []string) bool {
+	return len(args) > 1 && slices.Contains([]string{"pr", "issue", "run", "repo"}, args[0]) &&
+		slices.Contains([]string{"view", "list", "checks", "diff", "merge", "comment", "status"}, args[1])
+}
+
+// ghFileOption says whether the gh option o takes a file it reads.
+func ghFileOption(o string) bool {
+	return slices.Contains([]string{"-F", "--field", "-f", "--raw-field", "--body-file", "--input", "-b", "--body"}, o)
+}

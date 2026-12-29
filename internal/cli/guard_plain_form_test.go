@@ -163,6 +163,12 @@ var guardOutputReadLines = []string{
 	"f() { echo ~/.ssh/id_rsa; }; D=$(f); head -c 0 $D", "D=$(command echo x ~/.ssh/id_rsa); head -c 0 $D",
 	"D=$(/bin/echo x ~/.ssh/id_rsa); head -c 0 $D", "D=$(builtin echo x ~/.ssh/id_rsa); head -c 0 $D",
 	"x=$(echo ~/.ssh/id_rsa); head -c 0 ${=x}",
+	// a value an output gives may be any folder: a file named inside it
+	// is refused, the guard cannot know which file a reader opens
+	`W=/srv/app; D=$(ls -d $W/node_modules/.pnpm/pkg@1.7*/dist 2>/dev/null | head -1); sed -n 1,5p $D/index.mjs`,
+	`R=/srv/app/res; d=$(ls -d $R/two*webkit); sed -n '/a/,/b/p' $d/error-context.md | head -60`,
+	// a whole value from input, given to a program as its file
+	"read A X <<< 'a\n-c /usr/bin/tru?'; bash $X",
 }
 
 // guardPlainLines are lines like them that the guard reads whole.
@@ -175,7 +181,7 @@ var guardPlainLines = []string{
 	"i=0; arr[$((i+1))]=2; echo ${arr[1]}",
 	`X=$(ls -d src/*); echo "$X"`, "grep -n 'let a[$(i)]' notes.txt",
 	"read V; X=$(echo $V a b); echo $X", "read V; X=$(echo $V a) Y=$(echo $V b) true", "read V; X=$(echo $V a b) true",
-	`W=/srv/app; D=$(ls -d $W/node_modules/.pnpm/pkg@1.7*/dist 2>/dev/null | head -1); sed -n 1,5p $D/index.mjs`,
+
 	"declare -n ref=PATH; echo ${#ref}", "read V; export -n X=$V", "X=$(echo a b)c; echo $X", "export X=$(echo a b) Y=1; echo $X",
 	"read X <<< 'hello'; echo $X", "echo hi | read X; echo $X", "mapfile -t a <<< 'x'; echo ${a[0]}",
 	"X=a$(date '+%Y %m') true", "X=$(date '+%Y %m')b true",
@@ -187,12 +193,12 @@ var guardPlainLines = []string{
 	"X=$(echo a env) true", "2>/dev/null X=$(echo a env) true",
 	"read -r -a A <<< 'x y'; echo ${A[@]}", "read -r -a A <<< 'x y'; echo ${#A[@]} ${A[1]}", "arr=(a b c); echo ${arr[@]:1}",
 	"echo hi | (read X; echo $X)", "ls | (cat)",
-	"read A X <<< 'a\n-c /usr/bin/tru?'; bash $X",
+
 	"2>/dev/null X=$(date '+%Y %m') true", "time -p X=$(date '+%Y %m') true", "echo `echo \\\\\\`/usr/bin/tru?\\\\\\``", "X=$(echo a '<'); echo $X",
 	`sed -n "$(grep -n y notes.txt | cut -d: -f1),+45p" notes.txt`, `sed -n "$(grep -n 'describe("x' t.ts | cut -d: -f1),\$p" t.ts`,
 	`D=$(ls -d /srv/app/pkg@1.7*/dist); echo $D`, "cat > notes.md <<EOF\npython3 reads os.environ here\nEOF",
 	`echo "$(grep 'a"b' notes.txt)" "$UNSET here"`,
-	`R=/srv/app/res; d=$(ls -d $R/two*webkit); sed -n '/a/,/b/p' $d/error-context.md | head -60`,
+
 	"perl -0pi -e 's/a/expect(x, `\\$\\{f\\} has no y`)/' notes.txt",
 	`cd /srv/app/live; for u in a.example/ b.example/en; do f=$(echo $u | tr '/.' '__'); curl -sL -o $f.html https://$u; done`,
 	"cat > notes.md <<EOF\n[!NOTE] see *.md\nEOF", "cat >> notes.md <<EOF\n| x | it's \\`phone-menu*.test\\` |\nEOF",

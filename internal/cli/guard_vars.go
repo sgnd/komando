@@ -305,6 +305,15 @@ func outputText(cl *call, line string, s span, vars lineVars, depth int) string 
 	body := applyEdits(s.body, outputEdits(cl, s.body, vars, depth+1))
 	// an assignment is one word, however many blanks the output holds
 	assigned := !s.quoted && inAssignment(line, s.start)
+	if b := strings.TrimSpace(body); b == "echo '~'" || b == "printf '~'" {
+		if s.quoted {
+			return "~" // a quoted ~ prints itself, as text
+		}
+		return `"~"`
+	}
+	if dir, ok := pwdOutput(body, vars); ok {
+		return `"` + dir + `"` // the working folder the guard follows, as text
+	}
 	if v, ok := outputValue(cl, body, s.quoted || assigned, vars); ok {
 		if assigned {
 			v = `"` + v + `"`

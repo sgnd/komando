@@ -28,7 +28,11 @@ func checkHandedText(cl *call, raw, home, cwd string, depth int, vars lineVars, 
 		// feed reader's line, written with the text fed in, is read here only
 		return deny("komando's guard cannot read the text this line hands to a shell to run (a lone carriage return, a here-document whose end is unclear, or text that grows past what it reads); write the commands on the line itself")
 	}
-	texts = append(texts, ranBodies(raw)...)
+	more, why := ranTexts(raw)
+	if why != "" {
+		return deny("%s", why)
+	}
+	texts = append(texts, more...)
 	for _, t := range texts {
 		if own[t] {
 			continue
@@ -188,6 +192,7 @@ func prefixVars(cl *call, words []string, vars lineVars, home, cwd string) map[s
 			work[name] = vals
 		}
 	}
+	addUnsets(out, r, words)
 	return out
 }
 
@@ -337,14 +342,6 @@ func (v lineVars) ownLanguageLookup(prog string) bool {
 	name, ok := lookedUp(prog)
 	_, lang := lookupLanguages[name]
 	return ok && lang && hasNote(v, onlyLookupVar)
-}
-
-// lookedUp is the name of the program a word made of one lookup names
-// (outputText writes it so), and whether the word is one.
-func lookedUp(w string) (string, bool) {
-	name, ok := strings.CutPrefix(w, unknownOutput+"/")
-	name, end := strings.CutSuffix(name, unknownOutput)
-	return name, ok && end && name != "" && !strings.ContainsAny(name, "/$`"+unknownOutput)
 }
 
 // withDefault is a program word ${NAME:-WORD} or ${NAME-WORD} with a plain
@@ -690,9 +687,9 @@ func (v lineVars) declare(cl *call, prog string, args []string, sure bool, home,
 			unexports = unexports || strings.ContainsRune(a, 'x')
 		}
 	}
-	// zsh's local, typeset and declare NAME=value in a function make a new
-	// variable that is not exported
-	scoped := (prog == "local" || prog == "typeset" || prog == "declare") && !xflag
+	// zsh's local, typeset, declare and readonly (typeset -r) NAME=value in
+	// a function make a new variable that is not exported
+	scoped := (prog == "local" || prog == "typeset" || prog == "declare" || prog == "readonly") && !xflag
 	for i, a := range args {
 		if strings.HasPrefix(a, "-") || strings.HasPrefix(a, "+") {
 			continue

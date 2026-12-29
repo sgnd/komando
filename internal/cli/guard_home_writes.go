@@ -232,6 +232,9 @@ func refuseRunLaterWrite(w, where string) guardDecision {
 func checkRunLaterSettings(cl *call, base string, args []string, vars lineVars, home, cwd string) guardDecision {
 	switch base {
 	case "git":
+		if d := checkGitLineSettings(args); d.Deny {
+			return d
+		}
 		return checkGitConfig(cl, args, vars, home, cwd)
 	case "gh":
 		return checkGhSettings(cl, args, vars, home, cwd)

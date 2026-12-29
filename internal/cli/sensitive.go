@@ -763,3 +763,37 @@ func policyStop(err error) bool {
 	var e *out.Error
 	return errors.As(err, &e) && e.Exit == out.ExitPolicy
 }
+
+// variableRefusal refuses a dump (listsVariables) and a mapfile callback
+// (mapfileCallback), read in args and in margs, where an output keeps its mark.
+func variableRefusal(base string, args, margs []string) guardDecision {
+	switch {
+	case listsVariables(base, args) || listsVariables(base, margs):
+		return dumpRefusal()
+	case (base == "mapfile" || base == "readarray") && (mapfileCallback(args) || mapfileCallback(margs)):
+		return deny("the callback of %s (-C) is shell code komando's guard does not read; read the lines first (`%s -t NAME < FILE`), then loop over them", base, base)
+	}
+	return allow()
+}
+
+// mapfileCallback says whether mapfile or readarray args give a callback
+// (-C, -CCODE, C in a cluster, or a word that expands): code the guard does not read.
+func mapfileCallback(args []string) bool {
+	for _, a := range args {
+		if a == "--" {
+			break
+		}
+		if strings.ContainsAny(a, "$`"+unknownOutput) {
+			return true // a word the shell expands can hold -C
+		}
+		for i := 1; strings.HasPrefix(a, "-") && i < len(a); i++ {
+			if a[i] == 'C' {
+				return true
+			}
+			if strings.IndexByte("dnOsuc", a[i]) >= 0 {
+				break // the rest of the word is this option's value
+			}
+		}
+	}
+	return false
+}

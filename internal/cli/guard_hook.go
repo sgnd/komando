@@ -537,6 +537,9 @@ func checkOutputOptions(cl *call, base string, args []string, globs []bool, vars
 	if readOnlyPrograms[base] || base == "komando" {
 		return allow()
 	}
+	if d := firstDeny(checkFetchNames(cl, base, args, globs, vars, home, cwd), checkGhFileValues(cl, base, args, vars, home, cwd)); d.Deny {
+		return d
+	}
 	for j := 0; j < len(args); j++ {
 		a := args[j]
 		file, glob, ok := "", false, false
@@ -560,6 +563,52 @@ func checkOutputOptions(cl *call, base string, args []string, globs []bool, vars
 		}
 	}
 	return allow()
+}
+
+// checkGhFileValues refuses a protected file gh reads through a file
+// option (ghFileValue, ghFileOption), its value in the same word or the
+// next: -F$HOME/.ssh/id_x, -wF FILE, --body-file=FILE, --input FILE, a
+// field's @FILE.
+func checkGhFileValues(cl *call, base string, args []string, vars lineVars, home, cwd string) guardDecision {
+	if base != "gh" {
+		return allow()
+	}
+	for k, a := range args {
+		w, glued, next := ghFileValue(a)
+		if (next || ghFileOption(a)) && k+1 < len(args) {
+			w, glued = args[k+1], args[k+1] // -F f=@FILE, --body-file FILE
+		}
+		if _, f, ok := strings.Cut(glued, "=@"); ok {
+			glued = f
+		}
+		values, _ := vars.expand(cl, glued, home, cwd)
+		for _, v := range values {
+			if why := secretWord(cl, v, home, cwd, wordHasGlob(v)); glued != "" && why != "" {
+				return secretDeny(w, why, "", false)
+			}
+		}
+	}
+	return allow()
+}
+
+// ghFileValue reads the gh word a for a file option: a group of short
+// options with F, f or b gives the rest of the word after that letter as
+// the value (glued), or says the next word is it (next); --body-file=,
+// --input= and --field= give their value.
+func ghFileValue(a string) (w, glued string, next bool) {
+	if name, val, ok := strings.Cut(a, "="); ok && strings.HasPrefix(a, "--") {
+		if slices.Contains([]string{"--body-file", "--input", "--field"}, name) {
+			return a, val, false
+		}
+		return a, "", false
+	}
+	if len(a) < 2 || a[0] != '-' || a[1] == '-' {
+		return a, "", false
+	}
+	if i := strings.IndexAny(a[1:], "Ffb"); i >= 0 {
+		return a, strings.TrimPrefix(a[i+2:], "="), i+2 == len(a) // gh drops the = of -F=VALUE
+	}
+	return a, "", false
 }
 
 // fdNumber is the file descriptor of >&N, or the - of >&-.

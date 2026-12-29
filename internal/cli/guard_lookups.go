@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -559,4 +560,219 @@ func oldBodyEnds(parts []string, w string) bool {
 		}
 	}
 	return false
+}
+
+// hiddenFeed reads the command seg, which starts at line[start:] and has
+// the words words: when it is a hidden shell the guard can show to be a
+// shell (fedShell) that reads its script from its input while the line
+// hands it text there (a here-document, a here-string, a pipe), edits are
+// the edits of seg that write its program as sh and leave busybox and
+// toybox out: the text it is fed is then read as for a shell named
+// outright (feedReader). A shell named outright whose -c script runs
+// what it reads from its input (scriptReadsInput) is written as sh the
+// same way, without its -c and script. Each word is placed by the lexer's positions
+// (rawWordSpans). ok is false for any other command; edits is nil when the
+// guard cannot place its words.
+func hiddenFeed(cl *call, line, seg string, start int, words []string, vars lineVars, home, cwd string) (edits []textEdit, ok bool) {
+	spans := rawWordSpans(seg)
+	placed := len(spans) == len(words)
+	words = beforeComment(seg, words, spans)
+	stdin := scriptReadsInput(words) // a -c script that runs what it reads from its input
+	prog, args := program(words)
+	if prog == "source" || prog == "." {
+		stdin = len(args) == 0 || stdinFile(args[0]) || strings.Contains(seg, "<(")
+	}
+	if !stdin && !vars.fedShell(cl, words, home, cwd) {
+		return nil, false
+	}
+	if !stdin && !interactiveShell(args) {
+		return nil, false // a -c text or a script file: read as such
+	}
+	before := strings.TrimRight(line[:start], " \t\n")
+	pipes := func(b string) bool {
+		b = strings.TrimRight(b, " \t")
+		return strings.HasSuffix(b, "|&") || strings.HasSuffix(b, "|") && !strings.HasSuffix(b, "||")
+	}
+	piped := pipes(before)
+	for i := strings.LastIndexByte(before, '\n') + 1; i < len(before) && !piped; i++ {
+		piped = before[i] == '#' && pipes(before[:i]) // a comment after the pipe: any # may start it
+	}
+	if !piped && !strings.Contains(seg, "<<") {
+		return nil, false
+	}
+	at := readWrappers(words, nil).at
+	if (prog == "source" || prog == ".") && (len(args) == 0 || strings.Contains(seg, "<(")) {
+		return nil, true // source of what the line feeds it: refused
+	}
+	if !placed || at < 0 {
+		return nil, true
+	}
+	for i, sp := range spans[:len(words)] {
+		switch base := filepath.Base(words[i]); {
+		case i == at:
+			edits = append(edits, textEdit{start: sp[0], end: sp[1], with: "sh"})
+		case i > at && stdin:
+			edits = append(edits, textEdit{start: sp[0], end: sp[1]}) // the -c and its script
+		case base == "busybox" || base == "toybox":
+			edits = append(edits, textEdit{start: sp[0], end: sp[1]})
+		}
+	}
+	return edits, true
+}
+
+// feedReader collects the hidden shells of a line that it feeds text
+// (hiddenFeed) and reads the raw line raw with each written as sh (check).
+// prep places each edit of the line read (prep.text) in raw.
+type feedReader struct {
+	prep  preparedLine
+	raw   string
+	edits []textEdit
+}
+
+// add keeps the edits of the command seg of line, which starts at
+// line[start:], when it is a hidden shell fed text; one whose words the
+// guard cannot place is refused.
+func (f *feedReader) add(cl *call, line, seg string, start int, words []string, vars lineVars, home, cwd string) guardDecision {
+	edits, ok := hiddenFeed(cl, line, seg, start, words, vars, home, cwd)
+	if ok && edits == nil {
+		return deny("the line hands text to a shell that komando's guard does not read as one (behind busybox or toybox, or named by a variable or a command output), in a form it cannot place; run the shell by its name, or give the text with -c")
+	}
+	for _, e := range edits {
+		f.edits = append(f.edits, textEdit{start: start + e.start, end: start + e.end, with: e.with})
+	}
+	return allow()
+}
+
+// check reads the text handed on by raw with each kept command written as
+// sh, as checkHandedText reads a line.
+func (f *feedReader) check(cl *call, home, cwd string, depth int, vars lineVars, own ownTexts) guardDecision {
+	if f.edits == nil {
+		return allow()
+	}
+	return checkHandedText(cl, applyEdits(f.raw, f.prep.rawEdits(f.edits)), home, cwd, depth, vars, own)
+}
+
+// beforeComment is words, the words of seg placed at spans
+// (rawWordSpans), up to a comment: a word whose # stands bare at its start
+// in seg. The shell reads no word after it. With spans that do not place
+// every word, words stay as they are.
+func beforeComment(seg string, words []string, spans [][2]int) []string {
+	if len(spans) != len(words) {
+		return words
+	}
+	for i, sp := range spans {
+		if sp[0] < len(seg) && seg[sp[0]] == '#' {
+			return words[:i]
+		}
+	}
+	return words
+}
+
+// scriptReadsInput says whether the simple command words is a shell named
+// outright whose -c script runs what the shell reads from its input: a
+// shell in it that reads its commands from its input or from /dev/stdin,
+// source or . of the input or of a command output, eval of a value or a
+// command output, or a command that is a value ($l, $(cat)).
+func scriptReadsInput(words []string) bool {
+	prog, args := program(words)
+	if !isShell(filepath.Base(prog)) {
+		return false
+	}
+	if slices.ContainsFunc(args, stdinFile) {
+		return true // bash /dev/stdin
+	}
+	script := shellScript(args)
+	if script == "" {
+		return false
+	}
+	for _, seg := range splitShell(script) {
+		p, a := program(shellWords(dropRedirects(seg)))
+		switch base := filepath.Base(p); {
+		case strings.ContainsAny(p, "$`") || strings.Contains(p, unknownOutput):
+			return true // a command the input may give ($l, $(cat))
+		case isShell(base) && interactiveShell(a), isShell(base) && slices.ContainsFunc(a, stdinFile):
+			return true
+		case p == "source" || p == ".":
+			if len(a) == 0 || (a[0] == "-" || stdinFile(a[0]) || strings.ContainsAny(a[0], "($`") || strings.Contains(a[0], unknownOutput)) {
+				return true
+			}
+		case base == "eval":
+			if strings.ContainsAny(script, "$`") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// systemBins are the folders a language's program stands in when it is
+// that program: folders only the system writes (not /usr/local/bin or
+// /opt/homebrew/bin, which the user owns).
+var systemBins = map[string]bool{"/bin": true, "/usr/bin": true, "/usr/sbin": true, "/sbin": true}
+
+// nameMoves finds what makes a plain program name run something else:
+// PATH set, hash -p, an alias.
+var nameMoves = regexp.MustCompile(`(^|[^A-Za-z0-9_])(PATH\+?=|hash\s+-p|alias\s)`)
+
+// codeOptions are the options that give a language's program its code as
+// text, by program: lookupLanguages and more; python3.12 and the like are
+// python3.
+var codeOptions = map[string][]string{"python": {"-c"}, "python3": {"-c"}, "node": {"-e", "--eval", "-p", "--print"},
+	"ruby": {"-e"}, "perl": {"-e", "-E"}, "php": {"-r"}, "deno": {"eval"}, "bun": {"-e", "--eval", "-p", "--print"}, "lua": {"-e"}}
+
+// versionedName finds a program name with a version: python3.12, lua5.4.
+var versionedName = regexp.MustCompile(`^([a-z]+?)[0-9.]*$`)
+
+// redefinedCode are the code texts (the -c of python3, the -e of node, and
+// the like: codeOptions) given to a language's program that the line may
+// have made run something else: a function or an alias of that name, a
+// PATH the line sets, hash -p, or a path outside the system's folders.
+// Such a program may be a shell, so its code text is read as a shell line.
+func redefinedCode(raw string) []string {
+	line := prepareLine(raw).text
+	moved := nameMoves.MatchString(line)
+	var out []string
+	for _, seg := range splitShell(line) {
+		words := shellWords(dropRedirects(seg))
+		prog, args := program(words)
+		base := filepath.Base(prog)
+		options, lang := codeOptions[base]
+		if m := versionedName.FindStringSubmatch(base); !lang && m != nil {
+			options, lang = codeOptions[m[1]]
+			if m[1] == "python" {
+				options, lang = codeOptions["python3"], true
+			}
+		}
+		if !lang || !moved && !definesFunction(line, base) && (!strings.Contains(prog, "/") || systemBins[filepath.Dir(prog)]) {
+			continue
+		}
+		for i, a := range args {
+			if slices.Contains(options, a) && i+1 < len(args) {
+				out = append(out, args[i+1])
+			}
+		}
+	}
+	return out
+}
+
+// ranTexts are the texts the shell line raw runs besides the ones it hands
+// a shell (policy.HandedText): written here-documents it runs
+// (ranBodies), values run as lines (valueScripts) and the code of a
+// program name the line redefined (redefinedCode). why is a refusal.
+func ranTexts(raw string) (texts []string, why string) {
+	texts, why = valueScripts(raw)
+	return append(append(texts, ranBodies(raw)...), redefinedCode(raw)...), why
+}
+
+// lookedUp is the name of the program a word made of one lookup names
+// (outputText writes it so), and whether the word is one.
+func lookedUp(w string) (string, bool) {
+	name, ok := strings.CutPrefix(w, unknownOutput+"/")
+	name, end := strings.CutSuffix(name, unknownOutput)
+	return name, ok && end && name != "" && !strings.ContainsAny(name, "/$`"+unknownOutput)
+}
+
+// stdinFile says whether a names the input of the process as a file.
+func stdinFile(a string) bool {
+	return a == "/dev/stdin" || a == "/dev/fd/0" || a == "/proc/self/fd/0"
 }

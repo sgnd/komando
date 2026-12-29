@@ -399,6 +399,10 @@ var varsModelRows = []varsModelRow{
 	{`f(){ typeset KZP=/tmp; sh -c 'rm -rf ~/"$KZP"'; }; f`, "zsh empty", true},
 	{`f(){ declare KZP=/tmp; bash -c 'rm -rf ~/"$KZP"'; }; f`, "zsh empty", true},
 	{`f(){ local -x KZP=/tmp; bash -c 'rm -rf ~/"$KZP"'; }; f`, "/tmp", false},
+	{`f(){ readonly KZP=/tmp; bash -c 'rm -rf ~/"$KZP"'; }; f`, "zsh empty", true},
+	{`f(){ readonly KZP=/tmp; $SHELL -c 'rm -rf ~/"$KZP"'; }; f`, "zsh empty", true},
+	{`f(){ readonly KZP=/tmp; watch 'rm -rf ~/"$KZP"'; }; f`, "zsh empty", true},
+	{`f(){ readonly -x KZP=/tmp; bash -c 'rm -rf ~/"$KZP"'; }; f`, "/tmp", false},
 	// every ${...} form of a name this shell expands is its own
 	{`HOME=/tmp/h bash -c "rm -rf ${HOME?}/.ssh"`, "the home", true},
 	{`HOME=/tmp/h bash -c "rm -rf ${HOME:?}/.ssh"`, "the home", true},

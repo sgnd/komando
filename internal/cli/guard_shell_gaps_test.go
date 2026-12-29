@@ -104,11 +104,21 @@ func TestGuardNestedTextsAreReadToTheSameDepth(t *testing.T) {
 	forms := map[string]func(string) string{
 		"bash -c": func(s string) string { return "bash -c " + quote(s) },
 		"eval":    func(s string) string { return "eval " + quote(s) },
-		"trap":    func(s string) string { return "trap " + quote(s) + " EXIT" },
 		"alias":   func(s string) string { return "alias a=" + quote(s) },
 		"watch":   func(s string) string { return "watch " + quote(s) },
 		"su -c":   func(s string) string { return "su -c " + quote(s) },
 	}
+	// a trap's text is one plain command with no backslash: a deep nest of
+	// traps is refused for its quoting before the depth counts
+	trapNest := func(n int) string {
+		s := "uptime"
+		for range n {
+			s = "trap " + quote(s) + " EXIT"
+		}
+		return s
+	}
+	checkLines(t, home, repo, []string{trapNest(2)}, false)
+	checkLines(t, home, repo, []string{trapNest(guardDepth + 1)}, true)
 	for name, wrap := range forms {
 		nest := func(n int) string {
 			s := "uptime"
@@ -283,7 +293,7 @@ func TestGuardEnvSplitBehindAnyEnvOption(t *testing.T) {
 // guardWrapperNames are the programs the guard reads as running the program
 // after them, written out: wrapperNames must hold exactly these, so a name
 // dropped from the map fails here and not only in what runs behind it.
-var guardWrapperNames = []string{"arch", "busybox", "caffeinate", "chrt", "command", "doas", "env", "exec", "ionice", "nice", "nohup",
+var guardWrapperNames = []string{"arch", "busybox", "caffeinate", "chroot", "chrt", "command", "doas", "env", "exec", "flock", "ionice", "nice", "nohup",
 	"rtk", "sandbox-exec", "setsid", "stdbuf", "sudo", "taskset", "time", "timeout", "toybox", "unbuffer", "wsl", "wsl.exe", "xargs", "xcrun"}
 
 // The guard and komando's command policy read the same wrappers' options

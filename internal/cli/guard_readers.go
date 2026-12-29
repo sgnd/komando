@@ -382,18 +382,6 @@ func sedScripts(args []string) (scripts []int, inPlace, ok bool) {
 // gawk's @load and @include (an extension such as inplace or rwarray).
 var awkWrites = regexp.MustCompile(`\bprintf?\b[^;{}]*>|(^|[^|])\|($|[^|])|\bsystem\s*\(|@(load|include)`)
 
-// orcaNamesNoFile says whether orca, run with args, names only Orca's own
-// records (a repo, a worktree, a session: --repo komando): no output and
-// no path flag.
-func orcaNamesNoFile(args []string) bool {
-	for _, a := range args {
-		if writesOutput(a) || strings.HasPrefix(a, "--path") || strings.HasPrefix(a, "--file") {
-			return false
-		}
-	}
-	return len(args) > 0
-}
-
 // lineForOthers is line as its command seg sees it: without the commands
 // that only print (printsOnly) and hand no word on through a pipe. Only a
 // plain line (plainShellLine) is narrowed; any other is returned whole.
@@ -480,65 +468,6 @@ func printsOnly(words []string) bool {
 		return false // printf -v NAME: a later command reads the variable
 	}
 	return base == "komando" || prog != "" && readsOnly(base, args)
-}
-
-// writesOutput is a flag that names a file a program writes: -o, -O, -D,
-// --output, --dir (also joined to its value).
-func writesOutput(a string) bool {
-	return a == "-O" || a == "-D" || strings.HasPrefix(a, "--output") || strings.HasPrefix(a, "--dir") ||
-		strings.HasPrefix(a, "-o") && !strings.HasPrefix(a, "--")
-}
-
-// ghReadsOnly says whether gh, run with args, writes no local file: a
-// command group that talks to GitHub only, with no download, clone,
-// checkout or copy, and no output flag.
-func ghReadsOnly(args []string) bool {
-	if len(args) == 0 {
-		return false
-	}
-	switch args[0] {
-	case "pr", "issue", "run", "release", "repo", "search", "api", "workflow", "label", "status", "auth", "cache", "variable", "ruleset", "project":
-	default:
-		return false
-	}
-	for _, a := range args[1:] {
-		if writesOutput(a) || ghWritesLocal(a) {
-			return false
-		}
-	}
-	return true
-}
-
-// ghWritesLocal is a gh word that makes a command write a local file:
-// download, checkout, cp, and any clone.
-func ghWritesLocal(a string) bool {
-	return a == "download" || a == "checkout" || a == "cp" || strings.Contains(a, "clone")
-}
-
-// gitReadOnlyCommands only read the repository and the remote.
-var gitReadOnlyCommands = map[string]bool{"status": true, "log": true, "show": true, "diff": true, "ls-remote": true, "ls-files": true,
-	"ls-tree": true, "rev-parse": true, "rev-list": true, "remote": true, "describe": true, "blame": true, "grep": true,
-	"cat-file": true, "shortlog": true, "branch": true, "tag": true, "merge-base": true, "for-each-ref": true, "show-ref": true, "reflog": true}
-
-// gitReadsOnly says whether git, run with args, writes no file outside
-// .git: a command in gitReadOnlyCommands, after git's own flags, and no
-// output flag.
-func gitReadsOnly(args []string) bool {
-	i := 0
-	for ; i < len(args) && strings.HasPrefix(args[i], "-"); i++ {
-		if gitValuedOptions[args[i]] {
-			i++
-		}
-	}
-	if i >= len(args) || !gitReadOnlyCommands[args[i]] { // past the end: an option's value is missing
-		return false
-	}
-	for _, a := range args[i+1:] {
-		if writesOutput(a) {
-			return false
-		}
-	}
-	return true
 }
 
 // lineWithoutReadFiles is line, its commands' words joined, without the
@@ -766,3 +695,101 @@ func recursiveReader(base string, args []string) bool {
 	}
 	return false
 }
+
+// checkOutputPlaces refuses a word of line that a program may open as a
+// file (openedArgs) and that holds a command output the guard cannot know
+// before the line runs (outs are outputEdits), whole ($(cmd)) or as part
+// of a place ($(cmd)/x, ~/$(cmd)): the output may name any file. Each
+// unknown output is read bare, without the words its command names. A <
+// file that holds one is refused too. A program's path the guard looks up
+// ($(which x)) stays; a write's place is read by checkWritten.
+func checkOutputPlaces(line string, outs []textEdit) guardDecision {
+	bare := slices.Clone(outs)
+	for i, e := range bare {
+		if strings.Contains(e.with, unknownOutput) && !lookupOutput.MatchString(e.with) {
+			bare[i].with = unknownOutput
+		}
+	}
+	text := dropHeredocs(applyEdits(line, bare), true)
+	inBody, funcs := bodyOpen.MatchString(text), lineFunctions(text) // where a trap may be set, what it may call
+	for _, seg := range splitShell(text) {
+		prog, args := program(shellWords(dropRedirects(seg)))
+		if d := checkTrapMoves(filepath.Base(prog), args, inBody, funcs); d.Deny {
+			return d
+		}
+		opened := openedArgs(filepath.Base(prog), args)
+		for k, a := range args {
+			place := shellDirCommands[filepath.Base(prog)] && strings.ContainsAny(strings.ReplaceAll(a, unknownOutput, ""), "/~")
+			if (opened[k] || place) && unknownIn(a) {
+				return outputPlaceDeny(a)
+			}
+		}
+		for _, m := range readRedirect.FindAllStringSubmatch(seg, -1) {
+			if unknownIn(m[1]) {
+				return outputPlaceDeny(m[1])
+			}
+		}
+	}
+	return allow()
+}
+
+// openedArgs are the arguments the program base may open as a file to
+// read: a reader's files (readerArgs), a copy's sources, and every
+// argument of a program the guard has no reader for. Not those of
+// outputArgsFree, eval, an assignment builtin, a remover or a program
+// that moves or links a place (placeMovers; their own checks read them),
+// not a reader in a form that writes, not an assignment, a -m message or
+// a file an output option writes, and nothing after a comment's #.
+func openedArgs(base string, args []string) map[int]bool {
+	opened := map[int]bool{}
+	if base == "" || strings.HasPrefix(base, "#") || outputArgsFree[base] || declareFamily[base] || base == "eval" || base == "trap" || removingPrograms[base] || placeMovers[base] {
+		return opened
+	}
+	if base == "gh" && ghNamesNoFile(args) {
+		for k := 1; k < len(args); k++ {
+			_, glued, next := ghFileValue(args[k])
+			opened[k] = opened[k] || ghFileOption(args[k-1]) || glued != "" || strings.HasPrefix(args[k], "-") && ghFileOption(strings.SplitN(args[k], "=", 2)[0]) && strings.Contains(args[k], "=")
+			if next && k+1 < len(args) {
+				opened[k+1] = true
+			}
+		}
+		return opened
+	}
+	files, ok := readerArgs(base, args)
+	if _, spec := readerSpecs[base]; spec && !ok {
+		return opened
+	}
+	for k, a := range args {
+		if strings.HasPrefix(a, "#") {
+			break
+		}
+		opt, _, _ := strings.Cut(a, "=")
+		message := k > 0 && (args[k-1] == "-m" || args[k-1] == "--message" || outputFileOptions[base][args[k-1]]) ||
+			strings.HasPrefix(a, "--message=") || strings.HasPrefix(a, "--") && outputFileOptions[base][opt] // a write: checkWritten reads it
+		name, val, assign := strings.Cut(a, "=")
+		assign = assign && !strings.HasPrefix(val, "@") // field=@FILE reads FILE
+		opened[k] = !message && !(assign && varName.MatchString(strings.TrimSuffix(name, "+"))) && (!ok || slices.Contains(files, k)) && !(copyPrograms[base] && k == len(args)-1)
+	}
+	return opened
+}
+
+// outputFileOptions are, for each program that has one, the options whose
+// value is a file the program writes, never one it reads (grep's -o is a
+// switch, so grep has none).
+var outputFileOptions = map[string]map[string]bool{
+	"curl": {"-o": true, "--output": true}, "wget": {"-O": true, "--output-document": true}, "sort": {"-o": true, "--output": true},
+	"cc": {"-o": true}, "gcc": {"-o": true}, "clang": {"-o": true}, "go": {"-o": true}, "openssl": {"-out": true},
+}
+
+// placeMovers move or link the places they name without reading them.
+var placeMovers = map[string]bool{"mv": true, "ln": true, "link": true}
+
+// outputArgsFree are the programs whose arguments name no file the
+// program opens: they print or test them, or name a folder, a process or
+// a program.
+var outputArgsFree = map[string]bool{"echo": true, "printf": true, "expr": true, "cd": true, "kill": true, "test": true, "[": true, "[[": true,
+	"which": true, "type": true, "command": true}
+
+// readRedirect is the file word of a < redirect, not of a here-document,
+// a here-string or a process substitution.
+var readRedirect = regexp.MustCompile(`(?:^|[^<])[0-9]*<\s*("[^"]*"|'[^']*'|[^\s;&|<>()]+)`)

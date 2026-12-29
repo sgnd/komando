@@ -552,7 +552,7 @@ func checkSimple(cl *call, rline, seg string, vars lineVars, home, cwd string, d
 		prog = unknownOutput // "$(...)": a program the guard cannot name
 	}
 	base := filepath.Base(prog)
-	if d := checkRunLaterSettings(cl, base, margs, vars, home, cwd); d.Deny {
+	if d := firstDeny(checkRunLaterSettings(cl, base, margs, vars, home, cwd), checkContainerMounts(cl, base, margs, vars, home, cwd), checkOutputVars(filepath.Base(mprog), margs, seg, vars), checkParallelValues(base, margs)); d.Deny {
 		return cwd, d
 	}
 	// env -C DIR and sudo -D DIR run the program in DIR; the shell stays
@@ -704,8 +704,8 @@ func checkProgram(cl *call, base string, args, margs []string, mglobs []bool, va
 				return cwd, deny("use `komando copy` for servers, not rsync")
 			}
 		}
-	case listsVariables(base, args):
-		return cwd, dumpRefusal()
+	case variableRefusal(base, args, margs).Deny:
+		return cwd, variableRefusal(base, args, margs)
 	case base == "security":
 		for _, a := range args {
 			if a == "-w" || a == "-g" || a == "dump-keychain" || a == "export" {

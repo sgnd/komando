@@ -123,6 +123,9 @@ func globGroup(line string) bool {
 			if word && !strings.ContainsRune("$<>=(", rune(line[i-1])) && (i+1 >= len(line) || line[i+1] != ')') {
 				return true
 			}
+			if !word && (i == 0 || !strings.ContainsRune("$<>=(", rune(line[i-1]))) && (i+1 >= len(line) || line[i+1] != ')') && argumentAt(line[:i]) {
+				return true // zsh's (a|b)/x after the program's word
+			}
 			word = false
 		case strings.ContainsRune(" \t\n;&|)<>", rune(c)):
 			word = false
@@ -131,6 +134,13 @@ func globGroup(line string) bool {
 		}
 	}
 	return false
+}
+
+// argumentAt says whether a word that starts at the end of before follows
+// a word of its command other than a reserved word (if (true), [[ ( ).
+func argumentAt(before string) bool {
+	f := strings.Fields(before[strings.LastIndexAny(before, "\n;&|()")+1:])
+	return len(f) > 0 && !strings.Contains(" if then else elif do while until time ! { in [[ coproc nocorrect noglob function ", " "+f[len(f)-1]+" ")
 }
 
 // arithEnd is the index of the last ) of the (( )) or $(( )) that starts
@@ -205,9 +215,11 @@ func shellWordsFlags(s string) (words []string, globs, bare []bool) {
 		nameAt, dollarAt, names = 0, 0, nil
 	}
 	escaped, redirect := false, false
+	// param counts the open ${ of a real $ when each closes (paramsClose)
+	param, run, braced := 0, 0, paramsClose(s)
 	for _, r := range s {
-		after := redirect
-		redirect = false
+		after, dollars := redirect, run
+		redirect, run = false, 0
 		switch {
 		case escaped: // \x is a plain x, as in the shell: \" opens no quote
 			nameAt, dollarAt = 0, 0
@@ -234,6 +246,8 @@ func shellWordsFlags(s string) (words []string, globs, bare []bool) {
 			q = r
 			inWord = true
 		case r == '&' && after: // >&FILE writes FILE; 2>&1 names no file
+		case param > 0 && (r == ' ' || r == '\t' || r == '<' || r == '>'):
+			cur.WriteRune(r)
 		case r == ' ' || r == '\t' || r == '<' || r == '>':
 			redirect = r != ' ' && r != '\t'
 			flush()
@@ -241,8 +255,14 @@ func shellWordsFlags(s string) (words []string, globs, bare []bool) {
 			if strings.ContainsRune("*?[", r) {
 				glob = true
 			}
-			if r == '{' {
-				brace = true
+			brace = brace || r == '{'
+			switch {
+			case r == '{' && braced && dollars%2 == 1:
+				param++
+			case r == '}' && param > 0:
+				param--
+			case r == '$':
+				run = dollars + 1
 			}
 			expands = expands || r == '$' || r == '`' || string(r) == unknownOutput
 			track(r)
@@ -370,38 +390,6 @@ func segWordSpans(seg string) (words, redirects [][2]int) {
 	}
 	end(len(seg))
 	return words, redirects
-}
-
-// definesFunction says whether line may define a function named name: as
-// the shell reads one (name ( ) or function name, blanks, quotes and \
-// aside: zsh defines f from \f, 'f' and "f"), or a copy of name() or
-// function name anywhere, as eval may build one there. A copy that defines
-// nothing only makes the check refuse more.
-func definesFunction(line, name string) bool {
-	if strings.Contains(line, name+"()") || strings.Contains(line, "function "+name) {
-		return true
-	}
-	return slices.Contains(functionNames(line), name)
-}
-
-// functionNames are the names line may define functions under, as the
-// shell reads a definition (definesFunction): every word before ( ) (zsh's
-// f g () defines both; a word that starts with - ends them, as in
-// python3 -c 'main()'), the word after function, and NAME of a value
-// BASH_FUNC_NAME%%=() {...}, which a bash the line starts takes as a
-// function.
-func functionNames(line string) []string {
-	var out []string
-	for _, m := range functionDef.FindAllStringSubmatch(line, -1) {
-		for _, w := range strings.Fields(m[1] + " " + m[2]) {
-			w = unquoted.Replace(w)
-			if f, ok := strings.CutPrefix(w, "BASH_FUNC_"); ok {
-				w = strings.TrimSuffix(f, "%%=")
-			}
-			out = append(out, w)
-		}
-	}
-	return out
 }
 
 // onlyLookup says whether the shell line raw is one simple command and
