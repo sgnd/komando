@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -276,9 +277,10 @@ func unpackTarget(base string, args []string) (string, bool) {
 // fills (targets) and whether a cd moved the shell into one (in): a link
 // they make is not on disk when the guard reads the line.
 type unpackState struct {
-	targets []string
-	in      bool
-	vars    lineVars // the line's own plain assignments so far
+	targets  []string
+	in       bool
+	vars     lineVars // the line's own plain assignments so far
+	assigned bool     // an assignment or export earlier on the line
 }
 
 // check refuses a word of the command base with args that reads, copies,
@@ -293,8 +295,13 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 			u.vars = lineVars{}
 		}
 	}
+	if base == "export" || base == "declare" || base == "typeset" || base == "set" {
+		u.assigned = true // the commands after it may have values of the line
+	}
+	front := u.assigned
 	for _, w := range words[:len(words)-len(args)] { // NAME=value: read later words with it
 		if name, val, ok := strings.Cut(w, "="); ok && varName.MatchString(name) {
+			front, u.assigned = true, u.assigned || len(args) == 0
 			vals, known := u.vars.expand(cl, val, home, cwd)
 			if !known {
 				vals = []string{val}
@@ -318,7 +325,7 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 				}
 			}
 			return slices.ContainsFunc(c, func(p string) bool {
-				if u.in && standsFree(base, args) {
+				if u.in && standsFree(base, args, front) {
 					return false // a build or a listing that names no file
 				}
 				if _, val, eq := strings.Cut(p, "="); eq && strings.HasPrefix(p, "--") {
@@ -358,43 +365,41 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 }
 
 // standsFree says whether base with args, run in a filled folder, opens
-// no file its words name: a build, an install, a listing, with plain
-// options and target names only. A word with a command output, a path (a
-// /, but a package pattern ending in ...) or the value of an option that
-// names a file (make -f, cmake -P, cargo --manifest-path, go -overlay)
-// makes it read like any program.
-func standsFree(base string, args []string) bool {
+// no file its words name: a listing or a cd, or a build or install from a
+// closed set. That set: no assignment in front of it or earlier on the
+// line (front), and every word after the program in safeBuildWords, but
+// the script name of npm run (the clone's own scripts are its known
+// limit). Any other word, option or NAME=value makes it read like any
+// program.
+func standsFree(base string, args []string, front bool) bool {
+	switch base {
+	case "ls", "cd":
+		return true
+	case "make", "cmake", "configure", "npm", "pnpm", "yarn", "go", "cargo":
+	default:
+		return base == "git" && len(args) == 1 && (args[0] == "status" || args[0] == "log")
+	}
+	if front {
+		return false
+	}
 	for i, a := range args {
-		name, _, eq := strings.Cut(a, "=")
-		glued := len(a) > 2 && a[0] == '-' && a[1] != '-' && strings.IndexByte("fCIP", a[1]) >= 0
-		if strings.ContainsAny(a, "`"+unknownOutput) || strings.Contains(a, "$(") || glued ||
-			fileOptions[a] && i+1 < len(args) || eq && fileOptions[name] ||
-			!strings.HasPrefix(a, "-") && strings.Contains(a, "/") && !strings.HasSuffix(a, "...") {
+		script := i == 1 && args[0] == "run" && (base == "npm" || base == "pnpm" || base == "yarn") && plainScript.MatchString(a)
+		if !safeBuildWords[a] && !jobsFlag.MatchString(a) && !script {
 			return false
 		}
 	}
-	sub := ""
-	if len(args) > 0 {
-		sub = args[0]
-	}
-	switch base {
-	case "make", "cmake", "configure", "ls", "cd":
-		return true
-	case "npm", "pnpm", "yarn":
-		return sub == "install" || sub == "i" || sub == "ci" || sub == "run"
-	case "go":
-		return sub == "build" || sub == "test" || sub == "vet"
-	case "cargo":
-		return sub == "build"
-	case "git":
-		return sub == "status" || sub == "log"
-	}
-	return false
+	return true
 }
 
-// fileOptions are the build options whose value names a file to read.
-var fileOptions = map[string]bool{"-f": true, "--file": true, "--makefile": true, "-C": true, "--directory": true, "-I": true,
-	"--include-dir": true, "-P": true, "--manifest-path": true, "-overlay": true, "--overlay": true, "-modfile": true, "--modfile": true}
+// safeBuildWords are the subcommands, targets, package pattern and
+// value-free flags a build in a filled folder may name.
+var (
+	safeBuildWords = map[string]bool{"build": true, "test": true, "vet": true, "run": true, "install": true, "i": true, "ci": true,
+		"check": true, "clean": true, "all": true, "./...": true, "--release": true, "-v": true, "-j": true, "-race": true,
+		"--locked": true, "--offline": true}
+	jobsFlag    = regexp.MustCompile(`^-j[0-9]+$`)
+	plainScript = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9:_-]*$`)
+)
 
 // belowUnpacked says whether the word w names a place below one of
 // targets (or the target itself, with orAt: a cd into it), read from cwd:
