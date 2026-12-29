@@ -96,7 +96,7 @@ func compact(t *testing.T, b []byte) string {
 }
 
 // The engine is on: every built-in name is read as a built-in, never as
-// the name of a recipe (row C648).
+// the name of a recipe.
 func TestSnippetsOn(t *testing.T) {
 	if !snippetsOn {
 		t.Fatal("snippetsOn is false: the built-ins are unreachable from the command line")
@@ -1318,7 +1318,7 @@ func TestShapedSnippetCounts(t *testing.T) {
 
 // With the engine on, a built-in snippet name runs the built-in before any
 // saved recipe, so a recipe saved under that name would never run: `snippet
-// create` refuses it as it refuses the name of a text built-in (row C648).
+// create` refuses it as it refuses the name of a text built-in.
 func TestSnippetCreateRefusesABuiltinSnippetName(t *testing.T) {
 	invHome(t)
 	for _, name := range builtinSnippets.Names() {

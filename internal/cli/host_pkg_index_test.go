@@ -19,7 +19,7 @@ import (
 
 // A read lists what the package manager already knows. Run as root, dnf,
 // yum and zypper refresh an expired index on their own, which rule 3.1
-// rates as a change (row C648, review finding #11 and #12). These tests
+// rates as a change (review findings #11 and #12). These tests
 // run the real remote text in a real sh, with fake package managers that
 // write down how they were called.
 

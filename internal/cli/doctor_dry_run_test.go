@@ -68,7 +68,7 @@ func filesOf(tree map[string]fileState) map[string]fileState {
 	return m
 }
 
-// The person's dry run before the move to format 3 (owner, 2026-11-27):
+// The person's dry run before the move to format 3:
 // `komando doctor --dry-run` on a store of format 2 says what the move
 // would do, in counts, and writes nothing: every file of the home is
 // byte-equal with the same mode and time, and no file is new. A home that
@@ -182,8 +182,8 @@ func TestPersonAtTerminalOnlyDoctorMoves(t *testing.T) {
 			if (code == 0) != c.ok || !strings.Contains(o.String()+e.String(), c.says) {
 				t.Fatalf("%v: exit %d\n%s%s", c.args, code, o.String(), e.String())
 			}
-			// owner, 2026-11-27: "Dry run: nothing was changed" came right after
-			// the move's report
+			// "Dry run: nothing was changed" once came right after the move's
+			// report
 			if strings.Contains(e.String(), "moved its store") {
 				t.Fatalf("%v moved the store:\n%s", c.args, e.String())
 			}

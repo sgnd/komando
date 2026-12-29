@@ -10,7 +10,7 @@ import (
 )
 
 // The names of the 15 built-in snippets and what each one is rated, pinned
-// by name (row C648, review finding O4). A new snippet, a renamed one or a
+// by name (a review finding). A new snippet, a renamed one or a
 // changed tier fails here and is read on purpose.
 var snippetTiers = map[string]capability.Tier{
 	"facts": capability.Read, "facts-only": capability.Read,

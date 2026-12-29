@@ -99,7 +99,7 @@ func helmResult(t *testing.T, args ...string) (map[string]any, *out.Error) {
 }
 
 // The helm reads stay after `cluster helm` goes: two snippets decode the
-// release Secrets (row C631).
+// release Secrets.
 func TestHelmSnippets(t *testing.T) {
 	invHome(t)
 	withSnippets(t, helmSnippets()...)
@@ -181,7 +181,7 @@ func TestHelmSnippets(t *testing.T) {
 }
 
 // The helm snippets run from the command line as it is shipped, without the
-// test helper that turns the engine on (row C648).
+// test helper that turns the engine on.
 func TestHelmSnippetsFromTheCommandLine(t *testing.T) {
 	invHome(t)
 	helmLab(t, "prod", http.StatusOK,

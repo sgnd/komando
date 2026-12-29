@@ -56,7 +56,7 @@ func fillCredentials(t *testing.T, n int) {
 
 // doctor reads the vault the same number of times whatever the number of
 // credentials: once for its own checks and once for the output's hide
-// list, not once per credential (C1220).
+// list, not once per credential.
 func TestDoctorReadsTheVaultOnce(t *testing.T) {
 	invHome(t)
 	// one common value, so the count is of a run that reached the check

@@ -1,6 +1,6 @@
 # Names the skill, the guide and the docs still use that schema_golden.json does not have.
 # One per line: file, kind, name, separated by tabs. Made by TestTextNamesAreInSchema (C698).
-# The text of the v0.18.0 cut moves with its steps (rows C629, C639); a line goes when its text is fixed.
+# The text of the v0.18.0 cut moves with its steps; a line goes when its text is fixed.
 # A line the text no longer needs fails the test, so the list only shrinks.
 README.md	command	komando facts
 README.md	command	komando reboot

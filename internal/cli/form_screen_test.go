@@ -661,7 +661,7 @@ func TestScreenTierSaysWhenItHolds(t *testing.T) {
 }
 
 // Every field of every form is one line in the old add questions' form
-// (owner, 2026-12-01: "Name, like web1:"): a short noun label, never the
+// ("Name, like web1:"): a short noun label, never the
 // Use line's upper-case word or a flag's name, never a question, at most
 // about 40 characters, with nothing more drawn until ? (flow audit F12).
 // Its question and help sit behind ?, and a typed field has an example.

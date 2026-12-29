@@ -22,7 +22,7 @@ import (
 )
 
 // The switch is on in the program: komando alone at a terminal gives a
-// person the screen (decided by the owner, 2026-12-02). The gate
+// person the screen (decided 2026-12-02). The gate
 // (screenGate) is unchanged: TestInteractiveGate and the ways out in
 // interactive_waysout_pty_test.go hold it.
 func TestInteractiveSwitchOn(t *testing.T) {

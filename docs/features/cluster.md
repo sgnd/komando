@@ -100,7 +100,7 @@ komando host ssh edit swarm1 --add-tag swarm     # a manager already in your lis
 `komando cluster swarm raw swarm1 -- ...` runs a docker command on that
 manager (see [Run anything else](#anything-else-kubectl-or-docker-can-do)). The other `cluster
 swarm` verbs (add, edit, list, remove, rename, show, test) wait for the
-Swarm entry that the stored-data move gives (row C483).
+Swarm entry that the stored-data move gives.
 
 ### Remove a cluster from komando
 

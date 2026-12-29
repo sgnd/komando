@@ -181,7 +181,7 @@ func TestFormEscAndInterrupt(t *testing.T) {
 }
 
 // Text editing: Backspace, Ctrl-U, a paste on one line. A typed field is
-// one line until ? shows its help; ? again hides it (owner, 2026-12-01).
+// one line until ? shows its help; ? again hides it.
 func TestFormTextEditing(t *testing.T) {
 	f := NewForm("komando database postgres query", testFields())
 	fkey(f, term.KeyTab)

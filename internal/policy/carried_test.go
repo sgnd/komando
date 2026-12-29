@@ -189,7 +189,7 @@ func TestRulePackages(t *testing.T) {
 }
 
 // TestRulePkgImplicitRemove: an upgrade or clean-up that removes packages
-// the command does not name (decided as Audit change K3, row C362).
+// the command does not name (decided as Audit change K3).
 func TestRulePkgImplicitRemove(t *testing.T) {
 	runCarried(t, []carriedCase{
 		{"apt-get dist-upgrade", "apt-get dist-upgrade -y", "pkg-implicit-remove"},

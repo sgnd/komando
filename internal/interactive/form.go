@@ -18,8 +18,8 @@ type Answers = map[string]string
 type Field struct {
 	Key string // the answer's key: arg0, arg1 ... or flag:NAME
 	// Ask is the field's short label, a noun ("Name", "Address"): the field
-	// is one line, "Name, like web1:" (owner, 2026-12-01: the one-line form
-	// of the old add questions). The question sentence goes in Help.
+	// is one line, "Name, like web1:" (the one-line form of the old add
+	// questions). The question sentence goes in Help.
 	Ask      string
 	Example  string // drawn as ", like EXAMPLE" while there is no default; "" none
 	Help     string // shown only after ?

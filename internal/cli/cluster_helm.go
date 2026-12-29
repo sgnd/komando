@@ -214,7 +214,7 @@ func mergeValues(base, over map[string]any) map[string]any {
 }
 
 // helmSnippets are the ready-made snippets that keep the Helm reads when
-// `cluster helm` goes (row C631): a client call on the Kubernetes API, no
+// `cluster helm` goes: a client call on the Kubernetes API, no
 // helm program, nothing changed.
 func helmSnippets() []snippet.Builtin {
 	name := regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
@@ -223,7 +223,7 @@ func helmSnippets() []snippet.Builtin {
 	checks := []string{"TestHelmSnippets", "TestHelmSnippetForbidden", "TestHelmListScopedAccount"}
 	return []snippet.Builtin{
 		{
-			Name: "helm-list", Type: "cluster", Replaces: "cluster helm list", Reader: "agent: the Helm releases of a cluster without the helm program (row C631)",
+			Name: "helm-list", Type: "cluster", Replaces: "cluster helm list", Reader: "agent: the Helm releases of a cluster without the helm program",
 			Tier: capability.Read, Shape: "helm-list/1", Checks: checks,
 			Vars: []snippet.Var{namespace, {Name: "all-namespaces", Channel: snippet.Number, Pattern: regexp.MustCompile(`^[01]$`), MaxLen: 1, Longest: "1", Default: "0"}},
 			Run: func(ctx context.Context, c snippet.Client, v snippet.Values) (any, error) {
@@ -260,7 +260,7 @@ func helmSnippets() []snippet.Builtin {
 			},
 		},
 		{
-			Name: "helm-release", Type: "cluster", Replaces: "cluster helm status", Reader: "agent: one Helm release, its history and values, without the helm program (row C631)",
+			Name: "helm-release", Type: "cluster", Replaces: "cluster helm status", Reader: "agent: one Helm release, its history and values, without the helm program",
 			Tier: capability.Read, Shape: "helm-release/1", Checks: checks,
 			Vars: []snippet.Var{
 				{Name: "release", Channel: snippet.KubeName, Pattern: name, MaxLen: 63, Longest: longName, Required: true},

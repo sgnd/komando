@@ -1,6 +1,6 @@
 package capability
 
-// keptUntilPhone (pre-cut, row C369) is today's ssh-gate, kept in v0.18.0
+// keptUntilPhone (pre-cut) is today's ssh-gate, kept in v0.18.0
 // under today's words and keys. Its server mode (--here) stays after phase
 // 1 of the phone app: a phone's key on a server runs komando through it
 // (chief, 2026-11-27, U107 option C); only the computer-side mode may leave
