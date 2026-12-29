@@ -2,7 +2,7 @@ package capability
 
 // audit: the sealed log of every change komando made and every attempt it
 // blocked. export and the recordings come later (gaps.md, deferred; the
-// recordings are paid, row C360).
+// recordings are paid).
 var auditLeaves = []Leaf{
 	{Key: own("audit", "", "list"), LocalRead: true, Synonyms: []string{"ls"}, Today: []string{"audit"},
 		Options: []Option{

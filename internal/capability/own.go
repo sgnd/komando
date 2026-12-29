@@ -28,7 +28,7 @@ var credentialLeaves = concat(
 	valueKindLeaves(),
 	[]Leaf{
 		// no FILE: the key itself, pasted at a hidden question or piped in,
-		// kept in the sealed store; an AI agent never gives it (C1114)
+		// kept in the sealed store; an AI agent never gives it
 		{Key: own("credential", "key", "add"), Args: []Arg{{Name: "NAME"}, {Name: "FILE", Optional: true}}, Stops: []string{"RefGuard"}, Today: []string{"key.add"},
 			Options: []Option{keyPassphraseOpt, keyCertOpt},
 			Short:   "Add a private key you already have: its file, or its text",

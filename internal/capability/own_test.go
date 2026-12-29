@@ -25,7 +25,7 @@ func TestCredentialStores(t *testing.T) {
 			}
 		}
 	}
-	// --store and --item on add and edit come with the stores (row C332);
+	// --store and --item on add and edit come with the stores;
 	// until then no kind takes a typed reference either
 	for _, kind := range valueKinds {
 		for _, verb := range []string{"add", "edit"} {

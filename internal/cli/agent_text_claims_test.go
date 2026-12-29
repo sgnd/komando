@@ -251,7 +251,7 @@ func TestAgentTextPasswordsAreTyped(t *testing.T) {
 	}
 }
 
-// Claim 9 (row C1070): hiding a value in output is a best effort, said in
+// Claim 9: hiding a value in output is a best effort, said in
 // the words of safety.md, in every text that speaks of it.
 func TestAgentTextHidingIsABestEffort(t *testing.T) {
 	never := []string{"An AI agent never sees them", "An agent never sees a value", "never sees the values", "The agent never sees your passwords"}

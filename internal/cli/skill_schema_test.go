@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// Contract test, kind 4 (row C698): every command and flag the skill, the
+// Contract test, kind 4: every command and flag the skill, the
 // guide and the docs name is in the command tree that `komando schema` prints.
 // The tree it reads is testdata/schema_golden.json, so it checks the text
 // against what the pinned schema says and does not need the binary built.
@@ -408,7 +408,7 @@ func (t *schemaTree) checkText(file, text string) []textFinding {
 // does not have must be found, a name it has must not.
 func TestSchemaCheckFindsWrongNames(t *testing.T) {
 	// The fixtures below must not depend on the live golden: a rename in the
-	// golden (the cut, row C629) would break the test of the test. Pointing
+	// golden (the cut) would break the test of the test. Pointing
 	// the golden at a missing file makes a switch back fail at once.
 	t.Setenv("KOMANDO_SCHEMA_FILE", filepath.Join(t.TempDir(), "absent.json"))
 	tree := embeddedSchemaTree(t)
@@ -490,7 +490,7 @@ func goldenSchemaTree(t *testing.T) *schemaTree {
 
 // skillSchemaOpenFile lists the names the skill, the guide and the docs
 // still use that the tree does not have, one `file TAB kind TAB name` per
-// line: the text of the v0.18.0 cut moves with its steps (rows C629, C639).
+// line: the text of the v0.18.0 cut moves with its steps.
 // An entry the text no longer has fails too, so the list only shrinks.
 const skillSchemaOpenFile = "testdata/skill_schema_open.txt"
 

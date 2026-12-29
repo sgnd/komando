@@ -1110,8 +1110,8 @@ nothing open.
 
 Building the decisions above raised no new fault in SS. Six places
 needed one more sentence so that two builders make the same choice. Each
-is built as recommended here. Decided and built: the owner decided all
-six on 2026-11-14, and SS 6.2, 7.2, 8.1 and 9 state them.
+is built as recommended here. Decided and built: all six were decided
+on 2026-11-14, and SS 6.2, 7.2, 8.1 and 9 state them.
 
 ### 39. Clarify: what makes a deny rule "new" (decided and built)
 
@@ -1166,8 +1166,8 @@ SS 9.**
 A review attacked the re-tested code and checked it against SS. It found
 ten faults in the code and three gaps in SS. Each code fault is fixed
 with a test in `review4_test.go` that fails without the fix (checked by
-undoing each fix in a copy). Decided and built: the owner decided
-findings 45 to 55 on 2026-11-14, and SS 6.2, 7.2, 8.1 and 9 state them.
+undoing each fix in a copy). Decided and built: findings 45 to 55
+were decided on 2026-11-14, and SS 6.2, 7.2, 8.1 and 9 state them.
 Finding 56 (the Go 1.26 run) stayed open until the run passed (below).
 
 ### 45. Wrong: a snapshot raised a removed device's floor past a waiting removal (fixed in code)

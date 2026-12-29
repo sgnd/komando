@@ -205,7 +205,7 @@ func TestStandardPairs(t *testing.T) {
 // S-3.4 (v2): every provider has the verbs add list show test edit rename
 // remove, and a family noun holds providers only (the db group is gone, D3).
 // Swarm is the one provider without them: it is a server tagged swarm until
-// it has its own entry (O-41, row C559).
+// it has its own entry (O-41).
 func TestStandardFamilyVerbs(t *testing.T) {
 	root := newRoot(tcl)
 	for _, fam := range []string{"database", "cache", "queue", "storage", "cluster", "registry"} {
@@ -218,7 +218,7 @@ func TestStandardFamilyVerbs(t *testing.T) {
 				continue
 			}
 			if fam == "cluster" && p.Name() == "swarm" {
-				continue // waits on O-41 (row C559)
+				continue // waits on O-41
 			}
 			for _, v := range []string{"add", "list", "show", "test", "edit", "rename", "remove"} {
 				if c, _, err := p.Find([]string{v}); err != nil || c == p {

@@ -450,7 +450,7 @@ func fakeImportOut(action string) string {
 
 // The form fails closed when it cannot read what the import added: a last
 // line that is not the result, a result that did not add, or an error that
-// still exited 0 (row C729 P1).
+// still exited 0.
 // It says so, stops before the protect step and the test, and exits non-zero.
 func TestFormRunAllStopsWhenTheImportResultIsUnread(t *testing.T) {
 	self, err := os.Executable()

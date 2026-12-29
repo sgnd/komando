@@ -91,7 +91,7 @@ type List struct {
 	Numbered bool
 	// Digits draws the number of each row and a digit on an empty search
 	// moves to that row, as on a menu, but nothing else of a menu: a pick
-	// list of a form (the old numbered line lists, kept: owner, 2026-12-01).
+	// list of a form (the old numbered line lists, kept).
 	Digits bool
 	// Note is one sentence drawn under the rows of a menu, in the normal
 	// colour, until something is typed: what the person can do first (the

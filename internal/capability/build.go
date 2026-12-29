@@ -214,7 +214,7 @@ var credentialOpt = Option{Name: "credential", Kind: Credential, Help: "what it 
 
 // The flags of v0.17's add and edit of conns, which every type that keeps
 // its entries as conns takes on its add and edit. A typed option per
-// provider (host, port, bucket, ...) waits on row C510; until then the
+// provider (host, port, bucket, ...) waits on later work; until then the
 // URL carries the address.
 var (
 	viaOpt      = Option{Name: "via", Kind: Entry, Help: "reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened"}

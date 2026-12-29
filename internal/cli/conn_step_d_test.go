@@ -15,7 +15,7 @@ import (
 	"github.com/sgnd/komando/internal/capability"
 )
 
-// Cut step D (row C488): the conn verbs left the tree, and nothing names
+// Cut step D: the conn verbs left the tree, and nothing names
 // them any more. The patterns are built from pieces, so this file does
 // not match itself.
 var (

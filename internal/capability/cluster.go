@@ -7,7 +7,7 @@ package capability
 // swarm: today a Swarm is a server tagged swarm, and its stored data moves
 // with the format-3 migration (E1). Until its entry kind is on main only raw
 // is built, and it runs on the manager server (today's cluster run); the
-// other swarm leaves are built in a later head of row C483, after E1.
+// other swarm leaves are built in a later head, after E1.
 var clusterProviders = []provider{
 	{name: "kubernetes", connect: []Option{credentialOpt}, url: "k8s://api.cluster.example:6443", entry: "prod-k8s",
 		rawExample: "get pods -A -o wide", writeExample: "rollout undo deployment/api -n shop"},

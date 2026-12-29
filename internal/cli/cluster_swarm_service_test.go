@@ -135,7 +135,7 @@ func TestSwarmServiceManagerGone(t *testing.T) {
 	}
 }
 
-// The head of row C483 that builds `cluster swarm add` gives a swarm its
+// The head that builds `cluster swarm add` gives a swarm its
 // own add path. It removes the conversion of the swarm tag in the store
 // (store/format3_swarm.go) and the --tag swarm line of swarmForm.
 func TestSwarmTagGoesWithClusterRow(t *testing.T) {

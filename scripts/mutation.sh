@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mutation testing of the guard, approval, policy, risk, ssh-gate, vault, sealed-store and import code (row C691).
+# Mutation testing of the guard, approval, policy, risk, ssh-gate, vault, sealed-store and import code.
 #
 #   scripts/mutation.sh                  every file in test/mutation/targets.txt
 #   scripts/mutation.sh FILE...          only these files (paths from the repo root)
@@ -85,7 +85,7 @@ if [ -n "$LIMIT" ]; then
 fi
 
 if [ -z "$PLAN" ]; then
-  command -v mewt >/dev/null || die "mewt is not on PATH. Install it only after review and the owner's yes (see docs/design/mutation-testing.md)."
+  command -v mewt >/dev/null || die "mewt is not on PATH. Install it only after review and approval (see docs/design/mutation-testing.md)."
   command -v jq >/dev/null || die "jq is not on PATH"
   command -v go >/dev/null || die "go is not on PATH"
 fi

@@ -211,7 +211,7 @@ func TestQueueText(t *testing.T) {
 	}
 }
 
-// The table and the body agree on every default (Audit A-C479-1, row C514):
+// The table and the body agree on every default (an audit finding):
 // bodyArgv passes only the options a person typed, so an option that is not
 // typed falls back to the body's default, and help is built from the
 // table's. A number or a duration the body starts at must be the table's
