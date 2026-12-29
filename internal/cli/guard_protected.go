@@ -318,8 +318,11 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 				}
 			}
 			return slices.ContainsFunc(c, func(p string) bool {
+				if u.in && standsFree(base, args) {
+					return false // a build or a listing that names no file
+				}
 				rel := !filepath.IsAbs(guardPath(cl, p, home)) && !strings.HasPrefix(p, "-")
-				return belowUnpacked(cl, p, u.targets, home, cwd, orAt) || u.in && rel && !standsFree(base, args)
+				return belowUnpacked(cl, p, u.targets, home, cwd, orAt) || u.in && rel
 			})
 		})
 	}
@@ -350,8 +353,21 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 }
 
 // standsFree says whether base with args, run in a filled folder, opens
-// no file its words name: a build, an install, a listing.
+// no file its words name: a build, an install, a listing, with plain
+// options and target names only. A word with a command output, a path (a
+// /, but a package pattern ending in ...) or the value of an option that
+// names a file (make -f, cmake -P, cargo --manifest-path, go -overlay)
+// makes it read like any program.
 func standsFree(base string, args []string) bool {
+	for i, a := range args {
+		name, _, eq := strings.Cut(a, "=")
+		glued := len(a) > 2 && a[0] == '-' && a[1] != '-' && strings.IndexByte("fCIP", a[1]) >= 0
+		if strings.ContainsAny(a, "`"+unknownOutput) || strings.Contains(a, "$(") || glued ||
+			fileOptions[a] && i+1 < len(args) || eq && fileOptions[name] ||
+			!strings.HasPrefix(a, "-") && strings.Contains(a, "/") && !strings.HasSuffix(a, "...") {
+			return false
+		}
+	}
 	sub := ""
 	if len(args) > 0 {
 		sub = args[0]
@@ -370,6 +386,10 @@ func standsFree(base string, args []string) bool {
 	}
 	return false
 }
+
+// fileOptions are the build options whose value names a file to read.
+var fileOptions = map[string]bool{"-f": true, "--file": true, "--makefile": true, "-C": true, "--directory": true, "-I": true,
+	"--include-dir": true, "-P": true, "--manifest-path": true, "-overlay": true, "--overlay": true, "-modfile": true, "--modfile": true}
 
 // belowUnpacked says whether the word w names a place below one of
 // targets (or the target itself, with orAt: a cd into it), read from cwd:
