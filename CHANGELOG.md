@@ -7,6 +7,13 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-29
+
+### Highlights
+
+- **Security fixes.** This release fixes security issues in komando's guard. Update, then run `komando agent skill install` once to refresh the guard hook in your AI agents' settings; `komando doctor` says when a hook needs it.
+- **Scripts and AI agents.** Some command lines that the guard allowed before are now refused, among them some `trap` forms and some container mounts of the home folder; where a refusal is about a file, it says to name the file by its full path; no error code is added, removed or renamed. Update with `komando update`; [the install page](docs/features/install.md#update-to-v0350) says what changed.
+
 ### Security
 
 - Several ways a command could read a file outside what the guard checked are now refused.
@@ -6367,7 +6374,8 @@ First release.
 - Safety: dangerous-command filter, protected servers, dry run, server identity check, audit log
 - Readable text in a terminal, JSON for AI agents
 
-[Unreleased]: https://github.com/sgnd/komando/compare/v0.34.0...HEAD
+[Unreleased]: https://github.com/sgnd/komando/compare/v0.35.0...HEAD
+[0.35.0]: https://github.com/sgnd/komando/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/sgnd/komando/compare/v0.33.1...v0.34.0
 [0.33.1]: https://github.com/sgnd/komando/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/sgnd/komando/compare/v0.32.0...v0.33.0
