@@ -52,7 +52,7 @@ var gone = []Gone{
 	{Today: "host.ssh-command", Why: "removed with no replacement", Lost: "a key in ssh-agent for an hour for plain ssh, scp, git"},
 	{Today: "secret.check", Why: "removed", Lost: "comparing a typed value with a stored one"},
 	{Today: "host.ca.revoke", Why: "certificate remove drops the CA; revoke keeps it and refuses one signed key",
-		Lost: "revoking one signed key without dropping the CA, as a command of its own (owner, 2026-11-24: \"Catat hilang\")"},
+		Lost: "revoking one signed key without dropping the CA, as a command of its own (a recorded loss)"},
 	{Today: "secret.cp", Why: "removed", Lost: "a copy of a saved value under a second name: credential password rename moves the one"},
 	{Today: "cert", Why: "moves to paid monitoring in komando-cloud", Lost: "cert check in the CLI until monitoring exists"},
 	{Today: "cert.check", Why: "moves to paid monitoring in komando-cloud", Lost: "cert check in the CLI until monitoring exists"},

@@ -735,8 +735,7 @@ func formListed(c *cobra.Command) bool {
 }
 
 // screenWords are a field's one-line label, its example and its help
-// (owner, 2026-12-01: the one-line form of the old add questions,
-// "Name, like web1:"). The label: the command's own (an add form's, a
+// (the one-line form of the old add questions, "Name, like web1:"). The label: the command's own (an add form's, a
 // hint's), else the capability table's (internal/capability/words.go),
 // else the Use word or the flag's name as words. The help, shown only
 // after ?: the question sentence, then what it is. Each part takes the

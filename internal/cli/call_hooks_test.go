@@ -84,8 +84,8 @@ func TestAgentCallCountsBeforeTheStoreOpens(t *testing.T) {
 	}
 }
 
-// The move's report reaches the person line by line (owner, 2026-11-27:
-// it printed as one run-on line), with control characters still dropped.
+// The move's report reaches the person line by line (it once printed as
+// one run-on line), with control characters still dropped.
 func TestStoreNoticeKeepsLines(t *testing.T) {
 	var e bytes.Buffer
 	saved := tcl.out.Err

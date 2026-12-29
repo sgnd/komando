@@ -430,7 +430,7 @@ func formPicture(f *Form, s Style) Picture {
 
 // answered are the lines of the fields answered so far, each its one
 // line with the answer, as the line questions left them on the screen
-// (owner, 2026-12-01); an answer wider than the window wraps onto the lines
+// (decided 2026-12-01); an answer wider than the window wraps onto the lines
 // under it, whole. When they do not fit above the other lines (taken: the
 // heading and the field being asked), whole fields go from the top and one
 // dim line says how many fields are above.
