@@ -321,7 +321,12 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 				if u.in && standsFree(base, args) {
 					return false // a build or a listing that names no file
 				}
-				rel := !filepath.IsAbs(guardPath(cl, p, home)) && !strings.HasPrefix(p, "-")
+				if _, val, eq := strings.Cut(p, "="); eq && strings.HasPrefix(p, "--") {
+					p = val // --opt=VALUE
+				} else if len(p) > 2 && p[0] == '-' && p[1] != '-' {
+					p = p[2:] // -oVALUE, read as a value
+				}
+				rel := p != "" && !filepath.IsAbs(guardPath(cl, p, home)) && !strings.HasPrefix(p, "-")
 				return belowUnpacked(cl, p, u.targets, home, cwd, orAt) || u.in && rel
 			})
 		})
