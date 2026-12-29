@@ -193,8 +193,8 @@ func TestRegistryResolveSkipVerify(t *testing.T) {
 	defer srv.Close()
 	_, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
 
-	// codeoffice.test is not on the certificate and resolves nowhere
-	url := "registry://me@codeoffice.test:" + port + "?tls=skip-verify&resolve=127.0.0.1"
+	// registry-a.test is not on the certificate and resolves nowhere
+	url := "registry://me@registry-a.test:" + port + "?tls=skip-verify&resolve=127.0.0.1"
 	if _, err := runCache(t, "-o", "json", "registry", "oci", "add", "reg", url, "--credential", "reg-pw"); err != nil {
 		t.Fatal(err)
 	}
@@ -215,8 +215,8 @@ func TestRegistryResolveSkipVerify(t *testing.T) {
 		t.Fatalf("requests: %v", seen)
 	}
 	for _, s := range seen {
-		if s != "codeoffice.test codeoffice.test:"+port {
-			t.Errorf("request with SNI and Host %q, want the name codeoffice.test", s)
+		if s != "registry-a.test registry-a.test:"+port {
+			t.Errorf("request with SNI and Host %q, want the name registry-a.test", s)
 		}
 	}
 }
