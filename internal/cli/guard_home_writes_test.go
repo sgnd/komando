@@ -711,3 +711,24 @@ func TestGuardHookFetchNamesInHome(t *testing.T) {
 		"pip install --target ./vendor x",
 	})
 }
+
+// A package install that puts its programs in the folder of the program
+// that runs the guard is refused; the same install elsewhere goes through.
+func TestGuardHookInstallsIntoTheGuardFolder(t *testing.T) {
+	home := placeHome(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	guard := filepath.Dir(exe)
+	t.Setenv("GOBIN", guard)
+	t.Setenv("npm_config_prefix", filepath.Dir(guard))
+	refused := []string{"go install example.com/x@latest"}
+	if filepath.Base(guard) == "bin" {
+		refused = append(refused, "npm install -g x", "pnpm add --global x")
+	}
+	checkLineSets(t, home, t.TempDir(), refused, nil)
+	t.Setenv("GOBIN", t.TempDir())
+	t.Setenv("npm_config_prefix", t.TempDir())
+	checkLineSets(t, home, t.TempDir(), nil, []string{"go install example.com/x@latest", "npm install -g x", "pip install --user x"})
+}

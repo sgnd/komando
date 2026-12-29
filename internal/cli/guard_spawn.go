@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bufio"
+	"cmp"
 	"crypto/hmac"
 	"encoding/hex"
 	"fmt"
@@ -680,13 +681,51 @@ func programFolder(cl *call, dir string) bool {
 	if filepath.Base(dir) == "bin" || dir == "~" {
 		return true
 	}
-	exe, _ := os.Executable()
-	for _, d := range append(filepath.SplitList(cl.getenv("PATH")), filepath.Dir(exe)) {
+	for _, d := range filepath.SplitList(cl.getenv("PATH")) {
 		if d != "" && sameDir(d, dir) {
 			return true
 		}
 	}
-	return false
+	return guardFolder(dir)
+}
+
+// guardFolder says whether dir is the folder of the program that runs the
+// guard.
+func guardFolder(dir string) bool {
+	exe, err := os.Executable()
+	return err == nil && sameDir(filepath.Dir(exe), dir)
+}
+
+// installFolder is where a package install of base with args puts its
+// programs, when that is the folder of the program that runs the guard:
+// go install into GOBIN, or GOPATH/bin; a global npm, pnpm or yarn into
+// its prefix's bin (npm_config_prefix); pip install --user into
+// ~/.local/bin. "" otherwise: a default install elsewhere stays allowed.
+func installFolder(cl *call, base string, args []string, vars lineVars, home, cwd string) string {
+	env := func(name string) string {
+		if vals, ok := vars[name]; ok && len(vals) == 1 {
+			return vals[0]
+		}
+		return cl.getenv(name)
+	}
+	var dir string
+	switch {
+	case base == "go" && len(args) > 0 && args[0] == "install":
+		dir = env("GOBIN")
+		if dir == "" {
+			dir = filepath.Join(cmp.Or(env("GOPATH"), filepath.Join(home, "go")), "bin")
+		}
+	case (base == "npm" || base == "pnpm" || base == "yarn") && slices.ContainsFunc(args, func(a string) bool { return a == "-g" || a == "--global" || a == "global" }):
+		if p := cmp.Or(env("npm_config_prefix"), env("NPM_CONFIG_PREFIX")); p != "" {
+			dir = filepath.Join(p, "bin")
+		}
+	case (base == "pip" || base == "pip3") && slices.Contains(args, "--user"):
+		dir = filepath.Join(home, ".local", "bin")
+	}
+	if dir != "" && guardFolder(guardPath(cl, dir, home)) {
+		return dir
+	}
+	return ""
 }
 
 // checkChosenNames refuses a program that writes files whose names come
@@ -727,6 +766,9 @@ func checkChosenNames(cl *call, base string, args []string, vars lineVars, home,
 		for k := range args {
 			value(k, "--target", "-t", "--prefix", "--root")
 		}
+	}
+	if d := installFolder(cl, base, args, vars, home, cwd); d != "" {
+		return deny("%s installs programs into %s, the folder of the program komando's guard runs; install them somewhere else", base, d)
 	}
 	for _, d := range dirs {
 		vals, known := vars.expand(cl, d, home, cwd)
