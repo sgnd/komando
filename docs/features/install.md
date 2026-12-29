@@ -199,7 +199,7 @@ your AI agents get the skill of the new version. Until then
   them, use the install line with `KOMANDO_VERSION=v0.13.0`.
 - The signature covers the version too. From 0.15.0 on, the first line of
   `checksums.txt` names the release and the day it was made
-  (`komando-release v0.35.0 2026-12-29`). `update` and the install line
+  (`komando-release v0.35.0 2026-12-30`). `update` and the install line
   install a release only as the version that line names, so the signed
   files of an older release cannot pass as a newer one
   (`RELEASE_SIGNATURE_INVALID`). 0.14.0 and 0.14.1 were signed before the
@@ -237,8 +237,9 @@ v0.35.0 fixes security issues in the guard; after the update run
 `komando agent skill install` once to refresh the guard hook
 (`komando doctor` says when a hook needs it). Scripts and AI agents may see
 the guard refuse some command lines that it allowed before, among them
-some `trap` forms and some container mounts of the home folder; where a
-refusal is about a file, it says to name the file by its full path. It adds, removes or renames no
+some `trap` forms, some container mounts of the home folder, and a build
+in a folder the same line unpacks or clones unless it uses plain words
+(`make`, `npm ci`, `go test ./...`); where a refusal is about a file, it says to name the file by its full path. It adds, removes or renames no
 command, flag, error code, JSON field or exit code and does not move the
 store, so `komando update v0.34.0` goes back, and brings back what v0.35.0
 fixes ([CHANGELOG](../../CHANGELOG.md)).
