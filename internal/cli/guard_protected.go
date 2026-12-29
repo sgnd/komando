@@ -349,6 +349,11 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 				return outputPlaceDeny(a)
 			}
 		}
+		for _, w := range words[:len(words)-len(args)] { // NAME=value in front, in a filled folder
+			if _, val, ok := strings.Cut(w, "="); ok && u.in && len(args) < len(words) && below(val, true) {
+				return outputPlaceDeny(w)
+			}
+		}
 		for _, f := range files {
 			if u.in || below(f, true) {
 				return outputPlaceDeny(f)
