@@ -1,7 +1,12 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/sgnd/komando/internal/driver"
@@ -120,4 +125,72 @@ func guardLocalDelete(cl *call, items []string, of, reason string) error {
 		return nil
 	}
 	return cl.policyStop(approvalErr(cl, "POLICY_BLOCKED", reason).Say(dangerSay([]string{reason}), dangerHint))
+}
+
+// guardFolder says whether dir is the folder of the program that runs the
+// guard.
+func guardFolder(dir string) bool {
+	exe, err := os.Executable()
+	return err == nil && sameDir(filepath.Dir(exe), dir)
+}
+
+// installFolder is where a package install of base with args puts its
+// programs, when that is the folder of the program that runs the guard:
+// go install into GOBIN, or GOPATH/bin; a global npm, pnpm or yarn into
+// its prefix's bin (npm_config_prefix); pip install --user into
+// ~/.local/bin. "" otherwise: a default install elsewhere stays allowed.
+func installFolder(cl *call, base string, args []string, vars lineVars, home, cwd string) string {
+	env := func(name string) string {
+		if vals, ok := vars[name]; ok && len(vals) == 1 {
+			return vals[0]
+		}
+		return cl.getenv(name)
+	}
+	var dir string
+	switch {
+	case base == "go" && len(args) > 0 && args[0] == "install":
+		dir = env("GOBIN")
+		if dir == "" {
+			dir = filepath.Join(cmp.Or(env("GOPATH"), filepath.Join(home, "go")), "bin")
+		}
+	case (base == "npm" || base == "pnpm" || base == "yarn") && slices.ContainsFunc(args, func(a string) bool { return a == "-g" || a == "--global" || a == "global" }):
+		if p := cmp.Or(env("npm_config_prefix"), env("NPM_CONFIG_PREFIX")); p != "" {
+			dir = filepath.Join(p, "bin")
+		}
+	case (base == "pip" || base == "pip3") && slices.Contains(args, "--user"):
+		dir = filepath.Join(home, ".local", "bin")
+	}
+	if dir != "" && guardFolder(guardPath(cl, dir, home)) {
+		return dir
+	}
+	return ""
+}
+
+// checkFrontInstall is installFolder for an install whose folder is set
+// in front of the command only (GOBIN=DIR go install, npm_config_prefix=DIR
+// npm i -g): the words before args, read as the shell reads them there.
+func checkFrontInstall(cl *call, base string, words, args []string, vars lineVars, home, cwd string) guardDecision {
+	front := maps.Clone(vars)
+	if front == nil {
+		front = lineVars{}
+	}
+	set := false
+	for _, w := range words[:max(len(words)-len(args)-1, 0)] {
+		name, val, ok := strings.Cut(w, "=")
+		if !ok || !varName.MatchString(name) {
+			continue
+		}
+		vals, known := vars.expand(cl, val, home, cwd)
+		if !known || len(vals) != 1 {
+			vals = []string{val}
+		}
+		front[name], set = vals, true
+	}
+	if !set {
+		return allow()
+	}
+	if d := installFolder(cl, base, args, front, home, cwd); d != "" {
+		return deny("%s installs programs into %s, the folder of the program komando's guard runs; install them somewhere else", base, d)
+	}
+	return allow()
 }

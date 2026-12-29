@@ -728,6 +728,16 @@ func TestGuardHookInstallsIntoTheGuardFolder(t *testing.T) {
 		refused = append(refused, "npm install -g x", "pnpm add --global x")
 	}
 	checkLineSets(t, home, t.TempDir(), refused, nil)
+	// the folder set in front of the command only
+	t.Setenv("GOBIN", "")
+	t.Setenv("npm_config_prefix", "")
+	front := []string{"GOBIN=" + filepath.ToSlash(guard) + " go install example.com/x@latest", "GOPATH=" + filepath.ToSlash(filepath.Dir(guard)) + " go install example.com/x@latest"}
+	if filepath.Base(guard) == "bin" {
+		front = append(front, "npm_config_prefix="+filepath.ToSlash(filepath.Dir(guard))+" npm i -g x")
+	} else {
+		front = front[:1]
+	}
+	checkLineSets(t, home, t.TempDir(), front, []string{"GOBIN=/tmp/x go install example.com/x@latest"})
 	t.Setenv("GOBIN", t.TempDir())
 	t.Setenv("npm_config_prefix", t.TempDir())
 	checkLineSets(t, home, t.TempDir(), nil, []string{"go install example.com/x@latest", "npm install -g x", "pip install --user x"})
