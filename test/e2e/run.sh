@@ -90,7 +90,7 @@ if [ "${E2E_AREA_RUN:-0}" = 1 ]; then
     lab_down
     "$K" host ssh tunnel stop --all >/dev/null 2>&1 || true # only this run's tunnels
     [ -n "${E2E_HOME:-}" ] || rm -rf "$KOMANDO_HOME"
-    rm -rf "$AGENT_HOME" "$TMP"
+    rm -rf "$AGENT_HOME" "$TMP" "$LAB_HOME" || true
     [ -z "${E2E_RESULTS:-}" ] || echo "$AREA $PASS $FAIL $rc" >>"$E2E_RESULTS"
   }
   trap cleanup EXIT
