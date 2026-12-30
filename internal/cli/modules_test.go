@@ -92,12 +92,11 @@ func TestVpnReachableAndHelpers(t *testing.T) {
 	if err != nil {
 		t.Skip(err)
 	}
-	addr := ln.Addr().String()
-	if up, _ := vpnReachable(&store.Vpn{Kind: "socks", Address: addr}); !up {
+	defer ln.Close()
+	if up, _ := vpnReachable(&store.Vpn{Kind: "socks", Address: ln.Addr().String()}); !up {
 		t.Fatal("a listening proxy is up")
 	}
-	ln.Close()
-	if up, d := vpnReachable(&store.Vpn{Kind: "socks", Address: addr}); up || !strings.Contains(d, "does not answer") {
+	if up, d := vpnReachable(&store.Vpn{Kind: "socks", Address: closedAddr}); up || !strings.Contains(d, "does not answer") {
 		t.Fatalf("a stopped proxy is down: %s", d)
 	}
 	if up, d := vpnReachable(&store.Vpn{Kind: "system"}); up || d == "" {

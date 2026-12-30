@@ -591,15 +591,7 @@ func TestTunnelProxyDialClientEdges(t *testing.T) {
 		t.Error("a VPN route without a client dialer connected")
 	}
 
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	gone := ln.Addr().String()
-	ln.Close()
-	host, port, _ := net.SplitHostPort(gone)
-	p, _ := strconv.Atoi(port)
-	down := &connMgr{cl: tcl, ctx: context.Background(), st: &store.State{}, h: &store.Host{Name: "web-1", Address: host, Port: p, User: "t"}}
+	down := &connMgr{cl: tcl, ctx: context.Background(), st: &store.State{}, h: &store.Host{Name: "web-1", Address: "127.0.0.1", Port: closedPort, User: "t"}}
 	if _, err := down.dialClient("10.0.0.5:80"); err == nil {
 		t.Error("a server that does not answer gave a connection")
 	}

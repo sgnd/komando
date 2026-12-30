@@ -5,7 +5,7 @@ package cli
 import (
 	"encoding/json"
 	"errors"
-	"net"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -211,18 +211,12 @@ func TestScreenAddSSHPasswordLeft(t *testing.T) {
 // that it is saved but not reached, and what to do next.
 func TestScreenAddWinRMPasswordSaved(t *testing.T) {
 	p := secretPTY(t, "person")
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, port, _ := net.SplitHostPort(ln.Addr().String())
-	ln.Close() // nothing listens there: the test cannot reach it
 	p.toHostAdd("winrm")
 	p.field("Name, like", "asfa")
 	p.field("Address, like", "127.0.0.1")
 	p.field("User [", "")
-	p.field("Password [", "") // I type it next: always asked now, as the ssh form asks
-	p.field("Port [", port)   // nothing listens there: the test after the add fails at once
+	p.field("Password [", "")                   // I type it next: always asked now, as the ssh form asks
+	p.field("Port [", strconv.Itoa(closedPort)) // nothing listens there: the test after the add fails at once
 	p.field("Production [", "2")
 	for range 6 { // the rest keep their defaults, up to the review
 		if strings.Contains(p.shown(), "Run this?") {

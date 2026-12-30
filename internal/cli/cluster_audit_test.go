@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -28,17 +27,13 @@ func kubeconfigAt(t *testing.T, server string) string {
 	return p
 }
 
-// closedAddr is a loopback address nothing listens on.
-func closedAddr(t *testing.T) string {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := ln.Addr().String()
-	ln.Close()
-	return a
-}
+// closedPort is a loopback port nothing listens on: a privileged one no test
+// opens. A free port that was closed again is no such port: another listener
+// can take it before the test dials it.
+const closedPort = 1
+
+// closedAddr is closedPort's address.
+const closedAddr = "127.0.0.1:1"
 
 // --timeout ends a cluster that does not answer.
 func TestClusterTimeout(t *testing.T) {
@@ -60,7 +55,7 @@ func TestClusterTimeout(t *testing.T) {
 
 // A refused connection reads as `komando test` says it, not as Go's words.
 func TestKubeErrWords(t *testing.T) {
-	addr := closedAddr(t)
+	addr := closedAddr
 	_, err := http.Get("http://" + addr + "/")
 	e := toErr(kubeErr(err))
 	if e.Code != "CONN_UNREACHABLE" || e.Message != "cannot reach "+addr+": connection refused" {
@@ -75,7 +70,7 @@ func TestKubeErrWords(t *testing.T) {
 // not "no resource type" (exit 5) or a usage error (exit 2).
 func TestClusterUnreachableIsUnreachable(t *testing.T) {
 	invHome(t)
-	mustRun(t, "import", "kubeconfig", kubeconfigAt(t, "https://"+closedAddr(t)))
+	mustRun(t, "import", "kubeconfig", kubeconfigAt(t, "https://"+closedAddr))
 	for _, args := range [][]string{{"raw", "prod", "--", "get", "pods"}, {"raw", "prod", "--", "version"}} {
 		if _, e := invRun(t, append([]string{"cluster", "kubernetes"}, args...)...); e == nil || e.Code != "CONN_UNREACHABLE" || e.Exit != out.ExitConnect {
 			t.Errorf("%v: %+v", args, e)
@@ -138,7 +133,7 @@ func TestClusterRunTimedOutWriteIsAudited(t *testing.T) {
 // What komando's kubectl never runs is a usage error first, not "needs --write".
 func TestClusterRunUsageFirst(t *testing.T) {
 	invHome(t)
-	mustRun(t, "import", "kubeconfig", kubeconfigAt(t, "https://"+closedAddr(t)))
+	mustRun(t, "import", "kubeconfig", kubeconfigAt(t, "https://"+closedAddr))
 	for _, c := range []struct{ args, want string }{
 		{"gte pods", `"gte" is not a command of komando's kubectl; did you mean "get"?`},
 		{"config view", "config supports current-context and get-contexts"},
@@ -249,7 +244,7 @@ func TestClusterAddKind(t *testing.T) {
 // connects (swarm is rated by the docker rules, not the kubectl ones).
 func TestClusterSwarmRawManager(t *testing.T) {
 	invHome(t)
-	mustRun(t, "import", "kubeconfig", kubeconfigAt(t, "https://"+closedAddr(t)))
+	mustRun(t, "import", "kubeconfig", kubeconfigAt(t, "https://"+closedAddr))
 	mustRun(t, "host", "ssh", "add", "sw1", "deploy@192.0.2.21", "--tag", "swarm")
 	e := wantCode(t, "WRONG_KIND", "cluster", "swarm", "raw", "prod", "--", "service", "ls")
 	if !strings.Contains(e.Hint, "komando cluster kubernetes raw prod") {
@@ -264,7 +259,7 @@ func TestClusterSwarmRawManager(t *testing.T) {
 // name is: a group holding a cache, and a label on it.
 func TestClusterKubernetesSelectorsCheckProvider(t *testing.T) {
 	invHome(t)
-	mustRun(t, "import", "kubeconfig", kubeconfigAt(t, "https://"+closedAddr(t)))
+	mustRun(t, "import", "kubeconfig", kubeconfigAt(t, "https://"+closedAddr))
 	mustRun(t, "cache", "redis", "add", "r1", "redis://127.0.0.1:6379")
 	mustRun(t, "cache", "redis", "edit", "r1", "--add-group", "mixed", "--label", "tier=db")
 	mustRun(t, "cluster", "kubernetes", "edit", "prod", "--add-group", "mixed")

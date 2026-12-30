@@ -202,7 +202,7 @@ func TestKeystoneRules(t *testing.T) {
 // server of the same name made again.
 func TestPolicyEditOffReachesExec(t *testing.T) {
 	invHome(t)
-	addr := "deploy@" + closedAddr(t)
+	addr := "deploy@" + closedAddr
 	mustRun(t, "host", "ssh", "add", "web1", addr, "--group", "lab")
 	mustRun(t, "host", "ssh", "add", "db1", addr)
 	line := []string{"--", "docker system prune -f"}

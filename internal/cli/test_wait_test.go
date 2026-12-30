@@ -43,18 +43,6 @@ func runWait(t *testing.T, args ...string) (waitEnv, time.Duration, error) {
 	return env, time.Since(t0), err
 }
 
-// closedPort is a TCP port nothing listens on (yet).
-func closedPort(t *testing.T) int {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
-	return p
-}
-
 // lateServer listens on a new port as a server that is still starting: it
 // hangs up on the first connection (its SSH is not up yet), and passes every
 // later one on to the fake server. The first test of it fails and the next
@@ -152,7 +140,7 @@ func TestTestWaitGivesUp(t *testing.T) {
 	saved := waitInterval
 	waitInterval = 100 * time.Millisecond
 	t.Cleanup(func() { waitInterval = saved })
-	addLateHost(t, "never", closedPort(t))
+	addLateHost(t, "never", closedPort)
 	env, _, err := runWait(t, "test", "never", "--wait", "1s")
 	if err == nil || env.Data.Results[0].OK || env.Data.WaitedMS < 1000 || env.Data.Results[0].Error.Code != "CONNECTION_REFUSED" {
 		t.Fatalf("err %v, waited %dms, results %+v", err, env.Data.WaitedMS, env.Data.Results)

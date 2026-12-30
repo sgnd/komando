@@ -125,12 +125,7 @@ func TestWGKeySameHomeReused(t *testing.T) {
 func TestWGKeySameHomeDeadSocks(t *testing.T) {
 	pub := wgKeyHome(t, "office")
 	h := liveSocks(t, pub, store.Home(), "office")
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.Socks = ln.Addr().String()
-	ln.Close()
+	h.Socks = closedAddr
 	if _, err := netx.ClaimKey(h); err != nil {
 		t.Fatal(err)
 	}

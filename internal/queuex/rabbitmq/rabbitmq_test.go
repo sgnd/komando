@@ -222,8 +222,7 @@ func TestOpenFails(t *testing.T) {
 	if _, err := Open(ctx, tg, "", nil, 300*time.Millisecond, "test"); code(err) != "TIMEOUT" {
 		t.Errorf("a server that says nothing: %v", err)
 	}
-	l.Close()
-	tg, _ = driver.Parse("amqp://" + addr + "/")
+	tg, _ = driver.Parse("amqp://127.0.0.1:1/") // a privileged port no test listens on
 	if _, err := Open(ctx, tg, "", nil, time.Second, "test"); code(err) != "QUEUE_CONNECT" {
 		t.Errorf("nothing listening: %v", err)
 	}

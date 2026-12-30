@@ -11,7 +11,7 @@ import (
 
 // A refused registry reads as `komando test` says it.
 func TestRegistryErrWords(t *testing.T) {
-	addr := closedAddr(t)
+	addr := closedAddr
 	_, err := http.Get("http://" + addr + "/")
 	if e := toErr(registryErr(err)); e.Code != "CONN_UNREACHABLE" || e.Message != "cannot reach "+addr+": connection refused" {
 		t.Errorf("registry refused: %+v", e)
@@ -46,7 +46,7 @@ func fakeRegistry(t *testing.T) string {
 func TestRegistryChecks(t *testing.T) {
 	invHome(t)
 	mustRun(t, "registry", "oci", "add", "lreg", "registry://"+fakeRegistry(t)+"?tls=false")
-	mustRun(t, "registry", "oci", "add", "dead", "registry://"+closedAddr(t)+"?tls=false")
+	mustRun(t, "registry", "oci", "add", "dead", "registry://"+closedAddr+"?tls=false")
 	d, e := invRun(t, "--dry-run", "registry", "oci", "image", "copy", "lreg:app:1", "lreg:b")
 	if e != nil || d["to"] != "lreg:b:1" || d["would_replace"] != true || d["source"] == nil {
 		t.Errorf("dry run: %v %+v", d, e)

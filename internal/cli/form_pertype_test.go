@@ -610,7 +610,7 @@ func TestFormRunAllNamesTheClustersLeftOpen(t *testing.T) {
 // line when asked for JSON.
 func TestKubeconfigImportPrintsOneJSONLine(t *testing.T) {
 	invHome(t)
-	s, err := runCache(t, "-o", "json", "import", "kubeconfig", kubeconfigAt(t, "https://"+closedAddr(t)))
+	s, err := runCache(t, "-o", "json", "import", "kubeconfig", kubeconfigAt(t, "https://"+closedAddr))
 	if err != nil {
 		t.Fatal(err)
 	}

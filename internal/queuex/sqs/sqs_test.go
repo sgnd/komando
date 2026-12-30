@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -84,11 +83,8 @@ func TestOpenNotSQS(t *testing.T) {
 	if code(err) != "QUEUE_CONNECT" || !strings.Contains(err.Error(), "not SQS JSON") {
 		t.Errorf("not sqs: %v", err)
 	}
-	// nothing listens: the connection is refused
-	l, _ := net.Listen("tcp", "127.0.0.1:0")
-	addr := l.Addr().String()
-	l.Close()
-	tg, _ = driver.Parse("sqs://AKID@us-east-1?endpoint=http://" + addr)
+	// no test listens on this privileged port: the connection is refused
+	tg, _ = driver.Parse("sqs://AKID@us-east-1?endpoint=http://127.0.0.1:1")
 	if _, err := Open(context.Background(), tg, "s", nil, time.Second, "x"); code(err) != "QUEUE_CONNECT" {
 		t.Errorf("refused: %v", err)
 	}

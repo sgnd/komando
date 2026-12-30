@@ -213,16 +213,10 @@ func TestKafkaSASL(t *testing.T) {
 }
 
 func TestKafkaUnreachable(t *testing.T) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := l.Addr().String()
-	l.Close() // nothing listens there now
-	tg, _ := driver.Parse("kafka://" + addr)
+	tg, _ := driver.Parse("kafka://127.0.0.1:1") // a privileged port no test listens on
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_, err = Open(ctx, tg, "", nil, 2*time.Second, "komando-test")
+	_, err := Open(ctx, tg, "", nil, 2*time.Second, "komando-test")
 	if c := code(err); c != "QUEUE_CONNECT" && c != "TIMEOUT" {
 		t.Fatalf("got %v", err)
 	}

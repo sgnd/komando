@@ -47,7 +47,7 @@ func TestListSortsAllKindsByName(t *testing.T) {
 
 func TestTestResultsSortByName(t *testing.T) {
 	invHome(t)
-	port := strconv.Itoa(closedPort(t))
+	port := strconv.Itoa(closedPort)
 	mustRun(t, "host", "ssh", "add", "zeta", "u@127.0.0.1:"+port)
 	mustRun(t, "cache", "redis", "add", "alpha", "redis://127.0.0.1:"+port)
 	mustRun(t, "host", "ssh", "add", "mid", "u@127.0.0.1:"+port)
