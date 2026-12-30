@@ -117,10 +117,10 @@ Google Cloud and Azure sign-in are not available yet. What works instead:
   ```
 
 - **Azure**: an Azure blob conn takes the storage account key or a SAS
-  token. Key Vault secrets (`azure-kv:VAULT/NAME` in `--env`) use a
-  service principal (`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`,
-  `AZURE_CLIENT_SECRET`), a token the Azure CLI saved, or the machine's
-  managed identity.
+  token. Azure Key Vault secrets are not read yet: `--env` takes only
+  `credential:NAME`, and refuses `azure-kv:` with `USAGE`
+  ([Servers](servers.md)). Save the value with
+  `komando credential password add NAME`.
 
   ```bash
   komando credential password add blob-key
