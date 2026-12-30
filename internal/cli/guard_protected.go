@@ -316,26 +316,7 @@ type unpackState struct {
 // relative word a reader opens or that names a path. A listing (ls) and a
 // program that opens no named file pass. Then it notes what base fills.
 func (u *unpackState) check(cl *call, base string, words, args []string, opened map[int]bool, files []string, vars lineVars, home, cwd string) guardDecision {
-	if u.vars == nil {
-		u.vars = maps.Clone(vars)
-		if u.vars == nil {
-			u.vars = lineVars{}
-		}
-	}
-	if base == "export" || base == "declare" || base == "typeset" || base == "set" {
-		u.assigned = true // the commands after it may have values of the line
-	}
-	front := u.assigned
-	for _, w := range words[:len(words)-len(args)] { // NAME=value: read later words with it
-		if name, val, ok := strings.Cut(w, "="); ok && varName.MatchString(name) {
-			front, u.assigned = true, u.assigned || len(args) == 0
-			vals, known := u.vars.expand(cl, val, home, cwd)
-			if !known {
-				vals = []string{val}
-			}
-			u.vars[name] = vals
-		}
-	}
+	front := u.learnValues(cl, base, words, args, vars, home, cwd)
 	// a working folder a version-control writer filled is read whole for
 	// the programs that open a named file (readers, copies, links,
 	// mounts); for another program (git push origin x, go test ./...) only
@@ -417,6 +398,33 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 		u.targets = append(u.targets, t)
 	}
 	return allow()
+}
+
+// learnValues notes the values the command base with words and args
+// sets for the line (u.vars), and says whether an assignment stands in
+// front of it or earlier on the line (front).
+func (u *unpackState) learnValues(cl *call, base string, words, args []string, vars lineVars, home, cwd string) bool {
+	if u.vars == nil {
+		u.vars = maps.Clone(vars)
+		if u.vars == nil {
+			u.vars = lineVars{}
+		}
+	}
+	if base == "export" || base == "declare" || base == "typeset" || base == "set" {
+		u.assigned = true // the commands after it may have values of the line
+	}
+	front := u.assigned
+	for _, w := range words[:len(words)-len(args)] { // NAME=value: read later words with it
+		if name, val, ok := strings.Cut(w, "="); ok && varName.MatchString(name) {
+			front, u.assigned = true, u.assigned || len(args) == 0
+			vals, known := u.vars.expand(cl, val, home, cwd)
+			if !known {
+				vals = []string{val}
+			}
+			u.vars[name] = vals
+		}
+	}
+	return front
 }
 
 // standsFree says whether base with args, run in a filled folder, opens
