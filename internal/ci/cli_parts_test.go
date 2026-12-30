@@ -25,7 +25,8 @@ func cliTests(t *testing.T) []string {
 			t.Fatal(err)
 		}
 		for _, m := range fn.FindAllStringSubmatch(string(b), -1) {
-			if m[1] != "TestMain" {
+			// a test may have one version per system, in files of the same name
+			if m[1] != "TestMain" && !contains(names, m[1]) {
 				names = append(names, m[1])
 			}
 		}
