@@ -20,7 +20,7 @@ body:
     id: idea
     attributes:
       label: How could komando help?
-      description: Optional. A command you imagine, like `komando db slow app-db`.
+      description: Optional. A command you imagine, like `komando database postgres slow app-db`.
   - type: checkboxes
     id: rules
     attributes:
