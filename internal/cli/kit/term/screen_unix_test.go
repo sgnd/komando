@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+	xterm "golang.org/x/term"
 )
 
 // The tests below run a screen in a child process on a pseudo-terminal,
@@ -97,7 +98,11 @@ func readKeys(s *Screen, mode string, say func(string, ...any)) {
 			say("paste %q toolong=%v", k.Text, k.TooLong)
 		case KeySuspend:
 			say("suspend")
-			if err := s.Suspend(); err != nil {
+			suspend := s.Suspend
+			if mode == "suspend-fails" {
+				suspend = func() error { return suspendUnrestorable(s) }
+			}
+			if err := suspend(); err != nil {
 				say("end suspend %v", err)
 				return
 			}
@@ -119,6 +124,23 @@ func readKeys(s *Screen, mode string, say func(string, ...any)) {
 			return
 		}
 	}
+}
+
+// suspendUnrestorable is s.Suspend while the terminal refuses its old mode:
+// the screen's descriptor is no terminal for that call. The terminal is put
+// back afterwards, as the screen itself could not.
+func suspendUnrestorable(s *Screen) error {
+	null, err := os.Open(os.DevNull)
+	if err != nil {
+		return err
+	}
+	defer null.Close()
+	tty := s.sys.fd
+	s.sys.fd = int(null.Fd())
+	err = s.Suspend()
+	s.sys.fd = tty
+	_ = xterm.Restore(tty, s.sys.saved)
+	return err
 }
 
 // screenWait is how long a test waits for the child: far longer than it
@@ -488,6 +510,20 @@ func TestScreenSuspendAndResume(t *testing.T) {
 	if strings.Count(out, screenOn) != 2 || strings.Count(out, screenOff) != 2 || !(on1 < off1 && off1 < on2) {
 		t.Errorf("bracketed paste was not turned off for the stop and on again after it; the screen wrote %q", out)
 	}
+}
+
+// A terminal that cannot be put back never stops the job, which would leave
+// the shell on a raw terminal: the screen ends with ErrNoScreen instead.
+// (TestScreenSuspendAndResume shows that a stop does report "atstop".)
+func TestScreenSuspendEndsWhenRestoreFails(t *testing.T) {
+	r := startScreen(t, "suspend-fails", true)
+	r.typ("\x1a")
+	r.end()
+	r.wantLines("suspend", "end suspend "+ErrNoScreen.Error())
+	if b, _ := os.ReadFile(r.report); strings.Contains(string(b), "atstop ") {
+		t.Errorf("the job stopped although the terminal was not put back: %q", b)
+	}
+	r.restored()
 }
 
 // On a real terminal: a lone ESC is Esc only after its wait, a key sent
