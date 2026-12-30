@@ -1,7 +1,9 @@
 package policy
 
 import (
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -11,6 +13,27 @@ func hitIDs(cmd string) []string {
 		ids = append(ids, h.ID)
 	}
 	return ids
+}
+
+// Every name in essentialPkgs has a sample: a name written as a pattern
+// ("ssh*") is matched against the samples alone, so an entry with none can
+// be removed under a pattern unseen.
+func TestEssentialPackagesHaveSamples(t *testing.T) {
+	list, ok := strings.CutPrefix(essentialPkgs.String(), "^(")
+	list, end := strings.CutSuffix(list, ")$")
+	if !ok || !end || strings.ContainsAny(list, "()") {
+		t.Fatalf("essentialPkgs is no longer one flat list of names: %s", essentialPkgs)
+	}
+	for _, name := range strings.Split(list, "|") {
+		if !slices.ContainsFunc(essentialSamples, regexp.MustCompile("^(?:"+name+")$").MatchString) {
+			t.Errorf("%s has no name in essentialSamples", name)
+		}
+	}
+	for _, s := range essentialSamples {
+		if !essentialPkgs.MatchString(s) {
+			t.Errorf("the sample %s is no essential package", s)
+		}
+	}
 }
 
 // carriedCase: cmd must hit rule (when rule is set) or hit none of the
