@@ -58,14 +58,15 @@ func firstOf(s ...string) string {
 // "TYPE VERB NAME", "TYPE AREA NAME", "TYPE NAME", "VERB NAME" or "NAME".
 var words = map[string]Words{
 	// what a person changes on any saved entry (edit)
-	"add-group": {Ask: "Put it in which groups?", Example: "web"},
-	"rm-group":  {Ask: "Take it out of which groups?", Example: "web"},
-	"add-tag":   {Ask: "Add which tags?", Example: "prod"},
-	"rm-tag":    {Ask: "Remove which tags?", Example: "old"},
-	"label":     {Ask: "Add which labels? (KEY=VALUE)", Example: "team=billing"},
-	"unset":     {Ask: "Clear which settings?", Example: "notes"},
-	"notes":     {Example: "the billing team's server"},
-	"protected": {Ask: "Should every change need a person's yes?"},
+	"add-group":    {Ask: "Put it in which groups?", Example: "web"},
+	"rm-group":     {Ask: "Take it out of which groups?", Example: "web"},
+	"add-tag":      {Ask: "Add which tags?", Example: "prod"},
+	"rm-tag":       {Ask: "Remove which tags?", Example: "old"},
+	"label":        {Ask: "Add which labels? (KEY=VALUE)", Example: "team=billing"},
+	"unset":        {Ask: "Clear which settings?", Example: "notes"},
+	"notes":        {Example: "the billing team's server"},
+	"append-notes": {Ask: "Add which line to its notes?", Example: "moved to the new network"},
+	"protected":    {Ask: "Should every change need a person's yes?"},
 	"credential": {Ask: "Which saved credential does it log in with?", Example: "web1-pass",
 		Help: "A credential's name, as komando credential list shows it. The password itself is never typed here."},
 	"login":  {Ask: "How does komando log in?", Example: "ask"},
@@ -213,7 +214,7 @@ var labels = map[string]string{
 	"database add NAME": "Name", "queue create TOPIC": "New topic", "storage create PATH": "New folder",
 
 	// options whose name does not read as a word
-	"unset": "Clear", "rm-group": "Leave groups", "add-group": "Join groups", "rm-tag": "Remove tags",
+	"append-notes": "Add to notes", "unset": "Clear", "rm-group": "Leave groups", "add-group": "Join groups", "rm-tag": "Remove tags",
 	"add-tag": "Add tags", "label": "Labels", "end": "End session", "via": "Reached", "url": "URL",
 	"option": "Options", "mfa": "Second factor", "arg": "Script argument", "overwrite": "Replace",
 	"max-bytes": "Byte limit", "from": "From file", "tail": "Last lines", "head": "First lines",

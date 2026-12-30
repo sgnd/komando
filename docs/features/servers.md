@@ -149,6 +149,7 @@ the vault (`komando credential password add ubuntu-sudo` first).
 ```bash
 komando host ssh edit web1 --add-tag canary --port 2222
 komando host ssh edit web1 --rm-group old --label dc=jkt         # an empty value removes a label
+komando host ssh edit web1 --append-notes "moved to the new network"   # add a line; --notes replaces them all
 komando host ssh edit web1 --unset via,sudo-credential            # clear settings (see `--help` for the list)
 ```
 

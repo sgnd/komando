@@ -20,7 +20,7 @@ import (
 
 type hostFlags struct {
 	address, user, key, identity, passwordRef, sudoRef, jump, notes string
-	proxyCommand, os, login                                         string
+	proxyCommand, os, login, appendNotes                            string
 	ssm                                                             bool
 	port                                                            int
 	groups, tags, labels, env                                       []string
@@ -46,6 +46,7 @@ func (f *hostFlags) bind(c *cobra.Command, edit bool) {
 	fl.StringVar(&f.notes, "notes", "", "free-form notes (komando host ssh show shows them to people and agents)")
 	fl.BoolVar(&f.protected, "protected", false, "production: komando asks you before every change, and an AI agent needs your yes in a window")
 	if edit {
+		fl.StringVar(&f.appendNotes, "append-notes", "", "add this as a new line to the notes it has")
 		fl.StringSliceVar(&f.addGroups, "add-group", nil, "put it in these groups (comma-separated)")
 		fl.StringSliceVar(&f.rmGroups, "rm-group", nil, "take it out of these groups")
 		fl.StringSliceVar(&f.addTags, "add-tag", nil, "add these tags (comma-separated)")
@@ -345,7 +346,7 @@ func hostEditChecks(cmd *cobra.Command, args []string, f *hostFlags, askPw bool)
 		return undo, out.Errf(out.ExitUsage, "USAGE", "pass what to change, for example komando host ssh edit "+args[0]+" --user deploy (see --help)", "nothing to change")
 	}
 	if err := editConflicts(fl, f.unset, map[string]string{"user": "user", "key": "key", "identity": "identity", "password-ref": "password-ref",
-		"sudo-ref": "sudo-ref", "via": "via", "proxy-command": "proxy-command", "notes": "notes", "port": "port", "protected": "protected", "forward-agent": "forward-agent", "os": "os"},
+		"sudo-ref": "sudo-ref", "via": "via", "proxy-command": "proxy-command", "notes": "notes", "append-notes": "notes", "port": "port", "protected": "protected", "forward-agent": "forward-agent", "os": "os"},
 		[][2][]string{{f.addGroups, f.rmGroups}, {f.addTags, f.rmTags}}); err != nil {
 		return undo, err
 	}
@@ -517,6 +518,7 @@ func applyHostEdit(h *store.Host, f *hostFlags, fl *pflag.FlagSet) error {
 		h.ProxyCommand = ssmProxy
 	}
 	set("notes", &h.Notes, f.notes)
+	set("append-notes", &h.Notes, addNote(h.Notes, f.appendNotes))
 	set("os", &h.OS, f.os)
 	if fl.Changed("port") {
 		h.Port = f.port
@@ -582,6 +584,14 @@ func applyHostEdit(h *store.Host, f *hostFlags, fl *pflag.FlagSet) error {
 		}
 	}
 	return checkHostRefs(h)
+}
+
+// addNote is notes with one more line; an empty line adds nothing.
+func addNote(notes, line string) string {
+	if notes == "" || strings.TrimSpace(line) == "" {
+		return notes + strings.TrimSpace(line)
+	}
+	return notes + "\n" + line
 }
 
 // hostConnChanged: the edit changes which server komando reaches or how it
