@@ -186,3 +186,4 @@ internal/cli/guard_protected.go:71:IF	every caller that passes first reads only 
 internal/cli/guard_protected.go:81:IF	every caller that passes first reads only whether the lists are empty (protectedHost, protectedConn through connProtectors), so stopping at the first name or listing all gives the same answer
 internal/cli/guard_protected.go:174:IF	installFolder gives "" for any program but go, npm, pnpm, yarn, pip and pip3, so checkFrontInstall allows those the same way without the early return
 internal/cli/guard_protected.go:178:IF	checkFrontInstall gets the line's vars from checkSimple, which starts them with startVars and never passes nil, so maps.Clone never gives nil here
+internal/cli/guard_protected.go:294:IF	checkOutputPlaces gets the line's vars from checkWithOutputs, which never passes nil, so maps.Clone never gives nil here
