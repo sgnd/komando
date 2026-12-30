@@ -167,3 +167,31 @@ func TestImportCSVColumnsAndCells(t *testing.T) {
 		t.Errorf("web2 %+v", v)
 	}
 }
+
+// A server that names a secret neither the vault nor the file has comes in
+// with a note, in the dry run too, instead of failing later without a word.
+// The note names the server, not what stands in the secret's place.
+func TestImportNotesAMissingSecret(t *testing.T) {
+	invHome(t)
+	setSecret(t, "here-pass", "pw")
+	csv := writeCSV(t, "name,address,user,credential\nok1,10.0.0.1,u,credential:here-pass\nlost1,10.0.0.2,u,credential:gone-pass\nkey1,10.0.0.3,u,\n")
+	for _, args := range [][]string{{"import", "csv", csv, "--dry-run"}, {"import", "csv", csv}} {
+		d := mustRun(t, args...)
+		if len(d["hosts"].([]any)) != 3 {
+			t.Fatalf("%v: hosts %v", args, d["hosts"])
+		}
+		notes, _ := d["notes"].([]any)
+		if len(notes) != 1 {
+			t.Fatalf("%v: notes %v, want one", args, notes)
+		}
+		n := notes[0].(string)
+		if !strings.HasPrefix(n, "lost1: names a secret that is not in the vault") || !strings.Contains(n, "komando credential password add NAME") || strings.Contains(n, "gone-pass") {
+			t.Errorf("%v: note %q", args, n)
+		}
+	}
+	// a password the import stores itself is not missing
+	d := mustRun(t, "import", "env", writeTemp(t, ".env", "DATABASE_URL=postgres://app:pw@127.0.0.1:5432/shop\n"))
+	if s := asJSON(d["notes"]); len(d["secrets"].([]any)) != 1 || strings.Contains(s, "not in the vault") {
+		t.Errorf("secrets %v, notes %s", d["secrets"], s)
+	}
+}

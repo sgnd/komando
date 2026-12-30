@@ -228,12 +228,12 @@ func proxyCommandSkip(cl *call, cmd string) *out.Error {
 		return nil
 	}
 	if hits := policy.Check(cmd, nil); len(hits) > 0 && !cl.allowDangerous() {
-		return out.Errf(out.ExitPolicy, "POLICY_BLOCKED", "import it again with --allow-dangerous once the user confirms it is intended",
-			"its proxy command matches destructive rules (%s): import it again with --allow-dangerous once the user confirms it is intended", hits[0].Reason)
+		return out.Errf(out.ExitPolicy, "POLICY_BLOCKED", "ask the user whether this proxy command is intended; once they agree, import it again with --allow-dangerous (komando then asks them in a window on their screen)",
+			"its proxy command matches destructive rules (%s): if it is intended, a person imports it again with --allow-dangerous; an AI agent asks the user first", hits[0].Reason)
 	}
 	if cl.isAgent() && !cl.yes() {
-		return out.Errf(out.ExitPolicy, "SAFETY_SETTING", "import it again with --yes after the user confirms",
-			"its proxy command runs on this computer, so an AI agent needs the user's yes: import it again with --yes after the user confirms")
+		return out.Errf(out.ExitPolicy, "SAFETY_SETTING", "ask the user; once they agree, import it again with --yes (komando then asks them in a window on their screen)",
+			"its proxy command runs on this computer, so an AI agent needs the user's yes: ask the user; once they agree, import it again with --yes")
 	}
 	return nil
 }
@@ -353,15 +353,52 @@ func importVpnOptIns(cl *call, st *store.State, v *store.Vpn) error {
 	return vpnOptIns(cl, cur, func(f string) bool { return set[f] }, v.LegacyCrypto, v.AllowPAP)
 }
 
-// importHostSecrets records the passwords an import brings for its
-// servers (FileZilla), under the name each server's --credential points
+// importHostSecrets records the servers an import adds and the passwords
+// it brings for them (FileZilla), under the name each server's --credential points
 // at, so they go to the vault. A name already in the vault never gets
 // here: vetImportHosts drops that reference (dropForeignHostRefs).
 func importHostSecrets(hosts []*store.Host, plan *importPlan, res *importResult) []*store.Host {
 	for _, h := range hosts {
+		res.Hosts = append(res.Hosts, h.Name)
 		if name, ok := strings.CutPrefix(h.PasswordRef, "credential:"); ok && plan.Secrets[name] != "" {
 			res.Secrets = append(res.Secrets, name)
 		}
 	}
 	return hosts
+}
+
+// missingSecrets notes the entries the import adds that name a secret
+// neither the vault nor the import has: they come in, and would fail later
+// with SECRET_UNRESOLVED. The secret is not named: it may be a password
+// written where the name belongs.
+func (r *importResult) missingSecrets(hosts []*store.Host, conns []*store.Conn, vpns []*store.Vpn) error {
+	added := &store.State{Hosts: map[string]*store.Host{}, Conns: map[string]*store.Conn{}, Vpns: map[string]*store.Vpn{}}
+	for _, h := range hosts {
+		added.Hosts[h.Name] = h
+	}
+	for _, c := range conns {
+		added.Conns[c.Name] = c
+	}
+	for _, v := range vpns {
+		added.Vpns[v.Name] = v
+	}
+	var users []string
+	for name, by := range inventory.SecretUserIndex(added) {
+		if slices.Contains(r.Secrets, name) {
+			continue // stored by this import
+		}
+		here, err := vault.Here(name)
+		if err != nil {
+			return err
+		}
+		if !here {
+			users = append(users, by...)
+		}
+	}
+	slices.Sort(users)
+	for _, u := range slices.Compact(users) {
+		_, name, _ := strings.Cut(u, " ")
+		r.Notes = append(r.Notes, name+": names a secret that is not in the vault, so using it fails until you store that secret with `komando credential password add NAME`")
+	}
+	return nil
 }

@@ -254,13 +254,13 @@ func applyImport(cl *call, source, file string, plan *importPlan, groups []strin
 		return err
 	}
 	recipes := vetImportRecipes(st, plan, overwrite, &res)
-	for _, h := range hosts {
-		res.Hosts = append(res.Hosts, h.Name)
-	}
 	for _, c := range conns {
 		res.addConn(c, plan)
 	}
 	res.Secrets, res.Keys = plan.sealedNames(res.Secrets)
+	if err := res.missingSecrets(hosts, conns, vpns); err != nil {
+		return err
+	}
 	res.DenyRules, res.SettingsDiffer = importRulesAndSettings(st, plan)
 	res.replacedAndNext(cl, existed, groups)
 	if err := guardImportSecrets(cl, st, res.Secrets, plan); err != nil {
