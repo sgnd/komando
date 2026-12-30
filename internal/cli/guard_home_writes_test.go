@@ -874,3 +874,37 @@ func TestGuardHookInstallsIntoTheGuardFolderByDefault(t *testing.T) {
 	t.Setenv("npm_config_prefix", top)
 	checkLineSets(t, home, t.TempDir(), []string{"go install example.com/x@latest", "npm install -g x"}, nil)
 }
+
+// A git command that changes the working tree, an archive tool's extract
+// and a recursive download fill a folder as an extract does: a read in it
+// later on the same line is refused; a build there and the tool's own
+// archive or copy forms go through.
+func TestGuardHookTreeWritersFillTheirFolder(t *testing.T) {
+	home := placeHome(t)
+	checkLineSets(t, home, t.TempDir(), []string{
+		"git checkout other && cat k",
+		"git switch other && cat k",
+		"git pull && cat k",
+		"git merge other && cat k",
+		"git rebase main && cat k",
+		"git reset --hard origin/main && cat k",
+		"git restore . && cat k",
+		"git stash pop && cat k",
+		"git submodule update --init && cat sub/k",
+		"git worktree add ../w other && cat ../w/k",
+		"git -C r checkout other && cat r/k",
+		"pax -r < /tmp/a.pax && cat k",
+		"pax -rw /tmp/src out && cat out/k",
+		"jar xf /tmp/a.jar && cat k",
+		"wget -r https://h/x && cat h/k",
+		"wget -m -P m https://h/x && cat m/h/k",
+	}, []string{
+		"git checkout main && make",
+		"git pull && go test ./...",
+		"git reset HEAD~1 && cat k",
+		"git stash && cat k",
+		"pax -wf /tmp/a.pax src",
+		"jar cf /tmp/a.jar src",
+	})
+}
+

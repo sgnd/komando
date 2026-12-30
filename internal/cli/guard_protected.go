@@ -260,6 +260,21 @@ func unpackTarget(base string, args []string) (string, bool) {
 			}
 			return ".", true
 		}
+	case "pax":
+		if shortGroup(args, 'r', false) {
+			if ops := slices.DeleteFunc(slices.Clone(args), func(a string) bool { return strings.HasPrefix(a, "-") }); shortGroup(args, 'w', false) && len(ops) > 0 {
+				return ops[len(ops)-1], true // pax -rw copies into its last word
+			}
+			return ".", true
+		}
+	case "jar":
+		if shortGroup(args, 'x', true) || slices.Contains(args, "--extract") {
+			return after("-C", "--dir"), true
+		}
+	case "wget":
+		if shortGroup(args, 'r', false) || shortGroup(args, 'm', false) || slices.Contains(args, "--recursive") || slices.Contains(args, "--mirror") {
+			return after("-P", "--directory-prefix"), true
+		}
 	case "git":
 		i := gitSubcommand(args)
 		ops := slices.DeleteFunc(slices.Clone(args[min(i+1, len(args)):]), func(a string) bool { return strings.HasPrefix(a, "-") })
@@ -269,6 +284,17 @@ func unpackTarget(base string, args []string) (string, bool) {
 			}
 			return strings.TrimSuffix(filepath.Base(ops[0]), ".git"), true
 		}
+		if i >= len(args) || !gitTreeWriters[args[i]] {
+			return "", false
+		}
+		switch sub, rest := args[i], args[i+1:]; {
+		case sub == "reset" && !slices.ContainsFunc(rest, func(a string) bool { return a == "--hard" || a == "--merge" || a == "--keep" }),
+			sub == "stash" && !slices.ContainsFunc(rest, func(a string) bool { return a == "pop" || a == "apply" || a == "branch" }):
+			return "", false
+		case sub == "worktree" && len(ops) > 1 && ops[0] == "add":
+			return ops[1], true
+		}
+		return after("-C"), true // the working folder, or the one -C names
 	}
 	return "", false
 }
@@ -365,6 +391,7 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 	}
 	if t, ok := unpackTarget(base, args); ok {
 		u.targets = append(u.targets, t)
+		u.in = u.in || t == "." // the shell stands in what it fills
 	}
 	return allow()
 }
