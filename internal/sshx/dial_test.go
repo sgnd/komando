@@ -453,7 +453,9 @@ func TestFetchHostKeyThroughJumpHost(t *testing.T) {
 	th, tp := testSSHD(t, tk)
 	tgt := &store.Host{Name: "target", Address: th, Port: tp, User: "u", Identity: key, Via: "bastion"}
 	st := newState(&store.Host{Name: "bastion", Address: bh, Port: bp, User: "u", Identity: key}, tgt)
-	got, err := FetchHostKey(context.Background(), st, tgt, Options{ConnectTimeout: 5 * time.Second, HostKeyPolicy: "accept-new"})
+	// two SSH handshakes and the bastion's pin on a loaded runner: the time
+	// is no part of what this test checks, so it is far more than they need
+	got, err := FetchHostKey(context.Background(), st, tgt, Options{ConnectTimeout: 2 * time.Minute, HostKeyPolicy: "accept-new"})
 	if err != nil {
 		t.Fatal(err)
 	}
