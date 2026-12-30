@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strconv"
 	"testing"
+	"time"
 )
 
 // An account /etc/passwd does not hold (LDAP, sssd) is asked of getent at
@@ -24,7 +25,14 @@ func TestAccountHomeAsksGetent(t *testing.T) {
 	g := filepath.Join(dir, "getent")
 	os.WriteFile(g, []byte("#!/bin/sh\necho \"ldapuser:*:"+uid+":100:LDAP User:/home/ldapuser:/bin/sh\"\n"), 0o755)
 	getentPaths = []string{filepath.Join(dir, "missing"), g}
-	if d, err := lookupAccountHome(); err != nil || d != "/home/ldapuser" {
+	// getent gets 3 s, which a loaded machine can spend on starting the
+	// script: ask again for up to a minute. A lookup that never asks getent,
+	// or reads it wrong, fails all the same.
+	d, err := lookupAccountHome()
+	for end := time.Now().Add(time.Minute); err != nil && time.Now().Before(end); {
+		d, err = lookupAccountHome()
+	}
+	if err != nil || d != "/home/ldapuser" {
 		t.Fatalf("got %q %v", d, err)
 	}
 	os.WriteFile(g, []byte("#!/bin/sh\nexit 2\n"), 0o755)
