@@ -22,7 +22,9 @@ jobs:
   macos:
     name: Sign macOS binaries
     needs: test
-    runs-on: macos-latest
+    # an Intel runner: the binaries are cross-compiled and codesign signs both
+    # kinds there, so a release waits for no scarce Apple silicon runner
+    runs-on: macos-15-intel
     timeout-minutes: 45
     # the Developer ID secrets live here too; only v* tags may use them
     environment: release

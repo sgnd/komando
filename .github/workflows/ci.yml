@@ -161,9 +161,12 @@ jobs:
   # keychain tests of internal/vault that are skipped unless
   # KOMANDO_TEST_KEYCHAIN is set run here too (TestKeychainMacOS makes its
   # own keychain file the same way). GitHub-hosted: this repository is public.
+  # A pull request and a release run it on an Intel runner: Apple silicon
+  # runners are scarce, and neither may wait for one. main runs it on Apple
+  # silicon.
   store-move-macos:
     name: Store move with a keychain (macOS)
-    runs-on: macos-latest
+    runs-on: ${{ (github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/')) && 'macos-15-intel' || 'macos-latest' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
