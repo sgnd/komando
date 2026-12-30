@@ -100,6 +100,14 @@ func (s *sealReader) Read(p []byte) (int, error) {
 	return n, nil
 }
 
+// notGzip: a file named .gz whose bytes are not gzip. The message says
+// what is wrong; the hint says what to do (it used to repeat the message).
+func notGzip(path string, err error) error {
+	return out.Errf(out.ExitUsage, "BAD_FILE",
+		"give the file its real name: drop .gz when it holds plain SQL or a custom archive (pg_dump -Fc), or give the gzip file it was copied from",
+		"%s ends in .gz but is not gzip data: %v", path, err)
+}
+
 // withBackup opens a backup file (decompressing .gz) and passes it to fn.
 // The first call for a seal records it and reads the file to its end; a
 // later call checks the file against it and ends with FILE_CHANGED when
@@ -129,7 +137,7 @@ func withBackup(cl *call, path string, seal *backupSeal, fn func(io.Reader) erro
 			if seal.changed {
 				return backupChanged(path)
 			}
-			return out.Errf(out.ExitUsage, "BAD_FILE", "the file ends in .gz but is not gzip data", "%v", err)
+			return notGzip(path, err)
 		}
 		defer gz.Close()
 		r = gz

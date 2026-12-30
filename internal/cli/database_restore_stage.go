@@ -105,7 +105,7 @@ func restoreStaged(cl *call, ctx context.Context, from string, seal *backupSeal,
 			if seal.changed {
 				return backupChanged(from)
 			}
-			return out.Errf(out.ExitUsage, "BAD_FILE", "the file ends in .gz but is not gzip data", "%v", err)
+			return notGzip(from, err)
 		}
 		defer gz.Close()
 		r = gz

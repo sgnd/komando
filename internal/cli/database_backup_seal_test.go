@@ -174,3 +174,23 @@ func TestRunToolNeedsAServer(t *testing.T) {
 		t.Error("a pg_dump found on PATH was run")
 	}
 }
+
+// A .gz file that is not gzip: the hint says what to do and does not
+// repeat the message.
+func TestBackupNotGzipHint(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "b.sql.gz")
+	if err := os.WriteFile(path, []byte("INSERT INTO t VALUES (1);\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := withBackup(tcl, path, &backupSeal{}, func(io.Reader) error { return nil })
+	e := toErr(err)
+	if err == nil || e.Code != "BAD_FILE" {
+		t.Fatalf("want BAD_FILE, got %v", err)
+	}
+	if !strings.Contains(e.Message, path) || !strings.Contains(e.Message, "not gzip data") {
+		t.Errorf("message should name the file and the fault: %q", e.Message)
+	}
+	if strings.Contains(e.Hint, "not gzip data") || !strings.Contains(e.Hint, "drop .gz") {
+		t.Errorf("hint repeats the message instead of the next step: %q", e.Hint)
+	}
+}
