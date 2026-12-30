@@ -121,12 +121,35 @@ var ownListVerbs = []string{"add", "edit", "rename", "remove"}
 // only with a flag or a finding is the screen's to check (the line's own
 // tier); this is the leaf's tier with none of them.
 func OwnList(k Key) bool {
-	return k.Area == "" && slices.Contains(typesWithEdit, k.Type) && k.Type != "cloud" && slices.Contains(ownListVerbs, k.Verb) &&
+	return k.Area == "" && slices.Contains(protectedTypes, k.Type) && k.Type != "cloud" && slices.Contains(ownListVerbs, k.Verb) &&
 		Base(k) == Change
 }
 
-// typesWithEdit are the types whose entries a person can protect.
-var typesWithEdit = []string{"host", "database", "cache", "queue", "storage", "cluster", "registry", "site", "vpn", "cloud"}
+// protectedTypes are the types whose entries a person can protect, in the
+// order of the table: those with an edit leaf that has --protected.
+var protectedTypes = typesOf(protectedEdits())
+
+// protectedEdits are the edit leaves of entries that have --protected.
+func protectedEdits() []Leaf {
+	var out []Leaf
+	for _, l := range leaves {
+		if _, ok := l.Option(protectedOpt.Name); ok && l.Verb == "edit" && l.Area == "" {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// typesOf are the types of ls, each once, in order.
+func typesOf(ls []Leaf) []string {
+	var out []string
+	for _, l := range ls {
+		if !slices.Contains(out, l.Type) {
+			out = append(out, l.Type)
+		}
+	}
+	return out
+}
 
 // tierRows is the v2.7 tier table. Inventory and read verbs without a row
 // take their class default.
@@ -213,23 +236,19 @@ var tierRows = concat2(
 )
 
 // protectionOffRows: turning protection off is a safety step on every
-// type a person can protect.
+// type a person can protect. The rows come from the leaves, so a type that
+// gains --protected gains its row; the row is live once one of the type's
+// edit leaves is built.
 func protectionOffRows() []TierRow {
 	var out []TierRow
-	for _, typ := range typesWithEdit {
+	edits := protectedEdits()
+	for _, typ := range protectedTypes {
 		out = append(out, TierRow{Key: Key{Type: typ, Verb: "edit"}, Tier: Safety,
 			When: Cond{Flags: []string{"protected"}, Value: "false"}, What: "turns protection off",
-			Today: slices.Contains(editTypesToday, typ)})
+			Today: slices.ContainsFunc(edits, func(l Leaf) bool { return l.Type == typ && l.State == Built })})
 	}
 	return out
 }
-
-// editTypesToday (pre-cut) are the types whose edit is a command of today
-// under the type's key: host and vpn kept theirs, and a type moved under
-// its providers (cache redis edit) gets it when it moves, so its edit keeps
-// the protection-off row that v0.17's edit of conns has (C564). That
-// edit keeps its own row. database moved under its providers in C482.
-var editTypesToday = []string{"host", "vpn", "cache", "registry", "site", "queue", "storage", "cluster", "database"}
 
 func concat2(parts ...[]TierRow) []TierRow {
 	var out []TierRow
