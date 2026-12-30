@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"crypto/sha256"
 	"fmt"
 	"maps"
 	"slices"
@@ -228,6 +229,23 @@ func groupAddCmd() *cobra.Command {
 	}
 }
 
+// questionNames is how many members the delete question names.
+const questionNames = 10
+
+// deleteGroupQuestion asks about deleting group. A big group is named by its
+// first members, how many more there are and a short hash of all of them:
+// the line stays short, and another set of members is another question
+// (confirmYes answers only the very same one without asking again).
+func deleteGroupQuestion(group string, members []string) string {
+	names := slices.Sorted(slices.Values(members))
+	who := strings.Join(names, ", ")
+	if len(names) > questionNames {
+		sum := sha256.Sum256([]byte(strings.Join(names, "\n")))
+		who = fmt.Sprintf("%s and %d more, set %x", strings.Join(names[:questionNames], ", "), len(names)-questionNames, sum[:4])
+	}
+	return fmt.Sprintf("Delete group %s from %d entries (%s)?", group, len(names), who)
+}
+
 // groupRemoveLong is the help text of group remove.
 const groupRemoveLong = `Takes the entries TARGET picks out of GROUP; entries that are not in it are
 left alone. Without TARGET the group is deleted: every member leaves it.
@@ -269,7 +287,7 @@ func groupRmCmd() *cobra.Command {
 					for _, m := range members {
 						pick[m] = true
 					}
-					if len(members) > manyMembers && !cl.yesOK() && !confirmYes(cl, fmt.Sprintf("Delete group %s from %d entries (%s)?", group, len(members), strings.Join(slices.Sorted(slices.Values(members)), ", "))) {
+					if len(members) > manyMembers && !cl.yesOK() && !confirmYes(cl, deleteGroupQuestion(group, members)) {
 						if err := cl.policyStop(out.Errf(out.ExitPolicy, "CONFIRM_REQUIRED", "check the members with `komando group list "+group+"`, then run it again with --yes",
 							"deleting group %s takes %d entries out of it", group, len(members))); err != nil {
 							return err
