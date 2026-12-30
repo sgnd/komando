@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/sshx"
+	"github.com/sgnd/komando/internal/store"
 )
 
 // fakeClock stands in for progressClock: it moves only when step says.
@@ -137,8 +139,8 @@ func TestProgressTotalsAcrossServers(t *testing.T) {
 	var buf bytes.Buffer
 	ctx, p := withProgress(tcl, context.Background(), &buf)
 	progressFrom(ctx).eachServer(2)
-	ctxA, settleA := progressServer(ctx)
-	ctxB, settleB := progressServer(ctx)
+	ctxA, settleA := progressServer(ctx, "", false)
+	ctxB, settleB := progressServer(ctx, "", false)
 	progressFrom(ctxA).total(1, 5)
 	progressFrom(ctxA).start("x")
 	clock.step(time.Second)
@@ -260,7 +262,7 @@ func TestProgressSFTP(t *testing.T) {
 	buf.Reset()
 	ctx, p = withProgress(tcl, context.Background(), &buf)
 	progressFrom(ctx).eachServer(1)
-	sctx, settle := progressServer(ctx)
+	sctx, settle := progressServer(ctx, "", false)
 	if _, err := download(tcl, sctx, nil, sc, filepath.Join(remote, "site", "index.html"), t.TempDir()+"/", cpOpts{}); err != nil {
 		t.Fatal(err)
 	}
@@ -369,5 +371,73 @@ func TestProgressStorageCommands(t *testing.T) {
 	}
 	if c, _, err := newRoot(tcl).Find([]string{"copy"}); err != nil || c.Flags().Lookup("progress") == nil {
 		t.Errorf("copy has no --progress")
+	}
+}
+
+// eventLines reads the progress lines of a copy with servers, host_done
+// lines too.
+func eventLines(t *testing.T, s string) []map[string]any {
+	t.Helper()
+	var evs []map[string]any
+	for _, l := range strings.Split(strings.TrimSpace(s), "\n") {
+		var m map[string]any
+		if err := json.Unmarshal([]byte(l), &m); err != nil {
+			t.Fatalf("not a JSON line: %q", l)
+		}
+		evs = append(evs, m)
+	}
+	return evs
+}
+
+// A copy to a group: each progress line names its server and that server's
+// own file, and each server ends with one host_done line before the done
+// line, also one komando could not connect to and one where a file failed.
+func TestProgressNamesTheServers(t *testing.T) {
+	clock := useFakeClock(t)
+	local := filepath.Join(t.TempDir(), "app.conf")
+	writeFile(t, local, []byte("12345"))
+	var buf bytes.Buffer
+	ctx, p := withProgress(tcl, context.Background(), &buf)
+	web := func(n string) *store.Host { return &store.Host{Name: n} }
+	partial := xferStats{Files: 1, Errors: []xferErr{{Path: "b", Message: "permission denied"}}}
+	work := cpProgress(tcl, ctx, local, true, 3, func(ctx context.Context, c *sshx.Client) (any, error) {
+		pp := progressFrom(ctx)
+		pp.total(9, 99) // the command knows an upload's total: not counted again
+		clock.step(time.Second)
+		pp.start(c.Host.Name + ".conf")
+		pp.fileDone()
+		if c.Host.Name == "web2" {
+			return partial, nil
+		}
+		return xferStats{Files: 1}, nil
+	})
+	var res []outcome
+	for _, n := range []string{"web1", "web2"} {
+		v, err := work(ctx, &sshx.Client{Host: web(n)})
+		res = append(res, outcome{Host: web(n), Value: v, Err: err})
+	}
+	res = append(res, outcome{Host: web("web3"), Err: out.Errf(out.ExitConnect, "CONNECT_TIMEOUT", "", "no answer")})
+	progressFrom(ctx).hostsDone(res)
+	p.done(false)
+
+	var got []string
+	for _, e := range eventLines(t, buf.String()) {
+		code := ""
+		if m, ok := e["error"].(map[string]any); ok {
+			code = m["code"].(string)
+		}
+		got = append(got, strings.TrimSpace(fmt.Sprint(e["event"], " ", e["host"], " ", e["file"], " ", e["ok"], " ", code)))
+		if e["event"] != "host_done" && (e["files_total"] != 3.0 || e["bytes_total"] != 15.0) {
+			t.Errorf("totals: %v", e)
+		}
+	}
+	want := []string{
+		"progress web1 web1.conf <nil>", "host_done web1 <nil> true",
+		"progress web2 web2.conf <nil>", "host_done web2 <nil> false PARTIAL_TRANSFER",
+		"host_done web3 <nil> false CONNECT_TIMEOUT",
+		"done <nil> web2.conf false",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
