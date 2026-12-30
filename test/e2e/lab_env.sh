@@ -21,8 +21,12 @@ lab_refuse_here() {
 # run folder (a restore's copy, the approval window's file) lies in the
 # account's home from the user database, which no variable moves: the
 # lab's komando (e2elab tag) takes that home from KOMANDO_E2E_ACCOUNT_HOME,
-# set here for every call (A in lib.sh sets its own).
+# set here for every call (A in lib.sh sets its own). Go's module and build
+# caches stay the ones of this computer: under the new HOME they would be
+# empty, and a check that runs go would download every module again.
 lab_env() {
+  GOMODCACHE="$(go env GOMODCACHE)" && GOCACHE="$(go env GOCACHE)" || return 1
+  export GOMODCACHE GOCACHE
   LAB_HOME="$(mktemp -d)" || return 1
   export HOME="$LAB_HOME" USERPROFILE="$LAB_HOME" KOMANDO_E2E_ACCOUNT_HOME="$LAB_HOME"
   export XDG_CONFIG_HOME="$LAB_HOME/.config" XDG_DATA_HOME="$LAB_HOME/.local/share" XDG_CACHE_HOME="$LAB_HOME/.cache" XDG_STATE_HOME="$LAB_HOME/.local/state"
