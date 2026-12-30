@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 	"github.com/sgnd/komando/internal/storex"
@@ -105,6 +106,16 @@ func TestStorageChmod(t *testing.T) {
 	e := wantCode(t, "STORAGE_UNSUPPORTED", "storage", "s3", "object", "move", "bk", "a.txt", "--mode", "0640", "--dry-run")
 	if opened || e.Exit != out.ExitUsage || !strings.Contains(e.Message, "bk is S3 storage") {
 		t.Errorf("chmod on S3: %+v, opened %v", e, opened)
+	}
+	// the table names the stop exactly where the command runs it
+	for _, l := range capability.All() {
+		if l.Type != "storage" || l.Area != "object" || l.Verb != "move" {
+			continue
+		}
+		stops := refuseNoModes(&store.Conn{Name: "bk"}, l.Provider) != nil
+		if named := slices.Contains(l.Stops, "refuseNoModes"); named != stops {
+			t.Errorf("%s: the table names refuseNoModes = %v, but --mode stops = %v", l.Key, named, stops)
+		}
 	}
 	for _, c := range []struct{ mode, path, want string }{
 		{"u+x", "a.txt", "digits"},
