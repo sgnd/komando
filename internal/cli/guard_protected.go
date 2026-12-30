@@ -335,6 +335,14 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 			u.vars[name] = vals
 		}
 	}
+	// the working folder a command filled is read for the programs that
+	// open a named file in it (readers, copies, links, mounts); a word of
+	// another program (git push origin x, go test ./...) names no file there
+	targets := u.targets
+	_, spec := readerSpecs[base]
+	if !(readOnlyPrograms[base] || spec || copyPrograms[base] || containerPrograms[base] || base == "ln" || base == "link" || u.in) {
+		targets = slices.DeleteFunc(slices.Clone(targets), func(t string) bool { return t == "." })
+	}
 	below := func(w string, orAt bool) bool {
 		vals, known := u.vars.expand(cl, w, home, cwd)
 		if !known {
@@ -360,7 +368,7 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 					p = p[2:] // -oVALUE, read as a value
 				}
 				rel := p != "" && !filepath.IsAbs(guardPath(cl, p, home)) && !strings.HasPrefix(p, "-")
-				return belowUnpacked(cl, p, u.targets, home, cwd, orAt) || u.in && rel
+				return belowUnpacked(cl, p, targets, home, cwd, orAt) || u.in && rel
 			})
 		})
 	}
@@ -391,7 +399,6 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 	}
 	if t, ok := unpackTarget(base, args); ok {
 		u.targets = append(u.targets, t)
-		u.in = u.in || t == "." // the shell stands in what it fills
 	}
 	return allow()
 }

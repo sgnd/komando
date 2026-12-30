@@ -907,4 +907,3 @@ func TestGuardHookTreeWritersFillTheirFolder(t *testing.T) {
 		"jar cf /tmp/a.jar src",
 	})
 }
-
