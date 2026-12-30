@@ -420,3 +420,18 @@ func TestPromiseRule(t *testing.T) {
 		t.Errorf("the skill's you: %d promises, want 1", got)
 	}
 }
+
+// The steps after a new passphrase say what the docs and the VAULT_LOCKED
+// hint say: only in a terminal no AI agent uses, never in a shell profile.
+func TestPassphraseNextStepsKeepItFromAnAgent(t *testing.T) {
+	for what, text := range map[string]string{
+		"next steps": passphraseNextSteps("passphrase")[0],
+		"help":       strings.Join(strings.Fields(vaultPassphraseLong), " "),
+	} {
+		for _, want := range []string{"only in a terminal no AI agent uses", "never in a shell profile"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s: no %q in %q", what, want, text)
+			}
+		}
+	}
+}

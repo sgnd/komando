@@ -433,8 +433,9 @@ It asks for the new passphrase twice (hidden, 15 or more characters) and
 re-encrypts every secret under it; if one cannot be decrypted, nothing
 changes. When `KOMANDO_VAULT_PASS` holds the new value already, it asks for
 the current one. The old `store.key` or keychain item is removed only after
-the new vault is saved and read back. Then put the new passphrase in
-`KOMANDO_VAULT_PASS` wherever you set it, and restart background tunnels and
+the new vault is saved and read back. Then set `KOMANDO_VAULT_PASS` to the new
+passphrase only in a terminal no AI agent uses, never in a shell profile,
+which every shell reads, and restart background tunnels and
 VPN sessions: they still hold the old key. `--off` goes back to a new
 random key in `store.key` (komando asks first). Only a person at a terminal
 can run it, never an AI agent. A `KOMANDO_VAULT_PASS` changed without it
