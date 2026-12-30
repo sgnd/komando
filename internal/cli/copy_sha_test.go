@@ -9,8 +9,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
@@ -21,7 +23,7 @@ import (
 // approved other bytes (the file changed after it was shown), the send
 // stops, the file on the server stays as it was, and the refusal is in
 // the audit log.
-func uploadSwapped(t *testing.T) (string, error) {
+func uploadSwapped(t *testing.T, o cpOpts) (string, error) {
 	setHome(t, t.TempDir())
 	setCallerEnv(t, "CLAUDECODE", "1")
 	sc := localSFTP(t)
@@ -34,16 +36,18 @@ func uploadSwapped(t *testing.T) (string, error) {
 	if err := os.WriteFile(src, []byte("listen 9999\n"), 0o644); err != nil { // swapped after the yes
 		t.Fatal(err)
 	}
-	dst := filepath.Join(t.TempDir(), "app.conf")
+	// a name of its own: with --sudo the staged copy lies in /tmp, which
+	// other runs share
+	dst := filepath.Join(t.TempDir(), "app-"+strconv.FormatInt(time.Now().UnixNano(), 10)+".conf")
 	if err := os.WriteFile(dst, []byte("old\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := upload(tcl, context.Background(), nil, sc, src, dst, cpOpts{})
+	_, err := upload(tcl, context.Background(), nil, sc, src, dst, o)
 	return dst, err
 }
 
 func TestUploadChangedFileStops(t *testing.T) {
-	_, err := uploadSwapped(t)
+	_, err := uploadSwapped(t, cpOpts{})
 	var e *out.Error
 	if !errors.As(err, &e) || e.Code != "FILE_CHANGED" {
 		t.Fatalf("want FILE_CHANGED, got %v", err)
@@ -51,7 +55,7 @@ func TestUploadChangedFileStops(t *testing.T) {
 }
 
 func TestUploadChangedFileLeavesTheServerFile(t *testing.T) {
-	dst, _ := uploadSwapped(t)
+	dst, _ := uploadSwapped(t, cpOpts{})
 	if got := read(t, dst); got != "old\n" {
 		t.Errorf("server file: %q, want it unchanged", got)
 	}
@@ -61,8 +65,30 @@ func TestUploadChangedFileLeavesTheServerFile(t *testing.T) {
 	}
 }
 
+// With --sudo the changed bytes stop in the staged copy: root installs
+// nothing, the file on the server stays, and the staged copy is removed.
+func TestSudoUploadChangedFileStops(t *testing.T) {
+	defer func() {
+		// there is no SSH client here: a send that went on to the install
+		// would use it
+		if p := recover(); p != nil {
+			t.Fatalf("the changed file went on to the install as root: %v", p)
+		}
+	}()
+	dst, err := uploadSwapped(t, cpOpts{sudo: true})
+	if e := toErr(err); err == nil || e.Code != "FILE_CHANGED" {
+		t.Errorf("want FILE_CHANGED, got %v", err)
+	}
+	if got := read(t, dst); got != "old\n" {
+		t.Errorf("server file: %q, want it unchanged", got)
+	}
+	if left, _ := filepath.Glob("/tmp/.komando-*-" + filepath.Base(dst)); len(left) != 0 {
+		t.Errorf("staged copies left: %v", left)
+	}
+}
+
 func TestUploadChangedFileIsAudited(t *testing.T) {
-	dst, _ := uploadSwapped(t)
+	dst, _ := uploadSwapped(t, cpOpts{})
 	a := auditText(t)
 	if !strings.Contains(a, `"command":"upload"`) || !strings.Contains(a, `"blocked":"FILE_CHANGED"`) {
 		t.Errorf("audit: %s", a)
