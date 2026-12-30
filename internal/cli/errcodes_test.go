@@ -789,7 +789,8 @@ var approvalMeanings = map[string]string{
 // order of the files would decide: renaming a file must not change what
 // the catalog shows (these are the texts 0.12.0 showed).
 var catalogSite = map[string]string{
-	"CANCELLED":           "interrupted", // kit/term.Interrupted, the stop of every cancelled command
+	"BAD_FILE":            "not a backup komando can read: …", // the general case; a .gz that is not gzip is one case of it
+	"CANCELLED":           "interrupted",                      // kit/term.Interrupted, the stop of every cancelled command
 	"CONN_UNREACHABLE":    "cannot reach …: …",
 	"DECLINED":            "not run: the person said no; nothing was changed", // the general case; the Touch ID text is one case of it
 	"NEEDS_PERSON":        "setting up the approval code shows its secret, so only a person at a terminal can do it",
