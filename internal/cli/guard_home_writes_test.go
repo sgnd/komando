@@ -948,3 +948,16 @@ func TestGuardHookFilledFolderReadsEveryProgram(t *testing.T) {
 		"tar xzf /tmp/a.tgz -C /tmp/x && tail -30 /tmp/y",
 	})
 }
+
+// A copy or clone into a folder named apart from the working folder fills
+// that folder, not the working folder; an option word after a fill is no
+// place.
+func TestGuardHookFillTargetsByName(t *testing.T) {
+	home := placeHome(t)
+	checkLineSets(t, home, t.TempDir(), []string{
+		"pax -rw /tmp/src /tmp/out && cat /tmp/out/k",
+		"git clone https://h/r /tmp/r2 && cat /tmp/r2/k",
+	}, []string{
+		"tar xzf /tmp/a.tgz && cat -n /tmp/y",
+	})
+}
