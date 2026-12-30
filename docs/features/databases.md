@@ -164,6 +164,14 @@ komando database postgres query prod-db "explain select * from orders where user
 komando database postgres query prod-db --file report.sql   # SQL from a file (--file - reads stdin)
 ```
 
+A saved database names one database on its server. `--db NAME` runs one
+query on another database of the same server, with the same login
+(PostgreSQL, MySQL, SQL Server and ClickHouse), so you save no second entry:
+
+```bash
+komando database postgres query prod-db --db billing "select count(*) from invoices"
+```
+
 Use `--arg` for values instead of pasting them into the SQL. The
 placeholders are `$1`, `$2` in PostgreSQL, `?` in MySQL and SQLite,
 `@p1`, `@p2` in SQL Server, `:1`, `:2` in Oracle, `?` in Snowflake and
@@ -337,6 +345,7 @@ komando database postgres backup prod-db --to prod-2026-11-02.sql.gz       # pla
 komando database postgres backup prod-db --to prod.dump --format custom    # PostgreSQL archive, for pg_restore
 komando database postgres backup prod-db --to orders.sql --table public.orders   # one table (repeatable)
 komando database postgres backup prod-db --to schema.sql --schema-only     # no rows
+komando database postgres backup prod-db --db billing                      # another database on that server: prod-db-billing-<date>.sql.gz
 komando database postgres restore staging-db --from prod-2026-11-02.sql.gz --dry-run   # checks the file, changes nothing
 komando database postgres restore staging-db --from prod-2026-11-02.sql.gz
 komando database postgres restore staging-db --from prod.dump            # an archive: pg_restore on the conn's --via server

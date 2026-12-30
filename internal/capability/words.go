@@ -214,7 +214,7 @@ var labels = map[string]string{
 	"database add NAME": "Name", "queue create TOPIC": "New topic", "storage create PATH": "New folder",
 
 	// options whose name does not read as a word
-	"append-notes": "Add to notes", "unset": "Clear", "rm-group": "Leave groups", "add-group": "Join groups", "rm-tag": "Remove tags",
+	"append-notes": "Add to notes", "database query db": "Other database", "database backup db": "Other database", "unset": "Clear", "rm-group": "Leave groups", "add-group": "Join groups", "rm-tag": "Remove tags",
 	"add-tag": "Add tags", "label": "Labels", "end": "End session", "via": "Reached", "url": "URL",
 	"option": "Options", "mfa": "Second factor", "arg": "Script argument", "overwrite": "Replace",
 	"max-bytes": "Byte limit", "from": "From file", "tail": "Last lines", "head": "First lines",
