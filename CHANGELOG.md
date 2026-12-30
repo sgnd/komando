@@ -7,12 +7,12 @@ its highlights; the sections below them give the details. Versions follow
 
 ## [Unreleased]
 
-## [0.35.0] - 2026-12-29
+## [0.35.0] - 2026-12-30
 
 ### Highlights
 
 - **Security fixes.** This release fixes security issues in komando's guard. Update, then run `komando agent skill install` once to refresh the guard hook in your AI agents' settings; `komando doctor` says when a hook needs it.
-- **Scripts and AI agents.** Some command lines that the guard allowed before are now refused, among them some `trap` forms and some container mounts of the home folder; where a refusal is about a file, it says to name the file by its full path; no error code is added, removed or renamed. Update with `komando update`; [the install page](docs/features/install.md#update-to-v0350) says what changed.
+- **Scripts and AI agents.** Some command lines that the guard allowed before are now refused, among them some `trap` forms, some container mounts of the home folder, and a build in a folder the same line unpacks or clones unless it uses plain words; where a refusal is about a file, it says to name the file by its full path; no error code is added, removed or renamed. Update with `komando update`; [the install page](docs/features/install.md#update-to-v0350) says what changed.
 
 ### Security
 
