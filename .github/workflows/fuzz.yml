@@ -1,0 +1,37 @@
+# Fuzzes the parsers that see untrusted text (make fuzz). Apart from ci.yml,
+# because a fuzz run looks for new inputs each time: what it finds is news
+# about the code, and must not stop a release that is on its way.
+name: Fuzz
+
+on:
+  schedule:
+    - cron: "43 3 * * *" # every night, 03:43 UTC
+  workflow_dispatch: # adds a "Run workflow" button on GitHub
+  pull_request:
+
+# least privilege: the tests only read the code
+permissions:
+  contents: read
+
+# a new push to a pull request replaces the runs of the old head; runs by
+# hand and on a schedule get a group of their own (the run id)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fuzz:
+    name: Fuzz the parsers
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # actions are pinned to a commit, not a tag that can move (Pinned-Dependencies)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: make fuzz
+        env:
+          FUZZ_QUIET: "1" # the log is public: a failure names the target, not the input

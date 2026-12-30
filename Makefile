@@ -59,23 +59,7 @@ security: ## Known vulnerabilities in the code and its modules (govulncheck)
 	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK) ./...
 
 fuzz: ## Fuzz the parsers that see untrusted text, 30s each
-	go test ./internal/out -run '^$$' -fuzz '^FuzzMaskJSON$$' -fuzztime 30s
-	go test ./internal/out -run '^$$' -fuzz '^FuzzMaskSecrets$$' -fuzztime 30s
-	go test ./internal/policy -run '^$$' -fuzz '^FuzzCheck$$' -fuzztime 30s
-	go test ./internal/cli -run '^$$' -fuzz '^FuzzGuard$$' -fuzztime 30s
-	go test ./internal/cli -run '^$$' -fuzz '^FuzzHiddenPattern$$' -fuzztime 30s
-	go test ./internal/cli -run '^$$' -fuzz '^FuzzCleanText$$' -fuzztime 30s
-	go test ./internal/openvpn -run '^$$' -fuzz '^FuzzParse$$' -fuzztime 30s
-	go test ./internal/openvpn -run '^$$' -fuzz '^FuzzPackets$$' -fuzztime 30s
-	go test ./internal/cloud -run '^$$' -fuzz '^FuzzSSMMessage$$' -fuzztime 30s
-	go test ./internal/cloud -run '^$$' -fuzz '^FuzzBitwardenCipherString$$' -fuzztime 30s
-	go test ./internal/dbx -run '^$$' -fuzz '^FuzzSQLScanner$$' -fuzztime 30s
-	go test ./internal/cli -run '^$$' -fuzz '^FuzzReadOnly$$' -fuzztime 30s
-	go test ./internal/policy -run '^$$' -fuzz '^FuzzPSReadOnly$$' -fuzztime 30s
-	go test ./internal/out -run '^$$' -fuzz '^FuzzView$$' -fuzztime 30s
-	go test ./internal/ipsec -run '^$$' -fuzz '^FuzzParsers$$' -fuzztime 30s
-	go test ./internal/l2tp -run '^$$' -fuzz '^FuzzHandle$$' -fuzztime 30s
-	go test ./internal/sslvpn -run '^$$' -fuzz '^FuzzPulseParsers$$' -fuzztime 30s
+	scripts/fuzz.sh
 
 mutation: ## Mutation test the guard, approval, policy, risk, ssh-gate, vault, sealed-store and import code before a release (needs mewt; FILES=path... for a part)
 	scripts/mutation.sh $(FILES)
