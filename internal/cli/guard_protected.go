@@ -260,6 +260,21 @@ func unpackTarget(base string, args []string) (string, bool) {
 			}
 			return ".", true
 		}
+	case "pax":
+		if shortGroup(args, 'r', false) {
+			if ops := slices.DeleteFunc(slices.Clone(args), func(a string) bool { return strings.HasPrefix(a, "-") }); shortGroup(args, 'w', false) && len(ops) > 0 {
+				return ops[len(ops)-1], true // pax -rw copies into its last word
+			}
+			return ".", true
+		}
+	case "jar":
+		if shortGroup(args, 'x', true) || slices.Contains(args, "--extract") {
+			return after("-C", "--dir"), true
+		}
+	case "wget":
+		if shortGroup(args, 'r', false) || shortGroup(args, 'm', false) || slices.Contains(args, "--recursive") || slices.Contains(args, "--mirror") {
+			return after("-P", "--directory-prefix"), true
+		}
 	case "git":
 		i := gitSubcommand(args)
 		ops := slices.DeleteFunc(slices.Clone(args[min(i+1, len(args)):]), func(a string) bool { return strings.HasPrefix(a, "-") })
@@ -269,6 +284,17 @@ func unpackTarget(base string, args []string) (string, bool) {
 			}
 			return strings.TrimSuffix(filepath.Base(ops[0]), ".git"), true
 		}
+		if i >= len(args) || !gitTreeWriters[args[i]] {
+			return "", false
+		}
+		switch sub, rest := args[i], args[i+1:]; {
+		case sub == "reset" && !slices.ContainsFunc(rest, func(a string) bool { return a == "--hard" || a == "--merge" || a == "--keep" }),
+			sub == "stash" && !slices.ContainsFunc(rest, func(a string) bool { return a == "pop" || a == "apply" || a == "branch" }):
+			return "", false
+		case sub == "worktree" && len(ops) > 1 && ops[0] == "add":
+			return ops[1], true
+		}
+		return after("-C"), true // the working folder, or the one -C names
 	}
 	return "", false
 }
@@ -281,6 +307,7 @@ type unpackState struct {
 	in       bool
 	vars     lineVars // the line's own plain assignments so far
 	assigned bool     // an assignment or export earlier on the line
+	vcsHere  bool     // a version-control writer filled the working folder
 }
 
 // check refuses a word of the command base with args that reads, copies,
@@ -289,25 +316,16 @@ type unpackState struct {
 // relative word a reader opens or that names a path. A listing (ls) and a
 // program that opens no named file pass. Then it notes what base fills.
 func (u *unpackState) check(cl *call, base string, words, args []string, opened map[int]bool, files []string, vars lineVars, home, cwd string) guardDecision {
-	if u.vars == nil {
-		u.vars = maps.Clone(vars)
-		if u.vars == nil {
-			u.vars = lineVars{}
-		}
-	}
-	if base == "export" || base == "declare" || base == "typeset" || base == "set" {
-		u.assigned = true // the commands after it may have values of the line
-	}
-	front := u.assigned
-	for _, w := range words[:len(words)-len(args)] { // NAME=value: read later words with it
-		if name, val, ok := strings.Cut(w, "="); ok && varName.MatchString(name) {
-			front, u.assigned = true, u.assigned || len(args) == 0
-			vals, known := u.vars.expand(cl, val, home, cwd)
-			if !known {
-				vals = []string{val}
-			}
-			u.vars[name] = vals
-		}
+	front := u.learnValues(cl, base, words, args, vars, home, cwd)
+	// a working folder a version-control writer filled is read whole for
+	// the programs that open a named file (readers, copies, links,
+	// mounts); for another program (git push origin x, go test ./...) only
+	// a word that names a file there already counts
+	targets := u.targets
+	_, spec := readerSpecs[base]
+	opener := readOnlyPrograms[base] || spec || copyPrograms[base] || containerPrograms[base] || base == "ln" || base == "link" || u.in
+	if u.vcsHere && opener {
+		targets = append(slices.Clone(targets), ".")
 	}
 	below := func(w string, orAt bool) bool {
 		vals, known := u.vars.expand(cl, w, home, cwd)
@@ -328,17 +346,28 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 				if u.in && standsFree(base, args, front) {
 					return false // a build or a listing that names no file
 				}
+				if numberOption.MatchString(p) {
+					return false // -30, -5: a count, not a file
+				}
 				if _, val, eq := strings.Cut(p, "="); eq && strings.HasPrefix(p, "--") {
 					p = val // --opt=VALUE
 				} else if len(p) > 2 && p[0] == '-' && p[1] != '-' {
 					p = p[2:] // -oVALUE, read as a value
 				}
-				rel := p != "" && !filepath.IsAbs(guardPath(cl, p, home)) && !strings.HasPrefix(p, "-")
-				return belowUnpacked(cl, p, u.targets, home, cwd, orAt) || u.in && rel
+				if p == "" || strings.HasPrefix(p, "-") {
+					return false
+				}
+				rel := !filepath.IsAbs(guardPath(cl, p, home))
+				if u.vcsHere && !opener && rel {
+					if _, err := os.Lstat(filepath.Join(cwd, guardPath(cl, p, home))); err == nil {
+						return true // a file the working folder holds
+					}
+				}
+				return belowUnpacked(cl, p, targets, home, cwd, orAt) || u.in && rel
 			})
 		})
 	}
-	if len(u.targets) > 0 {
+	if len(u.targets) > 0 || u.vcsHere {
 		if u.in && len(args)+1 <= len(words) && (isShell(base) || base == "eval" || base == "source" || words[len(words)-len(args)-1] == ".") {
 			return deny("%s runs text in a folder this line fills from an archive or a repository before it runs; run it on a later line", base)
 		}
@@ -363,10 +392,39 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 			u.in = true // the shell now stands in a filled folder
 		}
 	}
-	if t, ok := unpackTarget(base, args); ok {
+	if t, ok := unpackTarget(base, args); ok && base == "git" && t == "." && !slices.Contains(args, "clone") {
+		u.vcsHere = true
+	} else if ok {
 		u.targets = append(u.targets, t)
 	}
 	return allow()
+}
+
+// learnValues notes the values the command base with words and args
+// sets for the line (u.vars), and says whether an assignment stands in
+// front of it or earlier on the line (front).
+func (u *unpackState) learnValues(cl *call, base string, words, args []string, vars lineVars, home, cwd string) bool {
+	if u.vars == nil {
+		u.vars = maps.Clone(vars)
+		if u.vars == nil {
+			u.vars = lineVars{}
+		}
+	}
+	if base == "export" || base == "declare" || base == "typeset" || base == "set" {
+		u.assigned = true // the commands after it may have values of the line
+	}
+	front := u.assigned
+	for _, w := range words[:len(words)-len(args)] { // NAME=value: read later words with it
+		if name, val, ok := strings.Cut(w, "="); ok && varName.MatchString(name) {
+			front, u.assigned = true, u.assigned || len(args) == 0
+			vals, known := u.vars.expand(cl, val, home, cwd)
+			if !known {
+				vals = []string{val}
+			}
+			u.vars[name] = vals
+		}
+	}
+	return front
 }
 
 // standsFree says whether base with args, run in a filled folder, opens
@@ -405,6 +463,9 @@ var (
 	jobsFlag    = regexp.MustCompile(`^-j[0-9]+$`)
 	plainScript = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9:_-]*$`)
 )
+
+// numberOption is a short option that is a count (tail -30).
+var numberOption = regexp.MustCompile(`^-[0-9]+$`)
 
 // belowUnpacked says whether the word w names a place below one of
 // targets (or the target itself, with orAt: a cd into it), read from cwd:
