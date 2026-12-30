@@ -9,7 +9,7 @@ GOVULNCHECK := v1.9.0
 PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 export PLATFORMS
 
-.PHONY: help build install test test-sync cover cover-rest cover-cli security fuzz mutation e2e e2e-areas e2e-openvpn e2e-vpnclients e2e-ipsec e2e-windows lint licenses bins dist clean
+.PHONY: help build install test test-sync cover cover-rest cover-cli security fuzz mutation e2e e2e-areas e2e-openvpn e2e-vpnclients e2e-ipsec e2e-windows lint lint-all licenses bins dist clean
 
 help: ## Show this help
 	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-15s %s\n", $$1, $$2}'
@@ -85,6 +85,18 @@ lint: ## gofmt + go vet + staticcheck
 	go vet ./...
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK) ./...
 	cd sync && go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK) ./...
+
+# staticcheck is installed once for this computer: `go run` with GOOS set
+# would build the tool itself for that system
+lint-all: ## gofmt, then go vet + staticcheck for linux, windows and darwin (lint checks this computer's system only)
+	@test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)
+	@bin=$$(mktemp -d) && trap 'rm -rf "$$bin"' EXIT && \
+	GOBIN="$$bin" go install honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK) && \
+	for os in linux windows darwin; do \
+	  echo "  $$os"; \
+	  GOOS=$$os go vet ./... && GOOS=$$os "$$bin/staticcheck" ./... && \
+	  (cd sync && GOOS=$$os "$$bin/staticcheck" ./...) || exit 1; \
+	done
 
 licenses: ## Write dist/THIRD_PARTY_LICENSES (licenses of everything built into komando)
 	scripts/third-party-licenses.sh dist/THIRD_PARTY_LICENSES
