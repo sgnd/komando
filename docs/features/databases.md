@@ -899,7 +899,7 @@ komando database oracle query erp --write --allow-dangerous "alter system cancel
   block. Names and text with letters outside ASCII must be quoted
   (`"Straße"`, `'café'`). `q'[...]'` quotes work. A `--` comment that
   holds a control character or an unusual line break is refused, because
-  komando cannot be sure where Oracle ends it.
+  Komando cannot be sure where Oracle ends it.
 - Calls to packages that reach other servers or files (`UTL_HTTP`,
   `UTL_FILE`, `DBMS_PIPE`, `DBMS_SCHEDULER`, ...) need `--write` and are
   destructive, and so is a call to any function that is not one of
@@ -908,7 +908,7 @@ komando database oracle query erp --write --allow-dangerous "alter system cancel
   database link (`orders@prodlink`) and an inline external table
   (`FROM EXTERNAL (...)`, which reads files on the database server and with
   a `PREPROCESSOR` runs a program there) count the same. A function called
-  without `()` looks like a column, so komando cannot see it: for a hard
+  without `()` looks like a column, so Komando cannot see it: for a hard
   limit, give the conn a user with only `SELECT` (or `READ`) grants.
 - `EXPLAIN PLAN` is refused (it writes into `PLAN_TABLE`): read the plan of a
   statement that ran from `V$SQL_PLAN`.
@@ -928,7 +928,7 @@ komando database oracle query erp --write --allow-dangerous "alter system cancel
 ## ClickHouse
 
 ClickHouse conns (23.3 and later) take the same `database` commands, in
-ClickHouse SQL. komando speaks ClickHouse's HTTP interface (port 8443 with
+ClickHouse SQL. Komando speaks ClickHouse's HTTP interface (port 8443 with
 TLS, 8123 without) with its own client, so nothing else needs to be
 installed:
 
@@ -948,11 +948,11 @@ komando database clickhouse query events --write --allow-dangerous "kill query w
   out). The options are `tls=` (`true`, `skip-verify`, `false`) and
   `ca=credential:NAME` for a private CA (with `tls=true`). Without a port it is
   8443 with TLS and 8123 without. Ports 9000 and 9440 are ClickHouse's
-  native protocol, which komando does not speak: it says so. A server
+  native protocol, which Komando does not speak: it says so. A server
   that opens only the native port can still be reached: add `--via` a
   server that can reach its port 8123 or 8443.
 - **Without `--write` nothing changes.** ClickHouse has no transactions,
-  but it has its own read-only mode: every request komando sends without
+  but it has its own read-only mode: every request Komando sends without
   `--write`, and every query that returns rows, carries the setting
   `readonly=1`, and the server refuses writes, DDL and setting changes.
   `SETTINGS` and `SET` in a read are refused for the same reason. Each
@@ -970,19 +970,19 @@ komando database clickhouse query events --write --allow-dangerous "kill query w
   `postgresql()`, `file()`, `executable()`, `Kafka`, ...) need `--write`
   and are destructive, also inside `DESCRIBE` or `EXPLAIN`. Functions
   the server's admin added as programs (executable user-defined functions)
-  run under `readonly=1` like any function: komando cannot tell them from
+  run under `readonly=1` like any function: Komando cannot tell them from
   ClickHouse's own functions by name.
 - **A read-only user.** A user whose settings profile has `readonly = 1`
-  may not send any setting, so komando sends none (its `--timeout` then
+  may not send any setting, so Komando sends none (its `--timeout` then
   only stops the waiting, not the query). A profile with `readonly = 2`
-  gets the timeout and the other settings, but komando does not send
+  gets the timeout and the other settings, but Komando does not send
   `readonly` for it. For a hard limit, give the conn such a user with only
   `SELECT` grants. A user whose settings profile reads queries as another
   language (`dialect = 'kusto'` or `'prql'`) is refused
-  (`SQL_SAFE_SETTINGS_REQUIRED`): komando checks ClickHouse SQL only.
+  (`SQL_SAFE_SETTINGS_REQUIRED`): Komando checks ClickHouse SQL only.
 - Text in `$$...$$` and names or text with letters outside ASCII outside
   quotes are refused (`SQL_HIDDEN_CODE`): use `'...'` (with `\'` for a quote) and
-  `` `...` ``. `FORMAT` and `INTO OUTFILE` are refused too: komando reads
+  `` `...` ``. `FORMAT` and `INTO OUTFILE` are refused too: Komando reads
   the rows itself (`-o csv`, `-o tsv`).
 - `explain indexes = 1 select ...` shows the plan with the indexes used;
   ClickHouse has no `EXPLAIN ANALYZE`.
@@ -996,7 +996,7 @@ komando database clickhouse query events --write --allow-dangerous "kill query w
 
 ## Snowflake
 
-Snowflake conns take the same `database` commands, in Snowflake SQL. komando
+Snowflake conns take the same `database` commands, in Snowflake SQL. Komando
 speaks Snowflake's SQL API (HTTPS) with its own client, so nothing else
 needs to be installed:
 

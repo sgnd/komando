@@ -352,7 +352,7 @@ from v0.15.0 up to the last 0.17 release checked the `~/.aws` and `~/.ssh`
 stores by name only, and so did every release from v0.17.2 up to the last 0.17
 release for an agent's settings folder and hook settings files (they were not
 protected before v0.17.2), so a write or a read where such a link leads was
-not stopped. Update every computer where an AI agent works with komando to
+not stopped. Update every computer where an AI agent works with Komando to
 v0.18.0.
 
 ### What the guard does not stop yet
@@ -363,7 +363,7 @@ release says it is closed:
 - Program text an agent gives to an interpreter on the command line
   (`python3 -c`, `perl -e`, `node -e`), and a script an agent writes and then
   runs, are not read as a write or as a read: what such code reads is not
-  checked. Only code that names komando, an agent's hook settings or the
+  checked. Only code that names Komando, an agent's hook settings or the
   variable that moves an agent's settings folder, and code that reads the
   whole environment, is refused, and a line the code hands a shell written
   out as a string is read like a line. Both are lists of known spellings:
@@ -415,18 +415,18 @@ release says it is closed:
 
 ### What the guard cannot do on Windows
 
-On Windows the hook line runs komando's guard through Windows PowerShell, and refuses the call when the guard cannot run, as `/bin/sh` does on macOS and Linux. `komando doctor` says when a hook still uses the older line; `komando agent skill install` replaces it. The hook needs Windows PowerShell: when PowerShell cannot start at all, the hook cannot refuse. Where PowerShell runs in ConstrainedLanguage mode (AppLocker, WDAC), the hook refuses every call. On every system, an agent applies its own time limit to a hook, and some agents go on when a hook takes longer than that limit. An AI agent there can still do two things it cannot do on macOS and Linux:
+On Windows the hook line runs Komando's guard through Windows PowerShell, and refuses the call when the guard cannot run, as `/bin/sh` does on macOS and Linux. `komando doctor` says when a hook still uses the older line; `komando agent skill install` replaces it. The hook needs Windows PowerShell: when PowerShell cannot start at all, the hook cannot refuse. Where PowerShell runs in ConstrainedLanguage mode (AppLocker, WDAC), the hook refuses every call. On every system, an agent applies its own time limit to a hook, and some agents go on when a hook takes longer than that limit. An AI agent there can still do two things it cannot do on macOS and Linux:
 
 | What an agent can do on Windows | Why | What to do |
 |---|---|---|
-| Change the komando program when other users of the computer may write to it | `komando doctor` cannot read Unix modes on Windows, so it gives no warning | keep komando in a folder only you can change |
-| Write where a protected folder leads when that folder is a junction | the guard follows symbolic links as on macOS and Linux, but not a junction: the hook checks a path through a junction by its name only, and komando's own writers refuse a write into a protected folder a junction leads to only when that folder exists (by the folder's identity) | make such a folder a symbolic link, not a junction |
+| Change the Komando program when other users of the computer may write to it | `komando doctor` cannot read Unix modes on Windows, so it gives no warning | keep Komando in a folder only you can change |
+| Write where a protected folder leads when that folder is a junction | the guard follows symbolic links as on macOS and Linux, but not a junction: the hook checks a path through a junction by its name only, and Komando's own writers refuse a write into a protected folder a junction leads to only when that folder exists (by the folder's identity) | make such a folder a symbolic link, not a junction |
 
-The guard refuses an agent's change to its hook files and to komando also when the path is written with `\`, as in PowerShell and cmd (`Remove-Item C:\Users\me\.claude\settings.json`, `Remove-Item C:\tools\komando.exe`). Like on every system it reads the command line only: a script file the agent wrote, or an encoded PowerShell command (`-EncodedCommand`), is not read.
+The guard refuses an agent's change to its hook files and to Komando also when the path is written with `\`, as in PowerShell and cmd (`Remove-Item C:\Users\me\.claude\settings.json`, `Remove-Item C:\tools\komando.exe`). Like on every system it reads the command line only: a script file the agent wrote, or an encoded PowerShell command (`-EncodedCommand`), is not read.
 
-### An agent on Windows and komando inside WSL
+### An agent on Windows and Komando inside WSL
 
-The guard hooks live in the home where `komando agent skill install` ran. When komando is installed only inside WSL, an AI agent that runs on Windows and calls it through `wsl.exe` runs without komando's guard. `komando doctor` inside WSL says so. Install the Windows build and run `komando agent skill install` there, or run the agent inside WSL.
+The guard hooks live in the home where `komando agent skill install` ran. When Komando is installed only inside WSL, an AI agent that runs on Windows and calls it through `wsl.exe` runs without Komando's guard. `komando doctor` inside WSL says so. Install the Windows build and run `komando agent skill install` there, or run the agent inside WSL.
 
 ### The approval window in Indonesian
 
@@ -466,7 +466,7 @@ A custom rule's id (`custom-` and eight
 letters and digits) is made from its pattern, so it stays the same when
 another rule is removed. A pattern that matches empty text (`.*`) is
 refused: it would block every command. Removing a rule turns a check off,
-so komando asks first (a script adds `--yes`).
+so Komando asks first (a script adds `--yes`).
 
 ## Switch a rule off
 
@@ -486,7 +486,7 @@ group later is still checked. A server you remove drops out of the switch.
 `--off` without `--add-server` and `--add-group` switches the rule off on
 every server.
 
-Switching a rule off turns a check off, so komando asks first, naming the
+Switching a rule off turns a check off, so Komando asks first, naming the
 rule, the servers and what it will no longer stop. An AI agent may ask for
 it: the approval window opens on your screen, and the agent cannot answer
 it. A rule that keeps the others working is stricter: you type the rule's
@@ -522,10 +522,10 @@ Customer data in production should not end up in an AI model. On protected
 servers and conns, an AI agent sees personal data hidden in what it reads
 from them: `database KIND query` rows (also with `-o csv`), `cache redis raw`,
 `storage s3 object read`, `exec`, the `logs` snippet and the other commands that show
-data from a server or resource. komando's own inventory (server addresses,
+data from a server or resource. Komando's own inventory (server addresses,
 conn URLs) is never hidden.
 
-| Shown as | What komando looks for |
+| Shown as | What Komando looks for |
 |----------|------------------------|
 | `[hidden: email]` | an email address (not `git@...` or `noreply@...`) |
 | `[hidden: phone]` | a phone number in international form: `+`, the country code, 8 to 15 digits |
@@ -542,18 +542,18 @@ komando config set mask_personal protected       # back to the default (komando 
 
 - The `mask_personal` setting is `protected` (the default), `all`, or
   `off`. Showing agents more (`all` to `protected`, or `off`) turns a
-  check off, so komando asks first; a script adds `--yes`.
+  check off, so Komando asks first; a script adds `--yes`.
 - A conn that hides personal data (`mask_personal=on`, `mask_columns`, or
   another conn to the same database that does) hides it on its servers
   too: the servers on its `--via` path and the server its URL names. What
   an agent reads there (`exec` output, `copy`) shows personal
   data hidden, whatever the setting.
-- Names and street addresses have no shape komando can find, so name the
+- Names and street addresses have no shape Komando can find, so name the
   columns that hold them in `mask_columns`, split by spaces. Setting it
   also turns personal data hiding on for that conn.
 - A query that names a hidden column could rename it (`name AS customer`),
   compute from it (`upper(name)`) or ask about it (`WHERE name LIKE 'A%'`),
-  and komando cannot tell which results come from it. So an AI agent's
+  and Komando cannot tell which results come from it. So an AI agent's
   `database KIND query` that names one anywhere stops with `REVEAL_NEEDS_PERSON` (exit 6): a person
   allows it with `--reveal`.
   `SELECT *` shows the column as `[hidden: column]` beside the others. On
@@ -568,7 +568,7 @@ komando config set mask_personal protected       # back to the default (komando 
   hidden; `database KIND backup` stops with `NEEDS_PERSON` (a dump
   cannot be masked; a person runs it in their own terminal). A value that is not text is shown as base64; when it
   holds a secret or personal data, the whole value reads `[hidden]`.
-- A file komando cannot show with personal data hidden stops an AI
+- A file Komando cannot show with personal data hidden stops an AI
   agent's `copy` or `cluster cp` with `SENSITIVE_FILE`:
   a binary file whose text holds a secret or personal data, a binary file
   over 256 KiB (too large to check), and any file over 16 MiB. A person
@@ -603,9 +603,9 @@ script's JSON hold the same:
 
 | Field | What it holds |
 |---|---|
-| `remote` (JSON: `command`) | The command's text. Anything that looks like a secret is hidden (`TOKEN=VALUE`, `"password": "VALUE"`, a URL's password, the value after a secret's option, and the password word of the programs komando knows: a list of known programs, best effort, such as `mysql -pVALUE`, `docker login -p` or `echo PASSWORD \| sudo -S`), and where komando cannot be sure where a value ends it hides more: to the end of the word, or the whole command. `[hidden]` stands for a value, `[hidden: a script of N bytes]` for a script whose commands are hidden. This is a best effort: a secret komando does not recognise, such as a password given as a plain word, stays (see [Limits](#limits)). |
-| `remote_commands` (JSON: `commands`) | The names of the programs that ran, as the safety checks read the command, also inside `sh -c` and `$( )` (best effort). A name that looks like a secret, or that komando found inside a hidden value, is `?`; a last `?` means komando could not read all of it. |
-| `remote_sha256` (JSON: `command_sha256`) | The SHA-256 of the command exactly as the server's shell got it, before komando's own `--env`, `--dir` and `--sudo`; for a command run without a shell (`cluster kubernetes exec`, `credential run`), of its words quoted for sh. With the original, a person can show what ran, and two runs of the same command can be matched. It is left out when the text hid anything: beside the hidden text, the hash would let a reader try guesses for the hidden value. A short command can be found from its hash; its names are stored anyway. |
+| `remote` (JSON: `command`) | The command's text. Anything that looks like a secret is hidden (`TOKEN=VALUE`, `"password": "VALUE"`, a URL's password, the value after a secret's option, and the password word of the programs Komando knows: a list of known programs, best effort, such as `mysql -pVALUE`, `docker login -p` or `echo PASSWORD \| sudo -S`), and where Komando cannot be sure where a value ends it hides more: to the end of the word, or the whole command. `[hidden]` stands for a value, `[hidden: a script of N bytes]` for a script whose commands are hidden. This is a best effort: a secret Komando does not recognise, such as a password given as a plain word, stays (see [Limits](#limits)). |
+| `remote_commands` (JSON: `commands`) | The names of the programs that ran, as the safety checks read the command, also inside `sh -c` and `$( )` (best effort). A name that looks like a secret, or that Komando found inside a hidden value, is `?`; a last `?` means Komando could not read all of it. |
+| `remote_sha256` (JSON: `command_sha256`) | The SHA-256 of the command exactly as the server's shell got it, before Komando's own `--env`, `--dir` and `--sudo`; for a command run without a shell (`cluster kubernetes exec`, `credential run`), of its words quoted for sh. With the original, a person can show what ran, and two runs of the same command can be matched. It is left out when the text hid anything: beside the hidden text, the hash would let a reader try guesses for the hidden value. A short command can be found from its hash; its names are stored anyway. |
 
 The person who approves a command still sees it whole. Every change to
 the inventory and to safety settings is there too: servers, conns, groups,
@@ -638,7 +638,7 @@ komando audit check                  # check the chain
 
 Each record carries the hash of the one before, so `komando audit check`
 (and `komando doctor`) notice a record that was edited, added or removed
-outside komando. If the audit log cannot be written, komando refuses to run
+outside Komando. If the audit log cannot be written, Komando refuses to run
 (`AUDIT_UNAVAILABLE`). Set `KOMANDO_ACTOR` to choose the name recorded for
 you or your agent. An agent's environment can set that name to anything, so
 its records keep the agent itself (`agent`) and your computer account, read
@@ -658,10 +658,10 @@ window showed to the exact file. What the hash covers:
 | `cluster kubernetes raw -f`, `--from-file` | all the files joined, in the order given; each file is read once, so the window and the cluster get the same bytes | To keep SQL text out of the history, see
 `audit_sql` in [Settings](settings.md#settings).
 
-## A key that runs komando and nothing else
+## A key that runs Komando and nothing else
 
-To reach komando on this computer from another device (another computer, or
-the Komando app on your phone, coming soon), give that device's SSH key only komando:
+To reach Komando on this computer from another device (another computer, or
+the Komando app on your phone, coming soon), give that device's SSH key only Komando:
 `komando ssh-gate line` prints the line for `~/.ssh/authorized_keys`.
 
 ```bash
@@ -675,7 +675,7 @@ The key asks `komando ssh-gate status` which it is: ssh-gate answers it
 itself, with the key's name, `read_only`, `network` and `shell_access`.
 
 The line starts with `restrict,command="/full/path/komando ssh-gate --name
-phone"`. Add it to `~/.ssh/authorized_keys` of the account komando runs as,
+phone"`. Add it to `~/.ssh/authorized_keys` of the account Komando runs as,
 instead of the key's plain line. `restrict` turns off port, agent and X11
 forwarding and the terminal (OpenSSH 7.2 or later). A `--shell-access`
 line starts with `restrict,pty,`: `pty` gives the terminal back, for the
@@ -684,25 +684,25 @@ shell only (see **Shell keys** below). For that key, sshd then runs
 
 | Seatbelt | What it does |
 |----------|--------------|
-| **Only komando** | The key's command must be one komando command (`ssh HOST komando list -o json`), with at most `KOMANDO_AGENT=NAME` before it. ssh-gate splits it into words like a shell, but runs no shell and expands nothing: an unquoted `;`, `\|`, `&`, `>`, `<`, `$`, backquote or line break is refused, and so is `$` or a backquote inside double quotes (`SSH_GATE_SYNTAX`); put such an argument in single quotes. Any other program, a login shell, `scp` or `sftp` is refused too (`SSH_GATE_REFUSED`). ssh-gate is for keys that sshd starts it for: started by an AI agent on this computer, it runs nothing (`SSH_GATE_REFUSED`); the agent runs komando directly, under its own rules. |
-| **komando treats it as an AI agent** | Secret values stay `[hidden]`. `--reveal` and `--allow-dangerous` are refused, and so are commands for a person at a terminal (`host ssh shell`, `database KIND shell`, `cluster kubernetes shell`, `config vault passphrase`, `login aws`, `config approval-code`); a `--shell-access` key may open `komando host ssh shell SERVER` (see **Shell keys**). `--yes` on a protected target needs a person on this computer, which the key is not: change protected servers here. No approval window opens for a key. |
-| **Nothing written here** | Every key, read-only or not, runs commands on servers, never one that writes on this computer: a file it saved here could be `~/.ssh/authorized_keys` or a shell startup file. So `copy` to a folder here (except `copy TARGET:PATH -`, which streams to the key's own output and is a read, allowed for a read-only key too), `database KIND backup` and `export --to` are refused, and so is any change to komando's own setup: servers, conns, VPNs, groups, settings, policy rules, secrets, keys, snippets, `agent skill install`, `import`, `host ssh trust`, `host ssh tunnel start` and `stop`, and `update` (`SSH_GATE_REFUSED`). Change those here, as a person. Every key, read-only too, is also refused every command, reads included, on a target that is this computer: a sqlite conn, which is a file here (`VACUUM INTO`, `ATTACH` and `database KIND restore` write any file), and a server, conn or cluster at `localhost`, a `127.x` or `::1` address, one of this computer's own addresses (its LAN IP), any link-local address (`169.254.0.0/16`, `fe80::/10`) or address written with a zone (`%en0`), a cloud metadata address (`169.254.169.254`, `fd00:ec2::254` and the like: it hands out the machine's own credentials), a multicast or broadcast address, or this computer's name. Through such a target `host ssh exec` would be a shell here (`--read-only` is a filter, not a sandbox), `copy` would read any file here, a private key too, and Postgres `COPY TO PROGRAM` or `pg_read_file`, Redis `CONFIG SET dir` and a Kubernetes `hostPath` volume run programs or read and write files here. For a conn every host in its URL counts, a list (`a,b`), Postgres `?host=` and `?hostaddr=`, and a socket path. `cluster kubernetes raw -- cp POD:PATH DST` and `credential key install --set-default` are refused too. A target the gate cannot find, or whose name komando cannot look up from this computer, is refused, for a read as for a change; so is a name that resolves to any address of this computer (`ip6-localhost`, a public name that points at 127.0.0.1). The key's run looks the name up once and connects only to the addresses it judged, so DNS cannot answer the check one address and the connection another, and an address a server hands back (a Kafka listener, a Mongo member, a Redis redirect, an FTP data port) is judged the same way. A change komando adds later is refused until it is known to act on servers only. No key makes komando read a file here either: `host ssh exec` with `--script FILE` or `--stdin-file FILE`, `database KIND query --file`, `database KIND restore --from` and `copy` from a path here, and `cluster kubernetes raw NAME -- apply -f`, `--from-file` or `cp` to a pod are refused (`SSH_GATE_REFUSED`): the file could be a private key, and the server's answer would hand it back. Send the content on the key's own input instead (`--script -`). |
-| **Read-only keys** | With `--read-only` the key runs only commands komando counts as reads (the `kind` in `komando schema`): `host ssh exec` (also with `--script`) and `cluster kubernetes exec` need `--read-only`, `database KIND query`, `cache redis raw` and `cluster kubernetes raw` no `--write`, and a snippet must be marked read-only. `storage s3 object link` and `cluster kubernetes tunnel start` are changes (`kind: change`), since they hand out access or open a port here: a read-only key is refused them (`SSH_GATE_READ_ONLY`), a full key runs them. |
-| **Read keys stay off the network** | Reaching the network is no write, but it is a way out: what a key reads could leave in a URL or a DNS name. So a `--read-only` key runs only komando's own reads of the servers and conns in your list (`status`, `database KIND query`, `cache redis raw`, `cluster kubernetes raw`, ...). It is refused `host ssh exec`, `cluster kubernetes exec` and `snippet exec`, whose programs (`curl`, `nslookup`, ...) can connect anywhere (`SSH_GATE_NETWORK_REQUIRED`). Since v0.19.0 that leaves a read key without `--network` no way to read a log: the command `logs` is gone, and the snippets `logs` and `docker-logs` run through `snippet exec`. Add `--network` to the line for a key that must read logs, or read them as a person. A read komando adds later is refused until it is known to stay on listed targets. SQL and cache commands that reach another server or a program are writes, so `database KIND query` and `cache redis raw` refuse them without `--write`: Postgres `COPY ... TO PROGRAM` and `dblink`, MySQL `INTO OUTFILE`, `LOAD DATA` and `LOAD_FILE`, SQL Server `OPENROWSET`, `OPENQUERY`, linked-server names (`lnk.db.dbo.t`) and the functions that read a file path (`\\HOST\share`), ClickHouse `url()`, `remote()` and `s3()`, Oracle `UTL_HTTP` and XML the query builds (a DTD can name a URL), BigQuery `EXTERNAL_QUERY`, MongoDB `$out` and `$merge`, Redis `MIGRATE` and `REPLICAOF`. Add `--network` to the line for a read key that may run them. |
-| **Shell keys** | A line made with `--shell-access` (only for a key that may change things, not with `--read-only`) lets the key open a login shell on one server: `ssh -t HOST komando host ssh shell SERVER`, word for word, with at most `KOMANDO_AGENT=NAME` before it. sshd gives the key a terminal only when it asks for one (`ssh -t`), and ssh-gate lets no shell through without it. The server must be one in your list, named as it is written there: no `user@host`, address, group, pattern or other spelling. A protected server, a Windows server (added with `--os windows`, or over WinRM) and a server that is this computer are refused, and so are any other word or flag (`--yes`, `-o`, `--dry-run`), the `ssh` and `connect` spellings, `database KIND shell` and `cluster kubernetes shell` (`SSH_GATE_REFUSED`). Every other command gets the answer a key without `--shell-access` gets. While you have deny rules of your own (`komando policy create`), no key opens a shell on any server (`SSH_GATE_REFUSED`): komando does not see what is typed in a shell, so a shell would get past them. On every other server the gate allows, a shell key is full control of that server, as the account komando logs in with there: what is typed is outside komando's per-command policy, masking and audit. Give such a key only to a device you would give that login to. The shell ends after 30 minutes with no input and no output (`SHELL_IDLE_TIMEOUT`), and when the key's terminal changes size, the server's terminal follows. The audit record of each command such a key sends has `shell_access: true`, and each shell session has two more: one when it starts and one when it ends, with the key's name (`ssh_gate`), the server (`hosts`) and `session` (`start` or `end`). The end record adds `duration_ms`, why it ended (`end`: `exit`, `idle`, `hangup` when the key's connection closed, `lost` when the server's broke, or `error` when the shell never opened) and, after `exit`, the shell's `exit_code`. ssh-gate opens the shell in its own process, after its checks; `komando host ssh shell` run any other way still needs a person at a terminal. If that process is killed, there is no end record; the start record still shows the session. |
+| **Only Komando** | The key's command must be one Komando command (`ssh HOST komando list -o json`), with at most `KOMANDO_AGENT=NAME` before it. ssh-gate splits it into words like a shell, but runs no shell and expands nothing: an unquoted `;`, `\|`, `&`, `>`, `<`, `$`, backquote or line break is refused, and so is `$` or a backquote inside double quotes (`SSH_GATE_SYNTAX`); put such an argument in single quotes. Any other program, a login shell, `scp` or `sftp` is refused too (`SSH_GATE_REFUSED`). ssh-gate is for keys that sshd starts it for: started by an AI agent on this computer, it runs nothing (`SSH_GATE_REFUSED`); the agent runs Komando directly, under its own rules. |
+| **Komando treats it as an AI agent** | Secret values stay `[hidden]`. `--reveal` and `--allow-dangerous` are refused, and so are commands for a person at a terminal (`host ssh shell`, `database KIND shell`, `cluster kubernetes shell`, `config vault passphrase`, `login aws`, `config approval-code`); a `--shell-access` key may open `komando host ssh shell SERVER` (see **Shell keys**). `--yes` on a protected target needs a person on this computer, which the key is not: change protected servers here. No approval window opens for a key. |
+| **Nothing written here** | Every key, read-only or not, runs commands on servers, never one that writes on this computer: a file it saved here could be `~/.ssh/authorized_keys` or a shell startup file. So `copy` to a folder here (except `copy TARGET:PATH -`, which streams to the key's own output and is a read, allowed for a read-only key too), `database KIND backup` and `export --to` are refused, and so is any change to Komando's own setup: servers, conns, VPNs, groups, settings, policy rules, secrets, keys, snippets, `agent skill install`, `import`, `host ssh trust`, `host ssh tunnel start` and `stop`, and `update` (`SSH_GATE_REFUSED`). Change those here, as a person. Every key, read-only too, is also refused every command, reads included, on a target that is this computer: a sqlite conn, which is a file here (`VACUUM INTO`, `ATTACH` and `database KIND restore` write any file), and a server, conn or cluster at `localhost`, a `127.x` or `::1` address, one of this computer's own addresses (its LAN IP), any link-local address (`169.254.0.0/16`, `fe80::/10`) or address written with a zone (`%en0`), a cloud metadata address (`169.254.169.254`, `fd00:ec2::254` and the like: it hands out the machine's own credentials), a multicast or broadcast address, or this computer's name. Through such a target `host ssh exec` would be a shell here (`--read-only` is a filter, not a sandbox), `copy` would read any file here, a private key too, and Postgres `COPY TO PROGRAM` or `pg_read_file`, Redis `CONFIG SET dir` and a Kubernetes `hostPath` volume run programs or read and write files here. For a conn every host in its URL counts, a list (`a,b`), Postgres `?host=` and `?hostaddr=`, and a socket path. `cluster kubernetes raw -- cp POD:PATH DST` and `credential key install --set-default` are refused too. A target the gate cannot find, or whose name Komando cannot look up from this computer, is refused, for a read as for a change; so is a name that resolves to any address of this computer (`ip6-localhost`, a public name that points at 127.0.0.1). The key's run looks the name up once and connects only to the addresses it judged, so DNS cannot answer the check one address and the connection another, and an address a server hands back (a Kafka listener, a Mongo member, a Redis redirect, an FTP data port) is judged the same way. A change Komando adds later is refused until it is known to act on servers only. No key makes Komando read a file here either: `host ssh exec` with `--script FILE` or `--stdin-file FILE`, `database KIND query --file`, `database KIND restore --from` and `copy` from a path here, and `cluster kubernetes raw NAME -- apply -f`, `--from-file` or `cp` to a pod are refused (`SSH_GATE_REFUSED`): the file could be a private key, and the server's answer would hand it back. Send the content on the key's own input instead (`--script -`). |
+| **Read-only keys** | With `--read-only` the key runs only commands Komando counts as reads (the `kind` in `komando schema`): `host ssh exec` (also with `--script`) and `cluster kubernetes exec` need `--read-only`, `database KIND query`, `cache redis raw` and `cluster kubernetes raw` no `--write`, and a snippet must be marked read-only. `storage s3 object link` and `cluster kubernetes tunnel start` are changes (`kind: change`), since they hand out access or open a port here: a read-only key is refused them (`SSH_GATE_READ_ONLY`), a full key runs them. |
+| **Read keys stay off the network** | Reaching the network is no write, but it is a way out: what a key reads could leave in a URL or a DNS name. So a `--read-only` key runs only Komando's own reads of the servers and conns in your list (`status`, `database KIND query`, `cache redis raw`, `cluster kubernetes raw`, ...). It is refused `host ssh exec`, `cluster kubernetes exec` and `snippet exec`, whose programs (`curl`, `nslookup`, ...) can connect anywhere (`SSH_GATE_NETWORK_REQUIRED`). Since v0.19.0 that leaves a read key without `--network` no way to read a log: the command `logs` is gone, and the snippets `logs` and `docker-logs` run through `snippet exec`. Add `--network` to the line for a key that must read logs, or read them as a person. A read Komando adds later is refused until it is known to stay on listed targets. SQL and cache commands that reach another server or a program are writes, so `database KIND query` and `cache redis raw` refuse them without `--write`: Postgres `COPY ... TO PROGRAM` and `dblink`, MySQL `INTO OUTFILE`, `LOAD DATA` and `LOAD_FILE`, SQL Server `OPENROWSET`, `OPENQUERY`, linked-server names (`lnk.db.dbo.t`) and the functions that read a file path (`\\HOST\share`), ClickHouse `url()`, `remote()` and `s3()`, Oracle `UTL_HTTP` and XML the query builds (a DTD can name a URL), BigQuery `EXTERNAL_QUERY`, MongoDB `$out` and `$merge`, Redis `MIGRATE` and `REPLICAOF`. Add `--network` to the line for a read key that may run them. |
+| **Shell keys** | A line made with `--shell-access` (only for a key that may change things, not with `--read-only`) lets the key open a login shell on one server: `ssh -t HOST komando host ssh shell SERVER`, word for word, with at most `KOMANDO_AGENT=NAME` before it. sshd gives the key a terminal only when it asks for one (`ssh -t`), and ssh-gate lets no shell through without it. The server must be one in your list, named as it is written there: no `user@host`, address, group, pattern or other spelling. A protected server, a Windows server (added with `--os windows`, or over WinRM) and a server that is this computer are refused, and so are any other word or flag (`--yes`, `-o`, `--dry-run`), the `ssh` and `connect` spellings, `database KIND shell` and `cluster kubernetes shell` (`SSH_GATE_REFUSED`). Every other command gets the answer a key without `--shell-access` gets. While you have deny rules of your own (`komando policy create`), no key opens a shell on any server (`SSH_GATE_REFUSED`): Komando does not see what is typed in a shell, so a shell would get past them. On every other server the gate allows, a shell key is full control of that server, as the account Komando logs in with there: what is typed is outside Komando's per-command policy, masking and audit. Give such a key only to a device you would give that login to. The shell ends after 30 minutes with no input and no output (`SHELL_IDLE_TIMEOUT`), and when the key's terminal changes size, the server's terminal follows. The audit record of each command such a key sends has `shell_access: true`, and each shell session has two more: one when it starts and one when it ends, with the key's name (`ssh_gate`), the server (`hosts`) and `session` (`start` or `end`). The end record adds `duration_ms`, why it ended (`end`: `exit`, `idle`, `hangup` when the key's connection closed, `lost` when the server's broke, or `error` when the shell never opened) and, after `exit`, the shell's `exit_code`. ssh-gate opens the shell in its own process, after its checks; `komando host ssh shell` run any other way still needs a person at a terminal. If that process is killed, there is no end record; the start record still shows the session. |
 | **Every command in the history** | Each command a key runs or is refused is in `komando audit list`: the key's name (`ssh_gate`), what it sent (`ssh_command`, secret-looking values hidden), the address it came from (`client`) and, when refused, why. What the command then changes is recorded as from `ssh-gate key NAME`. This record is written even when the `audit` setting is off; when it cannot be written, nothing runs. In `komando audit list` text, line breaks and terminal escapes in what a key sent show as `\n` and `\x1b`, so a key cannot add or hide rows. |
 
 Give each device its own key and name, so `komando audit list` tells them apart
-and you can remove one line to lock one device out. The key reaches komando
-as the account it logs in to: use that account for komando only, or one
-with only the permissions komando needs.
+and you can remove one line to lock one device out. The key reaches Komando
+as the account it logs in to: use that account for Komando only, or one
+with only the permissions Komando needs.
 
 ## A phone's key on a server (server mode)
 
-The lines above are for a key on the komando computer. A phone (the iPhone
-app) logs in to a server itself, as a named user there, and runs komando on
+The lines above are for a key on the Komando computer. A phone (the iPhone
+app) logs in to a server itself, as a named user there, and runs Komando on
 that server through the same gate in server mode (`ssh-gate --here`). A
-person installs its key from the komando computer:
+person installs its key from the Komando computer:
 
 ```bash
 komando credential key install web1 --user anna --public-key-file komando-phone-anna.pub
@@ -717,20 +717,20 @@ restrict,command="/usr/local/bin/komando ssh-gate --here --name komando-phone-an
 
 No flag writes a phone's key without the gate. Only a person at a terminal
 runs this form (`NEEDS_PERSON` for an AI agent or a script; the gate on the
-komando computer refuses it for every key).
+Komando computer refuses it for every key).
 
 | Check before the line is written | Refused with |
 |----------------------------------|--------------|
 | The file holds exactly one public key line, no options, no private key; its comment names the key (`komando-phone-DEVICE`, 1 to 64 letters, digits, dots, dashes or underscores) | `KEY_INVALID` |
 | `--user` is a plain user name, the user exists on the server and its uid (read with `id`, not by name) is not 0 | `USAGE`, `KEY_USER_INVALID` |
 | `--from-address` holds only addresses, networks and host patterns, so nothing can end the quoted `from=""` | `USAGE` |
-| komando is installed on the server; the line names its real path (symlinks resolved), with no character that needs quoting | `KOMANDO_MISSING`, `GATE_BINARY_INVALID` |
-| That komando is one the user cannot replace: owned by root, not group or world writable, and every folder above it the same, outside the user's home | `GATE_BINARY_INVALID` |
+| Komando is installed on the server; the line names its real path (symlinks resolved), with no character that needs quoting | `KOMANDO_MISSING`, `GATE_BINARY_INVALID` |
+| That Komando is one the user cannot replace: owned by root, not group or world writable, and every folder above it the same, outside the user's home | `GATE_BINARY_INVALID` |
 | The folders of the PATH the gate gives its commands (`/usr/local/sbin`, `/usr/local/bin`, `/usr/sbin`, `/usr/bin`, `/sbin`, `/bin`) are owned by root and not group or world writable: a program the user put there would run at the gate's next command | `GATE_BINARY_INVALID` |
-| That komando has the server mode | `GATE_UNSUPPORTED` |
+| That Komando has the server mode | `GATE_UNSUPPORTED` |
 | The key has no other line in `authorized_keys` or `authorized_keys2` (sshd uses the first line that matches) | `KEY_LINE_CONFLICT` |
 
-komando writes the line as that user (`sudo -n -u USER` when it logs in as
+Komando writes the line as that user (`sudo -n -u USER` when it logs in as
 another one, never as root), never through a symlink, and adds a line break
 first when the file lacks one. The output and the audit record carry the
 key's SHA256 fingerprint; the inventory does not keep it yet.
@@ -740,34 +740,34 @@ name or pattern there matches only when the server's sshd has `UseDNS yes`,
 which is not its default: with `UseDNS no` it never matches, so give
 addresses or networks.
 
-Through such a key the gate runs komando on that server only:
+Through such a key the gate runs Komando on that server only:
 
 | Rule | What the gate does |
 |------|--------------------|
-| **The gate protects itself** (a) | No command through the key writes, moves, removes or changes the mode of: the gate's own program; `~/.ssh` and in it `authorized_keys`, `authorized_keys2`, `config`, `rc`, `environment`; the shell start files `.profile`, `.bash_profile`, `.bash_login`, `.bashrc`, `.bash_logout`, `.zshenv`, `.zprofile`, `.zshrc`, `.zlogin`, `.zlogout`, `.shrc`, `.kshrc`, `.mkshrc`, `.cshrc`, `.tcshrc`, `.login`, `.logout`, `.xprofile`, `.xsession`, `.xsessionrc`, `.xinitrc`, `.pam_environment` and the folders `.config/fish`, `.config/environment.d`, `.config/systemd`, `.config/autostart`; the AI agents' folders where komando's guard lives (`.claude`, `.codex`, `.cursor`, `.gemini`, `.agents`); komando's own folder (settings, rules, audit). Each is checked as named and as its symlinks resolve, a folder that holds one counts (a rename moves what is in it), and a file with other names (a hardlink) is refused. `SSH_GATE_REFUSED` naming the path, even for a command the key could otherwise run. |
+| **The gate protects itself** (a) | No command through the key writes, moves, removes or changes the mode of: the gate's own program; `~/.ssh` and in it `authorized_keys`, `authorized_keys2`, `config`, `rc`, `environment`; the shell start files `.profile`, `.bash_profile`, `.bash_login`, `.bashrc`, `.bash_logout`, `.zshenv`, `.zprofile`, `.zshrc`, `.zlogin`, `.zlogout`, `.shrc`, `.kshrc`, `.mkshrc`, `.cshrc`, `.tcshrc`, `.login`, `.logout`, `.xprofile`, `.xsession`, `.xsessionrc`, `.xinitrc`, `.pam_environment` and the folders `.config/fish`, `.config/environment.d`, `.config/systemd`, `.config/autostart`; the AI agents' folders where Komando's guard lives (`.claude`, `.codex`, `.cursor`, `.gemini`, `.agents`); Komando's own folder (settings, rules, audit). Each is checked as named and as its symlinks resolve, a folder that holds one counts (a rename moves what is in it), and a file with other names (a hardlink) is refused. `SSH_GATE_REFUSED` naming the path, even for a command the key could otherwise run. |
 | **Its program cannot be swapped** (b) | `credential key install --public-key-file` checks it before it writes the line (above). |
-| **The command is data** (c) | The command the phone sends is split into words without a shell and nothing is expanded, as on the komando computer. An empty command (a plain login) is refused: no shell opens. `KOMANDO_AGENT=NAME` before komando is refused for this key: the audit log names it by its line alone. |
-| **Few commands** (d) | Only `ssh-gate status` and `version`. Up to v0.18.2 the list also named the file reads, the logs and the packages, which the server mode never ran; since v0.19.0 the commands `fs`, `logs` and `pkg` are gone, and the snippets `logs`, `docker-logs` and the package snippets run through `snippet exec`, which it is refused. `host ssh exec`, `snippet exec`, `credential run`, the `raw` commands of clusters and caches, and every other command that runs a program of your choosing is a shell on that server and refused. A command komando adds later is refused until someone decides it belongs on a phone. |
-| **The history** (e) | Every command, run or refused, is in komando's audit log on the server with the key's name and `here`, and a copy goes to the server's system log (auth facility). |
+| **The command is data** (c) | The command the phone sends is split into words without a shell and nothing is expanded, as on the Komando computer. An empty command (a plain login) is refused: no shell opens. `KOMANDO_AGENT=NAME` before Komando is refused for this key: the audit log names it by its line alone. |
+| **Few commands** (d) | Only `ssh-gate status` and `version`. Up to v0.18.2 the list also named the file reads, the logs and the packages, which the server mode never ran; since v0.19.0 the commands `fs`, `logs` and `pkg` are gone, and the snippets `logs`, `docker-logs` and the package snippets run through `snippet exec`, which it is refused. `host ssh exec`, `snippet exec`, `credential run`, the `raw` commands of clusters and caches, and every other command that runs a program of your choosing is a shell on that server and refused. A command Komando adds later is refused until someone decides it belongs on a phone. |
+| **The history** (e) | Every command, run or refused, is in Komando's audit log on the server with the key's name and `here`, and a copy goes to the server's system log (auth facility). |
 | **Not as root** (f) | When the gate runs as root (uid 0), it refuses every command, `ssh-gate status` too, whatever the line says: a phone's line in root's `authorized_keys` runs nothing. |
 
 `komando ssh-gate status -o json` answers `gate`, `name`, `read_only`,
 `shell_access` and `here` for the key: the phone checks them after pairing.
 
-Coming soon: komando acting on its own server without SSH (the local
+Coming soon: Komando acting on its own server without SSH (the local
 transport). Until then the server mode answers `ssh-gate status` and refuses
 every other command, including the ones its rules allow.
 
 Honest limits. The gate is a filter, not a sandbox: a command it lets
 through runs with the user's rights, so pair an account without `sudo`
 where you can. A stolen phone's key can ask for what rule d allows: the
-gate's status and komando's version. What the gate keeps from it: a
+gate's status and Komando's version. What the gate keeps from it: a
 terminal, tunnels and forwarding (the line's `restrict`), and the gate's
 own files. A release that lets the server mode run more commands says
 here which, and what the gate keeps from them.
 
-komando's audit log on the server is in the paired user's home, inside
-komando's store, and that user owns it: `komando audit check` shows a
+Komando's audit log on the server is in the paired user's home, inside
+Komando's store, and that user owns it: `komando audit check` shows a
 change but does not stop one, and `chattr +a` cannot lock a store that is
 rewritten in place. The system log copy is the one the user cannot
 change; `credential key install --public-key-file` says when the server has no system
@@ -776,9 +776,9 @@ the same user could change a link between that check and the command.
 
 ## Limits
 
-komando reaches the network only where you send it, and for one thing of
+Komando reaches the network only where you send it, and for one thing of
 its own: at most once a day it asks GitHub for the newest release's tag,
-sending nothing but komando's version, so `komando` alone can say when a
+sending nothing but Komando's version, so `komando` alone can say when a
 newer release is out. It asks when a person runs `komando` alone or
 `komando version` at a terminal, or when an app that sets
 `KOMANDO_UPDATE_CHECK=1` runs `komando version`. It never downloads or runs
@@ -786,19 +786,19 @@ anything for that, never asks for an AI agent, in CI or as root, and
 `komando config set update_notice off` stops it ([Install](install.md#when-a-newer-release-is-out)).
 
 The vault is sealed on disk; with its key in the keychain or behind a
-passphrase, a copy of komando's folder does not open it. It is not sealed
+passphrase, a copy of Komando's folder does not open it. It is not sealed
 against a program that runs as your own user, an AI agent's shell among
 them: such a program can read the vault's key on every platform.
 [Settings and files](settings.md#limits) says who can read it, what
-komando does about it, and what you can do.
+Komando does about it, and what you can do.
 
 An AI agent runs as your own user on your computer. The approval window,
 the masking and the guard stop mistakes and prompt injection (a web page or
 a file telling the agent to leak something). They do not stop a program
 that deliberately hides what it is or edits the guard away: nothing that
 runs as you can. The guard reads each shell line as text before it runs. It
-stops the line from writing a protected path (komando's data, private keys,
-other tools' secret folders, the agents' hook settings, the komando program) that the
+stops the line from writing a protected path (Komando's data, private keys,
+other tools' secret folders, the agents' hook settings, the Komando program) that the
 line names, or computes in a way the guard can follow: text on the line, a
 variable the line sets, the environment, the shell's own numbers, and
 `mktemp` and `date` run as the system programs. A part of a written name it
