@@ -19,7 +19,7 @@ import (
 func TestEveryLeafHasHandler(t *testing.T) {
 	runs := map[string]bool{}
 	for _, c := range allCommands(newRoot(tcl)) {
-		if c.Runnable() {
+		if c.Runnable() && c.Annotations[groupOnly] != "true" { // a group only prints its help
 			runs[strings.Join(strings.Fields(c.CommandPath())[1:], " ")] = true
 		}
 	}

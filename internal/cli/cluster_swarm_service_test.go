@@ -16,8 +16,9 @@ import (
 
 // addSwarm adds the server name and, through its swarm tag, the swarm
 // service name-swarm (the tag is removed by the C cluster row). Each server
-// has an address of its own, from the digit its name ends in: two names of
-// one address would be one server. Nothing listens on those low ports.
+// has an address of its own, from the digit its name ends in, so no test
+// here depends on how two names of one address are treated. Nothing listens
+// on those low ports.
 func addSwarm(t *testing.T, name string, flags ...string) {
 	t.Helper()
 	mustRun(t, append([]string{"host", "ssh", "add", name, "deploy@127.0.0.1:" + name[len(name)-1:], "--tag", "swarm"}, flags...)...)
