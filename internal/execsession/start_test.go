@@ -49,14 +49,19 @@ func sessionDir(home string) string { return filepath.Join(home, ".komando", "se
 // waitFile waits up to 15 s for the session's file name, and gives its text.
 func waitFile(t *testing.T, home, name string) string {
 	t.Helper()
-	p := filepath.Join(sessionDir(home), name)
+	return waitPath(t, filepath.Join(sessionDir(home), name))
+}
+
+// waitPath waits up to 15 s for the file p, and gives its text.
+func waitPath(t *testing.T, p string) string {
+	t.Helper()
 	for range 150 {
 		if b, err := os.ReadFile(p); err == nil {
 			return string(b)
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	t.Fatalf("no %s after 15 s", name)
+	t.Fatalf("no %s after 15 s", filepath.Base(p))
 	return ""
 }
 
