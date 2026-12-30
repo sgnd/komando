@@ -303,7 +303,7 @@ var errorCodes = []errorCode{
 	{"VPN_DOWN", 4, "VPN … did not start: …", "the message ends with its log; `komando vpn … test …` tries again, and a person reads the whole log in …"},
 	{"VPN_EXISTS", 8, "… … already exists", "use `komando …` or pass --overwrite to replace it"},
 	{"VPN_IN_USE", 8, "VPN … is on the --via path of …", "change their --via first: `komando host ssh edit TARGET --via OTHER`"},
-	{"VPN_KEY_IN_USE", 8, "VPN …: its WireGuard key is in use by komando process … (VPN …, komando home …)", "one WireGuard key runs in one session at a time: stop the other with `…`, or give this VPN a key of its own with `komando vpn wireguard add … --config FILE`"},
+	{"VPN_KEY_IN_USE", 8, "VPN …: its WireGuard key is in use by komando process … (VPN …, komando home …)", "one WireGuard key runs in one session at a time: stop the other with `…komando vpn wireguard stop …`, or give this VPN a key of its own with `komando vpn wireguard add … --config FILE`"},
 	{"VPN_LOGIN_FAILED", 1, "VPN …: the sign-in failed: it was for another user than …", "sign in as …, or change the VPN's user with `komando vpn … edit … --user NAME`"},
 	{"VPN_LOGIN_REQUIRED", 4, "VPN … is not connected and needs a person to log in", "ask a person to run `komando vpn … start …` (it needs their login); then run it again"},
 	{"VPN_RECONNECT_REQUIRED", 6, "VPN … has a session that an older komando started, which cannot carry this tunnel safely; the session keeps running, and the tunnel was not started", "reconnect the VPN to use it: `komando vpn … stop …`, then `komando vpn … start …`; this ends the connections that use it now, so a person chooses when"},

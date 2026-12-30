@@ -21963,7 +21963,7 @@
         "code": "VPN_KEY_IN_USE",
         "exit": 8,
         "example": "VPN …: its WireGuard key is in use by komando process … (VPN …, komando home …)",
-        "hint": "one WireGuard key runs in one session at a time: stop the other with `…`, or give this VPN a key of its own with `komando vpn wireguard add … --config FILE`"
+        "hint": "one WireGuard key runs in one session at a time: stop the other with `…komando vpn wireguard stop …`, or give this VPN a key of its own with `komando vpn wireguard add … --config FILE`"
       },
       {
         "code": "VPN_LOGIN_FAILED",
