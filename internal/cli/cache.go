@@ -273,6 +273,9 @@ func init() {
 	for _, p := range []string{"redis", "memcached"} {
 		leafBodies[capability.Key{Type: "cache", Provider: p, Verb: "raw"}] = cacheRunCmd
 		handlers[capability.Key{Type: "cache", Provider: p, Verb: "raw"}] = func(cl *call, ctx context.Context, in leafInput) error {
+			if err := withEntry(cl, in.Args[0], "cache", p, "raw"); err != nil {
+				return err
+			}
 			return runBody(cl, ctx, cacheRunCmd(), in, nil)
 		}
 	}

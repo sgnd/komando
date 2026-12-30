@@ -286,6 +286,9 @@ komando cache memcached raw prod-memcached -- lru_crawler metadump all   # the k
 komando cache memcached raw prod-memcached -- stats slabs
 ```
 
+- `cache redis raw` and `cache memcached raw` each take a cache of their own
+  kind only: a name, group or label that picks another kind stops with
+  `WRONG_KIND`, and the hint names the command that fits.
 - `cache memcached raw` sends one command line and only reads unless
   `--write`. `flush_all` and commands that change or stop the server are
   destructive.
