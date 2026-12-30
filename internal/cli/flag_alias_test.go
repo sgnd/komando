@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -16,12 +17,14 @@ var gateReadFlags = []string{"read-only", "write", "analyze", "refresh", "to", "
 // and the ssh gate gives the same answer for every spelling of each flag
 // it reads (S-5.18).
 func TestStandardAliasSpelling(t *testing.T) {
+	hidden := 0
 	for _, c := range allCommands(newRoot(tcl)) {
 		c.Flags().VisitAll(func(f *pflag.Flag) {
 			a := f.Annotations[flagAliasOf]
 			if a == nil {
 				return
 			}
+			hidden++
 			now := c.Flags().Lookup(a[0])
 			switch {
 			case !f.Hidden:
@@ -33,7 +36,13 @@ func TestStandardAliasSpelling(t *testing.T) {
 			}
 		})
 	}
-	n := 0
+	if hidden == 0 {
+		t.Error("no hidden spelling in the tree: this test checked nothing")
+	}
+	// No gate-read flag has a hidden spelling of its own today, so each gets
+	// a made-up one, once per safety key and flag (the providers of a type
+	// share the gate's entry); real spellings are checked wherever they are.
+	checked := map[string]bool{}
 	for _, c := range allCommands(newRoot(tcl)) {
 		id := cmdID(c)
 		_, read := gateReadForm[cmdKeys[id]]
@@ -43,19 +52,28 @@ func TestStandardAliasSpelling(t *testing.T) {
 			continue
 		}
 		for _, flag := range gateReadFlags {
-			if c.Flags().Lookup(flag) == nil || len(flagSpellings(c, flag)) == 1 {
+			if c.Flags().Lookup(flag) == nil {
 				continue
 			}
+			once := fmt.Sprint(cmdKeys[id], flag)
+			if checked[once] && len(flagSpellings(c, flag)) == 1 {
+				continue
+			}
+			checked[once] = true
 			want := spellingAnswer(t, id, "--"+flag, "")
 			for _, sp := range flagSpellings(c, flag)[1:] {
-				n++
 				if got := spellingAnswer(t, id, "--"+sp, ""); got != want {
 					t.Errorf("%s --%s: the gate says %q, for --%s %q", id, sp, got, flag, want)
 				}
 			}
+			if got := spellingAnswer(t, id, "--"+flag, "made-up-spelling"); got != want {
+				t.Errorf("%s with a new spelling of --%s: the gate says %q, want %q", id, flag, got, want)
+			}
 		}
 	}
-	t.Logf("%d hidden spellings of gate-read flags checked", n)
+	if len(checked) == 0 {
+		t.Error("no command has a flag the gate reads: this test checked nothing")
+	}
 }
 
 // wrapsValue reports whether v sets base itself after a check of its own
