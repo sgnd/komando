@@ -73,8 +73,10 @@ komando copy ./dump.sql.gz backups:
 ```
 
 - **There is one interface: the command.** For a person at a terminal,
-  `komando` alone opens a menu that builds a command and shows it before it
-  runs. There is no full-screen app.
+  `komando` alone opens the interactive mode: a menu that builds a command
+  and shows the line before it runs. It draws below the line the person
+  typed and does not take over the screen. AI agents, scripts and pipes
+  use the command itself.
 - **The noun is a work area in plain words** (`host`, `db`,
   `cache`, `queue`, `storage`, `cluster`, `registry`, `secret`, `vpn`).
   Product names are only aliases (`s3`, `redis`, `k8s`, `kafka`).
@@ -408,7 +410,8 @@ A family is done when:
   everything they do. komando handles the common daily work safely; the
   rest runs through `exec` or the original tool.
 - Infrastructure as code, cloud provisioning, GitOps.
-- A graphical app, dashboards or full-screen apps.
+- A graphical app, dashboards or full-screen apps in the CLI. The
+  interactive mode (section 2) is a way to build one command.
 - Monitoring or alerting that runs all the time.
 
 ## Anti-slop checklist

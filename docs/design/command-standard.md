@@ -36,7 +36,11 @@ Rules that cannot change because of the contract:
   caller (help, examples, guide, skill, docs, tests) changes in the same
   change. Only plain synonyms stay (S-1.7).
 - **A short letter has one meaning** within its scope (S-5.14).
-- **No `--json`, `--no-input`, `--quiet` or TUI.** Output is `-o`.
+- **No `--json`, `--no-input` or `--quiet`.** Output is `-o`.
+- **One interactive mode.** `komando` alone, typed by a person at a terminal,
+  opens the menu. It builds a command, shows the line and runs that line, so
+  it can do nothing a typed command cannot. It does not open for an AI
+  agent, a script or a pipe.
 - **`--yes`, `--allow-dangerous` and `--reveal` mean a person said yes.**
   No new flag may do what they do, and no change may let an agent skip a
   stop it gets today (S-7.1).
@@ -71,8 +75,8 @@ nouns]
 | Kind | Top-level commands |
 |---|---|
 | Nouns | every noun in S-2.1 |
-| Shortcuts | `list`, `test`, `copy`, `status`, `login`, `logout`, `import`, `export`, `rename` |
-| About komando | `audit`, `doctor`, `schema`, `guide`, `update`, `version`, `seal`, `completion`, `ssh-gate` |
+| Shortcuts | `list`, `test`, `copy`, `status`, `login`, `logout`, `import`, `export` |
+| About komando | `audit`, `doctor`, `schema`, `guide`, `agent`, `update`, `version`, `completion`, `ssh-gate` |
 
 **S-1.4a** Frozen forever: `ssh-gate` and its flags `--name`,
 `--read-only`, `--network` and `--shell-access`. Their exact spelling is
@@ -512,7 +516,7 @@ row; TestAgentGolden has a row per gated command and flag combination]
 |---|---|---|---|
 | T0 read | looks only | nothing | nothing |
 | T1 change | reversible, or only komando's own list | nothing | typed in full: runs. Prompted: `Run it? [y/N, d = --dry-run first]` |
-| T2 protected | any T1 or T3 on a protected server or conn | `--yes`, exit 6 PROTECTED_TARGET / PROTECTED_TARGET | `web1 (protected): <what changes>. Continue? [y/N]` |
+| T2 protected | any T1 or T3 on a protected server or conn | `--yes`, exit 6 PROTECTED_TARGET | `web1 (protected): <what changes>. Continue? [y/N]` |
 | T3 dangerous | cannot be undone, or an outage: deleting data or files, purge, restore, reboot, scale to 0, stopping sshd, user rm, sync --delete, deleting a secret or key file, a policy or classifier hit | `--allow-dangerous`, exit 6 POLICY_BLOCKED | `This deletes <what> on <where> for good. Type <answer> to continue:` |
 | T3s safety | weakens komando's own checks: audit off, removing a deny rule, downgrade, keychain or passphrase off, open bind, sending a secret, unprotecting a server, conn or VPN, clearing a VPN's `--mfa` | `--yes`, exit 6 SAFETY_SETTING / OPEN_BIND / SECRET_DESTINATION | `This turns off a komando safety check: <what>. Continue? [y/N]` |
 | T4 person only | approval-code setup, typing a secret, `--reveal`, accepting an old copy, two-factor and VPN login, replacing a pinned host key | no flag; NEEDS_PERSON and friends, hint names the command a person runs | the command itself |
