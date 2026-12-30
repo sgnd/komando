@@ -715,6 +715,12 @@ func TestStartScriptPartialMarkGoesWhenTheWriterEnds(t *testing.T) {
 	if o := waitOut(t, home, "early\nlate\n"); o != "early\nlate\n" {
 		t.Fatalf("out.log %q", o)
 	}
+	waitNoPartial(t, home)
+}
+
+// waitNoPartial waits up to 10 s for the partial mark to be gone.
+func waitNoPartial(t *testing.T, home string) {
+	t.Helper()
 	for range 100 {
 		if _, err := os.Stat(filepath.Join(sessionDir(home), "partial")); errors.Is(err, os.ErrNotExist) {
 			return
@@ -757,10 +763,7 @@ func TestStartScriptCapperDoneBeforeTheMark(t *testing.T) {
 	if o := waitOut(t, home, "hi\n"); o != "hi\n" {
 		t.Fatalf("out.log %q", o)
 	}
-	time.Sleep(5 * time.Second) // the capper's slow rm ends
-	if _, err := os.Stat(filepath.Join(sessionDir(home), "partial")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("a partial mark stayed on a whole log: %v", err)
-	}
+	waitNoPartial(t, home) // the root wrote exit last: no mark comes after it
 }
 
 // When the partial mark cannot be written (here a folder of that name; on a
