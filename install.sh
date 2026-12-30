@@ -352,6 +352,10 @@ if [ -n "$now" ] && [ "$now" != "$dir/komando" ]; then
   echo "\`komando version\` shows which one runs."
 fi
 echo
+# What to do next, only with commands the installed komando has: with
+# KOMANDO_VERSION it may be an older one. Its input is not this script's,
+# which sh reads from a pipe.
+has() { "$dir/komando" "$@" --help </dev/null 2>/dev/null | grep -q "^  komando $*"; }
 # bash: eval, not source <(...), which the bash 3.2 of macOS reads as nothing;
 # a new macOS terminal reads ~/.bash_profile, Linux ~/.bashrc
 # shellcheck disable=SC2088 # printed for the person to type, ~ and all
@@ -362,13 +366,20 @@ case "${SHELL:-}" in
   *) completion="komando completion --help" ;;
 esac
 if [ -n "$prev" ]; then
-  echo "Updated. Give your AI agents this version's skill too:"
-  echo "  komando agent skill install"
-else
+  echo "Updated."
+elif has host ssh add && has test; then
   echo "Next: add your first server, then check it:"
   echo "  komando host ssh add web1 ubuntu@203.0.113.10"
   echo "  komando test web1"
-  echo "Teach your AI agents (Claude Code, Codex, Cursor, Gemini CLI) to use komando:"
+else
+  echo "Next: komando --help"
+fi
+if has agent skill install; then
+  if [ -n "$prev" ]; then
+    echo "Give your AI agents this version's skill too:"
+  else
+    echo "Teach your AI agents (Claude Code, Codex, Cursor, Gemini CLI) to use komando:"
+  fi
   echo "  komando agent skill install"
 fi
 echo "Tab completion of commands and server names: $completion"

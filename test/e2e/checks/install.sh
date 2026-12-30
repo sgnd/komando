@@ -104,6 +104,8 @@ done
 o=$(box sh <"$TMP/install.sh" 2>&1) && rc=0 || rc=$?
 check "install.sh installs the newest release on a clean computer" "0 1" "$rc $(grep -c -F "Installed: $PK" <<<"$o")"
 [ "$rc" = 0 ] || echo "$o" | tail -n 20
+check "install.sh says what to do next, with commands this komando has" "1 1 1" \
+  "$(grep -c '^  komando host ssh add ' <<<"$o") $(grep -c '^  komando test ' <<<"$o") $(grep -c -x '  komando agent skill install' <<<"$o")"
 check "the installed komando --version is the newest release" "$OLD" "$(box "$PK" --version 2>/dev/null)"
 before=$(box sha256sum "$PK")
 
