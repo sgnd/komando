@@ -20,8 +20,9 @@ import (
 // those files as it is (a changed file is kept as .bak, as install does).
 
 // skillUninstallLong is the help text of agent skill uninstall.
-const skillUninstallLong = `Removes what ` + "`komando agent skill install`" + ` added: komando/SKILL.md in ~/.claude/skills
-and ~/.agents/skills, and komando's guard entries in .claude/settings.json,
+const skillUninstallLong = `Removes what ` + "`komando agent skill install`" + ` added: komando/SKILL.md in
+~/.claude/skills, ~/.agents/skills, ~/.cline/skills, ~/.kiro/skills and
+~/.factory/skills, and komando's guard entries in .claude/settings.json,
 .cursor/hooks.json, .gemini/settings.json and .codex/hooks.json. Everything
 else in those files stays; a changed file is kept as .bak. Taking the guard
 away from an AI agent lets it read secret files on this computer again, so
@@ -52,7 +53,7 @@ func guideUninstallCmd() *cobra.Command {
 			// the whole plan first: a stop for the guard must come before
 			// anything is removed, the skill files too
 			var files []skillFile
-			for _, d := range skillDirs {
+			for _, d := range allSkillDirs() {
 				f, err := removeSkill(filepath.Join(base, d, "komando", "SKILL.md"), true)
 				if err != nil {
 					return out.Errf(out.ExitError, "WRITE_FAILED", "check that you may change this folder", "%v", err)
