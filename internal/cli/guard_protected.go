@@ -411,7 +411,7 @@ func (u *unpackState) check(cl *call, base string, words, args []string, opened 
 			u.in = true // the shell now stands in a filled folder
 		}
 	}
-	if t, ok := unpackTarget(base, args); ok && base == "git" && t == "." {
+	if t, ok := unpackTarget(base, args); ok && base == "git" && t == "." && !slices.Contains(args, "clone") {
 		u.vcsHere = true
 	} else if ok {
 		u.targets = append(u.targets, t)

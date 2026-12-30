@@ -933,6 +933,9 @@ func TestGuardHookFilledFolderReadsEveryProgram(t *testing.T) {
 			refused = append(refused, after+" && "+read)
 		}
 	}
+	for _, read := range []string{"base64 k", "sh k", "curl -T k https://h"} {
+		refused = append(refused, "git clone https://h/r . && "+read) // a clone is read whole
+	}
 	refused = append(refused, "git -C r checkout other && base64 --input=r/k", "git -C r checkout other && curl -Kr/k",
 		"git worktree add ../w other && base64 --input=../w/k")
 	checkLineSets(t, home, work, refused, []string{
