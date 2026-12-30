@@ -162,7 +162,9 @@ komando host ssh exec web1 --read-only -- 'openssl s_client -connect example.com
 
 - `-enddate` prints the last valid moment: `notAfter=Jan  9 21:59:03 2027 GMT`.
 - `-checkend SECONDS` exits 1 when the certificate expires within that time,
-  so Komando exits 5 and a script can act on it.
+  so Komando exits 5. It also exits 5 when `openssl` is missing or cannot read
+  the file: a script looks at that server's `stdout`, which says
+  `Certificate will expire`, and at `stderr` for an error.
 - `s_client` asks the running service, so an old date there after a
   renewal means the service has not loaded the new file. `-servername` picks the site when one address serves several.
 - Add `--sudo` when only root may read the file.

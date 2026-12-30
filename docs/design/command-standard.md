@@ -315,7 +315,7 @@ group has one type; meanings checked by usage-text template where one exists]
 | `--read-only` | | bool | declare shell text as read only | false |
 | `--dry-run` | | bool (global) | show the plan, change nothing; never blocked (but S-7.5's one exception) | false |
 | `--refresh` | | bool | update the package index first (dnf, zypper) | false |
-| `--*-ref` | | string | where a secret is: `credential:NAME`; a flag komando keeps with an entry takes only that, one used for this command alone also `env:VAR`, `file:PATH` or a manager ref | |
+| `--credential`, `--*-credential` | | string | the name of a saved credential, alone (`--sudo-credential`, `--psk-credential`, `--passphrase-credential`); a reference to another store (`env:VAR`, `op://`) is refused with USAGE | |
 | `--login` | | word | how komando logs in to a server or conn, in the words `show` and `list` print in `login`: `ask` (a person types the password at every connect; never stored), `password` (a stored one); servers also `key` and `agent`, conns `none`. One usage text (S-5.11); contradicting flags are USAGE | as the settings say |
 | `--user` | | string | the account on the target the command acts as or on | |
 | `--container` | `-c` | string | a container name | |
@@ -366,7 +366,7 @@ Shell text is a change unless `--read-only`. No third switch.
 **S-5.10** Multi-target runs continue after a failure (`--fail-fast` stops). [review]
 
 **S-5.11** Each flag has one usage text template per name. Shared texts
-(`--sudo`, `--no-sudo`, `--*-ref`, `--since`, `--until`, `--protected`,
+(`--sudo`, `--no-sudo`, `--since`, `--until`, `--protected`,
 `--namespace`) come from one Go constant. [schema: one usage text per name
 for these names]
 

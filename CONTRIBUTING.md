@@ -147,7 +147,7 @@ Pick the version number from what `## [Unreleased]` holds:
 
    Estimate the time of a file's run before you start it: the file's mutant count (from `mewt mutate`, then `mewt status`) times the seconds per mutant measured on the package's last full run on one machine. A file of a package with no earlier full run has no estimate, so it runs before the tag. Until the one-hour limit is confirmed against a measured run, a file whose estimate is over one hour runs before the tag.
 
-   One mutant costs one test run, so many files can take a day or more on one machine. GitHub can run it too (Actions, Mutation, Run workflow: one job per family), but not while a survivor on a refusal path is open, because the run's artifacts are public: see [The campaign in CI](docs/design/mutation-testing.md#the-campaign-in-ci).
+   One mutant costs one test run, so many files can take a day or more on one machine. Run it on a private machine, or in the CI of a private repository that holds a copy of this tree (the Mutation workflow, one job per family). Never start that workflow on this public repository, because anyone signed in to GitHub can download the run's artifacts: see [The campaign in CI](docs/design/mutation-testing.md#the-campaign-in-ci).
 
 3. Tag the merged `main`, and only then push the tag:
 

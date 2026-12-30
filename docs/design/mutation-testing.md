@@ -126,8 +126,7 @@ A `Timeout` (a mutant that takes over `MUTATION_TIMEOUT` seconds, default 120) c
 The whole campaign is too long for a laptop (about 9,000 mutants, most of
 them 10 to 20 seconds each). A run happens in one of two places:
 
-- on a private machine, behind the gate that keeps heavy runs from
-  overlapping;
+- on a private machine, one heavy run at a time;
 - in the CI of a private repository that holds a copy of this tree, with the
   workflow `.github/workflows/mutation.yml`.
 
