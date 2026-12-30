@@ -940,7 +940,8 @@ func TestGuardHookFilledFolderReadsEveryProgram(t *testing.T) {
 		"git checkout main && make",
 		"git pull && git push -u origin feat/x",
 		"git pull && git stash pop",
-		"git pull && tail -30 notes.txt",
+		"git pull --rebase && go test ./... 2>&1 | tail -30",
+		"tail -30 notes.txt",
 		"tar xzf /tmp/a.tgz -C /tmp/x && tail -30 /tmp/y",
 	})
 }
