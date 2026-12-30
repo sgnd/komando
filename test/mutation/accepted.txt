@@ -180,3 +180,10 @@ internal/cli/guard_agents.go:560:IF	MkdirAll fails only when the folder is missi
 internal/cli/guard_shell.go:494:IT	the line sets only variable names (setName, varName), never the guard's own notes, so the in-use note held with no folders reads as no note: agentFolders gives nil, false either way, and forget keeps it
 internal/cli/guard_shell.go:659:IT	checkFind gives allow() whenever it does not refuse, and after the switch checkProgram gives the same cwd with allow()
 internal/cli/guard_shell.go:670:IT	checkShellIn gives allow() whenever it does not refuse, and after the switch checkProgram gives the same cwd with allow()
+
+# guard-protected
+internal/cli/guard_protected.go:71:IF	every caller that passes first reads only whether the lists are empty (protectedHost, protectedConn through connProtectors), so stopping at the first name or listing all gives the same answer
+internal/cli/guard_protected.go:81:IF	every caller that passes first reads only whether the lists are empty (protectedHost, protectedConn through connProtectors), so stopping at the first name or listing all gives the same answer
+internal/cli/guard_protected.go:174:IF	installFolder gives "" for any program but go, npm, pnpm, yarn, pip and pip3, so checkFrontInstall allows those the same way without the early return
+internal/cli/guard_protected.go:178:IF	checkFrontInstall gets the line's vars from checkSimple, which starts them with startVars and never passes nil, so maps.Clone never gives nil here
+internal/cli/guard_protected.go:294:IF	checkOutputPlaces gets the line's vars from checkWithOutputs, which never passes nil, so maps.Clone never gives nil here

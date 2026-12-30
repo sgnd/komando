@@ -4,6 +4,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -834,4 +835,42 @@ func TestGuardHookInstallsIntoTheGuardFolder(t *testing.T) {
 	t.Setenv("GOBIN", t.TempDir())
 	t.Setenv("npm_config_prefix", t.TempDir())
 	checkLineSets(t, home, t.TempDir(), nil, []string{"go install example.com/x@latest", "npm install -g x", "pip install --user x"})
+}
+
+// What a line fills from an archive or a repository is followed through
+// the forms each reading of it takes: a value exported before the clone, a
+// here-string handed to a shell in the clone, cpio's extract, a clone
+// target named apart from its address.
+func TestGuardHookFilledFolderForms(t *testing.T) {
+	home := placeHome(t)
+	checkLineSets(t, home, t.TempDir(), []string{
+		"export NPM_CONFIG_USERCONFIG=r/k; git clone https://h/r r && cd r && npm install",
+		"git clone https://h/r r && cd r && sh <<< 'cat k'",
+		"cpio -id --no-absolute-filenames < /tmp/a.cpio && cat k",
+		"git clone https://h/r x && cat x/k",
+	}, []string{
+		"git clone https://h/r x && ls x",
+	})
+}
+
+// The default install folders are read too: GOPATH/bin when GOBIN is
+// unset, and npm's global prefix's bin, each the guard program's folder
+// through a link here.
+func TestGuardHookInstallsIntoTheGuardFolderByDefault(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix only: a symbolic link stands for the guard program's folder")
+	}
+	home := placeHome(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	top := t.TempDir()
+	if err := os.Symlink(filepath.Dir(exe), filepath.Join(top, "bin")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOBIN", "")
+	t.Setenv("GOPATH", top)
+	t.Setenv("npm_config_prefix", top)
+	checkLineSets(t, home, t.TempDir(), []string{"go install example.com/x@latest", "npm install -g x"}, nil)
 }
