@@ -170,3 +170,24 @@ func TestImportLeavesOutAProxyCommandServer(t *testing.T) {
 		t.Fatalf("a script's preview: %v", d)
 	}
 }
+
+// The stop for a proxy command tells an AI agent to ask its person first,
+// not only which flag to add.
+func TestProxyCommandSkipSendsAnAgentToItsPerson(t *testing.T) {
+	invHome(t)
+	setGate(tcl, false, gateYes, gateAllowDangerous)
+	asAgent(t, true, true)
+	for proxy, flag := range map[string]string{"nc %h %p": "--yes", "rm -rf /": "--allow-dangerous"} {
+		e := proxyCommandSkip(tcl, proxy)
+		if e == nil {
+			t.Fatalf("%s: no stop", proxy)
+		}
+		ask, add := strings.Index(e.Hint, "ask the user"), strings.Index(e.Hint, flag)
+		if ask < 0 || add < ask {
+			t.Errorf("%s: the hint names %s before the person: %q", proxy, flag, e.Hint)
+		}
+		if !strings.Contains(e.Message, "ask") {
+			t.Errorf("%s: the reason an import lists does not name the person: %q", proxy, e.Message)
+		}
+	}
+}

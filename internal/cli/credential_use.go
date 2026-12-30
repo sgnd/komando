@@ -134,7 +134,7 @@ func guardHostEnv(cl *call, hosts []*store.Host, env map[string]string) error {
 		return nil
 	}
 	if !cl.yes() {
-		cl.out.Warn(fmt.Sprintf("the server's env values from the vault (%s on %s) were left out: an AI agent's command gets them only with --yes and the user's yes", strings.Join(dedupe(refs), ", "), strings.Join(names, ", ")))
+		cl.out.Warn(fmt.Sprintf("the server's env values from the vault (%s on %s) were left out: an AI agent's command gets them only with the user's yes: ask the user; once they agree, run it again with --yes", strings.Join(dedupe(refs), ", "), strings.Join(names, ", ")))
 		return nil
 	}
 	if err := guardSecretUse(cl, refs, "the command's environment on "+strings.Join(names, ", ")+" (the server's own env)"); err != nil {
