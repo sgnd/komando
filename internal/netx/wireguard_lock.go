@@ -190,14 +190,15 @@ func ReleaseKey(pub string, pid int) error {
 // KeyInUseErr is the error (VPN_KEY_IN_USE) for v when holder h, another
 // live process, runs v's WireGuard key.
 func KeyInUseErr(v *store.Vpn, h *KeyHolder) error {
+	if h.Command {
+		// the session to start is this home's own VPN v, so no KOMANDO_HOME
+		return out.Errf(out.ExitConflict, "VPN_KEY_IN_USE",
+			"one WireGuard key runs in one tunnel at a time: run it again when the other command ends, or start one session that every command shares with `komando vpn wireguard start "+v.Name+"`",
+			"VPN %s: its WireGuard key is in use by another komando command, process %d (VPN %s, komando home %s)", v.Name, h.PID, h.Vpn, h.Home)
+	}
 	env := ""
 	if filepath.Clean(h.Home) != filepath.Clean(store.Home()) {
 		env = "KOMANDO_HOME=" + h.Home + " "
-	}
-	if h.Command {
-		return out.Errf(out.ExitConflict, "VPN_KEY_IN_USE",
-			"one WireGuard key runs in one tunnel at a time: run it again when the other command ends, or start one session that every command shares with `"+env+"komando vpn wireguard start "+v.Name+"`",
-			"VPN %s: its WireGuard key is in use by another komando command, process %d (VPN %s, komando home %s)", v.Name, h.PID, h.Vpn, h.Home)
 	}
 	return out.Errf(out.ExitConflict, "VPN_KEY_IN_USE",
 		"one WireGuard key runs in one session at a time: stop the other with `"+env+"komando vpn wireguard stop "+h.Vpn+"`, or give this VPN a key of its own with `komando vpn wireguard add "+v.Name+" --config FILE`",
@@ -213,7 +214,14 @@ var CommandKeyWait = 30 * time.Second
 // one of them), so a second command waits up to CommandKeyWait for another
 // command to end, and is VPN_KEY_IN_USE for a session or when the wait
 // runs out. When this process already holds the key (`vpn serve`) nothing
-// is claimed. release gives the claim back.
+// is claimed. release gives the claim back. A cancel during the wait
+// returns ctx's error.
+//
+// One process that opens two tunnels on the same key (two targets of one
+// command) claims it once: the second open sees its own claim and claims
+// nothing, so closing the first tunnel gives the key back while the second
+// still runs. Two tunnels with one key break each other anyway; this lock
+// is only between processes.
 func claimCommandKey(ctx context.Context, v *store.Vpn, pub string) (release func(), err error) {
 	pid := os.Getpid()
 	me := KeyHolder{PublicKey: pub, PID: pid, ProcStart: ProcessStart(pid), Home: store.Home(), Vpn: v.Name, Command: true}
@@ -244,7 +252,7 @@ func claimCommandKey(ctx context.Context, v *store.Vpn, pub string) (release fun
 		}
 		select {
 		case <-ctx.Done():
-			return nil, KeyInUseErr(v, other)
+			return nil, ctx.Err()
 		case <-time.After(200 * time.Millisecond):
 		}
 	}

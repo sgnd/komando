@@ -128,3 +128,33 @@ func TestOpenWireGuardOwnClaim(t *testing.T) {
 		t.Fatalf("after Close: holder %+v; want the serve claim kept", h)
 	}
 }
+
+// Ctrl-C during the wait for another command is the cancel, not
+// VPN_KEY_IN_USE.
+func TestOpenWireGuardWaitCancelled(t *testing.T) {
+	_, priv, pub := testKeyLock(t)
+	_, _, peer := testKeyLock(t)
+	if _, err := ClaimKey(otherHolder(pub, true)); err != nil {
+		t.Fatal(err)
+	}
+	old := CommandKeyWait
+	CommandKeyWait = 10 * time.Second
+	t.Cleanup(func() { CommandKeyWait = old })
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(300*time.Millisecond, cancel)
+	_, _, err := openWireGuard(ctx, cmdLockVpn(t, priv, peer))
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v; want the cancel", err)
+	}
+}
+
+// Another home's command holds the key: the hint starts this home's own
+// session, with no KOMANDO_HOME of the other home.
+func TestKeyInUseErrCommandOtherHome(t *testing.T) {
+	v := &store.Vpn{Name: "office", Kind: "wireguard"}
+	h := &KeyHolder{PID: 1, Home: "/elsewhere", Vpn: "landing", Command: true}
+	var e *out.Error
+	if !errors.As(KeyInUseErr(v, h), &e) || strings.Contains(e.Hint, "KOMANDO_HOME") || !strings.Contains(e.Hint, "komando vpn wireguard start office") {
+		t.Fatalf("hint = %q", e.Hint)
+	}
+}
