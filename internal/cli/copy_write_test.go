@@ -154,3 +154,32 @@ func TestBackupName(t *testing.T) {
 		}
 	}
 }
+
+// An upload with -p that is refused (the file changed after it was shown)
+// leaves none of the folders it made; folders that were there stay, and an
+// upload that works keeps the new ones.
+func TestRefusedWriteLeavesNoNewFolders(t *testing.T) {
+	sc := localSFTP(t)
+	there := filepath.Join(t.TempDir(), "there")
+	if err := os.Mkdir(there, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(there, "new", "deeper", "app.conf")
+	_, err := writeRemoteFrom(tcl, context.Background(), nil, sc, p, strings.NewReader("changed\n"), writeOpts{mkdirs: true, wantSHA256: sumOf([]byte("shown\n"))})
+	if e := toErr(err); e == nil || e.Code != "FILE_CHANGED" {
+		t.Fatalf("got %v, want FILE_CHANGED", err)
+	}
+	left, err := os.ReadDir(there)
+	if err != nil {
+		t.Fatalf("the folder that was there is gone: %v", err)
+	}
+	if len(left) != 0 {
+		t.Errorf("the refused upload left %v", left)
+	}
+	if _, err := writeRemoteFrom(tcl, context.Background(), nil, sc, p, strings.NewReader("shown\n"), writeOpts{mkdirs: true, wantSHA256: sumOf([]byte("shown\n"))}); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, p) != "shown\n" {
+		t.Error("the upload that works did not write the file")
+	}
+}

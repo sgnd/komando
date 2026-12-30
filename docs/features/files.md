@@ -32,6 +32,7 @@ Things to know:
   file and then moved into place, so a server never sees half a file.
   `--mode` sets the mode; a file there keeps its own. A copy to a folder that
   does not exist stops with `FOLDER_NOT_FOUND`: add `-p` (`--parents`).
+  An upload that is refused or cut off removes the folders `-p` made for it.
 - A change with `sed -i.bak` keeps the old file as `PATH.bak` (a second change
   overwrites it). GNU `sed -i` replaces a link with a plain file: add
   the symlink-following option of GNU `sed` where the path is a link, and as root (`--sudo`) it

@@ -74,10 +74,17 @@ func writeRemoteFrom(cl *call, ctx context.Context, c *sshx.Client, sc *sftp.Cli
 		p = t
 	}
 	dir := path.Dir(p)
+	placed := false
 	if o.mkdirs {
-		if err := sc.MkdirAll(dir); err != nil {
+		undo, err := makeFolders(sc, dir)
+		if err != nil {
 			return nil, fsErr(cl, dir, err)
 		}
+		defer func() {
+			if !placed {
+				undo()
+			}
+		}()
 	} else if fi, err := sc.Stat(dir); err != nil && errors.Is(err, os.ErrNotExist) {
 		return nil, folderMissing(dir)
 	} else if err == nil && !fi.IsDir() {
@@ -107,12 +114,41 @@ func writeRemoteFrom(cl *call, ctx context.Context, c *sshx.Client, sc *sftp.Cli
 			return nil, fsErr(cl, p, err)
 		}
 	}
+	placed = true
 	res["mode"] = mode
 	if got != os.FileMode(perm) {
 		res["mode"] = fmt.Sprintf("%04o", got)
 		res["note"] = fmt.Sprintf("the server does not allow setting file modes; the file has mode %04o, not %s", got, mode)
 	}
 	return res, nil
+}
+
+// makeFolders makes dir and the folders missing above it. undo removes the
+// ones it made, deepest first, for a write that put no file there; it stops
+// at a folder that holds something.
+func makeFolders(sc *sftp.Client, dir string) (undo func(), err error) {
+	var made []string
+	for d := dir; ; d = path.Dir(d) {
+		if _, err := sc.Stat(d); !errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		made = append(made, d)
+		if path.Dir(d) == d {
+			break
+		}
+	}
+	undo = func() {
+		for _, d := range made {
+			if sc.RemoveDirectory(d) != nil {
+				return
+			}
+		}
+	}
+	if err := sc.MkdirAll(dir); err != nil {
+		undo()
+		return nil, err
+	}
+	return undo, nil
 }
 
 // stageRemote writes the new content of a file named base in dir to a
