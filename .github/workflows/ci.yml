@@ -201,7 +201,8 @@ jobs:
         run: security delete-keychain "$STORE_MOVE_KEYCHAIN" || true
 
   # Every system and processor komando is released for: go vet (which
-  # type-checks the tests too), the tests compiled, and a build. Pure Go
+  # type-checks the tests too), the tests compiled, and the release binary
+  # built and held to its size limit (test/binary-size-limits.txt). Pure Go
   # (CGO_ENABLED=0), so one Linux runner checks them all.
   cross:
     name: Build and vet (${{ matrix.goos }}/${{ matrix.goarch }})
@@ -224,7 +225,8 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./...
-      - run: go build -o /dev/null ./cmd/komando
+      - run: make bins PLATFORMS="$GOOS/$GOARCH" OUT="$RUNNER_TEMP/bins"
+      - run: scripts/binary-size.sh "$GOOS/$GOARCH" "$(find "$RUNNER_TEMP/bins" -type f)"
       - run: for p in $(go list ./...); do go test -c -o /dev/null "$p" || exit 1; done
 
   # How long komando takes to start, against main built in the same job:
