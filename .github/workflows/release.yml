@@ -157,3 +157,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag --latest
+
+  # The release as people get it: installed with its own installer, run, and
+  # rolled back to the release before (scripts/published-check.sh). It runs
+  # after the release is out, so a red one means: roll back or fix now.
+  published:
+    name: Published release installs and rolls back
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # as in the jobs above
+      - name: Check the tag
+        run: '[[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag must be vX.Y.Z"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the tags, to find the release before
+      - run: scripts/published-check.sh "$GITHUB_REF_NAME"
