@@ -1,0 +1,60 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The stop for a script names the line the rule matched: the line of the
+// command itself, not of the first line that mentions its words, and never
+// the text of the line.
+func TestRuleLineNamesTheMatchedLine(t *testing.T) {
+	for _, c := range []struct {
+		name, text, id, want string
+	}{
+		{"one line", "rm -f /srv/app/a", "rm-files", ""},
+		{"the third line", "#!/bin/sh\nset -e\nrm -f /srv/app/a\necho done\n", "rm-files", " (line 3)"},
+		{"the first of two", "uptime\nrm -f /srv/a\nrm -f /srv/b\n", "rm-files", " (line 2)"},
+		{"a comment before it", "# rm -f is below\nuptime\nrm -f /srv/a\n", "rm-files", " (line 3)"},
+		{"a rule that does not match", "uptime\ndf -h\n", "rm-files", ""},
+	} {
+		if got := ruleLine(c.text, c.id, nil); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	if got := ruleLine("uptime\necho a-b\n", "custom-x", []string{"a-b"}); got != "" {
+		t.Errorf("another custom rule's ID gave %q", got)
+	}
+}
+
+// A person at a terminal confirms a script that deletes files by typing the
+// server's name, as for a command; another answer runs nothing.
+func TestScriptIsConfirmedByTheServerName(t *testing.T) {
+	for _, c := range []struct {
+		answer string
+		runs   bool
+	}{{"dev\n", true}, {"yes\n", false}} {
+		srv := startSessionServer(t, "done\n", true)
+		file := filepath.Join(t.TempDir(), "clean.sh")
+		if err := os.WriteFile(file, []byte("set -e\nrm -f /srv/app/old.log\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		said := typesAnswers(t, c.answer)
+		var err error
+		_ = captureOutput(t, func() error {
+			err = runRoot(t, "host", "ssh", "exec", "dev", "--script", file)
+			return err
+		})
+		if ran := slices.Contains(srv.kinds(), "start"); ran != c.runs || (err == nil) != c.runs {
+			t.Errorf("answer %q: ran %v, error %v; want ran %v\n%s", c.answer, ran, err, c.runs, said)
+		}
+		for _, want := range []string{"This deletes files (line 2).", "Type the name dev to continue: "} {
+			if !strings.Contains(said.String(), want) {
+				t.Errorf("answer %q: the question lacks %q:\n%s", c.answer, want, said)
+			}
+		}
+	}
+}

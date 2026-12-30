@@ -336,7 +336,7 @@ func Guard(cl *call, st *store.State, hosts []*store.Host, command string, mutat
 		ids := make([]string, len(hits))
 		reasons := make([]string, len(hits))
 		for i, h := range hits {
-			ids[i], reasons[i] = h.ID, h.Reason
+			ids[i], reasons[i] = h.ID, h.Reason+ruleLine(command, h.ID, st.Settings.ExtraDenyPattern)
 		}
 		if command == cl.pinnedCompose {
 			// rated before the line was built; "-" is those bytes (C121)

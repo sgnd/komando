@@ -259,6 +259,12 @@ options is the interpreter, with its arguments. A script that holds a value
 komando hid (`[hidden]`) is refused (`HIDDEN_VALUE`), as is such a file
 given to `exec --stdin-file`.
 
+komando checks the whole script before it sends it. When a command in it can
+delete or break things, komando says which line (`deletes files (line 12)`).
+At your terminal it then asks you to type the server's name, or how many
+servers there are, as for a command typed after `--`; a script or an AI
+agent needs `--allow-dangerous`.
+
 ## Long tasks (sessions)
 
 On one Linux or Unix server (no `--pty`), `exec` runs the command in a
