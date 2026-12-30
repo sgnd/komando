@@ -116,10 +116,10 @@ func TestDumpRestoreNote(t *testing.T) {
 	invHome(t)
 	mustRun(t, "database", "sqlite", "add", "lite", "sqlite:///var/lib/app.db")
 	mustRun(t, "database", "postgres", "add", "pg", "postgres://x@127.0.0.1/x")
-	if n := restoreNote(tcl, "lite", "b.db"); strings.Contains(n, "restore") || !strings.Contains(n, "/var/lib/app.db") {
+	if n := restoreNote(tcl, "lite", "", "b.db"); strings.Contains(n, "restore") || !strings.Contains(n, "/var/lib/app.db") {
 		t.Errorf("sqlite: %s", n)
 	}
-	if n := restoreNote(tcl, "pg", "b.sql.gz"); !strings.Contains(n, "komando database postgres restore pg --from b.sql.gz") {
+	if n := restoreNote(tcl, "pg", "", "b.sql.gz"); !strings.Contains(n, "komando database postgres restore pg --from b.sql.gz") {
 		t.Errorf("postgres: %s", n)
 	}
 }

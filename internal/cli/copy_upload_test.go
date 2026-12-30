@@ -4,6 +4,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -127,4 +128,31 @@ func stringOf(v any) string {
 	}
 	walk(v)
 	return b.String()
+}
+
+// A dry run of an upload says whether the real run would be stopped, and by
+// which flag it goes on: so does the first step of a copy between two
+// servers. An app asks the person before it starts.
+func TestCopyDryRunSaysItWouldBeStopped(t *testing.T) {
+	invHome(t)
+	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.1")
+	mustRun(t, "host", "ssh", "add", "prod", "u@10.0.0.2", "--protected")
+	f := filepath.Join(t.TempDir(), "a.txt")
+	writeFile(t, f, []byte("x"))
+	for _, c := range []struct {
+		src, dst string
+		stopped  bool
+	}{
+		{f, "prod:/tmp/a.txt", true},
+		{"web1:/tmp/a.txt", "prod:/tmp/a.txt", true},
+		{f, "web1:/tmp/a.txt", false},
+		{"prod:/tmp/a.txt", "web1:/tmp/a.txt", false},
+	} {
+		meta, _ := mustRun(t, "copy", c.src, c.dst, "--dry-run")["_meta"].(map[string]any)
+		blocked, _ := meta["would_be_blocked"].(map[string]any)
+		need, _ := meta["would_need"].([]any)
+		if (blocked["code"] == "PROTECTED_TARGET") != c.stopped || slices.Contains(need, any("--yes")) != c.stopped {
+			t.Errorf("%s to %s: would_be_blocked %v, would_need %v, want a stop: %v", c.src, c.dst, blocked, need, c.stopped)
+		}
+	}
 }
