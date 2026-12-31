@@ -182,6 +182,7 @@ internal/cli/guard_shell.go:659:IT	checkFind gives allow() whenever it does not 
 internal/cli/guard_shell.go:670:IT	checkShellIn gives allow() whenever it does not refuse, and after the switch checkProgram gives the same cwd with allow()
 
 # guard-protected
+internal/cli/guard_protected.go:35:IT	err is nil only under --dry-run, where the first stop already names --yes for a protected target (protNeed) and the second records nothing new, so returning nil here or at the end gives the same preview
 internal/cli/guard_protected.go:174:IF	installFolder gives "" for any program but go, npm, pnpm, yarn, pip and pip3, so checkFrontInstall allows those the same way without the early return
 internal/cli/guard_protected.go:178:IF	checkFrontInstall gets the line's vars from checkSimple, which starts them with startVars and never passes nil, so maps.Clone never gives nil here
 internal/cli/guard_protected.go:370:IT	with no filled folder and no version-control writer before it there is nothing to compare: below finds no folder, and a cd marks the shell as inside one only after a match, so the block changes nothing

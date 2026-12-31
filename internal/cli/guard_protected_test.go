@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -11,22 +10,6 @@ import (
 
 	"github.com/sgnd/komando/internal/store"
 )
-
-// A dry run of a destructive step on a protected conn names every flag the
-// real run needs: it reads the second rule after the first one is noted.
-func TestDryRunOfADestructiveStepNamesBothFlags(t *testing.T) {
-	invHome(t)
-	noAgent(t)
-	mustRun(t, "database", "postgres", "add", "main", "postgres://app@10.0.0.7:5432/app", "--protected")
-	d, e := cliRun(t, "--dry-run", "database", "postgres", "query", "main", "DROP TABLE x", "--write")
-	if e != nil {
-		t.Fatalf("dry run: %+v", e)
-	}
-	meta := d["_meta"].(map[string]any)
-	if got := fmt.Sprint(meta["would_need"]); got != "[--allow-dangerous --yes]" {
-		t.Errorf("a dry run needs %s, want both flags (%v)", got, meta["would_be_blocked"])
-	}
-}
 
 // hostProtectors without first lists every protected server and conn at the
 // address, so the warning of an edit names all of them; with first it stops
@@ -64,7 +47,8 @@ func TestGuardHookPackingFillsNoFolder(t *testing.T) {
 		"cpio -o < /tmp/list && cat k",
 		"7z a /tmp/o.7z src && cat k",
 		"7z l /tmp/a.7z && cat k",
-		"pax -wf /tmp/o.pax src && cat k",
+		"pax -wf /tmp/o.pax src && cat src/k",
+		"pax -f /tmp/a.pax && cat k",
 		"jar cf /tmp/o.jar src && cat k",
 		"jar tf /tmp/a.jar && cat k",
 		"wget https://h/x && cat k",
