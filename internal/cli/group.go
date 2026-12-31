@@ -241,7 +241,7 @@ func deleteGroupQuestion(group string, members []string) string {
 	who := strings.Join(names, ", ")
 	if len(names) > questionNames {
 		sum := sha256.Sum256([]byte(strings.Join(names, "\n")))
-		who = fmt.Sprintf("%s and %d more, set %x", strings.Join(names[:questionNames], ", "), len(names)-questionNames, sum[:4])
+		who = fmt.Sprintf("%s and %d more, set %x; `komando group list %s` shows all", strings.Join(names[:questionNames], ", "), len(names)-questionNames, sum[:4], argQ(group))
 	}
 	return fmt.Sprintf("Delete group %s from %d entries (%s)?", group, len(names), who)
 }

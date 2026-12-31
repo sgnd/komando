@@ -178,7 +178,9 @@ const maxRuleLine = 64 << 10
 // ruleLine is " (line N)" for a text of several lines: the line that ends
 // the first part of it the rule id matches, so a person finds the command in
 // a script. The text itself is not repeated: it may hold a secret. It is ""
-// for one line, and for a text too long to look through.
+// for one line, and for a text too long to look through. A part cut inside a
+// quote or a here-document can read differently, so there the number can be
+// off; it is a help to the reader, and never decides whether komando stops.
 func ruleLine(text, id string, extra []string) string {
 	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
 	if len(lines) < 2 || len(text) > maxRuleLine {

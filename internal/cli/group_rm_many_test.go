@@ -42,7 +42,7 @@ func TestDeleteGroupQuestionStaysShort(t *testing.T) {
 	if len(q) > 300 {
 		t.Errorf("500 members give a question of %d characters: %s", len(q), q)
 	}
-	for _, part := range []string{"from 500 entries", "server-000, ", "server-009 and 490 more, set "} {
+	for _, part := range []string{"from 500 entries", "server-000, ", "server-009 and 490 more, set ", "; `komando group list web` shows all)?"} {
 		if !strings.Contains(q, part) {
 			t.Errorf("the question lacks %q: %s", part, q)
 		}
