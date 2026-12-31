@@ -199,7 +199,7 @@ so nothing is left on the server. --arg values become $1, $2 ... .`,
 			if strings.TrimSpace(command) == "" {
 				return out.Usage("no command given: komando host ssh exec TARGET -- COMMAND")
 			}
-			stdin, err := execInput(cl, args[0], o)
+			stdin, err := execInput(cl, args[0], command, o)
 			if err != nil {
 				return err
 			}

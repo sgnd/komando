@@ -78,3 +78,25 @@ func TestScriptQuestionNamesEveryReason(t *testing.T) {
 		t.Errorf("%d questions, want one:\n%s", n, said)
 	}
 }
+
+// With --stdin-file one answer covers the input and the command, so the one
+// question holds the reasons of both.
+func TestInputQuestionNamesTheCommandToo(t *testing.T) {
+	startSessionServer(t, "done\n", true)
+	file := filepath.Join(t.TempDir(), "input.sh")
+	if err := os.WriteFile(file, []byte("set -e\nrm -f /srv/app/old.log\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	said := typesAnswers(t, "dev\n")
+	_ = captureOutput(t, func() error {
+		return runRoot(t, "host", "ssh", "exec", "dev", "--stdin-file", file, "-c", "sh -s; reboot")
+	})
+	for _, want := range []string{"deletes files (line 2)", "the command itself ", "reboots the server"} {
+		if !strings.Contains(said.String(), want) {
+			t.Errorf("the question lacks %q:\n%s", want, said)
+		}
+	}
+	if n := strings.Count(said.String(), "to continue: "); n != 1 {
+		t.Errorf("%d questions, want one:\n%s", n, said)
+	}
+}

@@ -73,7 +73,7 @@ func runScript(cl *call, ctx context.Context, target string, so scriptOpts, o ex
 		}
 		o.scriptFlags = append(js, scriptArgsShown(argsList)...)
 	}
-	if err := guardBody(cl, target, string(body)); err != nil {
+	if err := guardBody(cl, target, string(body), command); err != nil {
 		return err
 	}
 	mutating := !readOnly
@@ -149,8 +149,10 @@ func scriptCommand(interpreter string, args []string) string {
 
 // guardBody applies the destructive-command policy to every line of a
 // script. A person at the terminal confirms it as they confirm a command: by
-// typing the name of the server target picks, or how many it picks.
-func guardBody(cl *call, target, body string) error {
+// typing the name of the server target picks, or how many it picks. command is
+// what reads the body there, or "": one answer covers both, so the question
+// holds the command's reasons too.
+func guardBody(cl *call, target, body, command string) error {
 	st, err := loadState()
 	if err != nil {
 		return err
@@ -158,6 +160,13 @@ func guardBody(cl *call, target, body string) error {
 	if hosts, err := resolveTargets(cl, st, target); err == nil { // else runFleet reports it
 		saved := cl.typed
 		askTypes(cl, hostNames(hosts), "the number of targets")
+		if hits := withoutRulesOff(st, hosts, policy.Check(command, st.Settings.ExtraDenyPattern)); len(hits) > 0 {
+			why := make([]string, len(hits))
+			for i, h := range hits {
+				why[i] = h.Reason
+			}
+			cl.typed.also = "the command itself " + strings.Join(why, "; ")
+		}
 		defer func() { cl.typed = saved }()
 	}
 	return Guard(cl, st, nil, body, false)
