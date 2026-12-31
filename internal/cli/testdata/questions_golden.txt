@@ -514,6 +514,7 @@ title: Run a query on a ClickHouse database (read only by default)
 - flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A file on this computer. | ./migration.sql | optional,check
 - flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder ({p1:UInt64}), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
 - flag:limit | --limit | Show at most how many rows? | 0 shows every row. Big results are cut anyway, so keep it small for a first look. | 100 | optional,default,check
+- flag:db | --db | Another database on the same server (default: the one the saved URL names) |  |  | optional,advanced,check
 ### komando database clickhouse remove
 title: Forget a saved clickhouse database (the database is not touched)
 - arg0 | Target | Which databases should come off your list? | Only komando's list changes; the database itself is not touched. |  | free,choices,check
@@ -629,6 +630,7 @@ title: Copy a MySQL database to a file on this computer (not for agents)
 - flag:schema-only | --schema-only | Only the tables' shape, without the rows? | Yes saves tables, indexes and functions but no data. |  | default,choices
 - flag:table | --table | Only one table? | Leave empty for the whole database. | public.orders | optional,check
 - flag:run-on | --run-on | Which server should run the backup tool? | A server that has mysqldump and can reach the database. Leave empty to use the server the database is reached through. |  | optional,free,choices
+- flag:db | --db | Another database on the same server (default: the one the saved URL names) |  |  | optional,advanced,check
 ### komando database mysql edit
 title: Change saved mysql databases (only the flags you pass change)
 - arg0 | Target | Which databases? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
@@ -658,6 +660,7 @@ title: Run a query on a MySQL database (read only by default)
 - flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A file on this computer. | ./migration.sql | optional,check
 - flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder (?), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
 - flag:limit | --limit | Show at most how many rows? | 0 shows every row. Big results are cut anyway, so keep it small for a first look. | 100 | optional,default,check
+- flag:db | --db | Another database on the same server (default: the one the saved URL names) |  |  | optional,advanced,check
 ### komando database mysql remove
 title: Forget a saved mysql database (the database is not touched)
 - arg0 | Target | Which databases should come off your list? | Only komando's list changes; the database itself is not touched. |  | free,choices,check
@@ -797,6 +800,7 @@ title: Copy a PostgreSQL database to a file on this computer (not for agents)
 - flag:schema-only | --schema-only | Only the tables' shape, without the rows? | Yes saves tables, indexes and functions but no data. |  | default,choices
 - flag:table | --table | Only one table? | Leave empty for the whole database. Write schema.table. | public.orders | optional,check
 - flag:run-on | --run-on | Which server should run the backup tool? | A server that has pg_dump and can reach the database. Leave empty to use the server the database is reached through. |  | optional,free,choices
+- flag:db | --db | Another database on the same server (default: the one the saved URL names) |  |  | optional,advanced,check
 ### komando database postgres edit
 title: Change saved postgres databases (only the flags you pass change)
 - arg0 | Target | Which databases? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
@@ -826,6 +830,7 @@ title: Run a query on a PostgreSQL database (read only by default)
 - flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A file on this computer. | ./migration.sql | optional,check
 - flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder ($1), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
 - flag:limit | --limit | Show at most how many rows? | 0 shows every row. Big results are cut anyway, so keep it small for a first look. | 100 | optional,default,check
+- flag:db | --db | Another database on the same server (default: the one the saved URL names) |  |  | optional,advanced,check
 ### komando database postgres remove
 title: Forget a saved postgres database (the database is not touched)
 - arg0 | Target | Which databases should come off your list? | Only komando's list changes; the database itself is not touched. |  | free,choices,check
@@ -1040,6 +1045,7 @@ title: Run a query on a SQL Server database (read only by default)
 - flag:file | --file | Or read the SQL from which file on this computer? | Only when you left the SQL empty. A file on this computer. | ./migration.sql | optional,check
 - flag:arg | --arg | A value for a placeholder in the SQL? | When the SQL has a placeholder (@p1), its value goes here, so you never paste it into the SQL. Leave empty when there is none. | bob@example.com | optional,check
 - flag:limit | --limit | Show at most how many rows? | 0 shows every row. Big results are cut anyway, so keep it small for a first look. | 100 | optional,default,check
+- flag:db | --db | Another database on the same server (default: the one the saved URL names) |  |  | optional,advanced,check
 ### komando database sqlserver remove
 title: Forget a saved sqlserver database (the database is not touched)
 - arg0 | Target | Which databases should come off your list? | Only komando's list changes; the database itself is not touched. |  | free,choices,check
@@ -1152,6 +1158,7 @@ title: Change saved SSH servers (only the flags you pass change)
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
 - flag:notes | --notes | Any notes to keep with it? | Free text, like who owns it or what runs there. AI agents read it too. Leave empty to keep the old notes. | main shop database | optional,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
+- flag:append-notes | --append-notes | Add this as a new line to the notes it has |  |  | optional,advanced,check
 - flag:credential | --credential | What it logs in with |  |  | optional,advanced,check
 - flag:env | --env | Env KEY=VALUE exported before every command |  |  | optional,advanced,check
 - flag:forward-agent | --forward-agent | Lend the server your ssh-agent while komando is connected (asks first) |  |  | optional,advanced,choices
@@ -1264,6 +1271,7 @@ title: Change saved WinRM servers (only the flags you pass change)
 - flag:add-group | --add-group | Add it to a group? | A group lets you pick many at once with @name. Leave empty for none. | web | optional,free,choices
 - flag:notes | --notes | Any notes to keep with it? | Free text, like who owns it or what runs there. AI agents read it too. Leave empty to keep the old notes. | main shop database | optional,check
 - flag:add-tag | --add-tag | Add these tags |  |  | optional,advanced,check
+- flag:append-notes | --append-notes | Add this as a new line to the notes it has |  |  | optional,advanced,check
 - flag:credential | --credential | What it logs in with |  |  | optional,advanced,check
 - flag:env | --env | Env KEY=VALUE exported before every command |  |  | optional,advanced,check
 - flag:label | --label | Label KEY=VALUE |  |  | optional,advanced,check
