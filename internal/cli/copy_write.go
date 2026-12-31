@@ -10,7 +10,9 @@ import (
 	"io"
 	"os"
 	"path"
+	"slices"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/pkg/sftp"
@@ -123,30 +125,52 @@ func writeRemoteFrom(cl *call, ctx context.Context, c *sshx.Client, sc *sftp.Cli
 	return res, nil
 }
 
-// makeFolders makes dir and the folders missing above it. undo removes the
-// ones it made, deepest first, for a write that put no file there; it stops
-// at a folder that holds something.
-func makeFolders(sc *sftp.Client, dir string) (undo func(), err error) {
-	var made []string
+// folderMaker is what makeFolders needs of a server's file system.
+type folderMaker interface {
+	Stat(p string) (os.FileInfo, error)
+	Mkdir(p string) error
+	RemoveDirectory(p string) error
+}
+
+// makeFolders makes dir and the folders missing above it, one by one. undo
+// removes the ones this call made, deepest first, for a write that put no
+// file there; it stops at a folder that holds something. A folder that
+// someone else made meanwhile is used and never removed.
+func makeFolders(sc folderMaker, dir string) (undo func(), err error) {
+	var missing, made []string // missing: deepest first; made: in the order they were made
 	for d := dir; ; d = path.Dir(d) {
-		if _, err := sc.Stat(d); !errors.Is(err, os.ErrNotExist) {
+		fi, err := sc.Stat(d)
+		if err == nil && !fi.IsDir() {
+			return nil, &os.PathError{Op: "mkdir", Path: d, Err: syscall.ENOTDIR}
+		}
+		if err == nil {
 			break
 		}
-		made = append(made, d)
+		if !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+		missing = append(missing, d)
 		if path.Dir(d) == d {
 			break
 		}
 	}
 	undo = func() {
-		for _, d := range made {
+		for _, d := range slices.Backward(made) {
 			if sc.RemoveDirectory(d) != nil {
 				return
 			}
 		}
 	}
-	if err := sc.MkdirAll(dir); err != nil {
-		undo()
-		return nil, err
+	for _, d := range slices.Backward(missing) {
+		err := sc.Mkdir(d)
+		if err == nil {
+			made = append(made, d)
+			continue
+		}
+		if fi, statErr := sc.Stat(d); statErr != nil || !fi.IsDir() {
+			undo()
+			return nil, err
+		}
 	}
 	return undo, nil
 }
