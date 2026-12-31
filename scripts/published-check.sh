@@ -7,8 +7,19 @@
 set -eu
 cd "$(dirname "$0")/.."
 tag=$1
-before=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' |
-  awk -v t="$tag" 'found { print; exit } $0 == t { found = 1 }')
+older=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' |
+  awk -v t="$tag" 'found { print } $0 == t { found = 1 }')
+# a tag may have no release: the one before is the newest older tag with one
+before=
+for v in $older; do
+  code=$(curl --proto '=https' --tlsv1.2 -sSL --retry 5 --retry-all-errors -o /dev/null -w '%{http_code}' \
+    "https://github.com/sgnd/komando/releases/download/$v/checksums.txt")
+  case "$code" in
+    200) before=$v; break ;;
+    404) echo "$v has no release" ;;
+    *) echo "cannot tell whether $v has a release: HTTP $code" >&2; exit 1 ;;
+  esac
+done
 [ -n "$before" ] || { echo "no release before $tag" >&2; exit 1; }
 
 T=$(mktemp -d)

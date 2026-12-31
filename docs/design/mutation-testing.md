@@ -165,8 +165,10 @@ example after you added the test for a survivor).
 
 ## When a mutant survives
 
-1. Read the mutant: `mewt print mutant --id ID --config PATH` in the scratch
-   folder the run printed.
+1. Read the mutant: `mewt print mutant --id ID --config PATH`. `PATH` is
+   the config the survivor's line names: it lies next to the survivor list
+   (`dist/`), with its database, or in `MUTATION_DIR` when you set that. The
+   scratch copy a run makes itself is removed when the run ends.
 2. If the changed code does something a test could see, write the test in the
    family's test files. A survivor on a refusal path is never listed in
    `accepted.txt`.

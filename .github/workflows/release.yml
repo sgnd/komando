@@ -24,7 +24,7 @@ jobs:
     needs: test
     # an Intel runner: the binaries are cross-compiled and codesign signs both
     # kinds there, so a release waits for no scarce Apple silicon runner
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 45
     # the Developer ID secrets live here too; only v* tags may use them
     environment: release
@@ -45,7 +45,8 @@ jobs:
           # no shared cache: this job holds the Developer ID secrets, and a
           # cache is written by other jobs too
           cache: false
-      # outside the checkout: Go marks a build +dirty when git status is not clean
+      - run: scripts/clean-checkout.sh
+      # outside the checkout: a file in it would make the next build +dirty
       - run: make bins VERSION="$GITHUB_REF_NAME" PLATFORMS="darwin/amd64 darwin/arm64" OUT="$RUNNER_TEMP/signed"
       - name: Sign and notarize
         id: sign
@@ -123,12 +124,7 @@ jobs:
         with:
           name: macos-signed
           path: ${{ runner.temp }}/signed
-      # Go writes +dirty into the version of a binary built while git status
-      # prints anything, an untracked file too
-      - name: The checkout is clean
-        run: |
-          changed=$(git status --porcelain)
-          [ -z "$changed" ] || { echo "::error::the checkout has changes, so the binaries would say +dirty:"; echo "$changed"; exit 1; }
+      - run: scripts/clean-checkout.sh
       # the signed macOS binaries replace the ones make dist would build;
       # with SIGNED, make dist stops when one of them is missing
       - run: make dist VERSION="$GITHUB_REF_NAME" SIGNED="$SIGNED"

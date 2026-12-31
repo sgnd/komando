@@ -34,4 +34,4 @@ jobs:
           go-version-file: go.mod
       - run: make fuzz
         env:
-          FUZZ_QUIET: "1" # the log is public: a failure names the target, not the input
+          FUZZ_QUIET: "1" # the log is public: a failure names the target and its kind, not the input

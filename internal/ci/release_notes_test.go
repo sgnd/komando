@@ -51,17 +51,45 @@ func TestReleaseNotesStep(t *testing.T) {
 	}
 }
 
-// The step before the release build stops when the checkout has a change.
-func TestReleaseCheckoutIsClean(t *testing.T) {
+// scripts/clean-checkout.sh stops when the checkout has a change, and the
+// release workflow runs it right before every build of a release binary.
+func TestReleaseBuildsFromACleanCheckout(t *testing.T) {
+	wf, err := os.ReadFile(repoPath(".github/workflows/release.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	builds, guarded := 0, false
+	for _, l := range strings.Split(string(wf), "\n") {
+		switch l = strings.TrimSpace(l); {
+		case l == "- run: scripts/clean-checkout.sh":
+			guarded = true
+		case strings.HasPrefix(l, "- run: make bins") || strings.HasPrefix(l, "- run: make dist"):
+			builds++
+			if !guarded {
+				t.Errorf("no scripts/clean-checkout.sh right before: %s", l)
+			}
+			guarded = false
+		case strings.HasPrefix(l, "- "):
+			guarded = false
+		}
+	}
+	if builds != 2 {
+		t.Errorf("release.yml builds binaries in %d steps, want 2", builds)
+	}
+
 	if runtime.GOOS == "windows" {
 		t.Skip("shell script")
+	}
+	script, err := filepath.Abs(repoPath("scripts/clean-checkout.sh"))
+	if err != nil {
+		t.Fatal(err)
 	}
 	dir := t.TempDir()
 	if b, err := exec.Command("git", "init", "-q", dir).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v\n%s", err, b)
 	}
 	run := func() error {
-		c := exec.Command("bash", "-e", "-c", stepScript(t, "release.yml", "The checkout is clean"))
+		c := exec.Command("sh", script)
 		c.Dir = dir
 		return c.Run()
 	}

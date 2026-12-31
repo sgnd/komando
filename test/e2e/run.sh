@@ -142,6 +142,12 @@ if [ -n "$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT")" ]
   exit 1
 fi
 
+# go's module and build caches stay the ones of this computer in the areas
+# too: under the empty HOME an area gets (lab_env) a check that runs go
+# would download every module again
+GOMODCACHE="$(go env GOMODCACHE)" GOCACHE="$(go env GOCACHE)"
+export GOMODCACHE GOCACHE
+
 echo "==> build"
 # a komando of the lab's own, never bin/komando: the e2elab tag lets the
 # lab name the agent's account home (lib.sh, A). It is built outside the

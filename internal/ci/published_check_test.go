@@ -10,7 +10,8 @@ import (
 )
 
 // scripts/published-check.sh installs the release, then the one before it in
-// version order (v0.9.0 before v0.10.0), and fails when an installed komando
+// version order (v0.9.0 before v0.10.0; a tag without a release is passed
+// over), and fails when an installed komando
 // is not the version asked for or cannot read the store. curl is a stand-in
 // that hands out an installer of a stand-in komando.
 func TestPublishedCheck(t *testing.T) {
@@ -37,7 +38,14 @@ func TestPublishedCheck(t *testing.T) {
 			t.Fatalf("git %v: %v\n%s", args, err, b)
 		}
 	}
-	writeStub(t, bin, "curl", `while [ "$1" != -o ]; do shift; done
+	writeStub(t, bin, "curl", `for url; do :; done
+case "$url" in
+*/checksums.txt)
+  case " $NO_RELEASE " in *"/$(basename "$(dirname "$url")") "*) printf 404 ;; *) printf '%s' "$SITE_SAYS" ;; esac
+  exit 0
+  ;;
+esac
+while [ "$1" != -o ]; do shift; done
 cat >"$2" <<'EOF'
 printf '#!/bin/sh\n[ "$1" = list ] && exit %s\necho %s\n' "$LIST_EXIT" "${SAYS:-$KOMANDO_VERSION}" >"$KOMANDO_INSTALL_DIR/komando"
 chmod 755 "$KOMANDO_INSTALL_DIR/komando"
@@ -45,7 +53,7 @@ EOF
 `)
 	run := func(tag string, env ...string) (string, error) {
 		c := exec.Command("sh", filepath.Join(root, "scripts", "published-check.sh"), tag)
-		c.Env = append(append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "LIST_EXIT=0", "SAYS="), env...)
+		c.Env = append(append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "LIST_EXIT=0", "SAYS=", "NO_RELEASE=", "SITE_SAYS=200"), env...)
 		b, err := c.CombinedOutput()
 		return string(b), err
 	}
@@ -55,6 +63,12 @@ EOF
 	}
 	if out, err := run("v0.11.0"); err != nil || !strings.Contains(out, "so does v0.10.0 after it") {
 		t.Errorf("v0.11.0 must go back to v0.10.0, not to a release candidate: %v\n%s", err, out)
+	}
+	if out, err := run("v0.11.0", "NO_RELEASE=/v0.10.0"); err != nil || !strings.Contains(out, "so does v0.9.0 after it") {
+		t.Errorf("v0.10.0 has a tag and no release, so v0.11.0 must go back to v0.9.0: %v\n%s", err, out)
+	}
+	if out, err := run("v0.11.0", "SITE_SAYS=503"); err == nil {
+		t.Errorf("a site that does not answer was read as an answer:\n%s", out)
 	}
 	if out, err := run("v0.10.0", "SAYS=v0.8.0"); err == nil {
 		t.Errorf("a komando of another version passed:\n%s", out)

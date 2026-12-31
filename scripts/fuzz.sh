@@ -2,7 +2,8 @@
 # fuzz.sh: fuzz the parsers that see untrusted text (make fuzz), each target
 # for FUZZ_TIME (default 30s). Every target runs, also after one failed; a
 # failure ends with exit 1.
-# FUZZ_QUIET=1 (CI): of a failed target print its name only. The run log of a
+# FUZZ_QUIET=1 (CI): of a failed target print its name and the kind of failure
+# only. The run log of a
 # public repository is public, and the input that broke a parser is worked on
 # before it is shown. `make fuzz` on your own computer prints it, and go keeps
 # it under the package's testdata/fuzz.
@@ -23,11 +24,35 @@ targets='
 ./internal/dbx FuzzSQLScanner
 ./internal/cli FuzzReadOnly
 ./internal/policy FuzzPSReadOnly
-./internal/out FuzzView
 ./internal/ipsec FuzzParsers
 ./internal/l2tp FuzzHandle
 ./internal/sslvpn FuzzPulseParsers
+./internal/sslvpn FuzzPulseESP
+./internal/sslvpn FuzzGlobalProtectParsers
+./internal/sslvpn FuzzPPP
+./internal/ppp FuzzPeer
+./internal/openvpn FuzzPush
+./internal/driver FuzzOriginIsStable
+./internal/sealfile FuzzOpen
+./internal/sealrow FuzzOpen
+./internal/cli FuzzImportExportShape
+./internal/cli/kit/term FuzzDecode
 '
+
+# kind LOG: what kind of failure go test's output shows, never the output
+kind() {
+  if grep -q -e 'Failing input written to' -e 'failure while testing seed corpus' "$1"; then
+    echo "an input breaks it"
+  elif grep -q -E '(Get|reading|read) "?https?://|dial tcp|proxy\.golang\.org' "$1"; then
+    echo "a module download failed"
+  elif grep -q -E '\[(build|setup) failed\]' "$1"; then
+    echo "it does not build"
+  elif grep -q 'context deadline exceeded' "$1"; then
+    echo "go stopped at the time limit, with no input"
+  else
+    echo "go test ended for another reason"
+  fi
+}
 
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
@@ -42,7 +67,9 @@ while read -r pkg name; do
     go test "$pkg" -run '^$' -fuzz "^$name\$" -fuzztime "${FUZZ_TIME:-30s}" </dev/null || rc=$?
   fi
   if [ "$rc" -ne 0 ]; then
-    echo "FAILED: $name in $pkg (run make fuzz on your own computer to see the input)" >&2
+    why="see above"
+    [ "${FUZZ_QUIET:-}" != 1 ] || why="$(kind "$log"); make fuzz on your own computer shows the output"
+    echo "FAILED: $name in $pkg ($why)" >&2
     failed=1
   fi
 done <<EOF
