@@ -194,6 +194,14 @@ func checkDBFlag(cmd *cobra.Command, db string) error {
 	return nil
 }
 
+// dbWords is --db as a hint's command line needs it, or "".
+func dbWords(db string) string {
+	if db == "" {
+		return ""
+	}
+	return " --db " + argQ(db)
+}
+
 // noteDB adds --db to an audit record.
 func noteDB(rec map[string]any, db string) {
 	if db != "" {
@@ -442,7 +450,7 @@ func printQuery(cl *call, name string, c *store.Conn, plan driver.SQLPlan, f dbF
 		// a cut export would look whole in a file: refuse it instead
 		for _, r := range res.Results {
 			if r.Truncated == "bytes" {
-				return out.Errf(out.ExitError, "OUTPUT_TRUNCATED", "raise --max-output (bytes, for example --max-output 104857600), or narrow the SQL with WHERE or LIMIT; a whole database copies with `komando database "+dbKindOf(c)+" backup "+c.Name+"`",
+				return out.Errf(out.ExitError, "OUTPUT_TRUNCATED", "raise --max-output (bytes, for example --max-output 104857600), or narrow the SQL with WHERE or LIMIT; a whole database copies with `komando database "+dbKindOf(c)+" backup "+c.Name+dbWords(f.db)+"`",
 					"the rows are more than the output size cap (--max-output) allows; nothing was printed")
 			}
 		}

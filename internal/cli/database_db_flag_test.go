@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sgnd/komando/internal/dbx"
+	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -237,6 +239,22 @@ func TestEntriesThatNameOneDatabaseHideAlike(t *testing.T) {
 		st := &store.State{Conns: map[string]*store.Conn{"hr": hr, "b": {Name: "b", URL: c[1]}}}
 		if maskedTwin(st, st.Conns["b"]) == nil {
 			t.Errorf("%s and %s hide apart", c[0], c[1])
+		}
+	}
+}
+
+// An export that is too large leads to a backup of the database it read.
+func TestCutExportNamesTheDatabaseOfTheFlag(t *testing.T) {
+	c := &store.Conn{Name: "shop", Kind: "postgres", URL: "postgres://app@10.0.0.5/billing"}
+	for db, want := range map[string]string{
+		"":         "`komando database postgres backup shop`",
+		"billing":  "`komando database postgres backup shop --db billing`",
+		"my sales": "`komando database postgres backup shop --db 'my sales'`",
+	} {
+		res := &dbx.Result{Results: []dbx.StatementResult{{Truncated: "bytes"}}}
+		e := toErr(printQuery(tcl, "db.query", c, driver.SQLPlan{}, dbFlags{db: db, table: "csv"}, res))
+		if e == nil || e.Code != "OUTPUT_TRUNCATED" || !strings.Contains(e.Hint, want) {
+			t.Errorf("--db %q: %+v, want the hint to hold %s", db, e, want)
 		}
 	}
 }
