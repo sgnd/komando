@@ -31,20 +31,21 @@ func TestRuleLineNamesTheMatchedLine(t *testing.T) {
 }
 
 // A person at a terminal confirms a script that deletes files by typing the
-// server's name, as for a command; another answer runs nothing.
+// server's name, as for a command; another answer runs nothing. dev is
+// protected, so its own question comes after it.
 func TestScriptIsConfirmedByTheServerName(t *testing.T) {
 	for _, c := range []struct {
 		answer string
 		runs   bool
-	}{{"dev\n", true}, {"yes\n", false}} {
+	}{{"dev\ny\n", true}, {"yes\n", false}} {
 		srv := startSessionServer(t, "done\n", true)
 		file := filepath.Join(t.TempDir(), "clean.sh")
 		if err := os.WriteFile(file, []byte("set -e\nrm -f /srv/app/old.log\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		said := typesAnswers(t, c.answer)
+		typesAnswers(t, c.answer)
 		var err error
-		_ = captureOutput(t, func() error {
+		said := captureOutput(t, func() error {
 			err = runRoot(t, "host", "ssh", "exec", "dev", "--script", file)
 			return err
 		})
@@ -52,7 +53,7 @@ func TestScriptIsConfirmedByTheServerName(t *testing.T) {
 			t.Errorf("answer %q: ran %v, error %v; want ran %v\n%s", c.answer, ran, err, c.runs, said)
 		}
 		for _, want := range []string{"This deletes files (line 2).", "Type the name dev to continue: "} {
-			if !strings.Contains(said.String(), want) {
+			if !strings.Contains(said, want) {
 				t.Errorf("answer %q: the question lacks %q:\n%s", c.answer, want, said)
 			}
 		}
@@ -67,14 +68,14 @@ func TestScriptQuestionNamesEveryReason(t *testing.T) {
 	if err := os.WriteFile(file, []byte("set -e\nrm -f /srv/app/old.log\nuptime\nreboot\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	said := typesAnswers(t, "no\n")
-	_ = captureOutput(t, func() error { return runRoot(t, "host", "ssh", "exec", "dev", "--script", file) })
+	typesAnswers(t, "no\n")
+	said := captureOutput(t, func() error { return runRoot(t, "host", "ssh", "exec", "dev", "--script", file) })
 	for _, want := range []string{"deletes files (line 2)", "reboots the server (line 4)"} {
-		if !strings.Contains(said.String(), want) {
+		if !strings.Contains(said, want) {
 			t.Errorf("the question lacks %q:\n%s", want, said)
 		}
 	}
-	if n := strings.Count(said.String(), "to continue: "); n != 1 {
+	if n := strings.Count(said, "to continue: "); n != 1 {
 		t.Errorf("%d questions, want one:\n%s", n, said)
 	}
 }
@@ -87,16 +88,16 @@ func TestInputQuestionNamesTheCommandToo(t *testing.T) {
 	if err := os.WriteFile(file, []byte("set -e\nrm -f /srv/app/old.log\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	said := typesAnswers(t, "dev\n")
-	_ = captureOutput(t, func() error {
+	typesAnswers(t, "dev\ny\n")
+	said := captureOutput(t, func() error {
 		return runRoot(t, "host", "ssh", "exec", "dev", "--stdin-file", file, "-c", "sh -s; reboot")
 	})
 	for _, want := range []string{"deletes files (line 2)", "the command itself ", "reboots the server"} {
-		if !strings.Contains(said.String(), want) {
+		if !strings.Contains(said, want) {
 			t.Errorf("the question lacks %q:\n%s", want, said)
 		}
 	}
-	if n := strings.Count(said.String(), "to continue: "); n != 1 {
+	if n := strings.Count(said, "to continue: "); n != 1 {
 		t.Errorf("%d questions, want one:\n%s", n, said)
 	}
 }

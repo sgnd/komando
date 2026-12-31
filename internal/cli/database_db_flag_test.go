@@ -110,6 +110,7 @@ func TestDBFlagKeepsWhatTheOtherEntryHides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	saved := st.Conns["shop"].URL
 	was, twins := tcl.personalCmd, tcl.twinMask
 	t.Cleanup(func() { tcl.personalCmd, tcl.twinMask = was, twins })
 	tcl.personalCmd, tcl.twinMask = true, nil
@@ -124,7 +125,7 @@ func TestDBFlagKeepsWhatTheOtherEntryHides(t *testing.T) {
 	if got := maskedColumnsFor(tcl, c); !slices.Contains(got, "birth_date") {
 		t.Errorf("shop --db hr hides %v, want birth_date", got)
 	}
-	if st.Conns["shop"].URL != "postgres://app@10.0.0.5:5432/shop" {
+	if st.Conns["shop"].URL != saved {
 		t.Errorf("the saved entry changed: %s", st.Conns["shop"].URL)
 	}
 }
