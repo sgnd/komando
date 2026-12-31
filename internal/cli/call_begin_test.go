@@ -37,6 +37,7 @@ func TestBeginResetsBetweenCalls(t *testing.T) {
 	cl.windowArg = windowArg{typed: "a", shown: "b"}
 	cl.manifests = map[string]manifestRead{"deploy.yaml": {}}
 	cl.askedInStep = true
+	cl.onDB = "billing"
 	cl.logins.keep("web1", "secret")
 	typed := cl.logins.pw["web1"]
 
@@ -55,6 +56,9 @@ func TestBeginResetsBetweenCalls(t *testing.T) {
 	if cl.ttyYes != nil || cl.typed != nil || cl.typedProt != nil || cl.body != nil || cl.manifests != nil || cl.askedInStep {
 		t.Errorf("what the last command typed or read stayed: ttyYes %v typed %v typedProt %v body %v manifests %v askedInStep %v",
 			cl.ttyYes, cl.typed, cl.typedProt, cl.body, cl.manifests, cl.askedInStep)
+	}
+	if cl.onDB != "" {
+		t.Errorf("the last command's --db stayed: %q", cl.onDB)
 	}
 	if cl.windowArg != (windowArg{}) {
 		t.Errorf("the last command's window argument stayed: %+v", cl.windowArg)

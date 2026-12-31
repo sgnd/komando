@@ -242,6 +242,7 @@ func dbRestoreCmd() *cobra.Command {
 
 type transferData struct {
 	Conn        string   `json:"conn"`
+	Database    string   `json:"database,omitempty"` // backup --db: the other database it saved
 	File        string   `json:"file"`
 	Bytes       int64    `json:"bytes"`
 	Tool        []string `json:"tool,omitempty"`
@@ -290,7 +291,7 @@ func runDump(cl *call, ctx context.Context, connExpr, to, on string, o dumpOpts)
 	if err := dumpChecks(cl, st, c, to); err != nil {
 		return err
 	}
-	data := transferData{Conn: c.Name, File: to, RunsOn: "local", DryRun: cl.dryRun()}
+	data := transferData{Conn: c.Name, Database: o.db, File: to, RunsOn: "local", DryRun: cl.dryRun()}
 	rec := dumpRecord(c, to, o)
 
 	if t.Kind.File { // sqlite: a consistent copy of the database file

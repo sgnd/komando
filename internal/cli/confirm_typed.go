@@ -77,6 +77,9 @@ func confirmDangerousOn(cl *call, names, prot []string, reason string) bool {
 		return true // the person typed it in this command already: one question per command (S-7.4)
 	}
 	fmt.Fprintln(cl.out.Err, dangerLine(reason))
+	if cl.onDB != "" {
+		fmt.Fprintf(cl.out.Err, "It works on the database %q.\n", cl.onDB)
+	}
 	if want == "" { // never "yes": with nothing to name, a person passes the flag
 		sayLine(cl, "There is no name for you to type here. If you mean it, run it again with --allow-dangerous.")
 		c.sess.SaidNo(true)

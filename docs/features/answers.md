@@ -527,6 +527,7 @@ name; `low_priority` is `true` when the tool runs under `nice` and `ionice`.
 |---|---|---|---|
 | `bytes` | number | every engine | size in bytes |
 | `conn` | text | every engine | the conn's name |
+| `database` | text, optional | every engine | backup --db: the other database it saved |
 | `dry_run` | yes or no, optional | every engine | true on a dry run: nothing was sent or changed |
 | `file` | text | every engine |  |
 | `low_priority` | yes or no, optional | every engine | the tool runs under nice and ionice |

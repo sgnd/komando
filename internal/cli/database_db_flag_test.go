@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -14,6 +15,7 @@ import (
 	"github.com/sgnd/komando/internal/dbx"
 	"github.com/sgnd/komando/internal/driver"
 	"github.com/sgnd/komando/internal/inventory"
+	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -256,5 +258,51 @@ func TestCutExportNamesTheDatabaseOfTheFlag(t *testing.T) {
 		if e == nil || e.Code != "OUTPUT_TRUNCATED" || !strings.Contains(e.Hint, want) {
 			t.Errorf("--db %q: %+v, want the hint to hold %s", db, e, want)
 		}
+	}
+}
+
+// The typed question and the JSON answer name the database of --db; without
+// the flag both stay as they were.
+func TestQuestionAndAnswerNameTheDatabase(t *testing.T) {
+	invHome(t)
+	mustRun(t, "host", "ssh", "add", "db1", "u@10.0.0.2")
+	mustRun(t, "database", "mysql", "add", "my", "mysql://app@10.0.0.3:3306/shop", "--via", "db1")
+	if d := mustRun(t, "database", "mysql", "backup", "my", "--db", "billing", "--dry-run"); d["database"] != "billing" {
+		t.Errorf("backup --db answers %v, want the database billing", d)
+	}
+	if d := mustRun(t, "database", "mysql", "backup", "my", "--dry-run"); d["database"] != nil {
+		t.Errorf("backup without --db names a database: %v", d)
+	}
+	setGate(tcl, false, gateDryRun)
+	for _, c := range []struct {
+		flags []string
+		named bool
+	}{{[]string{"--db", "billing"}, true}, {nil, false}} {
+		said := typesAnswers(t, "no\n")
+		args := append([]string{"database", "mysql", "query", "my", "--write", "drop table invoices"}, c.flags...)
+		if _, e := invRun(t, args...); e == nil {
+			t.Errorf("%v: a wrong answer ran it", c.flags)
+		}
+		if !strings.Contains(said.String(), "Type the name my to continue: ") || strings.Contains(said.String(), `It works on the database "billing".`) != c.named {
+			t.Errorf("%v: the question:\n%s", c.flags, said)
+		}
+	}
+}
+
+// The JSON answer of a query names the database of --db.
+func TestQueryAnswerNamesTheDatabase(t *testing.T) {
+	c := &store.Conn{Name: "shop", Kind: "postgres", URL: "postgres://app@10.0.0.5/billing"}
+	var b bytes.Buffer
+	saved := tcl.out
+	tcl.out = &out.Printer{Format: "json", W: &b, Err: &b}
+	t.Cleanup(func() { tcl.out = saved })
+	if err := printQuery(tcl, "db.query", c, driver.SQLPlan{}, dbFlags{db: "billing"}, &dbx.Result{}); err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Data struct{ Conn, Database string }
+	}
+	if err := json.Unmarshal(b.Bytes(), &got); err != nil || got.Data.Conn != "shop" || got.Data.Database != "billing" {
+		t.Errorf("%v %+v: %s", err, got, b.String())
 	}
 }

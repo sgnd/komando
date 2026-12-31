@@ -172,6 +172,9 @@ query on another database of the same server, with the same login
 komando database postgres query prod-db --db billing "select count(*) from invoices"
 ```
 
+The JSON answer then holds `database`, and the question before a change that
+deletes data names it.
+
 Use `--arg` for values instead of pasting them into the SQL. The
 placeholders are `$1`, `$2` in PostgreSQL, `?` in MySQL and SQLite,
 `@p1`, `@p2` in SQL Server, `:1`, `:2` in Oracle, `?` in Snowflake and

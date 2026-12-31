@@ -218,6 +218,7 @@ func connOn(cl *call, st *store.State, expr, db string) (*store.Conn, error) {
 	if err != nil || db == "" {
 		return c, err
 	}
+	cl.onDB = db
 	on := *c
 	if on.URL, err = urlOn(c.URL, db); err != nil {
 		return nil, err
@@ -336,10 +337,11 @@ func openDB(cl *call, ctx context.Context, st *store.State, c *store.Conn, readO
 }
 
 type queryData struct {
-	Conn   string `json:"conn"`
-	Risk   string `json:"risk"`
-	Write  bool   `json:"write"`
-	DryRun bool   `json:"dry_run,omitempty"`
+	Conn     string `json:"conn"`
+	Database string `json:"database,omitempty"` // --db: the other database it ran on
+	Risk     string `json:"risk"`
+	Write    bool   `json:"write"`
+	DryRun   bool   `json:"dry_run,omitempty"`
 	*dbx.Result
 }
 
@@ -412,7 +414,7 @@ func runSQL(cl *call, ctx context.Context, name, connExpr, query string, f dbFla
 			}
 			rec["committed"] = false
 			audit(cl, st, name, nil, "", true, rec)
-			cl.out.Print(name, queryData{Conn: c.Name, Risk: plan.Risk.String(), Write: f.write, DryRun: true, Result: res}, nil)
+			cl.out.Print(name, queryData{Conn: c.Name, Database: f.db, Risk: plan.Risk.String(), Write: f.write, DryRun: true, Result: res}, nil)
 			return nil
 		}
 	}
@@ -479,7 +481,7 @@ func printQuery(cl *call, name string, c *store.Conn, plan driver.SQLPlan, f dbF
 			cl.out.NotSimulated(r.Keyword + " statement: " + strings.TrimPrefix(r.Skipped, "dry run: "))
 		}
 	}
-	cl.out.Print(name, queryData{Conn: c.Name, Risk: plan.Risk.String(), Write: f.write, DryRun: cl.dryRun(), Result: res}, nil)
+	cl.out.Print(name, queryData{Conn: c.Name, Database: f.db, Risk: plan.Risk.String(), Write: f.write, DryRun: cl.dryRun(), Result: res}, nil)
 	return nil
 }
 
