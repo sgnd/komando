@@ -172,23 +172,32 @@ func TestImportLeavesOutAProxyCommandServer(t *testing.T) {
 	}
 }
 
-// The stop for a proxy command tells an AI agent to ask its person first,
-// not only which flag to add.
+// The reason an import gives for a server it leaves out tells an AI agent
+// to ask its person before it names the flag, and so does the stop's hint.
 func TestProxyCommandSkipSendsAnAgentToItsPerson(t *testing.T) {
-	invHome(t)
-	setGate(tcl, false, gateYes, gateAllowDangerous)
-	asAgent(t, true, true)
 	for proxy, flag := range map[string]string{"nc %h %p": "--yes", "rm -rf /": "--allow-dangerous"} {
-		e := proxyCommandSkip(tcl, proxy)
-		if e == nil {
-			t.Fatalf("%s: no stop", proxy)
-		}
-		ask, add := strings.Index(e.Hint, "ask the user"), strings.Index(e.Hint, flag)
-		if ask < 0 || add < ask {
-			t.Errorf("%s: the hint names %s before the person: %q", proxy, flag, e.Hint)
-		}
-		if !strings.Contains(e.Message, "ask") {
-			t.Errorf("%s: the reason an import lists does not name the person: %q", proxy, e.Message)
-		}
+		t.Run(flag, func(t *testing.T) {
+			invHome(t)
+			asAgent(t, true, true)
+			askFirst := func(what, text string) {
+				t.Helper()
+				ask, add := strings.Index(text, "the user"), strings.Index(text, flag)
+				if !strings.Contains(text, "ask") || ask < 0 || add < ask {
+					t.Errorf("%s does not name the person before %s: %q", what, flag, text)
+				}
+			}
+			f := writeTemp(t, "ssh_config", "Host imp\n  HostName 10.0.0.7\n  ProxyCommand "+proxy+"\n")
+			d, _ := invRun(t, "import", "ssh-config", f)
+			skipped, _ := d["skipped"].([]any)
+			if len(skipped) != 1 {
+				t.Fatalf("skipped %v", d["skipped"])
+			}
+			askFirst("the reason", skipped[0].(map[string]any)["reason"].(string))
+			e := proxyCommandSkip(tcl, proxy)
+			if e == nil {
+				t.Fatal("no stop")
+			}
+			askFirst("the hint", e.Hint)
+		})
 	}
 }

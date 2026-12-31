@@ -33,6 +33,9 @@ type importPlan struct {
 	Vpns    []*store.Vpn
 	Secrets map[string]string
 	Notes   []string // things in the source komando did not import, and why
+	// SecretsListed: vault names a note already tells the person to set (a
+	// plain export), so the entries that use them get no note of their own.
+	SecretsListed []string
 	// NoPassword: conns the source keeps no password for (DBeaver). The
 	// note that says how to set one is written after the import, with the
 	// name the conn got (shop-2 when shop is taken), and only if it is added.
@@ -258,7 +261,7 @@ func applyImport(cl *call, source, file string, plan *importPlan, groups []strin
 		res.addConn(c, plan)
 	}
 	res.Secrets, res.Keys = plan.sealedNames(res.Secrets)
-	if err := res.missingSecrets(hosts, conns, vpns); err != nil {
+	if err := res.missingSecrets(plan, hosts, conns, vpns); err != nil {
 		return err
 	}
 	res.DenyRules, res.SettingsDiffer = importRulesAndSettings(st, plan)

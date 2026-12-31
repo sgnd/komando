@@ -229,7 +229,7 @@ func proxyCommandSkip(cl *call, cmd string) *out.Error {
 	}
 	if hits := policy.Check(cmd, nil); len(hits) > 0 && !cl.allowDangerous() {
 		return out.Errf(out.ExitPolicy, "POLICY_BLOCKED", "ask the user whether this proxy command is intended; once they agree, import it again with --allow-dangerous (komando then asks them in a window on their screen)",
-			"its proxy command matches destructive rules (%s): if it is intended, a person imports it again with --allow-dangerous; an AI agent asks the user first", hits[0].Reason)
+			"its proxy command matches destructive rules (%s): an AI agent asks the user whether it is intended; if it is, import it again with --allow-dangerous", hits[0].Reason)
 	}
 	if cl.isAgent() && !cl.yes() {
 		return out.Errf(out.ExitPolicy, "SAFETY_SETTING", "ask the user; once they agree, import it again with --yes (komando then asks them in a window on their screen)",
@@ -371,7 +371,7 @@ func importHostSecrets(hosts []*store.Host, plan *importPlan, res *importResult)
 // neither the vault nor the import has: they come in, and would fail later
 // with SECRET_UNRESOLVED. The secret is not named: it may be a password
 // written where the name belongs.
-func (r *importResult) missingSecrets(hosts []*store.Host, conns []*store.Conn, vpns []*store.Vpn) error {
+func (r *importResult) missingSecrets(plan *importPlan, hosts []*store.Host, conns []*store.Conn, vpns []*store.Vpn) error {
 	added := &store.State{Hosts: map[string]*store.Host{}, Conns: map[string]*store.Conn{}, Vpns: map[string]*store.Vpn{}}
 	for _, h := range hosts {
 		added.Hosts[h.Name] = h
@@ -386,6 +386,9 @@ func (r *importResult) missingSecrets(hosts []*store.Host, conns []*store.Conn, 
 	for name, by := range inventory.SecretUserIndex(added) {
 		if slices.Contains(r.Secrets, name) {
 			continue // stored by this import
+		}
+		if slices.Contains(plan.SecretsListed, name) {
+			continue // said already, in one line for all
 		}
 		here, err := vault.Here(name)
 		if err != nil {

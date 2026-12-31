@@ -81,6 +81,7 @@ func importKomando(cl *call, path string) (*importPlan, error) {
 	}
 	p := planFromExport(cl, f)
 	if len(f.Secrets) > 0 {
+		p.SecretsListed = f.Secrets
 		p.Notes = append(p.Notes, "passwords are not in export files; set them with `komando credential password add NAME` for: "+strings.Join(f.Secrets, ", "))
 	}
 	return p, nil

@@ -195,3 +195,20 @@ func TestImportNotesAMissingSecret(t *testing.T) {
 		t.Errorf("secrets %v, notes %s", d["secrets"], s)
 	}
 }
+
+// A plain export lists every secret to set in one line, so its entries get
+// no note of their own; a secret that line leaves out still gets one.
+func TestImportExportSaysMissingSecretsOnce(t *testing.T) {
+	invHome(t)
+	file := writeTemp(t, "exp.json", `{"format":"komando-export/1","secrets_needed":["listed-pass"],"hosts":[`+
+		`{"name":"web1","address":"192.0.2.60","user":"app","password_ref":"credential:listed-pass"},`+
+		`{"name":"web2","address":"192.0.2.61","user":"app","password_ref":"credential:other-pass"}]}`)
+	d := mustRun(t, "import", "komando", file, "--dry-run")
+	if s := asJSON(d["not_imported"]); !strings.Contains(s, "for: listed-pass") {
+		t.Errorf("no line with the secrets to set: %s", s)
+	}
+	notes, _ := d["notes"].([]any)
+	if len(notes) != 1 || !strings.HasPrefix(notes[0].(string), "web2: names a secret") {
+		t.Errorf("notes %v, want one, for web2", notes)
+	}
+}
