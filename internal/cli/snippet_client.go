@@ -69,8 +69,8 @@ type clusterClient struct {
 }
 
 // snippetUse is the call on an open client. Its context is the one the
-// call must use: it ends at the entry's deadline (--timeout), as the
-// command the snippet replaces does.
+// call must use: it ends at the entry's deadline (--timeout, else the
+// default of the entry's type), as the command the snippet replaces does.
 type snippetUse func(ctx context.Context, c snippet.Client) error
 
 // snippetEntry is the one entry a client snippet runs against.
@@ -84,10 +84,6 @@ type snippetEntry struct {
 
 // runClientSnippet runs a client built-in against target.
 func runClientSnippet(cl *call, ctx context.Context, b snippet.Builtin, target string, kv map[string]string) error {
-	// a bad variable stops the run before any connection is made
-	if _, err := snippet.Check(b, kv); err != nil {
-		return err
-	}
 	st, err := loadState()
 	if err != nil {
 		return err
@@ -131,6 +127,8 @@ func resolveSnippetEntry(cl *call, st *store.State, b snippet.Builtin, target st
 					return err
 				}
 				defer sc.Close()
+				ctx, cancel := context.WithTimeout(ctx, cmdTimeout(cl, st))
+				defer cancel()
 				return use(ctx, &hostClient{snippetBase: base, host: h, ssh: c, sftp: sc})
 			})
 		}}, nil
@@ -210,7 +208,8 @@ func snippetRisk(b snippet.Builtin) driver.Risk {
 // then the audit record and the answer. A read is recorded too, as the
 // reads of a database, a cache and a host are; only a cluster's read is not.
 func runSnippetEntry(cl *call, ctx context.Context, st *store.State, b snippet.Builtin, e snippetEntry, kv map[string]string) error {
-	// whatever called, a bad variable stops the run before anything opens
+	// a bad variable stops the run before anything opens or is asked;
+	// RunClient checks again, as the only way to a call
 	if _, err := snippet.Check(b, kv); err != nil {
 		return err
 	}
