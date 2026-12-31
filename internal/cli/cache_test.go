@@ -324,6 +324,18 @@ func TestCacheRawChecksTheProvider(t *testing.T) {
 		}
 	}
 	wantCode(t, "CACHE_CONNECT", "cache", "redis", "raw", "@g-r1", "--", "PING") // its own provider runs
+
+	// a group with one cache runs on the cache, whatever else it holds
+	mustRun(t, "database", "postgres", "add", "db1", "postgres://app@127.0.0.1:1/app", "--group", "g-r1")
+	wantCode(t, "CACHE_CONNECT", "cache", "redis", "raw", "@g-r1", "--", "PING")
+	wantCode(t, "WRONG_KIND", "cache", "memcached", "raw", "@g-r1", "--", "version")
+	// a database by its name: the hint is a command that exists
+	for _, provider := range []string{"redis", "memcached"} {
+		e := wantCode(t, "WRONG_KIND", "cache", provider, "raw", "db1", "--", "PING")
+		if e.Hint != "use `komando database postgres`" {
+			t.Errorf("cache %s raw db1: hint %q", provider, e.Hint)
+		}
+	}
 }
 
 // raw takes the command after `--`, as `cache run` did: a command with no
