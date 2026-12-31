@@ -53,7 +53,14 @@ func guideUninstallCmd() *cobra.Command {
 			// the whole plan first: a stop for the guard must come before
 			// anything is removed, the skill files too
 			var files []skillFile
+			seen := map[string]bool{} // real folders: two agents' folders may be links to one
 			for _, d := range allSkillDirs() {
+				if dir, err := filepath.EvalSymlinks(filepath.Join(base, d, "komando")); err == nil {
+					if seen[dir] {
+						continue
+					}
+					seen[dir] = true
+				}
 				f, err := removeSkill(filepath.Join(base, d, "komando", "SKILL.md"), true)
 				if err != nil {
 					return out.Errf(out.ExitError, "WRITE_FAILED", "check that you may change this folder", "%v", err)
