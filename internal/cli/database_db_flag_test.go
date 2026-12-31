@@ -2,12 +2,17 @@ package cli
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"fmt"
 	"net"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/sgnd/komando/internal/inventory"
+	"github.com/sgnd/komando/internal/store"
 )
 
 // --db changes the database of the URL and nothing else, also where the URL
@@ -117,5 +122,121 @@ func TestDBFlagKeepsWhatTheOtherEntryHides(t *testing.T) {
 	}
 	if st.Conns["shop"].URL != "postgres://app@10.0.0.5:5432/shop" {
 		t.Errorf("the saved entry changed: %s", st.Conns["shop"].URL)
+	}
+}
+
+// dbNames makes db.internal the server 10.0.0.5 for this test, and every
+// other name unknown.
+func dbNames(t *testing.T) {
+	t.Helper()
+	dnsCache.Clear()
+	old := inventory.LookupHost
+	inventory.LookupHost = func(_ context.Context, host string) ([]string, error) {
+		if host == "db.internal" {
+			return []string{"10.0.0.5"}, nil
+		}
+		return nil, errors.New("no such host")
+	}
+	t.Cleanup(func() { inventory.LookupHost = old; dnsCache.Clear() })
+}
+
+// hiddenOn are the columns hidden for an AI agent on conn name of st, with
+// --db db when it is not "".
+func hiddenOn(t *testing.T, st *store.State, name, db string) []string {
+	t.Helper()
+	cmd, twins, personal := tcl.personalCmd, tcl.twinMask, tcl.out.Personal
+	defer func() { tcl.personalCmd, tcl.twinMask, tcl.out.Personal = cmd, twins, personal }()
+	tcl.personalCmd, tcl.twinMask, tcl.out.Personal = true, nil, false
+	c, err := connOn(tcl, st, name, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if db == "" {
+		notePersonal(tcl, st, nil, []*store.Conn{c})
+	}
+	got := maskedColumnsFor(tcl, c)
+	if (len(got) > 0) != tcl.out.Personal {
+		t.Errorf("%s --db %q: columns %v, personal data hidden %v", name, db, got, tcl.out.Personal)
+	}
+	return got
+}
+
+// --db keeps what the other entry for that database hides, in whatever form
+// that entry names its server and its database; so does a saved entry for
+// the same database. Another database of a PostgreSQL server hides nothing.
+func TestDBFlagKeepsWhatAnyFormOfTheEntryHides(t *testing.T) {
+	dbNames(t)
+	for _, c := range []struct{ name, hr, shop, saved string }{
+		{"the path", "postgres://app@10.0.0.5/hr", "postgres://app@10.0.0.5/shop", "postgres://app@10.0.0.5/hr"},
+		{"named after the user", "postgres://hr@10.0.0.5", "postgres://app@10.0.0.5/shop", "postgres://app@10.0.0.5/hr"},
+		{"named after the user option", "postgres://app@10.0.0.5/?user=hr", "postgres://app@10.0.0.5/shop", "postgres://app@10.0.0.5/hr"},
+		{"the dbname option", "postgres://app@10.0.0.5/?dbname=hr", "postgres://app@10.0.0.5/shop", "postgres://app@10.0.0.5/hr"},
+		{"the database option", "postgres://app@10.0.0.5?database=hr", "postgres://app@10.0.0.5/shop", "postgres://app@10.0.0.5/hr"},
+		{"the option before the path", "postgres://app@10.0.0.5/app?dbname=hr", "postgres://app@10.0.0.5/shop", "postgres://app@10.0.0.5/hr"},
+		{"a host name", "postgres://app@db.internal/hr", "postgres://app@10.0.0.5/shop", "postgres://app@10.0.0.5/hr"},
+		{"an address for a host name", "postgres://app@10.0.0.5/hr", "postgres://app@db.internal/shop", "postgres://hr@db.internal"},
+		{"a host name and the user", "postgres://hr@db.internal", "postgres://app@10.0.0.5/shop", "postgres://app@10.0.0.5/?dbname=hr"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			st := &store.State{Conns: map[string]*store.Conn{
+				"hr":    {Name: "hr", Kind: "postgres", URL: c.hr, Options: map[string]string{"mask_columns": "birth_date"}},
+				"shop":  {Name: "shop", Kind: "postgres", URL: c.shop},
+				"saved": {Name: "saved", Kind: "postgres", URL: c.saved},
+			}}
+			if got := hiddenOn(t, st, "shop", "hr"); !slices.Contains(got, "birth_date") {
+				t.Errorf("shop --db hr hides %v, want birth_date", got)
+			}
+			if got := hiddenOn(t, st, "saved", ""); !slices.Contains(got, "birth_date") {
+				t.Errorf("the saved entry hides %v, want birth_date", got)
+			}
+			if got := hiddenOn(t, st, "shop", "billing"); len(got) > 0 {
+				t.Errorf("shop --db billing hides %v, want nothing", got)
+			}
+			if got := hiddenOn(t, st, "shop", ""); len(got) > 0 {
+				t.Errorf("shop itself hides %v, want nothing", got)
+			}
+		})
+	}
+}
+
+// MySQL, SQL Server and ClickHouse conns read every database of the server,
+// so what one entry hides is hidden on each database of it, named or not, and
+// under each name of the server.
+func TestDBFlagKeepsWhatTheServerHides(t *testing.T) {
+	dbNames(t)
+	for _, kind := range []string{"mysql", "sqlserver", "clickhouse"} {
+		for _, hr := range []string{"://app@10.0.0.5/hr", "://hr@10.0.0.5", "://app@db.internal/hr", "://hr@db.internal"} {
+			st := &store.State{Conns: map[string]*store.Conn{
+				"hr":    {Name: "hr", Kind: kind, URL: kind + hr, Options: map[string]string{"mask_columns": "birth_date"}},
+				"shop":  {Name: "shop", Kind: kind, URL: kind + "://app@10.0.0.5/shop"},
+				"other": {Name: "other", Kind: kind, URL: kind + "://app@10.0.0.9/shop"},
+			}}
+			for _, db := range []string{"hr", "billing", ""} {
+				if got := hiddenOn(t, st, "shop", db); !slices.Contains(got, "birth_date") {
+					t.Errorf("%s%s: shop --db %q hides %v, want birth_date", kind, hr, db, got)
+				}
+			}
+			if got := hiddenOn(t, st, "other", "hr"); len(got) > 0 {
+				t.Errorf("%s%s: another server hides %v", kind, hr, got)
+			}
+		}
+	}
+}
+
+// Entries whose URLs name the same database keep one hiding, also when an
+// option or the user would open another one.
+func TestEntriesThatNameOneDatabaseHideAlike(t *testing.T) {
+	dbNames(t)
+	for _, c := range [][2]string{
+		{"postgres://app@10.0.0.5/hr", "postgres://app@10.0.0.5/hr?dbname=shop"},
+		{"postgres://hr@10.0.0.5", "postgres://app@10.0.0.5"},
+		{"postgres://app@10.0.0.5/hr", "postgres://app@10.0.0.5/HR"},
+		{"postgres://app@10.0.0.5/?service=hr", "postgres://app@10.0.0.5/shop"},
+	} {
+		hr := &store.Conn{Name: "hr", URL: c[0], Options: map[string]string{"mask_columns": "birth_date"}}
+		st := &store.State{Conns: map[string]*store.Conn{"hr": hr, "b": {Name: "b", URL: c[1]}}}
+		if maskedTwin(st, st.Conns["b"]) == nil {
+			t.Errorf("%s and %s hide apart", c[0], c[1])
+		}
 	}
 }

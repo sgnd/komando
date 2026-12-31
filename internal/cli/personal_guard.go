@@ -161,25 +161,31 @@ func personalTarget(st *store.State, hosts []*store.Host, conns []*store.Conn) b
 // copied from it) can hold that data.
 func maskingConnOn(st *store.State, h *store.Host) bool {
 	for _, c := range st.Conns {
-		if !maskedConn(c) && maskedTwin(st, c) == nil {
+		if !connTouches(c, h) {
 			continue
 		}
-		if slices.ContainsFunc(inventory.ViaChain(c.Via), func(s string) bool { return strings.EqualFold(s, h.Name) }) {
-			return true
-		}
-		t, err := driver.Parse(c.URL)
-		if err != nil || t.Address == "" {
-			continue
-		}
-		addr := t.Address
-		if a, _, err := net.SplitHostPort(addr); err == nil {
-			addr = a
-		}
-		if strings.EqualFold(addr, h.Address) || strings.EqualFold(addr, h.Name) {
+		if maskedConn(c) || maskedTwin(st, c) != nil {
 			return true
 		}
 	}
 	return false
+}
+
+// connTouches reports whether c goes through h (its --via path) or its URL
+// names h's address or name.
+func connTouches(c *store.Conn, h *store.Host) bool {
+	if slices.ContainsFunc(inventory.ViaChain(c.Via), func(s string) bool { return strings.EqualFold(s, h.Name) }) {
+		return true
+	}
+	t, err := driver.Parse(c.URL)
+	if err != nil || t.Address == "" {
+		return false
+	}
+	addr := t.Address
+	if a, _, err := net.SplitHostPort(addr); err == nil {
+		addr = a
+	}
+	return strings.EqualFold(addr, h.Address) || strings.EqualFold(addr, h.Name)
 }
 
 // guardRawCopy stops an AI agent from taking a copy that cannot be masked
@@ -290,19 +296,15 @@ func maskedConn(c *store.Conn) bool {
 // file) that asks for personal data hiding, or nil: the hiding follows the
 // resource, so a second name for it hides as much.
 func maskedTwin(st *store.State, c *store.Conn) *store.Conn {
-	k := maskKey(c)
-	if k == "" {
-		return nil
-	}
 	for _, o := range st.SortedConns() {
-		if o.Name != c.Name && maskedConn(o) && maskKey(o) == k {
+		if o.Name != c.Name && maskedConn(o) && sameResource(c, o) {
 			return o
 		}
 	}
 	return nil
 }
 
-// maskKey is the resource a conn reaches for masking: the server
+// maskKey is the resource a conn's URL names for masking: the server
 // (inventory.ConnAddrKey) and, for PostgreSQL only, the database on it. A
 // PostgreSQL conn reads only its own database; MySQL, SQL Server,
 // ClickHouse, MongoDB and the others read every database of the server
@@ -319,16 +321,43 @@ func maskKey(c *store.Conn) string {
 	return k
 }
 
+// sameResource reports whether two conns reach the same resource for
+// masking: the same maskKey, or the same server as protection compares
+// servers (sameConnServer: a host name and its IP address are one) and, on
+// PostgreSQL, the same database as the driver opens it
+// (dbx.PostgresDatabase), however each URL names it. A database komando
+// cannot tell from the URL counts as the same.
+func sameResource(a, b *store.Conn) bool {
+	ka, kb := maskKey(a), maskKey(b)
+	if ka == "" || kb == "" {
+		return false
+	}
+	if ka == kb {
+		return true
+	}
+	if da, db := openedDatabase(a), openedDatabase(b); da != "" && db != "" && da != db {
+		return false
+	}
+	sa, sb := inventory.ConnAddrKey(a), inventory.ConnAddrKey(b)
+	return sa == sb || sameConnServer(sa, sb)
+}
+
+// openedDatabase is the one database a PostgreSQL conn reads, in lower
+// case, or "" when the URL does not tell. It is "" for the other kinds
+// too: their conns read every database of the server.
+func openedDatabase(c *store.Conn) string {
+	if t, err := driver.Parse(c.URL); err != nil || t.Kind.Name != "postgres" {
+		return ""
+	}
+	return strings.ToLower(dbx.PostgresDatabase(c.URL))
+}
+
 // noteTwinMask records, for each conn of the command, the mask_columns of
 // the other conns to the same resource.
 func noteTwinMask(cl *call, st *store.State, conns []*store.Conn) {
 	for _, c := range conns {
-		k := maskKey(c)
-		if k == "" {
-			continue
-		}
 		for _, o := range st.SortedConns() {
-			if o.Name != c.Name && maskKey(o) == k {
+			if o.Name != c.Name && len(maskedColumns(o)) > 0 && sameResource(c, o) {
 				if cl.twinMask == nil {
 					cl.twinMask = map[string][]string{}
 				}
