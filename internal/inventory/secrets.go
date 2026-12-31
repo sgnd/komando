@@ -40,8 +40,12 @@ func SecretUserIndex(st *store.State) map[string][]string {
 	add := func(user string, refs ...string) {
 		for _, r := range refs {
 			name, ok := strings.CutPrefix(r, "credential:")
-			if ok && !slices.Contains(index[name], user) {
-				index[name] = append(index[name], user)
+			if !ok {
+				continue
+			}
+			// one entry's references are added in a row, so it can only be the last
+			if by := index[name]; len(by) == 0 || by[len(by)-1] != user {
+				index[name] = append(by, user)
 			}
 		}
 	}
