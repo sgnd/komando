@@ -106,7 +106,7 @@ func TestPTYSecretPassphrase(t *testing.T) {
 	}
 	p.waitFor("Re-encrypted 1 secret, and")
 	screen := p.shown()
-	if strings.Contains(screen, ptyNewPass) || !strings.Contains(screen, "put the new passphrase in KOMANDO_VAULT_PASS") {
+	if strings.Contains(screen, ptyNewPass) || !strings.Contains(screen, "set KOMANDO_VAULT_PASS to the new passphrase") {
 		t.Errorf("the screen:\n%s", screen)
 	}
 	if strings.Contains(screen, "Current vault passphrase") {
