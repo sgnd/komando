@@ -346,7 +346,7 @@ func Guard(cl *call, st *store.State, hosts []*store.Host, command string, mutat
 			ids, reasons, at = append(ids, "compose-file"), append(reasons, why), append(at, why)
 		}
 		// one window for both stops: it names the protected servers too
-		if len(ids) > 0 && !cl.dangerAndYesOK(protWhy(prot), cl.withWordsNote(fmt.Sprintf("[%s] %s", strings.Join(ids, ","), strings.Join(reasons, "; ")), targetsWhy(st, hosts))...) && !confirmDangerousOn(cl, names, prot, at[0]) {
+		if len(ids) > 0 && !cl.dangerAndYesOK(protWhy(prot), cl.withWordsNote(fmt.Sprintf("[%s] %s", strings.Join(ids, ","), strings.Join(reasons, "; ")), targetsWhy(st, hosts))...) && !confirmDangerousOn(cl, names, prot, strings.Join(at, "; ")) {
 			// a dry run goes on to the protection check, so meta.would_need names both flags
 			if err := cl.policyStop(approvalErr(cl, "POLICY_BLOCKED",
 				fmt.Sprintf("the command matches destructive rules [%s]: %s", strings.Join(ids, ","), strings.Join(at, "; ")), protNeed(prot)...).Say(dangerSay(at), dangerHint)); err != nil {

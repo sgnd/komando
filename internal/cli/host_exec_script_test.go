@@ -58,3 +58,23 @@ func TestScriptIsConfirmedByTheServerName(t *testing.T) {
 		}
 	}
 }
+
+// A script that matches several rules is asked about once, with every reason
+// and its line.
+func TestScriptQuestionNamesEveryReason(t *testing.T) {
+	startSessionServer(t, "done\n", true)
+	file := filepath.Join(t.TempDir(), "clean.sh")
+	if err := os.WriteFile(file, []byte("set -e\nrm -f /srv/app/old.log\nuptime\nreboot\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	said := typesAnswers(t, "no\n")
+	_ = captureOutput(t, func() error { return runRoot(t, "host", "ssh", "exec", "dev", "--script", file) })
+	for _, want := range []string{"deletes files (line 2)", "reboots the server (line 4)"} {
+		if !strings.Contains(said.String(), want) {
+			t.Errorf("the question lacks %q:\n%s", want, said)
+		}
+	}
+	if n := strings.Count(said.String(), "to continue: "); n != 1 {
+		t.Errorf("%d questions, want one:\n%s", n, said)
+	}
+}
