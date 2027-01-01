@@ -86,6 +86,7 @@ A test also reads every `komando ...` example in the docs (`README.md`, `AGENTS.
 
    ```bash
    make lint     # gofmt, go vet, staticcheck
+   make lint-all # the same for Linux, Windows and macOS; run it when you changed a file that builds on some systems only
    make cover    # unit tests, and coverage may not drop below test/coverage-floor.txt
    make security # known vulnerabilities (govulncheck)
    make mutation # only when you changed the guard, approval, policy, risk, ssh-gate, vault, sealed-store or import code; see below (slow; FILES=path for a part)
@@ -160,6 +161,10 @@ Pick the version number from what `## [Unreleased]` holds:
 4. [Release](.github/workflows/release.yml) runs every test again, checks that `CHANGELOG.md` has a section for the version, builds the binaries for Linux, macOS and Windows (amd64 and arm64), signs `checksums.txt` (whose first line, written by `make dist`, names the version) with the [release signing key](#the-release-signing-key), signs their build provenance and publishes the release. If a test fails, nothing is published:
    - a test that fails now and then (the FTPS end-to-end test has): run the failed jobs again with `gh run rerun RUN_ID --failed`;
    - a real failure: fix it in a pull request, delete the tag (`git push origin :vX.Y.Z`), and tag the new `main` again.
+
+   After it is published, the job `Published release installs and rolls back` installs the release with its own installer, runs it, and goes back to the release before. When it is red, the release is already out:
+   - the log shows a download that failed: run the job again with `gh run rerun RUN_ID --failed`;
+   - anything else: make the release before it the latest again (`gh release edit vX.Y.Z --latest`, with the older tag), so `install.sh` and `komando update` stop handing out the broken one, then fix it in a patch release. Leave the tag and the release as they are.
 5. Rebuild the docs site. It copies the pages in `docs/features/`, so it shows the old install line until it is built again.
 
 ### The release signing key

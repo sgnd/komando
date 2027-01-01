@@ -90,7 +90,7 @@ if [ "${E2E_AREA_RUN:-0}" = 1 ]; then
     lab_down
     "$K" host ssh tunnel stop --all >/dev/null 2>&1 || true # only this run's tunnels
     [ -n "${E2E_HOME:-}" ] || rm -rf "$KOMANDO_HOME"
-    rm -rf "$AGENT_HOME" "$TMP"
+    rm -rf "$AGENT_HOME" "$TMP" "$LAB_HOME" || true
     [ -z "${E2E_RESULTS:-}" ] || echo "$AREA $PASS $FAIL $rc" >>"$E2E_RESULTS"
   }
   trap cleanup EXIT
@@ -141,6 +141,12 @@ if [ -n "$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT")" ]
   echo "or remove it with: docker compose -p $PROJECT -f test/e2e/compose.yml down -v" >&2
   exit 1
 fi
+
+# go's module and build caches stay the ones of this computer in the areas
+# too: under the empty HOME an area gets (lab_env) a check that runs go
+# would download every module again
+GOMODCACHE="$(go env GOMODCACHE)" GOCACHE="$(go env GOCACHE)"
+export GOMODCACHE GOCACHE
 
 echo "==> build"
 # a komando of the lab's own, never bin/komando: the e2elab tag lets the

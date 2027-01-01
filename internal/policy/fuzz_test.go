@@ -11,7 +11,9 @@ func FuzzCheck(f *testing.F) {
 	f.Fuzz(func(t *testing.T, s string) {
 		_, _ = Lex(s)
 		for _, h := range Check(s, []string{"x("}) {
-			if h.ID == checkFailedID { // Check turns a crash into this hit: still a bug
+			// Check turns a crash into this hit: still a bug. The refusal of a
+			// line it cannot read to the end has the same id and is no crash.
+			if h.Reason == checkFailed.Reason {
 				t.Fatalf("a check crashed on %q", s)
 			}
 		}

@@ -25,7 +25,9 @@
 # line or the stop marker below, not the exit code of make.
 #
 # Environment:
-#   MUTATION_DIR    scratch copy of the tree (default: a new folder under $TMPDIR; kept)
+#   MUTATION_DIR    scratch copy of the tree, kept after the run (default: a new folder under $TMPDIR, removed when the
+#                   script ends; the mewt configs and databases, which `mewt print mutant` reads, move next to
+#                   MUTATION_OUT first)
 #   MUTATION_OUT    survivors file (default: dist/mutation-survivors.tsv)
 #   MUTATION_SLUGS  mutation slugs to run (default ER,IF,IT,NR: every statement replaced by an error, every
 #                   condition forced both ways, every negation dropped; CR,DR,BL,LOS,COS are 17000 more mutants).
@@ -90,6 +92,13 @@ if [ -z "$PLAN" ]; then
   command -v go >/dev/null || die "go is not on PATH"
 fi
 
+# drop_scratch: the end of a run whose scratch copy the script made itself
+drop_scratch() {
+  mkdir -p "$(dirname "$OUT")"
+  mv -f "$SCRATCH"/mewt*.toml "$SCRATCH"/mewt*.sqlite "$(dirname "$OUT")/" 2>/dev/null || true
+  rm -rf -- "$SCRATCH"
+}
+
 # One regex of the Test functions in the test files of a family, for go test -run.
 test_regex() {
   local files="$1" names
@@ -104,8 +113,13 @@ want=" $* "
 if [ -n "$PLAN" ]; then
   SCRATCH=$ROOT
 else
-  SCRATCH=${MUTATION_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/mutation.XXXXXX")}
-  mkdir -p "$SCRATCH"
+  if [ -n "${MUTATION_DIR:-}" ]; then
+    SCRATCH=$MUTATION_DIR
+    mkdir -p "$SCRATCH"
+  else
+    SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/mutation.XXXXXX")
+    trap drop_scratch EXIT
+  fi
   rsync -a --delete --exclude .git --exclude bin --exclude dist --exclude mewt.sqlite --exclude 'mewt-*.sqlite' ./ "$SCRATCH/"
 fi
 

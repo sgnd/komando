@@ -757,6 +757,16 @@ func FuzzOpen(f *testing.F) {
 	if err != nil {
 		f.Fatal(err)
 	}
+	// sealing is random and each fuzz worker is a process of its own: they
+	// all take the file the first process sealed, or it would count as a
+	// changed file that opens
+	const shared = "KOMANDO_TEST_FUZZ_SEALED"
+	if v := os.Getenv(shared); v != "" {
+		if rf, err = hex.DecodeString(v); err != nil {
+			f.Fatal(err)
+		}
+	}
+	f.Setenv(shared, hex.EncodeToString(rf))
 	// a passphrase file at the lowest scrypt cost: SealPassphrase uses the
 	// package's cost, so it is sealed here the same way at minScryptN
 	h := passHeader()
