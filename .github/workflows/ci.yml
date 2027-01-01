@@ -421,6 +421,22 @@ jobs:
           go-version-file: go.mod
       - run: make security
 
+  # Secrets in the commits of a pull request (scripts/secret-scan.sh: gitleaks,
+  # a pinned release checked by its sha256). Pull requests only: the range it
+  # scans is the pull request's, which a push to main or a release lacks.
+  secret-scan:
+    name: Secret scan
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Secret scan of the pull request's commits
+        run: sh scripts/secret-scan.sh
+
   # Real SSH, databases, caches and storage in Docker: each area of the lab
   # (test/e2e/run.sh --list) on a runner of its own, at the same time.
   e2e-areas:
