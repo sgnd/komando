@@ -188,7 +188,7 @@ func TestSiteTestSendsNoRequest(t *testing.T) {
 	if n := <-got; n != 0 {
 		t.Errorf("the test sent %d bytes to the page", n)
 	}
-	mustRun(t, "site", "web", "add", "dead", "http://"+closedAddr(t)+"/")
+	mustRun(t, "site", "web", "add", "dead", "http://"+closedAddr+"/")
 	if d, e := invRun(t, "site", "web", "test", "dead"); e == nil {
 		if sum, _ := d["summary"].(map[string]any); sum["failed"] != float64(1) {
 			t.Errorf("a closed port tested ok: %v", d)

@@ -2,9 +2,14 @@ package cli
 
 import (
 	"context"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -119,5 +124,65 @@ func TestImportResolvesEachNameOnce(t *testing.T) {
 		if h.Protected != (h.Name == "alias") {
 			t.Errorf("%s protected=%v", h.Name, h.Protected)
 		}
+	}
+}
+
+// inventory.LookupHost is the resolver behind the check for two names of
+// one server. It is a variable for tests only: program code that set it
+// would choose what a name resolves to for every check.
+func TestOnlyTestsReplaceTheResolver(t *testing.T) {
+	declared := 0
+	fset := token.NewFileSet()
+	for _, dir := range []string{"../../internal", "../../cmd"} {
+		err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() && d.Name() == "testdata" {
+				return filepath.SkipDir
+			}
+			if d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+				return nil
+			}
+			file, err := parser.ParseFile(fset, p, nil, parser.SkipObjectResolution)
+			if err != nil {
+				return err
+			}
+			own := file.Name.Name == "inventory"
+			resolver := func(e ast.Expr) bool {
+				switch x := e.(type) {
+				case *ast.Ident:
+					return own && x.Name == "LookupHost"
+				case *ast.SelectorExpr:
+					id, ok := x.X.(*ast.Ident)
+					return ok && id.Name == "inventory" && x.Sel.Name == "LookupHost"
+				}
+				return false
+			}
+			ast.Inspect(file, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.ValueSpec:
+					if own && x.Names[0].Name == "LookupHost" {
+						declared++
+					}
+				case *ast.AssignStmt:
+					if slices.ContainsFunc(x.Lhs, resolver) {
+						t.Errorf("%s sets inventory.LookupHost; only a test may", fset.Position(x.Pos()))
+					}
+				case *ast.UnaryExpr:
+					if x.Op == token.AND && resolver(x.X) {
+						t.Errorf("%s takes the address of inventory.LookupHost; only a test may", fset.Position(x.Pos()))
+					}
+				}
+				return true
+			})
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if declared != 1 {
+		t.Errorf("inventory.LookupHost is declared %d times: this test no longer looks at the resolver", declared)
 	}
 }

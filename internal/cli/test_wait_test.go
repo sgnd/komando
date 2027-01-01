@@ -1,13 +1,19 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/sgnd/komando/internal/driver"
+	"github.com/sgnd/komando/internal/netx"
 	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -35,18 +41,6 @@ func runWait(t *testing.T, args ...string) (waitEnv, time.Duration, error) {
 		t.Fatalf("%v\n%s", e, got)
 	}
 	return env, time.Since(t0), err
-}
-
-// closedPort is a TCP port nothing listens on (yet).
-func closedPort(t *testing.T) int {
-	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
-	return p
 }
 
 // lateServer listens on a new port as a server that is still starting: it
@@ -146,9 +140,54 @@ func TestTestWaitGivesUp(t *testing.T) {
 	saved := waitInterval
 	waitInterval = 100 * time.Millisecond
 	t.Cleanup(func() { waitInterval = saved })
-	addLateHost(t, "never", closedPort(t))
+	addLateHost(t, "never", closedPort)
 	env, _, err := runWait(t, "test", "never", "--wait", "1s")
 	if err == nil || env.Data.Results[0].OK || env.Data.WaitedMS < 1000 || env.Data.Results[0].Error.Code != "CONNECTION_REFUSED" {
 		t.Fatalf("err %v, waited %dms, results %+v", err, env.Data.WaitedMS, env.Data.Results)
+	}
+}
+
+// `test all` covers every kind of target komando knows: each kind of
+// connection, servers and each kind of VPN. The kinds come from the code, so
+// a new one that the selection or the round leaves out fails here.
+func TestTestAllCoversEveryKind(t *testing.T) {
+	invHome(t)
+	st := &store.State{Hosts: map[string]*store.Host{}, Conns: map[string]*store.Conn{}, Vpns: map[string]*store.Vpn{}}
+	st.Hosts["server"] = &store.Host{Name: "server", Address: "127.0.0.1", Port: 1, User: "u"}
+	want := map[string]string{"server": "host"}
+	for _, k := range driver.Kinds() {
+		name := "conn-" + k.Name
+		st.Conns[name] = &store.Conn{Name: name, Kind: k.Name, URL: strings.Fields(k.Example)[0]}
+		want[name] = k.Name
+	}
+	var vpns []string
+	for _, k := range netx.KindNames() {
+		st.Vpns["vpn-"+k] = &store.Vpn{Name: "vpn-" + k, Kind: k}
+		vpns = append(vpns, k)
+	}
+	sel, err := resolveSelection(tcl, st, "all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var picked []string
+	for _, v := range sel.Vpns {
+		picked = append(picked, v.Kind)
+	}
+	slices.Sort(picked)
+	if !slices.Equal(picked, vpns) {
+		t.Errorf("test all picks the VPN kinds %v, want %v", picked, vpns)
+	}
+	// the round itself, with the time already up: every target gets its row
+	// and nothing is dialled. The VPNs stay out: a test of one may start a
+	// session process.
+	sel.Vpns = nil
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	got := map[string]string{}
+	for _, r := range testRound(tcl, ctx, st, sel) {
+		got[r.Host] = r.Kind
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("test all gave rows for %v, want %v", got, want)
 	}
 }

@@ -15,10 +15,13 @@ import (
 // so each guard of the server applies as if the server had been named.
 
 // addSwarm adds the server name and, through its swarm tag, the swarm
-// service name-swarm (the tag is removed by the C cluster row).
+// service name-swarm (the tag is removed by the C cluster row). Each server
+// has an address of its own, from the digit its name ends in, so no test
+// here depends on how two names of one address are treated. Nothing listens
+// on those low ports.
 func addSwarm(t *testing.T, name string, flags ...string) {
 	t.Helper()
-	mustRun(t, append([]string{"host", "ssh", "add", name, "deploy@" + closedAddr(t), "--tag", "swarm"}, flags...)...)
+	mustRun(t, append([]string{"host", "ssh", "add", name, "deploy@127.0.0.1:" + name[len(name)-1:], "--tag", "swarm"}, flags...)...)
 	st, err := store.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -108,7 +111,7 @@ func TestSwarmServiceTierThroughManager(t *testing.T) {
 func TestSwarmServiceFound(t *testing.T) {
 	invHome(t)
 	addSwarm(t, "swarm1")
-	mustRun(t, "host", "ssh", "add", "web1", "deploy@"+closedAddr(t))
+	mustRun(t, "host", "ssh", "add", "web1", "deploy@127.0.0.1:3")
 	st, err := store.Load()
 	if err != nil {
 		t.Fatal(err)

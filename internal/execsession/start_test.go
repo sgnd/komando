@@ -49,14 +49,19 @@ func sessionDir(home string) string { return filepath.Join(home, ".komando", "se
 // waitFile waits up to 15 s for the session's file name, and gives its text.
 func waitFile(t *testing.T, home, name string) string {
 	t.Helper()
-	p := filepath.Join(sessionDir(home), name)
+	return waitPath(t, filepath.Join(sessionDir(home), name))
+}
+
+// waitPath waits up to 15 s for the file p, and gives its text.
+func waitPath(t *testing.T, p string) string {
+	t.Helper()
 	for range 150 {
 		if b, err := os.ReadFile(p); err == nil {
 			return string(b)
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	t.Fatalf("no %s after 15 s", name)
+	t.Fatalf("no %s after 15 s", filepath.Base(p))
 	return ""
 }
 
@@ -710,6 +715,12 @@ func TestStartScriptPartialMarkGoesWhenTheWriterEnds(t *testing.T) {
 	if o := waitOut(t, home, "early\nlate\n"); o != "early\nlate\n" {
 		t.Fatalf("out.log %q", o)
 	}
+	waitNoPartial(t, home)
+}
+
+// waitNoPartial waits up to 10 s for the partial mark to be gone.
+func waitNoPartial(t *testing.T, home string) {
+	t.Helper()
 	for range 100 {
 		if _, err := os.Stat(filepath.Join(sessionDir(home), "partial")); errors.Is(err, os.ErrNotExist) {
 			return
@@ -752,10 +763,7 @@ func TestStartScriptCapperDoneBeforeTheMark(t *testing.T) {
 	if o := waitOut(t, home, "hi\n"); o != "hi\n" {
 		t.Fatalf("out.log %q", o)
 	}
-	time.Sleep(5 * time.Second) // the capper's slow rm ends
-	if _, err := os.Stat(filepath.Join(sessionDir(home), "partial")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("a partial mark stayed on a whole log: %v", err)
-	}
+	waitNoPartial(t, home) // the root wrote exit last: no mark comes after it
 }
 
 // When the partial mark cannot be written (here a folder of that name; on a

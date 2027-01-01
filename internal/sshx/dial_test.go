@@ -394,9 +394,8 @@ func TestAgentConnectionIsClosedAfterLogin(t *testing.T) {
 		}
 		c.Close()
 	}
-	ln, _ := net.Listen("tcp", "127.0.0.1:0")
-	refused := &store.Host{Name: "down", Address: "127.0.0.1", Port: ln.Addr().(*net.TCPAddr).Port, User: "u"}
-	ln.Close()
+	// a privileged port no test listens on
+	refused := &store.Host{Name: "down", Address: "127.0.0.1", Port: 1, User: "u"}
 	for range 5 {
 		if _, err := Dial(context.Background(), st, refused, o); err == nil {
 			t.Fatal("dial to a closed port succeeded")
@@ -453,7 +452,9 @@ func TestFetchHostKeyThroughJumpHost(t *testing.T) {
 	th, tp := testSSHD(t, tk)
 	tgt := &store.Host{Name: "target", Address: th, Port: tp, User: "u", Identity: key, Via: "bastion"}
 	st := newState(&store.Host{Name: "bastion", Address: bh, Port: bp, User: "u", Identity: key}, tgt)
-	got, err := FetchHostKey(context.Background(), st, tgt, Options{ConnectTimeout: 5 * time.Second, HostKeyPolicy: "accept-new"})
+	// two SSH handshakes and the bastion's pin on a loaded runner: the time
+	// is no part of what this test checks, so it is far more than they need
+	got, err := FetchHostKey(context.Background(), st, tgt, Options{ConnectTimeout: 2 * time.Minute, HostKeyPolicy: "accept-new"})
 	if err != nil {
 		t.Fatal(err)
 	}

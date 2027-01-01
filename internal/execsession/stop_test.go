@@ -286,19 +286,36 @@ func runStopIn(t *testing.T, home string, rec *store.ExecSession, sig string) (s
 	return runShOut(t, home, text)
 }
 
-// startStoppable starts the real run inner in a session of its own group,
-// and gives its record once the run had a second to print.
-func startStoppable(t *testing.T, home, inner string) *store.ExecSession {
+// runUp, in a run's text, says that the run is up to there: a trap before it
+// is set, output before it is written.
+const runUp = `: > "$HOME/up"; `
+
+// startStoppable starts inner, which holds runUp, in a session and gives its
+// home and record once the run is up. The start script gives the root 2 s to
+// come up and then exits with ExitNoGroup, with nothing run: a loaded
+// machine can need longer, so such a start is made again, each in a home of
+// its own (a root that comes up late finds its folder gone). A root that
+// never comes up fails every start.
+func startStoppable(t *testing.T, inner string) (string, *store.ExecSession) {
 	t.Helper()
-	got, code := runStart(t, home, Start{ID: testID, Shown: "x", Run: startRun(inner), LogMax: 1 << 20}, "", fakeSetsid(t, "0", true))
+	setsid := fakeSetsid(t, "0", true)
+	var home, got string
+	var code int
+	for range 10 {
+		home = t.TempDir()
+		got, code = runStart(t, home, Start{ID: testID, Shown: "x", Run: startRun(inner), LogMax: 1 << 20}, "", setsid)
+		if code != ExitNoGroup {
+			break
+		}
+	}
 	f, _, err := ReadStart("dev", code, got, testID)
 	if err != nil {
 		t.Fatalf("start: %v (exit %d) %q", err, code, got)
 	}
 	rec := &store.ExecSession{ID: testID, PID: f.PID, PGID: f.PGID, ProcStart: f.Start}
 	t.Cleanup(func() { _ = syscall.Kill(-f.PGID, syscall.SIGKILL) })
-	time.Sleep(time.Second)
-	return rec
+	waitPath(t, filepath.Join(home, "up"))
+	return home, rec
 }
 
 // readSession reads session testID in home with the real read script.
@@ -323,8 +340,7 @@ func readSession(t *testing.T, home string) (Status, string) {
 // output up to the stop stays in the log, and the run's own ending still
 // runs: its exit written (T3), no lost mark, the fifo gone.
 func TestStopCommandKeepsOutputAndMarksTheSignal(t *testing.T) {
-	home := t.TempDir()
-	rec := startStoppable(t, home, `echo a; sleep 30; echo late`)
+	home, rec := startStoppable(t, `echo a; `+runUp+`sleep 30; echo late`)
 	got, code := runStopIn(t, home, rec, "TERM")
 	if code != 0 || !strings.Contains(got, "signalled group") {
 		t.Fatalf("stop exit %d, %q", code, got)
@@ -351,8 +367,7 @@ func TestStopCommandKeepsOutputAndMarksTheSignal(t *testing.T) {
 // no killed mark says the run ended while it goes on, and its exit is
 // written when it really ends.
 func TestStopCommandRefusesSignalsTheRunIgnores(t *testing.T) {
-	home := t.TempDir()
-	rec := startStoppable(t, home, `sleep 2`)
+	home, rec := startStoppable(t, runUp+`sleep 2`)
 	for _, sig := range []string{"INT", "HUP", "QUIT"} {
 		_, err := StopCommand(rec, sig, false)
 		var oe *out.Error
@@ -409,8 +424,7 @@ func TestStopCommandSaysTheRunStillRuns(t *testing.T) {
 // the run again, so the session does not read as ended, and a KILL stop
 // still finds the recorded root.
 func TestStopKeepsTheRootWhileTheRunIgnoresTERM(t *testing.T) {
-	home := t.TempDir()
-	rec := startStoppable(t, home, `trap '' TERM; sleep 30`)
+	home, rec := startStoppable(t, `trap '' TERM; `+runUp+`sleep 30`)
 	if got, code := runStopIn(t, home, rec, "TERM"); code != ExitStillRunning {
 		t.Fatalf("TERM stop exit %d, %q; want %d", code, got, ExitStillRunning)
 	}
@@ -466,8 +480,7 @@ func TestTimeoutOfARunThatIgnoresTERM(t *testing.T) {
 // takes its mark back, and the run's exit code is still there, so the
 // session reads as ended with it, not as lost.
 func TestStopRaceKeepsTheExitCode(t *testing.T) {
-	home := t.TempDir()
-	rec := startStoppable(t, home, `sleep 2; exit 7`)
+	home, rec := startStoppable(t, runUp+`sleep 1; exit 7`)
 	slow := t.TempDir()
 	for _, tool := range []string{"ps", "sed"} {
 		real, err := exec.LookPath(tool)
@@ -603,8 +616,7 @@ func exitOf(err error) int {
 // C652: a stop that signals nothing (the stored process is not the live
 // one) leaves no killed mark: the run's own end still decides.
 func TestStopCommandUnmarksWhenNothingWasSignalled(t *testing.T) {
-	home := t.TempDir()
-	rec := startStoppable(t, home, `sleep 30`)
+	home, rec := startStoppable(t, runUp+`sleep 30`)
 	stale := *rec
 	stale.ProcStart += "0"
 	if got, code := runStopIn(t, home, &stale, "TERM"); code != ExitNotRunning {
@@ -618,8 +630,7 @@ func TestStopCommandUnmarksWhenNothingWasSignalled(t *testing.T) {
 // C652: the killed mark is never written through a link the run left in
 // its folder; the stop still stops the run.
 func TestStopCommandMarkNotThroughALink(t *testing.T) {
-	home := t.TempDir()
-	rec := startStoppable(t, home, `sleep 30`)
+	home, rec := startStoppable(t, runUp+`sleep 30`)
 	target := filepath.Join(t.TempDir(), "elsewhere")
 	if err := os.WriteFile(target, nil, 0o600); err != nil {
 		t.Fatal(err)

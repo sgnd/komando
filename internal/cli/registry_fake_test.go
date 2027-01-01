@@ -376,7 +376,7 @@ func TestRegistryRmSaysWhatGoes(t *testing.T) {
 	if !strings.Contains(e.Message, "deletes shop/api@sha256:") || !strings.Contains(e.Message, "every tag on it: latest, v9") {
 		t.Errorf("message: %s", e.Message)
 	}
-	mustRun(t, "registry", "oci", "add", "dead", "registry://"+closedAddr(t)+"?tls=false")
+	mustRun(t, "registry", "oci", "add", "dead", "registry://"+closedAddr+"?tls=false")
 	wantCode(t, "POLICY_BLOCKED", "registry", "oci", "image", "delete", "dead", "shop/api:v9")
 	if e := wantCode(t, "POLICY_BLOCKED", "registry", "oci", "image", "prune", "mem", "shop/api", "--keep", "1"); !strings.Contains(e.Message, "old images of shop/api") {
 		t.Errorf("prune: %s", e.Message)

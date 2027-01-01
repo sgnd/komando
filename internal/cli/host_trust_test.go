@@ -158,19 +158,13 @@ func TestHostTrustNeverRepinsSilently(t *testing.T) {
 // must still be there when the test ends.
 func keySSHDDown(t *testing.T) {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := ln.Addr().String()
-	ln.Close()
-	mustRun(t, "host", "ssh", "add", "down", "root@"+addr)
+	mustRun(t, "host", "ssh", "add", "down", "root@"+closedAddr)
 	k := trustSigner(t).PublicKey()
-	if _, err := sshx.PinHostKey(addr, k, false); err != nil {
+	if _, err := sshx.PinHostKey(closedAddr, k, false); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if fps := pinnedFingerprints(t, addr); len(fps) != 1 || fps[0] != ssh.FingerprintSHA256(k) {
+		if fps := pinnedFingerprints(t, closedAddr); len(fps) != 1 || fps[0] != ssh.FingerprintSHA256(k) {
 			t.Errorf("a failed fetch changed the pin of down: %v", fps)
 		}
 	})
