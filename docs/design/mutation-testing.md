@@ -124,10 +124,17 @@ A `Timeout` (a mutant that takes over `MUTATION_TIMEOUT` seconds, default 120) c
 ## The campaign in CI
 
 The whole campaign is too long for a laptop (about 9,000 mutants, most of
-them 10 to 20 seconds each). The workflow `.github/workflows/mutation.yml` runs
-it on GitHub: **Actions, Mutation, Run workflow** (nothing else starts it). It
-has no secret, reads the code and never pushes; two campaigns never run at
-once.
+them 10 to 20 seconds each). A run happens in one of two places:
+
+- on a private machine, one heavy run at a time;
+- in the CI of a private repository that holds a copy of this tree, with the
+  workflow `.github/workflows/mutation.yml`.
+
+**Never dispatch the workflow on this public repository.** Any signed-in
+GitHub user can download the artifacts of a public repository, and the
+survivor list says which lines no test notices. Nothing starts the workflow by
+itself. It has no secret, reads the code and never pushes; two campaigns never
+run at once.
 
 | Job | What it does |
 |---|---|
@@ -135,9 +142,9 @@ once.
 | Mutants of FAMILY | one job per family, `make mutation` with `MUTATION_FAMILY`; keeps the survivor list and the mewt database as an artifact |
 | Report | `scripts/mutation-report.sh`: joins the survivor lists into the artifact `mutation-report`; the job summary shows counts per family (with its state: `finished`, `stopped: D of T mutants done` or `no list`) and per file; red when a job was red, a family was stopped at its time limit (even with 0 survivors) or a family has no list |
 
-The survivor list is a map of the lines no test notices, and the repository is public: the run log and the job summary show counts only (`MUTATION_QUIET=1`), and the full list lives in the artifacts, kept for 14 days.
-
-Dispatch a campaign only after every fix of a survivor on a refusal path is on main, and never while such a survivor is still open, because any signed-in GitHub user can download the artifacts of a public repository for as long as they are kept.
+The run log and the job summary show counts only (`MUTATION_QUIET=1`); the full
+list lives in the artifacts of the private repository, kept for 14 days. Keep
+a list out of public issues and pull requests too.
 
 mewt is installed in the job at the pinned version, checked against the sha256
 in the workflow. A job should end in about 90 minutes: when a line grows past about 90 estimated minutes, split it (see "Split a big file").

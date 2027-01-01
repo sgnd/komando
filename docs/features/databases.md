@@ -21,7 +21,7 @@ kind is refused with the words that fit it (`WRONG_KIND`).
 
 Typed alone, `komando database postgres add` asks for each part step by step.
 
-komando calls a database a **conn** (see the [glossary](glossary.md)).
+Komando calls a database a **conn** (see the [glossary](glossary.md)).
 The kind comes from the start of the URL:
 
 | Kind | URL example |
@@ -40,7 +40,7 @@ The kind comes from the start of the URL:
 their URL schemes and an example (the other types have their own
 `add`: `komando schema cache redis add`, and so on).
 
-Never put the password in the URL; komando refuses it. `--ask-password`
+Never put the password in the URL; Komando refuses it. `--ask-password`
 asks for it (hidden) and keeps it in the vault as `credential:prod-db-pass`.
 Or store it first (see [Secrets](secrets.md)):
 
@@ -55,14 +55,14 @@ RabbitMQ `management=`, and most kinds a CA or TLS mode. So for a conn
 with a stored password, every setting of its URL counts as part of where
 the password goes, except the few that move nothing (`connect_timeout`,
 `application_name` and other timeouts): an AI agent's change of any other
-needs your yes (`SECRET_DESTINATION`). komando reads a Postgres conn from
+needs your yes (`SECRET_DESTINATION`). Komando reads a Postgres conn from
 its URL only: never from `PG*` environment variables, and never with a
 password from `~/.pgpass` unless the URL names a `passfile=`.
 
-A SQLite conn never opens komando's own folder. For an AI agent it also
+A SQLite conn never opens Komando's own folder. For an AI agent it also
 never opens a file in a folder where logins are kept (`~/.ssh`, `~/.aws`,
 `~/.config/gcloud`, `~/.azure`, `~/.kube`, `~/.docker`) or any other file
-komando keeps from agents, links followed, and `database KIND backup --to` and
+Komando keeps from agents, links followed, and `database KIND backup --to` and
 `database KIND restore --from` refuse the same paths (`SENSITIVE_FILE`).
 
 A password that should never be kept on this computer can be typed each
@@ -77,12 +77,12 @@ komando database postgres edit prod-db --login password --ask-password   # back 
 `--login` takes the words `database postgres show` and `list` print in their `login`
 field: `ask` (a person types the password at every connect; never
 stored), `password` (a stored one: `--ask-password` or `--credential`)
-or `none` (komando sends no password of its own: the URL's own login, a
+or `none` (Komando sends no password of its own: the URL's own login, a
 cloud login, or none). A login-ask conn asks as a
 [login-ask server](servers.md#type-the-password-each-time---login-ask)
 does: at your terminal (hidden), in an app's window, or, for an AI agent's
-command, in komando's own window, which names the conn, its user,
-address, the way there (`--via`) and the command; komando never shows the
+command, in Komando's own window, which names the conn, its user,
+address, the way there (`--via`) and the command; Komando never shows the
 password to the agent. A cancel stops the command with `DECLINED`, and the window
 stays shut for that conn for a minute. A script, or an agent with no
 screen, gets `NEEDS_PERSON`. Only you set where the password goes: an AI
@@ -98,7 +98,7 @@ there. A conn has no kept login, so every command asks; use TLS
 (`sslmode=verify-full`, `tls=true`) so the server is checked before the
 password goes out.
 
-`--via web1` means "the database is only reachable from web1". komando
+`--via web1` means "the database is only reachable from web1". Komando
 connects through web1 over SSH by itself: there is no tunnel to start and no
 port opens on your computer. `--via` can also be a chain or a VPN (see
 [Tunnels](tunnels.md) and [VPNs](vpn.md)). A conn that goes straight over
@@ -188,9 +188,9 @@ instead of JSON or a table. NULL is an empty field, binary is `\x` hex:
 komando database postgres query prod-db -o csv "select id, email from users" > users.csv
 ```
 
-A CSV or TSV export has every row, unless you give `--limit` (komando
+A CSV or TSV export has every row, unless you give `--limit` (Komando
 then says on stderr when it stopped there). If the rows are more than
-`--max-output` bytes, komando prints nothing and fails with
+`--max-output` bytes, Komando prints nothing and fails with
 `OUTPUT_TRUNCATED` (exit 1), so a file is never cut without you knowing:
 raise `--max-output`, or for a whole database use `komando database KIND backup`.
 Errors go to stderr, so the file holds only rows.
@@ -260,21 +260,21 @@ The seatbelts:
   `LOAD`, MySQL `INSTALL PLUGIN` and `SONAME`, SQL Server
   `CREATE ASSEMBLY`), and a few more. `komando policy list` shows them
   all; `komando policy check --conn-kind postgres "..."` tests a query.
-- At your terminal komando asks you first (a protected conn: a yes;
+- At your terminal Komando asks you first (a protected conn: a yes;
   destructive SQL: you type the conn's name); an AI agent or a script adds
   `--yes` (or `--allow-dangerous`) after a person agrees. Without it, it
   gets `PROTECTED_TARGET` or `POLICY_BLOCKED` (exit 6). See
   [Safety](safety.md#what-needs-a-yes).
 - A few admin functions that a read-only transaction does not stop (ending
-  sessions, reading server files, `dblink`) are blocked by komando's own
+  sessions, reading server files, `dblink`) are blocked by Komando's own
   checks.
-- `BEGIN` and `COMMIT` are refused: komando runs everything in one
+- `BEGIN` and `COMMIT` are refused: Komando runs everything in one
   transaction. Each statement is sent to the server on its own, and if one
-  still ends that transaction, komando stops before the next one.
+  still ends that transaction, Komando stops before the next one.
 - Without `--write` the session is read-only too (on Postgres, unless a
   pooler such as PgBouncer refuses the setting; then only the transaction
   is).
-- SQL that komando cannot read the way the server does is refused
+- SQL that Komando cannot read the way the server does is refused
   (`SQL_HIDDEN_CODE`): MySQL `/*! ... */` comments, Postgres `U&"..."`
   names, a number written right before `$` (`1abc$$`), a MySQL `--`
   followed by a non-ASCII byte. Changing the client character set
@@ -286,7 +286,7 @@ The seatbelts:
   `SET` and a few more reads). They must be sent alone, and a dry run only
   reports them.
 - A dry run also skips what a rollback does not undo: `setval()`, ending
-  sessions, `COPY ... PROGRAM`, server files, `dblink`, and code komando
+  sessions, `COPY ... PROGRAM`, server files, `dblink`, and code Komando
   cannot see into (`DO`, `CALL`, `EXECUTE`). If the real run would be
   blocked (no `--allow-dangerous`, or a protected conn without `--yes`), a
   dry run runs nothing and only shows the plan. A function you call by name
@@ -296,7 +296,7 @@ The seatbelts:
   only plans, so it is a read. `explain analyze` really runs the query, so
   one that changes data needs `--write` there too.
 
-These checks catch mistakes. For real limits, give komando a database user
+These checks catch mistakes. For real limits, give Komando a database user
 with only the rights it needs.
 
 ## Back up and restore
@@ -312,7 +312,7 @@ prod-db: backups/prod-db-2026-11-13.sql.gz (48.2 MiB)
 Typed alone, `komando database KIND backup` asks which database to back up, then
 which file to save it to.
 
-Which kinds komando can back up itself:
+Which kinds Komando can back up itself:
 
 | Kind | `database KIND backup` / `restore` | Instead |
 |------|--------------------------|---------|
@@ -344,7 +344,7 @@ komando database postgres backup prod-db --to prod.dump --format custom --run-on
 komando database postgres restore staging-db --from prod.dump --run-on db1             # pg_restore runs on db1
 ```
 
-A restore can overwrite data. At your terminal komando asks you first;
+A restore can overwrite data. At your terminal Komando asks you first;
 an AI agent or a script adds `--allow-dangerous` (and `--yes` on a
 protected conn) after a person agrees. See [Restore safely](#restore-safely).
 
@@ -358,10 +358,10 @@ name inside it.
 
 `pg_dump` or `mysqldump` runs on a server that has it: the one you name with
 `--run-on HOST`, else the last server of the conn's `--via` path. Otherwise (a
-direct conn or a VPN, or a `--via` server without the tool) komando dumps by
+direct conn or a VPN, or a `--via` server without the tool) Komando dumps by
 itself, and nothing has to be installed. `runs_on` in the answer (and in
 `komando audit list`) names where the tool ran. A plain SQL restore is always run
-by komando itself, through the same `--via` path, never by `psql` or
+by Komando itself, through the same `--via` path, never by `psql` or
 `mysql`: those would obey client commands hidden in the file on that server.
 Only a PostgreSQL archive goes to `pg_restore` on the server. `tool` in the
 answer says which was used.
@@ -372,8 +372,8 @@ with `?tls=...`, the same TLS setting is passed to the server's tools (MySQL
 and MariaDB clients both work). For Postgres, `pg_dump` and `pg_restore`
 read the conn URL themselves: with `sslmode=verify-full` (or `verify-ca`)
 they check the database's certificate against `~/.postgresql/root.crt` on
-the server they run on, not against the system's CAs as komando does. With
-`pg_dump` 16 or newer, komando adds `sslrootcert=system`, so they use the
+the server they run on, not against the system's CAs as Komando does. With
+`pg_dump` 16 or newer, Komando adds `sslrootcert=system`, so they use the
 system's CAs too. An older one needs the CA in that file there; without it
 the dump stops with `DB_CONNECT` and a hint (install `postgresql-client` 16
 or newer, put the CA in `~/.postgresql/root.crt`, or reach the database
@@ -382,8 +382,8 @@ or newer, put the CA in `~/.postgresql/root.crt`, or reach the database
 ### A private CA (`?ca=credential:NAME`)
 
 The tools on the server check the database's certificate against the conn's
-CA too, the same full check komando makes: signed by that CA and naming the
-server. komando sends the CA after the password, on the tool's input, never
+CA too, the same full check Komando makes: signed by that CA and naming the
+server. Komando sends the CA after the password, on the tool's input, never
 on its command line. It lands in a new folder in `/tmp` that only the login
 user can open, and goes once the tool ends. `pg_dump` and `pg_restore` of
 any version get it as `sslrootcert=` with `sslmode=verify-full` (in place of
@@ -393,7 +393,7 @@ the URL has no `tls=`.
 
 ### Run the dump on a server you choose (`--run-on HOST`)
 
-This helps when the conn goes through a VPN (komando then can only write
+This helps when the conn goes through a VPN (Komando then can only write
 plain SQL itself) but a server you manage has `pg_dump` and can reach the
 database, often the database server itself:
 
@@ -403,7 +403,7 @@ komando database postgres backup prod-db --to prod.dump --format custom --run-on
 ```
 
 - `HOST` is a server from your list (a name or a selector that picks
-  exactly one); komando reaches it the usual way, through its own `--via`.
+  exactly one); Komando reaches it the usual way, through its own `--via`.
   The conn's password goes to it, so a `user@address` that is not in your
   list is refused, and for an AI agent a server other than the conn's
   own `--via` server needs your yes (`SECRET_DESTINATION`).
@@ -418,22 +418,22 @@ komando database postgres backup prod-db --to prod.dump --format custom --run-on
 - The backup streams back over SSH into `--to` on this computer (compressed
   here when it ends in `.gz`); nothing is written on the server, except a
   private CA's certificate while the tool runs.
-- `pg_dump` refuses a server newer than itself. komando reports that as
+- `pg_dump` refuses a server newer than itself. Komando reports that as
   `TOOL_TOO_OLD` with both versions and the package to install
   (`postgresql-client-NN`). A server named with `--run-on` is never skipped: a
   missing or old tool there is an error, while a `--via` server without a
-  usable tool falls back to komando's own plain SQL dump.
+  usable tool falls back to Komando's own plain SQL dump.
 - `database postgres restore --run-on HOST` runs `pg_restore` there for an archive, streaming
   the file to it over SSH. It asks the same as any restore. Plain SQL is
-  always restored by komando itself, so `--run-on` with a SQL file is refused.
+  always restored by Komando itself, so `--run-on` with a SQL file is refused.
 - PostgreSQL 17 tools write `SET transaction_timeout`, which servers before
-  17 do not know. komando's own restore of plain SQL skips that line on such
+  17 do not know. Komando's own restore of plain SQL skips that line on such
   servers. `pg_restore` 17 cannot load an archive into them, and an older
   `pg_restore` cannot read a newer archive: for an old server, dump with
   `--format custom` only from a `pg_dump` of its own major version, or use
   plain SQL.
 
-### What komando's own dump contains
+### What Komando's own dump contains
 
 Plain SQL that psql and mysql can also read:
 
@@ -459,21 +459,21 @@ Plain SQL that psql and mysql can also read:
 
 ### Restore safely
 
-- A restore can overwrite data. At your terminal komando first offers to
+- A restore can overwrite data. At your terminal Komando first offers to
   save the database as it is now (`Save a copy of staging-db as it is now
   first, so you can go back? [Y/n]`), then asks you to type the conn's
   name instead of `--allow-dangerous`. Scripts and AI agents get no
   question: run `komando database KIND backup NAME` first yourself, then add
   `--allow-dangerous` (and `--yes` on a protected conn) after a person
   agrees.
-- The file that was checked is the file that is restored. komando keeps
+- The file that was checked is the file that is restored. Komando keeps
   a fingerprint of every part of the file from the check; a file that is
   changed, replaced or made longer afterwards stops with `FILE_CHANGED`
   (exit 8) before the database is opened. The restore reads a private
   copy that matched the check whole, so it is never cut in two: a change
   anywhere in the file leaves the database untouched. Run the restore
-  again: komando checks the file as it is now.
-- That copy goes to komando's own run folder in your account's home folder (Linux and
+  again: Komando checks the file as it is now.
+- That copy goes to Komando's own run folder in your account's home folder (Linux and
   BSD: `~/.local/state/komando/run`; macOS: `~/Library/Application Support/komando/run`;
   Windows: `C:\Users\NAME\AppData\Local\komando\run` (your profile folder); no variable moves it),
   mode 0600, and is removed when the restore ends, whatever the end. On
@@ -485,29 +485,29 @@ Plain SQL that psql and mysql can also read:
   the restore before it starts (`RESTORE_SPACE_MISSING`).
 - A MySQL `DELIMITER` after a statement on the same line is refused
   (`UNSAFE_BACKUP`); mysqldump writes it on a line of its own.
-- A PostgreSQL archive (`--format custom`) is read too: komando checks the
+- A PostgreSQL archive (`--format custom`) is read too: Komando checks the
   SQL in its table of contents (pg_dump 9.5 to 17 archives) and names what
   it does beyond writing data, as for plain SQL (`COPY ... PROGRAM`,
   `GRANT`, ...). The line numbers count in that SQL, as `pg_restore -f -`
-  prints it. An archive komando cannot read (another version, cut short,
+  prints it. An archive Komando cannot read (another version, cut short,
   damaged) is refused (`BAD_FILE`). One whose table of contents holds
   more than 256 MiB of SQL is refused with `FILE_TOO_LARGE`: dump fewer objects (`pg_dump -Fc -n
   SCHEMA` or `-t TABLE`) and restore each part, or run `pg_restore` by
   hand. One that keeps table data as SQL
-  (`pg_dump --inserts`) is named in the approval as SQL komando did not
+  (`pg_dump --inserts`) is named in the approval as SQL Komando did not
   read. A gzipped archive (`.dump.gz`) is refused: unpack it first.
 - A pg_dump tar archive (`-Ft`) or directory archive (`-Fd`) is refused
-  (`USAGE`) with its format named: komando does not check those formats.
+  (`USAGE`) with its format named: Komando does not check those formats.
   Any other tar file is refused the same way.
   Dump again with `--format custom` (`pg_dump -Fc`) or as plain SQL
   (`pg_dump -Fp`).
 - PostgreSQL restores run in one transaction: if anything fails, nothing
   changes. MySQL runs the statements in order and stops at the first error;
   what ran before it stays (`RESTORE_FAILED`).
-- komando reads the whole file before sending anything, the way psql and
+- Komando reads the whole file before sending anything, the way psql and
   mysql would read it. A file with client commands that could run programs
   or read files (`\!`, `system`, `\i`) is refused (`UNSAFE_BACKUP`), and so
-  is a file komando cannot follow: one that ends inside a quote or
+  is a file Komando cannot follow: one that ends inside a quote or
   comment, or a `SET` or `set_config` that changes
   `standard_conforming_strings` or adds `NO_BACKSLASH_ESCAPES`. A file that
   switches databases (`\connect`, from
@@ -549,7 +549,7 @@ komando database postgres query prod-db --write --allow-dangerous "select pg_can
 komando database postgres query prod-db --write --allow-dangerous "select pg_terminate_backend(4821)"   # end the whole connection
 ```
 
-Stopping a session is dangerous: at your terminal komando asks you first; an
+Stopping a session is dangerous: at your terminal Komando asks you first; an
 AI agent or a script adds `--allow-dangerous` after a person agrees.
 
 - SQLite has no server sessions, so there is nothing to list or stop.
@@ -584,11 +584,11 @@ komando database mysql user add staging-db app --credential app-pass --from-host
 
 `database KIND user add` and `database KIND user edit` work on PostgreSQL, MySQL, SQL Server, Oracle and
 ClickHouse. PostgreSQL gets a SCRAM-SHA-256 verifier and ClickHouse a salted
-SHA-256 hash, both computed by komando, so the password never reaches those
+SHA-256 hash, both computed by Komando, so the password never reaches those
 servers or their logs (`log_statement`, `pg_stat_activity`, `query_log`).
 MySQL, SQL Server and Oracle receive the password itself, which their own
 logs may keep. When the server refuses the statement and quotes it back,
-komando hides the password and the hash in that message too. An AI agent also needs `--yes` and a person's yes before the
+Komando hides the password and the hash in that message too. An AI agent also needs `--yes` and a person's yes before the
 password goes to the conn's server (`SECRET_DESTINATION`).
 
 Rights, removing a user and listing users are SQL, sent with
@@ -607,12 +607,12 @@ To change the password of the conn's own user, see [Rotate passwords](rotate.md)
 - Creating a user, setting its password, a statement that grants or revokes
   rights, and dropping a user are stopped for an AI agent or a script until
   a person agrees and it adds `--allow-dangerous` (`POLICY_BLOCKED` without
-  it). On a protected conn it also needs `--yes`. At your terminal komando
+  it). On a protected conn it also needs `--yes`. At your terminal Komando
   asks you instead: you type the user's name for `database KIND user add`, `database KIND user edit`
   and a statement that drops users, and the conn's name for the others.
 - A password typed in a `query` statement (`create role ... password '...'`)
   is on the command line, and the server receives it in clear, where its
-  statement log can keep it. komando hides it in the answer and in the audit
+  statement log can keep it. Komando hides it in the answer and in the audit
   log (`[hidden]`), but use `database KIND user add` and `database KIND user edit` for a password.
 - Rights follow each kind's SQL: PostgreSQL `grant ... on ... to`, MySQL
   `grant ... on shop.* to 'user'@'host'`, and for SQL Server, Oracle and
@@ -632,7 +632,7 @@ komando database postgres shell staging-db --write   # allow changes
 komando database postgres shell prod-db              # a protected conn asks first
 ```
 
-`database KIND shell` is komando's own SQL shell for PostgreSQL, MySQL/MariaDB,
+`database KIND shell` is Komando's own SQL shell for PostgreSQL, MySQL/MariaDB,
 SQL Server, Oracle, ClickHouse, Snowflake, BigQuery and SQLite, so nothing
 else needs to be installed. It connects through the conn's `--via` path,
 and every statement gets the same checks as
@@ -698,8 +698,8 @@ giving them the password:
   without `tls=true` uses no TLS; Oracle's own network encryption, when the
   server turns it on, encrypts but does not prove who the server is. A
   ClickHouse conn without `tls=true` is plain HTTP.
-- komando checks by default. When `database KIND add` (or `database KIND edit --url`) saves
-  such a conn and its URL does not say how to use TLS, komando adds
+- Komando checks by default. When `database KIND add` (or `database KIND edit --url`) saves
+  such a conn and its URL does not say how to use TLS, Komando adds
   `sslmode=verify-full` (Postgres), `tls=true` (MySQL, Oracle, ClickHouse,
   whose port 8123 becomes 8443) or `encrypt=true` (SQL Server) and says so in
   `warnings`. A URL that names a setting keeps it, and a conn through
@@ -750,9 +750,9 @@ komando database mongodb query shop-mongo --write --allow-dangerous '{"killOp": 
 komando database mongodb query shop-mongo '{"usersInfo": {"forAllDBs": true}}'       # users of every database, and their roles
 ```
 
-- komando rates each command before it sends it, as it does SQL: `find`,
+- Komando rates each command before it sends it, as it does SQL: `find`,
   `aggregate`, `count`, `distinct` and the other reads run as they are. A
-  command that changes data, or one komando does not know as a read, needs
+  command that changes data, or one Komando does not know as a read, needs
   `--write`; a protected conn also asks first. A `delete` or a
   multi-document `update` with an empty filter, `drop`, `dropDatabase`,
   user and role changes and `shutdown` are destructive. An `aggregate` with
@@ -806,13 +806,13 @@ komando database sqlserver query sales --write --allow-dangerous "kill 57"   # e
   logins (user and password); Windows and Entra ID logins are not
   supported.
 - **Its own certificate.** A certificate SQL Server made for itself may
-  have a negative serial number, which komando accepts; the chain and the
+  have a negative serial number, which Komando accepts; the chain and the
   host name are still checked, so `encrypt=true` needs `ca=` or
   `tls=skip-verify` for it as for any self-signed certificate.
 - **Without `--write` nothing stays.** SQL Server has no read-only
-  transaction, so komando runs the SQL in a transaction that it always
+  transaction, so Komando runs the SQL in a transaction that it always
   rolls back, and checks after each statement that this transaction is
-  still open. komando's checks come first, stricter than for the other
+  still open. Komando's checks come first, stricter than for the other
   databases, because T-SQL needs no `;` between statements:
   - a change anywhere in the text counts, so `select 1 delete from t` is a
     `DELETE` without `WHERE`;
@@ -835,7 +835,7 @@ komando database sqlserver query sales --write --allow-dangerous "kill 57"   # e
   transaction: send them alone, with `--write`; a dry run only reports them.
 - `SET SHOWPLAN_TEXT`, `SHOWPLAN_ALL`, `SHOWPLAN_XML`, `NOEXEC`, `PARSEONLY` and
   `FMTONLY` are refused: they would leave the statements after them unrun
-  or only planned. komando has no plan view on SQL Server; read the plan of
+  or only planned. Komando has no plan view on SQL Server; read the plan of
   a statement that ran from `sys.dm_exec_query_plan` with a query.
 - `sys.dm_exec_requests` and the other server views need the
   `VIEW SERVER STATE` permission; without it a login sees only its own
@@ -871,14 +871,14 @@ komando database oracle query erp --write --allow-dangerous "alter system cancel
   own port, often 2484) and `ca=credential:NAME` for a private CA (with
   `tls=true`). Logins are user and password; Oracle wallets, Kerberos and
   operating-system logins are not supported.
-- **Without `--write` nothing changes.** komando starts every run with
+- **Without `--write` nothing changes.** Komando starts every run with
   `SET TRANSACTION READ ONLY`, and checks after each statement that this
   transaction is still open.
 - **DDL commits on its own** in Oracle (`CREATE`, `ALTER`, `DROP`, `GRANT`,
   `TRUNCATE`, `COMMENT`, ...). So it always needs `--write`, must be sent on
   its own, and a dry run only reports it. `ALTER SESSION` is not DDL.
 - **PL/SQL.** A block (`BEGIN ... END;`, `DECLARE ...`) and `WITH FUNCTION`
-  run code komando cannot follow: they need `--write`, are destructive, and
+  run code Komando cannot follow: they need `--write`, are destructive, and
   a dry run skips them. A block runs to the end of the text or to a line
   with only `/`, as in SQL*Plus:
 
@@ -899,7 +899,7 @@ komando database oracle query erp --write --allow-dangerous "alter system cancel
   block. Names and text with letters outside ASCII must be quoted
   (`"Straße"`, `'café'`). `q'[...]'` quotes work. A `--` comment that
   holds a control character or an unusual line break is refused, because
-  komando cannot be sure where Oracle ends it.
+  Komando cannot be sure where Oracle ends it.
 - Calls to packages that reach other servers or files (`UTL_HTTP`,
   `UTL_FILE`, `DBMS_PIPE`, `DBMS_SCHEDULER`, ...) need `--write` and are
   destructive, and so is a call to any function that is not one of
@@ -908,7 +908,7 @@ komando database oracle query erp --write --allow-dangerous "alter system cancel
   database link (`orders@prodlink`) and an inline external table
   (`FROM EXTERNAL (...)`, which reads files on the database server and with
   a `PREPROCESSOR` runs a program there) count the same. A function called
-  without `()` looks like a column, so komando cannot see it: for a hard
+  without `()` looks like a column, so Komando cannot see it: for a hard
   limit, give the conn a user with only `SELECT` (or `READ`) grants.
 - `EXPLAIN PLAN` is refused (it writes into `PLAN_TABLE`): read the plan of a
   statement that ran from `V$SQL_PLAN`.
@@ -928,7 +928,7 @@ komando database oracle query erp --write --allow-dangerous "alter system cancel
 ## ClickHouse
 
 ClickHouse conns (23.3 and later) take the same `database` commands, in
-ClickHouse SQL. komando speaks ClickHouse's HTTP interface (port 8443 with
+ClickHouse SQL. Komando speaks ClickHouse's HTTP interface (port 8443 with
 TLS, 8123 without) with its own client, so nothing else needs to be
 installed:
 
@@ -948,11 +948,11 @@ komando database clickhouse query events --write --allow-dangerous "kill query w
   out). The options are `tls=` (`true`, `skip-verify`, `false`) and
   `ca=credential:NAME` for a private CA (with `tls=true`). Without a port it is
   8443 with TLS and 8123 without. Ports 9000 and 9440 are ClickHouse's
-  native protocol, which komando does not speak: it says so. A server
+  native protocol, which Komando does not speak: it says so. A server
   that opens only the native port can still be reached: add `--via` a
   server that can reach its port 8123 or 8443.
 - **Without `--write` nothing changes.** ClickHouse has no transactions,
-  but it has its own read-only mode: every request komando sends without
+  but it has its own read-only mode: every request Komando sends without
   `--write`, and every query that returns rows, carries the setting
   `readonly=1`, and the server refuses writes, DDL and setting changes.
   `SETTINGS` and `SET` in a read are refused for the same reason. Each
@@ -970,19 +970,19 @@ komando database clickhouse query events --write --allow-dangerous "kill query w
   `postgresql()`, `file()`, `executable()`, `Kafka`, ...) need `--write`
   and are destructive, also inside `DESCRIBE` or `EXPLAIN`. Functions
   the server's admin added as programs (executable user-defined functions)
-  run under `readonly=1` like any function: komando cannot tell them from
+  run under `readonly=1` like any function: Komando cannot tell them from
   ClickHouse's own functions by name.
 - **A read-only user.** A user whose settings profile has `readonly = 1`
-  may not send any setting, so komando sends none (its `--timeout` then
+  may not send any setting, so Komando sends none (its `--timeout` then
   only stops the waiting, not the query). A profile with `readonly = 2`
-  gets the timeout and the other settings, but komando does not send
+  gets the timeout and the other settings, but Komando does not send
   `readonly` for it. For a hard limit, give the conn such a user with only
   `SELECT` grants. A user whose settings profile reads queries as another
   language (`dialect = 'kusto'` or `'prql'`) is refused
-  (`SQL_SAFE_SETTINGS_REQUIRED`): komando checks ClickHouse SQL only.
+  (`SQL_SAFE_SETTINGS_REQUIRED`): Komando checks ClickHouse SQL only.
 - Text in `$$...$$` and names or text with letters outside ASCII outside
   quotes are refused (`SQL_HIDDEN_CODE`): use `'...'` (with `\'` for a quote) and
-  `` `...` ``. `FORMAT` and `INTO OUTFILE` are refused too: komando reads
+  `` `...` ``. `FORMAT` and `INTO OUTFILE` are refused too: Komando reads
   the rows itself (`-o csv`, `-o tsv`).
 - `explain indexes = 1 select ...` shows the plan with the indexes used;
   ClickHouse has no `EXPLAIN ANALYZE`.
@@ -996,7 +996,7 @@ komando database clickhouse query events --write --allow-dangerous "kill query w
 
 ## Snowflake
 
-Snowflake conns take the same `database` commands, in Snowflake SQL. komando
+Snowflake conns take the same `database` commands, in Snowflake SQL. Komando
 speaks Snowflake's SQL API (HTTPS) with its own client, so nothing else
 needs to be installed:
 
@@ -1019,7 +1019,7 @@ komando database snowflake query analytics --write --allow-dangerous "select sys
 - **Login.** Snowflake's SQL API takes no passwords, so `--credential`
   holds one of two things:
   - **A private key** (PEM, `-----BEGIN PRIVATE KEY-----`) for key-pair
-    login. komando signs a short-lived token with it for each hour of use.
+    login. Komando signs a short-lived token with it for each hour of use.
     Snowflake must know the public half: `ALTER USER APP_RO SET
     RSA_PUBLIC_KEY = '...'`. Store the key without a passphrase (the vault
     encrypts it): `openssl pkcs8 -topk8 -nocrypt -in rsa_key.p8 | komando
@@ -1033,16 +1033,16 @@ komando database snowflake query analytics --write --allow-dangerous "select sys
     ACCESS TOKEN ...`), which Snowflake lets stand where a password goes.
 
   Browser sign-in (SSO) and OAuth are not supported.
-- **Read-only is komando's check, not Snowflake's.** Snowflake has no
-  read-only mode komando can switch on, and each statement is a session of
-  its own, so nothing can be rolled back. Without `--write` komando sends
+- **Read-only is Komando's check, not Snowflake's.** Snowflake has no
+  read-only mode Komando can switch on, and each statement is a session of
+  its own, so nothing can be rolled back. Without `--write` Komando sends
   only statements it rates as reads, one per request, and asks Snowflake to
   run exactly one statement. A statement that is not a read (`INSERT`,
   `CREATE`, `COPY`, `CALL`, ...) needs `--write`, goes on its own, and a
   dry run only reports it. A function that calls out of Snowflake (an
   external function) is caught when it is created, not when it is called
   by name. Give the conn a role that may only read, so
-  a mistake in komando's checks cannot change anything either:
+  a mistake in Komando's checks cannot change anything either:
 
   ```sql
   CREATE ROLE ANALYST_RO;
@@ -1081,7 +1081,7 @@ komando database snowflake query analytics --write --allow-dangerous "select sys
 
 ## BigQuery
 
-BigQuery conns take the same `database` commands, in GoogleSQL. komando speaks
+BigQuery conns take the same `database` commands, in GoogleSQL. Komando speaks
 BigQuery's REST API with its own client (not the Google Cloud SDK), so
 nothing else needs to be installed:
 
@@ -1120,11 +1120,11 @@ komando database bigquery query warehouse --write --allow-dangerous "call bq.job
   no login at all. The login needs `roles/bigquery.jobUser` on the project
   and `roles/bigquery.dataViewer` on the datasets it reads; give a conn
   that only reads no more than that.
-- **Every statement is checked by BigQuery first.** komando sends each
+- **Every statement is checked by BigQuery first.** Komando sends each
   statement as a dry run (it runs nothing and costs nothing), which says
   what kind of statement BigQuery sees and how many bytes it would read.
   Without `--write` only what BigQuery calls a `SELECT` runs, after
-  komando's own check. A write (`INSERT`, `CREATE`, `MERGE`, ...) needs
+  Komando's own check. A write (`INSERT`, `CREATE`, `MERGE`, ...) needs
   `--write` and goes on its own (each statement is a job of its own, so
   nothing can be rolled back).
 - **Cost.** BigQuery bills by the bytes a query reads. A query that would
@@ -1135,9 +1135,9 @@ komando database bigquery query warehouse --write --allow-dangerous "call bq.job
   or without `--write`) is BigQuery's own dry run for every statement, also
   a `SELECT`: it shows what each would read and runs nothing. A run that
   times out cancels its job. Sizes count in powers of 1024: `10GB` is
-  10 GiB, `200GB` is 200 GiB. Every job komando starts is named `komando_`
+  10 GiB, `200GB` is 200 GiB. Every job Komando starts is named `komando_`
   plus a random ID and has the label `komando=<who ran it>`, so you can
-  find komando's jobs and their cost in BigQuery's job history.
+  find Komando's jobs and their cost in BigQuery's job history.
 - **Placeholders** are `?`, and the `--arg` values go as `STRING`: BigQuery
   does not turn text into numbers by itself, so write `CAST(? AS INT64)`.
 - **Destructive:** `DROP`, `TRUNCATE`,
@@ -1146,7 +1146,7 @@ komando database bigquery query warehouse --write --allow-dangerous "call bq.job
   commitments and project or organization options, `EXPORT DATA` (it writes
   outside BigQuery), `EXTERNAL_QUERY` and remote functions (they reach
   other services), `CALL` and `EXECUTE IMMEDIATE`.
-- **Scripts** (`DECLARE`, `SET`, `IF`, `BEGIN ... END`) are refused: komando
+- **Scripts** (`DECLARE`, `SET`, `IF`, `BEGIN ... END`) are refused: Komando
   sends each statement as a job of its own, so variables would not carry
   over. `BEGIN` and `COMMIT TRANSACTION` are refused too. A `/*` inside a
   comment, a raw string with a backslash before a quote, and names or text
@@ -1162,21 +1162,21 @@ komando database bigquery query warehouse --write --allow-dangerous "call bq.job
 
 ## Limits
 
-- `--login ask` relies on komando telling an AI agent from a person, by
+- `--login ask` relies on Komando telling an AI agent from a person, by
   the agent's environment only. Any program of your user can fake
-  komando's window, replace its binary or read its memory; see
+  Komando's window, replace its binary or read its memory; see
   [Servers](servers.md#limits). Files under `~/.postgresql` (a
   `root.crt` there) are read as Postgres does.
 
 **SQL Server**
 
 - Always Encrypted columns are not supported.
-- komando refuses a URL option it does not know. `TrustServerCertificate`
+- Komando refuses a URL option it does not know. `TrustServerCertificate`
   is refused too: write `tls=skip-verify` (with `encrypt=true`) instead.
 
 **Oracle**
 
-- komando refuses a URL option it does not know, and a service name with
+- Komando refuses a URL option it does not know, and a service name with
   characters other than letters, digits and `_ $ # . -`.
 - `EXPLAIN PLAN` typed into `database oracle query` is refused: it writes into `PLAN_TABLE`; read a plan from `V$SQL_PLAN`.
 - A trigger `ON DATABASE` (a logon trigger can lock everyone out) is
@@ -1189,12 +1189,12 @@ komando database bigquery query warehouse --write --allow-dangerous "call bq.job
   ClickHouse turns it into another letter.
 - `cluster()` and `Distributed` tables use clusters the admin set up, so
   they count as reads.
-- komando does not use a proxy from `HTTPS_PROXY` and does not follow
+- Komando does not use a proxy from `HTTPS_PROXY` and does not follow
   redirects. To go through a server, use `--via`.
 
 **Snowflake**
 
-- komando's Snowflake client is built from Snowflake's documentation and
+- Komando's Snowflake client is built from Snowflake's documentation and
   tested against a stand-in server, not against a real Snowflake account.
   Please report anything that does not work.
 - `PUT` and `GET` (stage files to and from this computer) do not run:
@@ -1202,13 +1202,13 @@ komando database bigquery query warehouse --write --allow-dangerous "call bq.job
   Snowflake's own tools.
 - `SET` and `USE` count as reads: they change only the session of that one
   request, which ends with it.
-- komando does not use a proxy from `HTTPS_PROXY` and does not follow
+- Komando does not use a proxy from `HTTPS_PROXY` and does not follow
   redirects. For a company proxy that inspects TLS, use `ca=credential:NAME`
   and reach it through `--via` or a `proxy` VPN.
 
 **BigQuery**
 
-- komando's BigQuery client is built from Google's REST reference and
+- Komando's BigQuery client is built from Google's REST reference and
   tested against a stand-in server, not against a real Google Cloud
   project. Please report anything that does not work.
 - `database bigquery shell` always uses the default `--max-bytes` cap.
@@ -1227,15 +1227,15 @@ komando database bigquery query warehouse --write --allow-dangerous "call bq.job
 | `DB_BYTES_LIMIT` | 6 | a BigQuery query would read more than `--max-bytes` (default 10GB), so it did not run | narrow the query, or raise `--max-bytes` after a person agrees |
 | `NOT_SUPPORTED` | 2 | the command does not work for this kind: `backup` and `restore` on SQL Server, Oracle, ClickHouse, Snowflake, BigQuery and MongoDB; `--analyze` on Oracle, ClickHouse, Snowflake and BigQuery; SQL commands on MongoDB | the hint says what to use instead |
 | `OUTPUT_TRUNCATED` | 1 | a CSV or TSV export is bigger than `--max-output`; nothing was printed | raise `--max-output`, narrow the SQL, or use `komando database KIND backup` |
-| `SQL_HIDDEN_CODE` | 2 | SQL komando cannot read the way the server does | rewrite it as the hint says |
-| `DUMP_UNSUPPORTED` | 2 | komando's own dump cannot write an object; the message names it | dump with `--run-on HOST` (pg_dump), or dump the other tables with `--table` |
+| `SQL_HIDDEN_CODE` | 2 | SQL Komando cannot read the way the server does | rewrite it as the hint says |
+| `DUMP_UNSUPPORTED` | 2 | Komando's own dump cannot write an object; the message names it | dump with `--run-on HOST` (pg_dump), or dump the other tables with `--table` |
 | `TOOL_MISSING` | 3 | `pg_dump`, `mysqldump` or `pg_restore` is not installed where it should run | install it there, or pick another server with `--run-on` |
 | `TOOL_TOO_OLD` | 5 | `pg_dump` is older than the database server, or `pg_restore` older than the archive | install the package the hint names |
 | `CONN_UNREACHABLE` | 4 | the tool cannot reach the database from the server it runs on | add a conn for the address that server sees (see [`--run-on`](#run-the-dump-on-a-server-you-choose---run-on-host)) |
-| `UNSAFE_BACKUP` | 6 | the backup file has client commands (`\!`, `system`, `\i`) or SQL komando cannot follow | remove that line if the file is not from a trusted dump |
+| `UNSAFE_BACKUP` | 6 | the backup file has client commands (`\!`, `system`, `\i`) or SQL Komando cannot follow | remove that line if the file is not from a trusted dump |
 | `RESTORE_UNSUPPORTED` | 2 | the file switches databases (`\connect`) | dump the one database without `--create` |
 | `RESTORE_FAILED` | 5 | the restore stopped at a line; PostgreSQL changed nothing, MySQL kept what ran before | fix the file, then restore it again |
-| `RESTORE_SPACE_MISSING` | 3 | too little free space in komando's run folder for the checked copy of the backup; the database was not touched | free the bytes the hint names in that folder, then restore again |
+| `RESTORE_SPACE_MISSING` | 3 | too little free space in Komando's run folder for the checked copy of the backup; the database was not touched | free the bytes the hint names in that folder, then restore again |
 | `NEEDS_TERMINAL` | 2 | `database KIND shell` was run without a terminal | use `database KIND query` |
 
 `database KIND backup` and `restore` report the same connection errors as `query`.
