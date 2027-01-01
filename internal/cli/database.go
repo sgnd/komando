@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"os"
 	"regexp"
 	"strconv"
@@ -91,6 +92,8 @@ type dbFlags struct {
 	maxBytes string
 	// sqlArg: the SQL as typed on the command line, "" for a file (noteWindowSQL)
 	sqlArg string
+	// db is --db: another database on the conn's server ("" is the URL's own)
+	db string
 }
 
 // queryNotes is the longer help of `database KIND query`.
@@ -98,7 +101,8 @@ const queryNotes = `More about query:
 A run stops after 30s unless --timeout (or the statement_timeout option in
 the database URL) allows more. Placeholders take their values from
 --arg, in order. -o csv and -o tsv print every row (up to --limit, if
-given) for spreadsheets and scripts.
+given) for spreadsheets and scripts. --db NAME runs it on another
+database of the same server (PostgreSQL, MySQL, SQL Server, ClickHouse).
 SQL that starts with a -- comment: pass it after -- or with -f -.
 
 SQL Server has no read-only transaction: without --write komando rolls the
@@ -160,6 +164,9 @@ func dbQueryCmd() *cobra.Command {
 			default:
 				return out.Usage("give the SQL as an argument or with --file, not both")
 			}
+			if err := checkDBFlag(cmd, f.db); err != nil {
+				return err
+			}
 			f.pickTable(cmd)
 			if st, c, ok := mongoConn(cl, args[0]); ok {
 				return runMongoQuery(cl, cmd.Context(), "db.query", st, c, q, f)
@@ -168,8 +175,85 @@ func dbQueryCmd() *cobra.Command {
 		}),
 	}
 	f.bind(c)
+	bindDB(c, &f.db)
 	c.Flags().StringVarP(&file, "file", "f", "", "read SQL from a file ('-' for stdin)")
 	return c
+}
+
+// bindDB adds --db to a body.
+func bindDB(c *cobra.Command, db *string) {
+	c.Flags().StringVar(db, "db", "", "another database on the same server (default: the one the saved URL names)")
+}
+
+// checkDBFlag refuses an empty --db: a script whose variable is empty must
+// not get the conn's own database instead.
+func checkDBFlag(cmd *cobra.Command, db string) error {
+	if cmd.Flags().Changed("db") && db == "" {
+		return out.Usage("--db takes a database name; leave it out for the one the saved URL names")
+	}
+	return nil
+}
+
+// withDB is a conn's name as a hint's command line needs it, with --db when
+// one was given.
+func withDB(name, db string) string {
+	if db == "" {
+		return name
+	}
+	return name + " --db " + argQ(db)
+}
+
+// noteDB adds --db to an audit record.
+func noteDB(rec map[string]any, db string) {
+	if db != "" {
+		rec["database"] = db
+	}
+}
+
+// connOn is the one database conn expr picks, or with db a copy of it that
+// opens database db on the same server. The copy keeps the conn's name,
+// password and marks; what other conns to db hide from AI agents is hidden
+// here too.
+func connOn(cl *call, st *store.State, expr, db string) (*store.Conn, error) {
+	c, err := singleConn(cl, st, expr, "db")
+	if err != nil || db == "" {
+		return c, err
+	}
+	cl.onDB = db
+	on := *c
+	if on.URL, err = urlOn(c.URL, db); err != nil {
+		return nil, err
+	}
+	notePersonal(cl, st, nil, []*store.Conn{&on})
+	return &on, nil
+}
+
+// urlOn is a conn URL with db as its database: the path, and no option
+// that names another one.
+func urlOn(raw, db string) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", out.Usage("komando cannot read the conn URL, so --db cannot change its database")
+	}
+	u.Path, u.RawPath = "/"+db, ""
+	q := u.Query()
+	n := len(q)
+	for key := range q {
+		if strings.EqualFold(key, "database") || strings.EqualFold(key, "dbname") {
+			delete(q, key)
+		}
+	}
+	if len(q) != n {
+		u.RawQuery = q.Encode()
+	}
+	t, err := driver.Parse(u.String())
+	if err != nil {
+		return "", err
+	}
+	if t.Database != db {
+		return "", out.Usage("--db %q is not a database name", db)
+	}
+	return u.String(), nil
 }
 
 // pickTable sets f.table from -o csv/tsv. Without --limit an export has
@@ -254,10 +338,11 @@ func openDB(cl *call, ctx context.Context, st *store.State, c *store.Conn, readO
 }
 
 type queryData struct {
-	Conn   string `json:"conn"`
-	Risk   string `json:"risk"`
-	Write  bool   `json:"write"`
-	DryRun bool   `json:"dry_run,omitempty"`
+	Conn     string `json:"conn"`
+	Database string `json:"database,omitempty"` // --db: the other database it ran on
+	Risk     string `json:"risk"`
+	Write    bool   `json:"write"`
+	DryRun   bool   `json:"dry_run,omitempty"`
 	*dbx.Result
 }
 
@@ -267,7 +352,7 @@ func runSQL(cl *call, ctx context.Context, name, connExpr, query string, f dbFla
 	if err != nil {
 		return err
 	}
-	c, err := singleConn(cl, st, connExpr, "db")
+	c, err := connOn(cl, st, connExpr, f.db)
 	if err != nil {
 		return err
 	}
@@ -277,6 +362,7 @@ func runSQL(cl *call, ctx context.Context, name, connExpr, query string, f dbFla
 	}
 	noteWindowSQL(cl, c.Kind, f.sqlArg)
 	rec := map[string]any{"conns": []string{c.Name}, "risk": plan.Risk.String(), "write": f.write}
+	noteDB(rec, f.db)
 	switch st.Settings.AuditSQL {
 	case "hash":
 		sum := sha256.Sum256([]byte(query))
@@ -329,7 +415,7 @@ func runSQL(cl *call, ctx context.Context, name, connExpr, query string, f dbFla
 			}
 			rec["committed"] = false
 			audit(cl, st, name, nil, "", true, rec)
-			cl.out.Print(name, queryData{Conn: c.Name, Risk: plan.Risk.String(), Write: f.write, DryRun: true, Result: res}, nil)
+			cl.out.Print(name, queryData{Conn: c.Name, Database: f.db, Risk: plan.Risk.String(), Write: f.write, DryRun: true, Result: res}, nil)
 			return nil
 		}
 	}
@@ -367,7 +453,7 @@ func printQuery(cl *call, name string, c *store.Conn, plan driver.SQLPlan, f dbF
 		// a cut export would look whole in a file: refuse it instead
 		for _, r := range res.Results {
 			if r.Truncated == "bytes" {
-				return out.Errf(out.ExitError, "OUTPUT_TRUNCATED", "raise --max-output (bytes, for example --max-output 104857600), or narrow the SQL with WHERE or LIMIT; a whole database copies with `komando database "+dbKindOf(c)+" backup "+c.Name+"`",
+				return out.Errf(out.ExitError, "OUTPUT_TRUNCATED", "raise --max-output (bytes, for example --max-output 104857600), or narrow the SQL with WHERE or LIMIT; a whole database copies with `komando database "+dbKindOf(c)+" backup "+withDB(c.Name, f.db)+"`",
 					"the rows are more than the output size cap (--max-output) allows; nothing was printed")
 			}
 		}
@@ -396,7 +482,7 @@ func printQuery(cl *call, name string, c *store.Conn, plan driver.SQLPlan, f dbF
 			cl.out.NotSimulated(r.Keyword + " statement: " + strings.TrimPrefix(r.Skipped, "dry run: "))
 		}
 	}
-	cl.out.Print(name, queryData{Conn: c.Name, Risk: plan.Risk.String(), Write: f.write, DryRun: cl.dryRun(), Result: res}, nil)
+	cl.out.Print(name, queryData{Conn: c.Name, Database: f.db, Risk: plan.Risk.String(), Write: f.write, DryRun: cl.dryRun(), Result: res}, nil)
 	return nil
 }
 

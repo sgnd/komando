@@ -79,6 +79,7 @@ type dumpOpts struct {
 	format     string // plain (SQL) or custom (pg_dump -Fc)
 	schemaOnly bool
 	tables     []string
+	db         string // --db: another database on the conn's server
 }
 
 // args adds the options to the tool's command line.
@@ -127,7 +128,8 @@ streams the backup back over SSH. Without such a server (a direct
 connection or a VPN) komando writes plain SQL itself. PostgreSQL can also
 write its own archive with --format custom (compressed, restored with
 pg_restore; needs pg_dump on a server). --table and --schema-only narrow
-the backup. SQLite databases are copied as a database file instead. An
+the backup, and --db NAME takes another database of the same server.
+SQLite databases are copied as a database file instead. An
 existing FILE is never overwritten. The file holds your data: it is
 created readable only by you.
 
@@ -144,6 +146,9 @@ func dbDumpCmd() *cobra.Command {
 		Short: "Save a copy of a database to a file on this computer",
 		Args:  cobra.ExactArgs(1),
 		RunE: inCall(func(cl *call, cmd *cobra.Command, args []string) error {
+			if err := checkDBFlag(cmd, o.db); err != nil {
+				return err
+			}
 			conn, file := args[0], false
 			if st, err := loadState(); err == nil {
 				if c, err := singleConn(cl, st, args[0], "db"); err == nil {
@@ -153,7 +158,7 @@ func dbDumpCmd() *cobra.Command {
 					}
 				}
 			}
-			def := defaultDumpFile(conn, o.format, time.Now())
+			def := defaultDumpFile(dumpName(conn, o.db), o.format, time.Now())
 			if file {
 				def = strings.TrimSuffix(def, ".sql.gz") + ".db"
 			}
@@ -178,12 +183,13 @@ func dbDumpCmd() *cobra.Command {
 				return err
 			}
 			if !cl.dryRun() {
-				textNote(cl, "To load it back: %s", restoreNote(cl, conn, to))
+				textNote(cl, "To load it back: %s", restoreNote(cl, conn, o.db, to))
 			}
 			return nil
 		}),
 	}
 	c.Flags().StringVar(&to, "to", "", "file to create on this computer (default: NAME-<date>.sql.gz; SQLite: NAME-<date>.db)")
+	bindDB(c, &o.db)
 	c.Flags().StringVar(&o.format, "format", "plain", "plain (SQL) or custom (PostgreSQL archive for pg_restore)")
 	c.Flags().BoolVar(&o.schemaOnly, "schema-only", false, "tables, indexes and functions, no rows")
 	c.Flags().StringArrayVar(&o.tables, "table", nil, "only this table (repeatable; SCHEMA.TABLE on PostgreSQL)")
@@ -236,6 +242,7 @@ func dbRestoreCmd() *cobra.Command {
 
 type transferData struct {
 	Conn        string   `json:"conn"`
+	Database    string   `json:"database,omitempty"` // backup --db: the other database it saved
 	File        string   `json:"file"`
 	Bytes       int64    `json:"bytes"`
 	Tool        []string `json:"tool,omitempty"`
@@ -273,7 +280,7 @@ func runDump(cl *call, ctx context.Context, connExpr, to, on string, o dumpOpts)
 	if err != nil {
 		return err
 	}
-	c, err := singleConn(cl, st, connExpr, "db")
+	c, err := connOn(cl, st, connExpr, o.db)
 	if err != nil {
 		return err
 	}
@@ -284,8 +291,8 @@ func runDump(cl *call, ctx context.Context, connExpr, to, on string, o dumpOpts)
 	if err := dumpChecks(cl, st, c, to); err != nil {
 		return err
 	}
-	data := transferData{Conn: c.Name, File: to, RunsOn: "local", DryRun: cl.dryRun()}
-	rec := map[string]any{"conns": []string{c.Name}, "file": to}
+	data := transferData{Conn: c.Name, Database: o.db, File: to, RunsOn: "local", DryRun: cl.dryRun()}
+	rec := dumpRecord(c, to, o)
 
 	if t.Kind.File { // sqlite: a consistent copy of the database file
 		if o.format == "custom" || o.schemaOnly || len(o.tables) > 0 || on != "" {

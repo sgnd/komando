@@ -61,10 +61,11 @@ var (
 	hostIdentityOpt = Option{Name: "identity", Kind: File, Help: "the path of a private key file"}
 	hostLoginOpt    = Option{Name: "login", Kind: Enum, Enum: []string{"ask", "password", "key", "agent"},
 		Help: "how komando logs in, as show names it: ask (a person types the password at every connect; never stored), password (a stored one), key (with --key or --identity) or agent (ssh-agent and ~/.ssh only)"}
-	hostOSOpt  = Option{Name: "os", Kind: Enum, Enum: []string{"windows", "linux"}, Help: "the server's OS: windows runs commands in PowerShell"}
-	hostSSMOpt = Option{Name: "ssm", Kind: Bool, Help: "reach it through AWS Systems Manager; the address is the instance ID"}
-	hostEnvOpt = Option{Name: "env", Short: "e", Kind: String, Repeat: true, Pairs: true, Help: "env KEY=VALUE exported before every command"}
-	hostFwdOpt = Option{Name: "forward-agent", Kind: Bool, Help: "lend the server your ssh-agent while komando is connected (asks first)"}
+	hostOSOpt          = Option{Name: "os", Kind: Enum, Enum: []string{"windows", "linux"}, Help: "the server's OS: windows runs commands in PowerShell"}
+	hostAppendNotesOpt = Option{Name: "append-notes", Kind: String, Conflicts: []string{"notes"}, Help: "add this as a new line to the notes it has"}
+	hostSSMOpt         = Option{Name: "ssm", Kind: Bool, Help: "reach it through AWS Systems Manager; the address is the instance ID"}
+	hostEnvOpt         = Option{Name: "env", Short: "e", Kind: String, Repeat: true, Pairs: true, Help: "env KEY=VALUE exported before every command"}
+	hostFwdOpt         = Option{Name: "forward-agent", Kind: Bool, Help: "lend the server your ssh-agent while komando is connected (asks first)"}
 )
 
 var (
@@ -137,7 +138,7 @@ func completeHost(l *Leaf, p provider) {
 		if p.name == "winrm" {
 			unset = []string{"user", "credential", "via", "notes", "port", "protected", "transport"}
 		}
-		o = append(o, protectedOpt, notesOpt, labelOpt, hostEnvOpt,
+		o = append(o, protectedOpt, notesOpt, hostAppendNotesOpt, labelOpt, hostEnvOpt,
 			hostOption(connEditOptions, "add-group"), hostOption(connEditOptions, "rm-group"),
 			hostOption(connEditOptions, "add-tag"), hostOption(connEditOptions, "rm-tag"), askPassOpt)
 		if p.name == "ssh" {

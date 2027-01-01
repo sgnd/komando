@@ -2,7 +2,10 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"path"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -10,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/policy"
 	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -69,7 +73,7 @@ func runScript(cl *call, ctx context.Context, target string, so scriptOpts, o ex
 		}
 		o.scriptFlags = append(js, scriptArgsShown(argsList)...)
 	}
-	if err := guardBody(cl, string(body)); err != nil {
+	if err := guardBody(cl, target, string(body), command); err != nil {
 		return err
 	}
 	mutating := !readOnly
@@ -143,13 +147,52 @@ func scriptCommand(interpreter string, args []string) string {
 	return strings.TrimSpace(interpreter + " - " + strings.Join(q, " "))
 }
 
-// guardBody applies the destructive-command policy to every line of a script.
-func guardBody(cl *call, body string) error {
+// guardBody applies the destructive-command policy to every line of a
+// script. A person at the terminal confirms it as they confirm a command: by
+// typing the name of the server target picks, or how many it picks. command is
+// what reads the body there, or "": one answer covers both, so the question
+// holds the command's reasons too.
+func guardBody(cl *call, target, body, command string) error {
 	st, err := loadState()
 	if err != nil {
 		return err
 	}
+	if hosts, err := resolveTargets(cl, st, target); err == nil { // else runFleet reports it
+		saved := cl.typed
+		askTypes(cl, hostNames(hosts), "the number of targets")
+		if hits := withoutRulesOff(st, hosts, policy.Check(command, st.Settings.ExtraDenyPattern)); len(hits) > 0 {
+			why := make([]string, len(hits))
+			for i, h := range hits {
+				why[i] = h.Reason
+			}
+			cl.typed.also = "the command itself " + strings.Join(why, "; ")
+		}
+		defer func() { cl.typed = saved }()
+	}
 	return Guard(cl, st, nil, body, false)
+}
+
+// maxRuleLine is the longest text ruleLine looks through.
+const maxRuleLine = 64 << 10
+
+// ruleLine is " (line N)" for a text of several lines: the line that ends
+// the first part of it the rule id matches, so a person finds the command in
+// a script. The text itself is not repeated: it may hold a secret. It is ""
+// for one line, and for a text too long to look through. A part cut inside a
+// quote or a here-document can read differently, so there the number can be
+// off; it is a help to the reader, and never decides whether komando stops.
+func ruleLine(text, id string, extra []string) string {
+	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
+	if len(lines) < 2 || len(text) > maxRuleLine {
+		return ""
+	}
+	n := sort.Search(len(lines), func(i int) bool {
+		return slices.ContainsFunc(policy.Check(strings.Join(lines[:i+1], "\n"), extra), func(r policy.Rule) bool { return r.ID == id })
+	})
+	if n == len(lines) {
+		return ""
+	}
+	return fmt.Sprintf(" (line %d)", n+1)
 }
 
 // execLine is the exec that runs what exec ran on host again, as a session

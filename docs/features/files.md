@@ -32,6 +32,8 @@ Things to know:
   file and then moved into place, so a server never sees half a file.
   `--mode` sets the mode; a file there keeps its own. A copy to a folder that
   does not exist stops with `FOLDER_NOT_FOUND`: add `-p` (`--parents`).
+  An upload that is refused or stopped with Ctrl-C removes the folders `-p`
+  made for it.
 - A change with `sed -i.bak` keeps the old file as `PATH.bak` (a second change
   overwrites it). GNU `sed -i` replaces a link with a plain file: add
   the symlink-following option of GNU `sed` where the path is a link, and as root (`--sudo`) it
@@ -279,12 +281,18 @@ read, the rest are still copied; the result lists the failures under
   progress: skip them. Without `-o json`, `--progress` changes nothing.
 
   ```
-  {"event":"progress","file":"site/index.html","bytes_done":1048576,"bytes_total":4194304,"files_done":3,"files_total":12}
+  {"event":"progress","host":"web1","file":"site/index.html","bytes_done":1048576,"bytes_total":4194304,"files_done":3,"files_total":12}
+  {"event":"host_done","host":"web1","ok":true}
+  {"event":"host_done","host":"web2","ok":false,"error":{"code":"CONNECT_TIMEOUT","message":"..."}}
   {"event":"done","file":"site/app.js","bytes_done":4194304,"bytes_total":4194304,"files_done":12,"files_total":12,"ok":true}
   ```
 
   `file` is the file being copied (inside a folder, its path in the
-  folder); the counts cover every server of the run. The lines hold names
+  folder); the counts cover every server of the run. In a copy between
+  this computer and servers, `host` is the server the file goes to or comes
+  from, and each server gets one `host_done` line when it ends: `ok`, and
+  `error` with the code and the message when it failed, so a program can
+  show "2 of 3 servers" and try only the failed ones again. The lines hold names
   and counts only, never what is in a file.
 - Ctrl-C stops a copy, or a sync, within a moment. The file being copied is
   not left behind, files already copied stay, and komando exits 1 with

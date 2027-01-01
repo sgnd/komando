@@ -574,11 +574,14 @@ komando config set mask_personal protected       # back to the default (komando 
   over 256 KiB (too large to check), and any file over 16 MiB. A person
   allows it with `--reveal`.
 - The hiding follows the database, not the conn's name: a second conn to
-  the same database (same server address and database name) hides as
-  much. A conn to the same server under another address (a host name for
-  an IP, a tunnel's `localhost` port) is not recognised as the same, nor a
-  SQLite file under another path (`~/app.db` and its full path, a link, other
-  upper and lower case on macOS). On PostgreSQL the hiding is per database;
+  the same database hides as much, and so does `--db NAME` on another conn
+  to that server. The server is the same when both addresses lead to the same
+  IP address (a host name and its IP), and the database is the one the server
+  opens: the `dbname` option, the path, or the one named after the user when
+  the URL names none. Not recognised as the same: a tunnel's `localhost` port,
+  a host name this computer cannot look up, and a SQLite file under another
+  path (`~/app.db` and its full path, a link, other upper and lower case on
+  macOS). On PostgreSQL the hiding is per database;
   on MySQL, SQL Server, ClickHouse, MongoDB and the others, whose conns read
   every database of the server, it covers the whole server.
 - Taking a column out of `mask_columns`, turning `mask_personal` off, or

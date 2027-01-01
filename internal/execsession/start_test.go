@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -155,6 +154,17 @@ func TestStartScriptFeedsAndDeletesInput(t *testing.T) {
 	}
 }
 
+// headIsExact says whether this system's head leaves everything past its
+// count in the pipe, as GNU head does.
+func headIsExact(t *testing.T) bool {
+	t.Helper()
+	b, err := exec.Command("sh", "-c", `head -c 200000 /dev/zero | { head -c 1024 >/dev/null; wc -c; }`).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(b)) == "198976"
+}
+
 // U16 (unit size): past the cap, output is dropped and counted, and the
 // run goes on to its own end.
 func TestStartScriptCapsTheLog(t *testing.T) {
@@ -174,8 +184,9 @@ func TestStartScriptCapsTheLog(t *testing.T) {
 	if err != nil || n <= 0 || n > total-capBytes {
 		t.Fatalf("truncated %d, %v; want 1 to %d", n, err, total-capBytes)
 	}
-	// GNU head reads no more than it writes, so the count is exact on Linux
-	if runtime.GOOS == "linux" && n != total-capBytes {
+	// the count is a floor (TruncatedNote says "at least"): a head that reads
+	// ahead of what it writes (busybox, macOS) takes those bytes out of it
+	if headIsExact(t) && n != total-capBytes {
 		t.Errorf("truncated %d, want %d", n, total-capBytes)
 	}
 }

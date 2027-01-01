@@ -321,7 +321,7 @@ func envProgram(f []string) int {
 // execInput is exec's --stdin-file: the input, checked for hidden values and
 // by the policy (the input may be a script, bash -s: the policy reads it like
 // the command, as --script does with its file). Nil without --stdin-file.
-func execInput(cl *call, o execOpts) ([]byte, error) {
+func execInput(cl *call, target, command string, o execOpts) ([]byte, error) {
 	if o.stdinFile == "" {
 		return nil, nil
 	}
@@ -333,7 +333,7 @@ func execInput(cl *call, o execOpts) ([]byte, error) {
 		return nil, err
 	}
 	noteApprovalBody(cl, scriptLabel("the input", o.stdinFile), stdin)
-	if err := guardBody(cl, string(stdin)); err != nil {
+	if err := guardBody(cl, target, string(stdin), command); err != nil {
 		return nil, err
 	}
 	return stdin, nil

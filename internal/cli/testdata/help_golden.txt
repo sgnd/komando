@@ -3143,7 +3143,8 @@ More about query:
 A run stops after 30s unless --timeout (or the statement_timeout option in
 the database URL) allows more. Placeholders take their values from
 --arg, in order. -o csv and -o tsv print every row (up to --limit, if
-given) for spreadsheets and scripts.
+given) for spreadsheets and scripts. --db NAME runs it on another
+database of the same server (PostgreSQL, MySQL, SQL Server, ClickHouse).
 SQL that starts with a -- comment: pass it after -- or with -f -.
 
 SQL Server has no read-only transaction: without --write komando rolls the
@@ -3493,6 +3494,7 @@ Examples:
 
 Flags:
       --arg stringArray      a value for a placeholder, in order (repeatable)
+      --db string            another database on the same server (default: the one the saved URL names)
   -f, --file string          read the query from a file ('-' for stdin)
   -h, --help[=true|false]    help for query
   -n, --limit int            the most rows to return per statement (0 = no limit; --max-output caps the size too) (default 500)
@@ -3510,7 +3512,8 @@ More about query:
 A run stops after 30s unless --timeout (or the statement_timeout option in
 the database URL) allows more. Placeholders take their values from
 --arg, in order. -o csv and -o tsv print every row (up to --limit, if
-given) for spreadsheets and scripts.
+given) for spreadsheets and scripts. --db NAME runs it on another
+database of the same server (PostgreSQL, MySQL, SQL Server, ClickHouse).
 SQL that starts with a -- comment: pass it after -- or with -f -.
 
 SQL Server has no read-only transaction: without --write komando rolls the
@@ -3961,7 +3964,8 @@ More about query:
 A run stops after 30s unless --timeout (or the statement_timeout option in
 the database URL) allows more. Placeholders take their values from
 --arg, in order. -o csv and -o tsv print every row (up to --limit, if
-given) for spreadsheets and scripts.
+given) for spreadsheets and scripts. --db NAME runs it on another
+database of the same server (PostgreSQL, MySQL, SQL Server, ClickHouse).
 SQL that starts with a -- comment: pass it after -- or with -f -.
 
 SQL Server has no read-only transaction: without --write komando rolls the
@@ -4191,6 +4195,7 @@ Examples:
   komando database mysql backup shop-mysql --to shop-mysql.sql.gz --dry-run
 
 Flags:
+      --db string                  another database on the same server (default: the one the saved URL names)
   -h, --help[=true|false]          help for backup
       --run-on string              run the dump tool on this server (default: the database's --via server)
       --schema-only[=true|false]   tables, indexes and functions, no rows
@@ -4217,7 +4222,8 @@ streams the backup back over SSH. Without such a server (a direct
 connection or a VPN) komando writes plain SQL itself. PostgreSQL can also
 write its own archive with --format custom (compressed, restored with
 pg_restore; needs pg_dump on a server). --table and --schema-only narrow
-the backup. SQLite databases are copied as a database file instead. An
+the backup, and --db NAME takes another database of the same server.
+SQLite databases are copied as a database file instead. An
 existing FILE is never overwritten. The file holds your data: it is
 created readable only by you.
 
@@ -4322,6 +4328,7 @@ Examples:
 
 Flags:
       --arg stringArray      a value for a placeholder, in order (repeatable)
+      --db string            another database on the same server (default: the one the saved URL names)
   -f, --file string          read the query from a file ('-' for stdin)
   -h, --help[=true|false]    help for query
   -n, --limit int            the most rows to return per statement (0 = no limit; --max-output caps the size too) (default 500)
@@ -4339,7 +4346,8 @@ More about query:
 A run stops after 30s unless --timeout (or the statement_timeout option in
 the database URL) allows more. Placeholders take their values from
 --arg, in order. -o csv and -o tsv print every row (up to --limit, if
-given) for spreadsheets and scripts.
+given) for spreadsheets and scripts. --db NAME runs it on another
+database of the same server (PostgreSQL, MySQL, SQL Server, ClickHouse).
 SQL that starts with a -- comment: pass it after -- or with -f -.
 
 SQL Server has no read-only transaction: without --write komando rolls the
@@ -4843,7 +4851,8 @@ More about query:
 A run stops after 30s unless --timeout (or the statement_timeout option in
 the database URL) allows more. Placeholders take their values from
 --arg, in order. -o csv and -o tsv print every row (up to --limit, if
-given) for spreadsheets and scripts.
+given) for spreadsheets and scripts. --db NAME runs it on another
+database of the same server (PostgreSQL, MySQL, SQL Server, ClickHouse).
 SQL that starts with a -- comment: pass it after -- or with -f -.
 
 SQL Server has no read-only transaction: without --write komando rolls the
@@ -5202,6 +5211,7 @@ Examples:
   komando database postgres backup prod-db --to prod-db.dump --format custom --run-on db1
 
 Flags:
+      --db string                  another database on the same server (default: the one the saved URL names)
       --format string              plain (SQL) or custom (a PostgreSQL archive for pg_restore) (default "plain")
   -h, --help[=true|false]          help for backup
       --run-on string              run the dump tool on this server (default: the database's --via server)
@@ -5229,7 +5239,8 @@ streams the backup back over SSH. Without such a server (a direct
 connection or a VPN) komando writes plain SQL itself. PostgreSQL can also
 write its own archive with --format custom (compressed, restored with
 pg_restore; needs pg_dump on a server). --table and --schema-only narrow
-the backup. SQLite databases are copied as a database file instead. An
+the backup, and --db NAME takes another database of the same server.
+SQLite databases are copied as a database file instead. An
 existing FILE is never overwritten. The file holds your data: it is
 created readable only by you.
 
@@ -5334,6 +5345,7 @@ Examples:
 
 Flags:
       --arg stringArray      a value for a placeholder, in order (repeatable)
+      --db string            another database on the same server (default: the one the saved URL names)
   -f, --file string          read the query from a file ('-' for stdin)
   -h, --help[=true|false]    help for query
   -n, --limit int            the most rows to return per statement (0 = no limit; --max-output caps the size too) (default 500)
@@ -5351,7 +5363,8 @@ More about query:
 A run stops after 30s unless --timeout (or the statement_timeout option in
 the database URL) allows more. Placeholders take their values from
 --arg, in order. -o csv and -o tsv print every row (up to --limit, if
-given) for spreadsheets and scripts.
+given) for spreadsheets and scripts. --db NAME runs it on another
+database of the same server (PostgreSQL, MySQL, SQL Server, ClickHouse).
 SQL that starts with a -- comment: pass it after -- or with -f -.
 
 SQL Server has no read-only transaction: without --write komando rolls the
@@ -5853,7 +5866,8 @@ More about query:
 A run stops after 30s unless --timeout (or the statement_timeout option in
 the database URL) allows more. Placeholders take their values from
 --arg, in order. -o csv and -o tsv print every row (up to --limit, if
-given) for spreadsheets and scripts.
+given) for spreadsheets and scripts. --db NAME runs it on another
+database of the same server (PostgreSQL, MySQL, SQL Server, ClickHouse).
 SQL that starts with a -- comment: pass it after -- or with -f -.
 
 SQL Server has no read-only transaction: without --write komando rolls the
@@ -6145,7 +6159,8 @@ streams the backup back over SSH. Without such a server (a direct
 connection or a VPN) komando writes plain SQL itself. PostgreSQL can also
 write its own archive with --format custom (compressed, restored with
 pg_restore; needs pg_dump on a server). --table and --schema-only narrow
-the backup. SQLite databases are copied as a database file instead. An
+the backup, and --db NAME takes another database of the same server.
+SQLite databases are copied as a database file instead. An
 existing FILE is never overwritten. The file holds your data: it is
 created readable only by you.
 
@@ -6266,7 +6281,8 @@ More about query:
 A run stops after 30s unless --timeout (or the statement_timeout option in
 the database URL) allows more. Placeholders take their values from
 --arg, in order. -o csv and -o tsv print every row (up to --limit, if
-given) for spreadsheets and scripts.
+given) for spreadsheets and scripts. --db NAME runs it on another
+database of the same server (PostgreSQL, MySQL, SQL Server, ClickHouse).
 SQL that starts with a -- comment: pass it after -- or with -f -.
 
 SQL Server has no read-only transaction: without --write komando rolls the
@@ -6616,6 +6632,7 @@ Examples:
 
 Flags:
       --arg stringArray      a value for a placeholder, in order (repeatable)
+      --db string            another database on the same server (default: the one the saved URL names)
   -f, --file string          read the query from a file ('-' for stdin)
   -h, --help[=true|false]    help for query
   -n, --limit int            the most rows to return per statement (0 = no limit; --max-output caps the size too) (default 500)
@@ -6633,7 +6650,8 @@ More about query:
 A run stops after 30s unless --timeout (or the statement_timeout option in
 the database URL) allows more. Placeholders take their values from
 --arg, in order. -o csv and -o tsv print every row (up to --limit, if
-given) for spreadsheets and scripts.
+given) for spreadsheets and scripts. --db NAME runs it on another
+database of the same server (PostgreSQL, MySQL, SQL Server, ClickHouse).
 SQL that starts with a -- comment: pass it after -- or with -f -.
 
 SQL Server has no read-only transaction: without --write komando rolls the
@@ -7341,6 +7359,7 @@ Flags:
       --add-group strings            put it in these groups
       --add-tag strings              add these tags
       --address string               the host name or IP address, instead of the second word
+      --append-notes string          add this as a new line to the notes it has
       --ask-password[=true|false]    type the password now (hidden, a person at a terminal); it is stored as a password credential
       --credential string            what it logs in with
   -e, --env stringArray              env KEY=VALUE exported before every command (default [])
@@ -7834,6 +7853,7 @@ Flags:
       --add-group strings           put it in these groups
       --add-tag strings             add these tags
       --address string              the host name or IP address, instead of the second word
+      --append-notes string         add this as a new line to the notes it has
       --ask-password[=true|false]   type the password now (hidden, a person at a terminal); it is stored as a password credential
       --credential string           what it logs in with
   -e, --env stringArray             env KEY=VALUE exported before every command (default [])

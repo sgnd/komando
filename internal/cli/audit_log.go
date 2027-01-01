@@ -144,7 +144,7 @@ func writeAudit(rec map[string]any) ([]byte, error) { return auditlog.Append(scr
 // redaction the command text always had.
 var auditTargetFields = map[string]bool{
 	"hosts": true, "conns": true, "vpns": true, "targets": true, "target": true, "user": true, "users": true,
-	"group": true, "for": true, "spec": true, "profile": true, "profiles": true,
+	"database": true, "group": true, "for": true, "spec": true, "profile": true, "profiles": true,
 	"exit_codes": true, "error": true, "message": true, "reason": true,
 }
 

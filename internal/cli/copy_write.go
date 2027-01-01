@@ -10,7 +10,9 @@ import (
 	"io"
 	"os"
 	"path"
+	"slices"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/pkg/sftp"
@@ -74,10 +76,17 @@ func writeRemoteFrom(cl *call, ctx context.Context, c *sshx.Client, sc *sftp.Cli
 		p = t
 	}
 	dir := path.Dir(p)
+	placed := false
 	if o.mkdirs {
-		if err := sc.MkdirAll(dir); err != nil {
+		undo, err := makeFolders(sc, dir)
+		if err != nil {
 			return nil, fsErr(cl, dir, err)
 		}
+		defer func() {
+			if !placed {
+				undo()
+			}
+		}()
 	} else if fi, err := sc.Stat(dir); err != nil && errors.Is(err, os.ErrNotExist) {
 		return nil, folderMissing(dir)
 	} else if err == nil && !fi.IsDir() {
@@ -107,12 +116,63 @@ func writeRemoteFrom(cl *call, ctx context.Context, c *sshx.Client, sc *sftp.Cli
 			return nil, fsErr(cl, p, err)
 		}
 	}
+	placed = true
 	res["mode"] = mode
 	if got != os.FileMode(perm) {
 		res["mode"] = fmt.Sprintf("%04o", got)
 		res["note"] = fmt.Sprintf("the server does not allow setting file modes; the file has mode %04o, not %s", got, mode)
 	}
 	return res, nil
+}
+
+// folderMaker is what makeFolders needs of a server's file system.
+type folderMaker interface {
+	Stat(p string) (os.FileInfo, error)
+	Mkdir(p string) error
+	RemoveDirectory(p string) error
+}
+
+// makeFolders makes dir and the folders missing above it, one by one. undo
+// removes the ones this call made, deepest first, for a write that put no
+// file there; it stops at a folder that holds something. A folder that
+// someone else made meanwhile is used and never removed.
+func makeFolders(sc folderMaker, dir string) (undo func(), err error) {
+	var missing, made []string // missing: deepest first; made: in the order they were made
+	for d := dir; ; d = path.Dir(d) {
+		fi, err := sc.Stat(d)
+		if err == nil && !fi.IsDir() {
+			return nil, &os.PathError{Op: "mkdir", Path: d, Err: syscall.ENOTDIR}
+		}
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+		missing = append(missing, d)
+		if path.Dir(d) == d {
+			break
+		}
+	}
+	undo = func() {
+		for _, d := range slices.Backward(made) {
+			if sc.RemoveDirectory(d) != nil {
+				return
+			}
+		}
+	}
+	for _, d := range slices.Backward(missing) {
+		err := sc.Mkdir(d)
+		if err == nil {
+			made = append(made, d)
+			continue
+		}
+		if fi, statErr := sc.Stat(d); statErr != nil || !fi.IsDir() {
+			undo()
+			return nil, err
+		}
+	}
+	return undo, nil
 }
 
 // stageRemote writes the new content of a file named base in dir to a

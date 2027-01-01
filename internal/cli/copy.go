@@ -386,6 +386,7 @@ func runCp(cl *call, ctx context.Context, name, target, remote, local string, up
 		}
 		return download(cl, ctx, c, sc, rp, l, o)
 	}))
+	progressFrom(ctx).hostsDone(res)
 	verb := "downloaded"
 	if up {
 		verb = "uploaded"
@@ -454,9 +455,8 @@ func (x *xferTally) add(s xferStats, err error) {
 	}
 	if err != nil {
 		s.Error = toErr(err)
-	} else if len(s.Errors) > 0 {
-		s.Error = out.Errf(out.ExitRemote, "PARTIAL_TRANSFER", "fix the listed ones (permissions?) and run it again",
-			"%s could not be copied; the other files were copied", countOf(len(s.Errors), "file"))
+	} else if err := copyFailed(s, nil); err != nil {
+		s.Error = toErr(err)
 	}
 	if s.Error != nil {
 		x.worst = worse(x.worst, s.Error.Exit)
@@ -469,6 +469,16 @@ func (x *xferTally) add(s xferStats, err error) {
 	}
 	x.data.Summary.Total++
 	x.data.Results = append(x.data.Results, s)
+}
+
+// copyFailed is why the copy with one server failed, or nil: err, or files
+// in its result v that could not be copied.
+func copyFailed(v any, err error) error {
+	if s, ok := v.(xferStats); ok && err == nil && len(s.Errors) > 0 {
+		return out.Errf(out.ExitRemote, "PARTIAL_TRANSFER", "fix the listed ones (permissions?) and run it again",
+			"%s could not be copied; the other files were copied", countOf(len(s.Errors), "file"))
+	}
+	return err
 }
 
 // downloadExists is the FILE_EXISTS a single-file download of remote to
@@ -667,20 +677,16 @@ func fileModeOctal(m os.FileMode) string {
 
 // cpProgress sets --progress's totals for runCp and returns its work for
 // one server: an upload knows the totals here; a download learns them from
-// each server, so each server's work gets its own part.
+// each server. Each server's work gets its own part (hostWork).
 func cpProgress(cl *call, ctx context.Context, local string, up bool, hosts int, fn func(context.Context, *sshx.Client) (any, error)) func(context.Context, *sshx.Client) (any, error) {
 	pp := progressFrom(ctx)
 	if up {
 		files, bytes := localTotal(cl, local, pp != nil)
 		pp.total(files*hosts, bytes*int64(hosts))
-		return fn
+		return hostWork(true, fn)
 	}
 	pp.eachServer(hosts) // each server's file or folder has its own size
-	return func(ctx context.Context, c *sshx.Client) (any, error) {
-		ctx, settle := progressServer(ctx)
-		defer settle()
-		return fn(ctx, c)
-	}
+	return hostWork(false, fn)
 }
 
 // localTotal is what an upload of local sends to one server: the file, or

@@ -92,6 +92,7 @@ type call struct {
 
 	typed     *typedSpec // what this command's typed question asks for (askTypes)
 	typedProt []string   // protected targets a typed answer covered
+	onDB      string     // --db: the other database this command works on, which the typed question names
 
 	body      *approvalBody // a file the command sends, which the window shows
 	windowArg windowArg     // an argument the window shows in another form (windowLine)
@@ -190,7 +191,7 @@ func (cl *call) begin(cmd *cobra.Command) {
 	cl.commits = store.Commits()
 	cl.ttyYes, cl.ttyStored, cl.typed, cl.typedProt, cl.body, cl.manifests = nil, nil, nil, nil, nil, nil
 	cl.windowArg = windowArg{}
-	cl.askedInStep = false
+	cl.askedInStep, cl.onDB = false, ""
 	cl.moveAnswer = 0
 	cl.logins.reset()
 }

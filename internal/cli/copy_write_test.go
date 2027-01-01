@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -152,5 +153,87 @@ func TestBackupName(t *testing.T) {
 		if got != c.want {
 			t.Errorf("taken %v: %s, want %s", c.taken, got, c.want)
 		}
+	}
+}
+
+// An upload with -p that is refused (the file changed after it was shown)
+// leaves none of the folders it made; folders that were there stay, and an
+// upload that works keeps the new ones.
+func TestRefusedWriteLeavesNoNewFolders(t *testing.T) {
+	sc := localSFTP(t)
+	there := filepath.Join(t.TempDir(), "there")
+	if err := os.Mkdir(there, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(there, "new", "deeper", "app.conf")
+	_, err := writeRemoteFrom(tcl, context.Background(), nil, sc, p, strings.NewReader("changed\n"), writeOpts{mkdirs: true, wantSHA256: sumOf([]byte("shown\n"))})
+	if e := toErr(err); e == nil || e.Code != "FILE_CHANGED" {
+		t.Fatalf("got %v, want FILE_CHANGED", err)
+	}
+	left, err := os.ReadDir(there)
+	if err != nil {
+		t.Fatalf("the folder that was there is gone: %v", err)
+	}
+	if len(left) != 0 {
+		t.Errorf("the refused upload left %v", left)
+	}
+	if _, err := writeRemoteFrom(tcl, context.Background(), nil, sc, p, strings.NewReader("shown\n"), writeOpts{mkdirs: true, wantSHA256: sumOf([]byte("shown\n"))}); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, p) != "shown\n" {
+		t.Error("the upload that works did not write the file")
+	}
+}
+
+// hookedFolders is a server where something happens right before a folder
+// is made.
+type hookedFolders struct {
+	*sftp.Client
+	before func(p string) error
+}
+
+func (h hookedFolders) Mkdir(p string) error {
+	if err := h.before(p); err != nil {
+		return err
+	}
+	return h.Client.Mkdir(p)
+}
+
+// undo removes only the folders this call made: one that another upload made
+// in between stays, with what is above it.
+func TestUndoKeepsAFolderSomeoneElseMade(t *testing.T) {
+	sc := localSFTP(t)
+	top := filepath.Join(t.TempDir(), "top")
+	theirs := filepath.Join(top, "theirs")
+	undo, err := makeFolders(hookedFolders{sc, func(p string) error {
+		if p == theirs {
+			return os.Mkdir(theirs, 0o755)
+		}
+		return nil
+	}}, filepath.Join(theirs, "mine"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	undo()
+	if left, err := os.ReadDir(theirs); err != nil || len(left) != 0 {
+		t.Errorf("theirs holds %v (%v), want it there and empty", left, err)
+	}
+}
+
+// A folder that cannot be made half way leaves none of those made above it.
+func TestFoldersStoppedHalfWayAreRemoved(t *testing.T) {
+	sc := localSFTP(t)
+	there := t.TempDir()
+	_, err := makeFolders(hookedFolders{sc, func(p string) error {
+		if filepath.Base(p) == "c" {
+			return os.ErrPermission
+		}
+		return nil
+	}}, filepath.Join(there, "a", "b", "c", "d"))
+	if !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("got %v, want the refusal", err)
+	}
+	if left, err := os.ReadDir(there); err != nil || len(left) != 0 {
+		t.Errorf("left %v (%v), want nothing", left, err)
 	}
 }

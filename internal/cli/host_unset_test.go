@@ -58,3 +58,33 @@ func TestHostRefErrorNamesNoBodyFlag(t *testing.T) {
 		}
 	}
 }
+
+// --append-notes keeps the notes a server has and adds one line, on each
+// server of the edit; with --notes or --unset notes it is refused.
+func TestHostAppendNotes(t *testing.T) {
+	invHome(t)
+	mustRun(t, "host", "ssh", "add", "web1", "u@10.0.0.1", "--notes", "owner: billing")
+	mustRun(t, "host", "ssh", "add", "web2", "u@10.0.0.2")
+	mustRun(t, "host", "winrm", "add", "win1", "Administrator@10.0.0.9", "--notes", "print server")
+	mustRun(t, "host", "ssh", "edit", "web1", "web2", "--append-notes", "moved on Monday")
+	mustRun(t, "host", "winrm", "edit", "win1", "--append-notes", "moved on Monday")
+	mustRun(t, "host", "ssh", "edit", "web1", "--append-notes", "")
+	want := map[string]string{"web1": "owner: billing\nmoved on Monday", "web2": "moved on Monday", "win1": "print server\nmoved on Monday"}
+	check := func() {
+		t.Helper()
+		st, err := store.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for n, w := range want {
+			if got := st.Hosts[n].Notes; got != w {
+				t.Errorf("%s: notes %q, want %q", n, got, w)
+			}
+		}
+	}
+	check()
+	for _, also := range [][]string{{"--notes", "x"}, {"--unset", "notes"}} {
+		wantCode(t, "USAGE", append([]string{"host", "ssh", "edit", "web1", "--append-notes", "y"}, also...)...)
+	}
+	check()
+}

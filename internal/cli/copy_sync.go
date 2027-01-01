@@ -529,9 +529,7 @@ func syncUp(cl *call, ctx context.Context, name, local, target, remote string, o
 	}
 	progressFrom(ctx).eachServer(len(hosts)) // each server needs its own files
 	o.multi = len(hosts) > 1
-	res := fanout(cl, ctx, st, hosts, func(ctx context.Context, c *sshx.Client) (any, error) {
-		ctx, settle := progressServer(ctx)
-		defer settle()
+	res := fanout(cl, ctx, st, hosts, hostWork(false, func(ctx context.Context, c *sshx.Client) (any, error) {
 		sc, err := sftpClient(c)
 		if err != nil {
 			return nil, err
@@ -549,7 +547,8 @@ func syncUp(cl *call, ctx context.Context, name, local, target, remote string, o
 			r.Host = c.Host.Name
 		}
 		return r, err
-	})
+	}))
+	progressFrom(ctx).hostsDone(res)
 	return finishSync(cl, st, name, hosts, res, local, target+":"+remote, o)
 }
 
@@ -586,7 +585,7 @@ func syncDown(cl *call, ctx context.Context, name, target, remote, local string,
 	if err != nil {
 		return err
 	}
-	res := fanout(cl, ctx, st, []*store.Host{h}, func(ctx context.Context, c *sshx.Client) (any, error) {
+	res := fanout(cl, ctx, st, []*store.Host{h}, hostWork(false, func(ctx context.Context, c *sshx.Client) (any, error) {
 		sc, err := sftpClient(c)
 		if err != nil {
 			return nil, err
@@ -597,7 +596,8 @@ func syncDown(cl *call, ctx context.Context, name, target, remote, local string,
 			r.Host = c.Host.Name
 		}
 		return r, err
-	})
+	}))
+	progressFrom(ctx).hostsDone(res)
 	return finishSync(cl, st, name, []*store.Host{h}, res, target+":"+remote, local, o)
 }
 

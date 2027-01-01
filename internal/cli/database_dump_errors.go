@@ -109,7 +109,10 @@ const sqliteRestoreHint = "stop the programs that use the database, then copy th
 
 // restoreNote is how to load back the backup to of conn: restore, or for
 // a SQLite file, which restore does not take, a copy.
-func restoreNote(cl *call, conn, to string) string {
+func restoreNote(cl *call, conn, db, to string) string {
+	if db != "" { // the conn itself opens another database: loading it there would overwrite that one
+		return fmt.Sprintf("save %s as a conn of its own first, then %s CONN --from %s --allow-dangerous", argQ(db), dbPath(conn, "restore"), argQ(to))
+	}
 	if st, err := loadState(); err == nil {
 		if c, err := singleConn(cl, st, conn, "db"); err == nil {
 			if t, err := driver.Parse(c.URL); err == nil && t.Kind.File {
@@ -118,6 +121,22 @@ func restoreNote(cl *call, conn, to string) string {
 		}
 	}
 	return fmt.Sprintf("%s %s --from %s --allow-dangerous", dbPath(conn, "restore"), argQ(conn), argQ(to))
+}
+
+// dumpName is what a backup file is named after: the conn, and with --db
+// the database, so backups of two databases do not get one name.
+func dumpName(conn, db string) string {
+	if db == "" {
+		return conn
+	}
+	return conn + "-" + db
+}
+
+// dumpRecord starts the audit record of a backup.
+func dumpRecord(c *store.Conn, to string, o dumpOpts) map[string]any {
+	rec := map[string]any{"conns": []string{c.Name}, "file": to}
+	noteDB(rec, o.db)
+	return rec
 }
 
 // defaultDumpFile is the file backup writes without --to:

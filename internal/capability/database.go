@@ -95,6 +95,7 @@ var (
 	queryArg    = Option{Name: "arg", Kind: String, Repeat: true, Help: "a value for a placeholder, in order (repeatable)"}
 	queryFile   = Option{Name: "file", Short: "f", Kind: File, Help: "read the query from a file ('-' for stdin)"}
 	queryBytes  = Option{Name: "max-bytes", Kind: Bytes, Help: "the most a query may read, which BigQuery bills by, like 50GB (default 10GB; 0 = no cap)"}
+	otherDB     = Option{Name: "db", Kind: String, Ask: "Which other database on the server?", Help: "another database on the same server (default: the one the saved URL names)"}
 	backupTo    = Option{Name: "to", Kind: File, Help: "the file to create on this computer, or a folder (default: NAME-<date>.sql.gz here; SQLite: NAME-<date>.db)"}
 	backupForm  = Option{Name: "format", Kind: Enum, Enum: []string{"plain", "custom"}, Default: "plain", Help: "plain (SQL) or custom (a PostgreSQL archive for pg_restore)"}
 	backupBare  = Option{Name: "schema-only", Kind: Bool, Help: "tables, indexes and functions, no rows"}
@@ -150,10 +151,14 @@ func (p dbProvider) userLeaves() []Leaf {
 	return out
 }
 
-// queryOptions are the options of query: --max-bytes is BigQuery's own.
+// queryOptions are the options of query: --db where a server holds several
+// databases a login can open, --max-bytes is BigQuery's own.
 func queryOptions(p dbProvider) []Option {
 	o := []Option{writeOpt, queryLimit, queryArg, queryFile}
-	if p.name == "bigquery" {
+	switch p.name {
+	case "postgres", "mysql", "sqlserver", "clickhouse":
+		o = append(o, otherDB)
+	case "bigquery":
 		o = append(o, queryBytes)
 	}
 	return o
@@ -165,9 +170,9 @@ func queryOptions(p dbProvider) []Option {
 func backupOptions(p dbProvider) []Option {
 	switch p.name {
 	case "postgres":
-		return []Option{backupTo, backupForm, backupBare, backupTable, backupOn}
+		return []Option{backupTo, otherDB, backupForm, backupBare, backupTable, backupOn}
 	case "mysql":
-		return []Option{backupTo, backupBare, backupTable, backupOn}
+		return []Option{backupTo, otherDB, backupBare, backupTable, backupOn}
 	}
 	return []Option{backupTo}
 }

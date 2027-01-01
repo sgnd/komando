@@ -13,12 +13,13 @@ import (
 type typedSpec struct {
 	items []string
 	of    string // what the items are: "keys in cache1"
+	also  string // what else the answer lets through, said after the reason
 }
 
 // askTypes tells this command's typed question what goes away: the items
 // (keys, files, secrets) and what they are. Without it the question asks
 // for the target (the server or conn) a whole-target step changes.
-func askTypes(cl *call, items []string, of string) { cl.typed = &typedSpec{items, of} }
+func askTypes(cl *call, items []string, of string) { cl.typed = &typedSpec{items: items, of: of} }
 
 // maxTypedName is the longest name a person is asked to type; a longer
 // one, or several, is asked as a count.
@@ -71,12 +72,18 @@ func confirmDangerousOn(cl *call, names, prot []string, reason string) bool {
 	items, of := names, "the number of targets"
 	if c.typed != nil {
 		items, of = c.typed.items, c.typed.of
+		if c.typed.also != "" {
+			reason += "; " + c.typed.also
+		}
 	}
 	want, shown := typedAnswer(items, of)
 	if want != "" && c.sess.DangerConfirmed(want) {
 		return true // the person typed it in this command already: one question per command (S-7.4)
 	}
 	fmt.Fprintln(cl.out.Err, dangerLine(reason))
+	if cl.onDB != "" {
+		fmt.Fprintf(cl.out.Err, "It works on the database %q.\n", cl.onDB)
+	}
 	if want == "" { // never "yes": with nothing to name, a person passes the flag
 		sayLine(cl, "There is no name for you to type here. If you mean it, run it again with --allow-dangerous.")
 		c.sess.SaidNo(true)

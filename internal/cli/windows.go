@@ -175,7 +175,7 @@ func windowsScript(cl *call, ctx context.Context, target, file string, body []by
 		return out.Errf(out.ExitUsage, "NOT_SUPPORTED", "on Windows servers a script is PowerShell: leave --interpreter out",
 			"--interpreter %s does not work on Windows servers", interpreter)
 	}
-	if err := guardBody(cl, string(body)); err != nil {
+	if err := guardBody(cl, target, string(body), ""); err != nil {
 		return err
 	}
 	command := psScriptCall(string(body), argv)
