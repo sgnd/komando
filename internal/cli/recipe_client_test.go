@@ -9,10 +9,12 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/snippet"
+	"github.com/sgnd/komando/internal/store"
 )
 
 // clientSnippet is a client built-in of one type, at one tier, whose call
@@ -32,10 +34,10 @@ func clientSnippet(typ string, tier capability.Tier, fn func(c snippet.Client, v
 // fakeEntry is an entry that opens a fake client, and counts how often it
 // was opened and closed.
 func fakeEntry(e snippetEntry, client snippet.Client, opened, closed *int) snippetEntry {
-	e.with = func(_ context.Context, use func(snippet.Client) error) error {
+	e.with = func(ctx context.Context, use snippetUse) error {
 		*opened++
 		defer func() { *closed++ }()
-		return use(client)
+		return use(ctx, client)
 	}
 	return e
 }
@@ -173,9 +175,102 @@ func TestClientSnippetTiers(t *testing.T) {
 	}
 }
 
-// A change writes an audit record with the snippet and the conn, a read
-// writes none (as today's db and cache reads), and a failing call still
-// closes its client and says why in the record.
+// What stops a client snippet with no approval flag, for each entry type,
+// tier, protection and caller: a protected entry stops every change, and an
+// agent is stopped where a script is. A stopped snippet opens nothing.
+func TestClientSnippetTierTable(t *testing.T) {
+	invHome(t)
+	dir := t.TempDir()
+	mustRun(t, "database", "sqlite", "add", "database-open", "sqlite://"+filepath.Join(dir, "open.db"))
+	mustRun(t, "database", "sqlite", "add", "database-prot", "sqlite://"+filepath.Join(dir, "prot.db"), "--protected")
+	mustRun(t, "cache", "redis", "add", "cache-open", "redis://127.0.0.1:1")
+	mustRun(t, "cache", "redis", "add", "cache-prot", "redis://127.0.0.1:3", "--protected")
+	if err := store.Update(store.Save(), func(st *store.State) error {
+		st.Conns["cluster-open"] = &store.Conn{Name: "cluster-open", Kind: "k8s", URL: "k8s://127.0.0.1:1"}
+		st.Conns["cluster-prot"] = &store.Conn{Name: "cluster-prot", Kind: "k8s", URL: "k8s://127.0.0.1:3", Protected: true}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	tiers := []struct {
+		name       string
+		tier       capability.Tier
+		open, prot string // the stop on an entry that is not protected, and on one that is
+	}{
+		{"read", capability.Read, "", ""},
+		{"change", capability.Change, "", "PROTECTED_TARGET"},
+		{"protected", capability.Protected, "", "PROTECTED_TARGET"},
+		{"dangerous", capability.Dangerous, "POLICY_BLOCKED", "POLICY_BLOCKED"},
+		{"person", capability.Person, "NEEDS_PERSON", "NEEDS_PERSON"},
+	}
+	for _, caller := range []string{"script", "agent"} {
+		t.Run(caller, func(t *testing.T) {
+			noAgent(t)
+			if caller == "agent" {
+				setCallerEnv(t, "CLAUDECODE", "1")
+			}
+			for _, typ := range []string{"database", "cache", "cluster"} {
+				for _, c := range tiers {
+					for target, want := range map[string]string{typ + "-open": c.open, typ + "-prot": c.prot} {
+						opened, _, _, err := clientRun(t, clientSnippet(typ, c.tier, nil), target, struct{}{}, nil)
+						if clientCode(err) != want || (err == nil) != (want == "") {
+							t.Errorf("%s snippet on %s: %v, want the stop %q", c.name, target, err, want)
+						}
+						if (opened == 1) != (want == "") {
+							t.Errorf("%s snippet on %s: opened %d clients with the stop %q", c.name, target, opened, want)
+						}
+					}
+				}
+			}
+		})
+	}
+}
+
+// The call gets the deadline of --timeout, not only the opening of its
+// client: a body that hangs would otherwise never end.
+func TestClientSnippetBodyHasTheDeadline(t *testing.T) {
+	invHome(t)
+	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
+	mustRun(t, "database", "sqlite", "query", "lite", "--write", "create table t (id int)")
+	mustRun(t, "cache", "redis", "add", "cash", "redis://"+fakeCacheRead(t, true, "v"))
+	mustRun(t, "import", "kubeconfig", kubeconfigAt(t, "https://127.0.0.1:1"))
+	for typ, target := range map[string]string{"database": "lite", "cache": "cash", "cluster": "prod"} {
+		closeStoreAtEnd(t)
+		resetApproval()
+		st, err := loadState()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var left time.Duration
+		ran := false
+		b := clientSnippet(typ, capability.Read, nil)
+		b.Run = func(ctx context.Context, _ snippet.Client, _ snippet.Values) (any, error) {
+			ran = true
+			if d, ok := ctx.Deadline(); ok {
+				left = time.Until(d)
+			}
+			return map[string]any{"ok": true}, nil
+		}
+		e, err := resolveSnippetEntry(tcl, st, b, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const limit = 40 * time.Second
+		savedTimeout, savedW := tcl.flags.timeout, tcl.out.W
+		tcl.flags.timeout, tcl.out.W = limit, &bytes.Buffer{}
+		err = runSnippetEntry(tcl, context.Background(), st, b, e, nil)
+		tcl.flags.timeout, tcl.out.W = savedTimeout, savedW
+		if err != nil || !ran {
+			t.Errorf("%s: ran %v, %v", typ, ran, err)
+		} else if left <= 0 || left > limit {
+			t.Errorf("%s: the call has %v left, want a deadline within %v", typ, left, limit)
+		}
+	}
+}
+
+// A change and a read each write an audit record with the snippet and the
+// entry, as the commands they replace do (a cluster's read writes none), and
+// a failing call still closes its client and says why in the record.
 func TestClientSnippetAudit(t *testing.T) {
 	invHome(t)
 	mustRun(t, "database", "sqlite", "add", "lite", "sqlite://"+filepath.Join(t.TempDir(), "app.db"))
@@ -193,13 +288,31 @@ func TestClientSnippetAudit(t *testing.T) {
 		t.Errorf("audit record %v: want snippet.exec, remote %q, conns [lite], risk write, failed with DB_CONNECT", a, "snippet db-info")
 	}
 
-	// a read writes no record: the last one is still the change's
-	read := clientSnippet("database", capability.Read, nil)
-	if _, _, _, err := clientRun(t, read, "lite", struct{}{}, nil); err != nil {
+	mustRun(t, "cache", "redis", "add", "cash", "redis://127.0.0.1:1")
+	mustRun(t, "host", "ssh", "add", "web1", "u@127.0.0.1:1")
+	for _, c := range []struct{ typ, target, field string }{{"database", "lite", "conns"}, {"cache", "cash", "conns"}, {"host", "web1", "hosts"}} {
+		read := clientSnippet(c.typ, capability.Read, nil)
+		if _, _, _, err := clientRun(t, read, c.target, struct{}{}, nil); err != nil {
+			t.Fatal(err)
+		}
+		a := lastAudit(t)
+		names, _ := a[c.field].([]any)
+		if a["remote"] != "snippet "+read.Name || a["ok"] != true || a["risk"] != "read" || len(names) != 1 || names[0] != c.target {
+			t.Errorf("a %s read: audit record %v, want remote %q, risk read and %s [%s]", c.typ, a, "snippet "+read.Name, c.field, c.target)
+		}
+	}
+	if err := store.Update(store.Save(), func(st *store.State) error {
+		st.Conns["kube"] = &store.Conn{Name: "kube", Kind: "k8s", URL: "k8s://127.0.0.1:1"}
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if b := lastAudit(t); b["ts"] != a["ts"] {
-		t.Errorf("a read wrote the audit record %v", b)
+	before := auditText(t)
+	if _, _, _, err := clientRun(t, clientSnippet("cluster", capability.Read, nil), "kube", struct{}{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if auditText(t) != before {
+		t.Errorf("a cluster read wrote the audit record %v", lastAudit(t))
 	}
 }
 

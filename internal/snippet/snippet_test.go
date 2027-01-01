@@ -145,6 +145,10 @@ func TestNewRefusesBadDefinitions(t *testing.T) {
 		{"number as a list", func(b *Builtin) {
 			b.Vars = []Var{unitVar, {Name: "n", Channel: Number, Pattern: regexp.MustCompile(`^[0-9]+$`), MaxLen: 3, Longest: "999", List: true, MaxItems: 2}}
 		}, "list"},
+		{"client call at the safety tier", func(b *Builtin) {
+			b.Text, b.Parse, b.Tier = nil, nil, capability.Safety
+			b.Run = func(context.Context, Client, Values) (any, error) { return nil, nil }
+		}, "safety tier"},
 		{"sudo without a Unix text", func(b *Builtin) { b.Sudo = true; delete(b.Text, Unix) }, "sudo"},
 		{"sudo on a client call", func(b *Builtin) {
 			b.Sudo, b.Text, b.Parse = true, nil, nil
@@ -727,18 +731,19 @@ func TestRefuseNoSudo(t *testing.T) {
 			t.Errorf("%s: %q: want a usage error naming the snippet and --no-sudo", tc.name, err)
 		}
 	}
-	for _, text := range []string{"sudo ls", "ls; sudo ls", "a && sudo -n ls", "(sudo ls)", "x | sudo tee f"} {
+	for _, text := range []string{"sudo ls", "ls; sudo ls", "a && sudo -n ls", "(sudo ls)", "x | sudo tee f", "n=`sudo ls`", "doas ls", "x=$(doas -n ls)",
+		"pkexec ls", "ls; runuser -u app -- ls", "su -c ls", "su - app -c 'ls'", "su -lc ls app", "su --command=ls app"} {
 		b := sample()
 		b.Text[Unix] = text
 		if !SelfElevates(b) {
 			t.Errorf("%q: not read as raising itself", text)
 		}
 	}
-	for _, text := range []string{"pseudosudo ls", "echo sudoers", "ls /etc/sudoers.d"} {
+	for _, text := range []string{"pseudosudo ls", "echo sudoers", "ls /etc/sudoers.d", "ls /etc/doas.conf", "grep -c su /etc/group", "echo su", "cat /etc/pam.d/su; wc -c f"} {
 		b := sample()
 		b.Text[Unix] = text
 		if SelfElevates(b) {
-			t.Errorf("%q: read as raising itself, but sudo is not a word of it", text)
+			t.Errorf("%q: read as raising itself, but no command of it does", text)
 		}
 	}
 }

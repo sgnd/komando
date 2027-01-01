@@ -237,6 +237,17 @@ func (d mvData) Text() string {
 	return s + "\n"
 }
 
+// refuseNoModes stops --mode on a conn whose storage has no file modes,
+// before anything is contacted. The capability table names it on the object
+// move of every provider but SFTP.
+func refuseNoModes(c *store.Conn, kind string) error {
+	if kind == "sftp" {
+		return nil
+	}
+	return out.Errf(out.ExitUsage, "STORAGE_UNSUPPORTED", "chmod works on SFTP conns; `komando list kind:storage` lists yours",
+		"%s is %s storage, which has no file modes", c.Name, storageKindWords[kind])
+}
+
 func storageChmodCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "chmod CONN MODE PATH",
@@ -265,9 +276,8 @@ storage stop with STORAGE_UNSUPPORTED before anything is contacted.`,
 			if err != nil {
 				return err
 			}
-			if kind != "sftp" {
-				return out.Errf(out.ExitUsage, "STORAGE_UNSUPPORTED", "chmod works on SFTP conns; `komando list kind:storage` lists yours",
-					"%s is %s storage, which has no file modes", c.Name, storageKindWords[kind])
+			if err := refuseNoModes(c, kind); err != nil {
+				return err
 			}
 			rec := map[string]any{"path": p, "mode": modeDigits(mode)}
 			run := func(dry bool) storageFn {

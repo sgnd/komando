@@ -11,11 +11,9 @@ import (
 )
 
 // Turning protection off is a safety step on every type whose edit leaf has
-// a --protected option (design rule R6). The rows are listed by
-// hand in internal/capability (typesWithEdit, editTypesToday); these tests
-// derive the same sets from the leaves, so a type that gains a protected
-// field cannot ship without its safety row, and after the v0.18.0 cut the
-// rows can be generated from the same rule.
+// a --protected option (design rule R6). internal/capability generates the
+// rows from the leaves; these tests derive the same sets on their own, so a
+// type that gains a protected field cannot ship without its safety row.
 
 // protectedFieldTypes are the types with an edit leaf that has --protected.
 func protectedFieldTypes() []string {
@@ -66,24 +64,21 @@ func todayEditTypes() []string {
 	return out
 }
 
-// TestProtectionOffTodayRowsFollowTheEditCommand is the rule that replaces
-// editTypesToday: a protection-off row is live today exactly when the
-// type's edit command is. After the v0.18.0 cut every row is live and the
-// list goes with the Today field.
+// TestProtectionOffTodayRowsFollowTheEditCommand: a protection-off row is
+// live today exactly when the type's edit command is.
 func TestProtectionOffTodayRowsFollowTheEditCommand(t *testing.T) {
 	_, today := protectionOffTypes()
 	derived := todayEditTypes()
 	for typ, live := range today {
 		if live != slices.Contains(derived, typ) {
-			t.Errorf("%s: row live today = %v, but the type's edit command is a command of today = %v (editTypesToday)", typ, live, !live)
+			t.Errorf("%s: row live today = %v, but the type's edit command is a command of today = %v", typ, live, !live)
 		}
 	}
 }
 
-// TestProtectionOffRowsAreGenerated: after the cut the two hand-kept lists
-// are gone and protectionOffRows reads the leaves.
+// TestProtectionOffRowsAreGenerated: the two lists once kept by hand stay
+// gone; protectionOffRows reads the leaves.
 func TestProtectionOffRowsAreGenerated(t *testing.T) {
-	t.Skip("C609 generation: waits on the v0.18.0 cut (every row live, Today field removed), after C trains 1 and 2")
 	src, err := os.ReadFile(filepath.Join("..", "capability", "tier.go"))
 	if err != nil {
 		t.Fatal(err)

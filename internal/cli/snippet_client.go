@@ -68,21 +68,22 @@ type clusterClient struct {
 	kube *kube.Client
 }
 
+// snippetUse is the call on an open client. Its context is the one the
+// call must use: it ends at the entry's deadline (--timeout, else the
+// default of the entry's type), as the command the snippet replaces does.
+type snippetUse func(ctx context.Context, c snippet.Client) error
+
 // snippetEntry is the one entry a client snippet runs against.
 type snippetEntry struct {
 	name  string
 	conns []*store.Conn // the conn, for a database, cache or cluster
 	host  *store.Host   // for a host
 	// with opens the entry's client, runs use with it and closes it
-	with func(ctx context.Context, use func(snippet.Client) error) error
+	with func(ctx context.Context, use snippetUse) error
 }
 
 // runClientSnippet runs a client built-in against target.
 func runClientSnippet(cl *call, ctx context.Context, b snippet.Builtin, target string, kv map[string]string) error {
-	// a bad variable stops the run before any connection is made
-	if _, err := snippet.Check(b, kv); err != nil {
-		return err
-	}
 	st, err := loadState()
 	if err != nil {
 		return err
@@ -119,14 +120,16 @@ func resolveSnippetEntry(cl *call, st *store.State, b snippet.Builtin, target st
 		if h.Windows() {
 			return snippetEntry{}, snippet.Unsupported(b, "windows")
 		}
-		return snippetEntry{name: h.Name, host: h, with: func(ctx context.Context, use func(snippet.Client) error) error {
+		return snippetEntry{name: h.Name, host: h, with: func(ctx context.Context, use snippetUse) error {
 			return withClient(cl, ctx, st, h, func(c *sshx.Client) error {
 				sc, err := sftpClient(c)
 				if err != nil {
 					return err
 				}
 				defer sc.Close()
-				return use(&hostClient{snippetBase: base, host: h, ssh: c, sftp: sc})
+				ctx, cancel := context.WithTimeout(ctx, cmdTimeout(cl, st))
+				defer cancel()
+				return use(ctx, &hostClient{snippetBase: base, host: h, ssh: c, sftp: sc})
 			})
 		}}, nil
 	case "database":
@@ -134,34 +137,36 @@ func resolveSnippetEntry(cl *call, st *store.State, b snippet.Builtin, target st
 		if err != nil {
 			return snippetEntry{}, err
 		}
-		return snippetEntry{name: c.Name, conns: []*store.Conn{c}, with: func(ctx context.Context, use func(snippet.Client) error) error {
+		return snippetEntry{name: c.Name, conns: []*store.Conn{c}, with: func(ctx context.Context, use snippetUse) error {
 			db, closeDB, err := openDB(cl, ctx, st, c, true) // read-only: a write is the database's refusal
 			if err != nil {
 				return err
 			}
 			defer closeDB()
-			return use(&dbClient{snippetBase: base, conn: c, db: db})
+			ctx, cancel := context.WithTimeout(ctx, connTimeout(cl, c))
+			defer cancel()
+			return use(ctx, &dbClient{snippetBase: base, conn: c, db: db})
 		}}, nil
 	case "cache":
 		c, err := singleConn(cl, st, target, "cache")
 		if err != nil {
 			return snippetEntry{}, err
 		}
-		return snippetEntry{name: c.Name, conns: []*store.Conn{c}, with: func(ctx context.Context, use func(snippet.Client) error) error {
+		return snippetEntry{name: c.Name, conns: []*store.Conn{c}, with: func(ctx context.Context, use snippetUse) error {
 			a, err := openAccess(cl, ctx, st, c)
 			if err != nil {
 				return err
 			}
 			defer a.Close()
 			timeout := dbTimeout(cl)
-			octx, cancel := context.WithTimeout(ctx, timeout)
+			ctx, cancel := context.WithTimeout(ctx, timeout)
 			defer cancel()
-			rc, err := cachex.OpenStore(octx, a.Target, a.Password, a.Dial, timeout)
+			rc, err := cachex.OpenStore(ctx, a.Target, a.Password, a.Dial, timeout)
 			if err != nil {
 				return err
 			}
 			defer rc.Close()
-			return use(&cacheClient{snippetBase: base, conn: c, store: rc})
+			return use(ctx, &cacheClient{snippetBase: base, conn: c, store: rc})
 		}}, nil
 	case "cluster":
 		t, err := resolveCluster(cl, st, target)
@@ -171,7 +176,7 @@ func resolveSnippetEntry(cl *call, st *store.State, b snippet.Builtin, target st
 		if t.conn == nil {
 			return snippetEntry{}, snippet.Unsupported(b, "swarm")
 		}
-		return snippetEntry{name: t.conn.Name, conns: []*store.Conn{t.conn}, with: func(ctx context.Context, use func(snippet.Client) error) error {
+		return snippetEntry{name: t.conn.Name, conns: []*store.Conn{t.conn}, with: func(ctx context.Context, use snippetUse) error {
 			ctx, cancel := kubeDeadline(cl, ctx, st)
 			defer cancel()
 			k, done, err := kubeClient(cl, ctx, st, t.conn)
@@ -179,7 +184,7 @@ func resolveSnippetEntry(cl *call, st *store.State, b snippet.Builtin, target st
 				return err
 			}
 			defer done()
-			return use(&clusterClient{snippetBase: base, conn: t.conn, kube: k})
+			return use(ctx, &clusterClient{snippetBase: base, conn: t.conn, kube: k})
 		}}, nil
 	}
 	return snippetEntry{}, fmt.Errorf("snippet %s: no client for the type %q", b.Name, b.Type)
@@ -200,9 +205,11 @@ func snippetRisk(b snippet.Builtin) driver.Risk {
 
 // runSnippetEntry runs b against e: the tier stops first (nothing is
 // opened for a snippet that is stopped), then the call on the open client,
-// then the audit record of a change and the answer.
+// then the audit record and the answer. A read is recorded too, as the
+// reads of a database, a cache and a host are; only a cluster's read is not.
 func runSnippetEntry(cl *call, ctx context.Context, st *store.State, b snippet.Builtin, e snippetEntry, kv map[string]string) error {
-	// whatever called, a bad variable stops the run before anything opens
+	// a bad variable stops the run before anything opens or is asked;
+	// RunClient checks again, as the only way to a call
 	if _, err := snippet.Check(b, kv); err != nil {
 		return err
 	}
@@ -219,7 +226,7 @@ func runSnippetEntry(cl *call, ctx context.Context, st *store.State, b snippet.B
 		return err
 	}
 	var res any
-	err := e.with(ctx, func(c snippet.Client) error {
+	err := e.with(ctx, func(ctx context.Context, c snippet.Client) error {
 		var rerr error
 		res, rerr = snippet.RunClient(ctx, b, c, kv)
 		return rerr
@@ -229,12 +236,18 @@ func runSnippetEntry(cl *call, ctx context.Context, st *store.State, b snippet.B
 		// answer withKube gives
 		res, err = map[string]any{"conn": e.name, "dry_run": true}, nil
 	}
-	if risk > driver.RiskRead {
-		rec := map[string]any{"conns": connNames(e.conns), "risk": risk.String(), "snippet": b.Name}
+	if risk > driver.RiskRead || b.Type != "cluster" {
+		rec := map[string]any{"risk": risk.String(), "snippet": b.Name}
+		var hosts []string
+		if e.host != nil {
+			hosts = []string{e.host.Name}
+		} else {
+			rec["conns"] = connNames(e.conns)
+		}
 		if err != nil {
 			rec["error"] = toErr(err).Code
 		}
-		audit(cl, st, "snippet.exec", nil, "snippet "+b.Name, err == nil, rec)
+		audit(cl, st, "snippet.exec", hosts, "snippet "+b.Name, err == nil, rec)
 	}
 	if err != nil {
 		return err

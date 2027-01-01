@@ -193,6 +193,47 @@ func TestStopsOnce(t *testing.T) {
 	}
 }
 
+// The edit and the remove of every entry a person can protect name the stop
+// that asks for a protected one, by the name of the function they run.
+func TestEntryVerbsNameTheProtectionStop(t *testing.T) {
+	n := 0
+	for _, l := range All() {
+		if !l.Entry || l.Area != "" || l.Verb != "edit" && l.Verb != "remove" {
+			continue
+		}
+		n++
+		if !slices.Contains(l.Stops, "guardProtection") {
+			t.Errorf("%s: stops %v, want guardProtection among them", l.Key, l.Stops)
+		}
+		if l.Verb != "remove" {
+			continue
+		}
+		for _, s := range l.Stops {
+			if s != "guardProtection" && !slices.Contains(kubeStops, s) {
+				t.Errorf("%s: names the stop %s, which a removal does not run", l.Key, s)
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("no edit or remove of an entry: this test checked nothing")
+	}
+}
+
+// Only SFTP has file modes: object move names the stop for --mode on every
+// other provider, and not on SFTP, where --mode works.
+func TestStorageMoveNamesTheModeStop(t *testing.T) {
+	var got []string
+	for _, l := range All() {
+		if l.Type == "storage" && l.Area == "object" && l.Verb == "move" && slices.Contains(l.Stops, "refuseNoModes") {
+			got = append(got, l.Provider)
+		}
+	}
+	slices.Sort(got)
+	if want := []string{"azblob", "ftp", "gcs", "s3", "smb", "webdav"}; !slices.Equal(got, want) {
+		t.Errorf("object move names refuseNoModes for %v, want %v", got, want)
+	}
+}
+
 // Only the services that sign time-limited links have a storage object link
 // leaf; for the rest the word is not a command (the end-to-end checks "smb
 // has no link command" and "webdav has no link command" expect USAGE).

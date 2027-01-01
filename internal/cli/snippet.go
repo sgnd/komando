@@ -576,9 +576,10 @@ type snippetFleet struct {
 }
 
 // snippetTierStop stops a run by the snippet's static tier, as the command
-// it replaces is stopped (Audit S1-1). Read, change and protected need
-// nothing here: Guard asks for a change on a protected server, and a rule
-// hit in the filled text makes any snippet dangerous there, as for exec.
+// it replaces is stopped. A read needs nothing here. A change on conns (a
+// client snippet) asks here for a protected one. A text snippet passes no
+// conns: Guard asks for its change on a protected server, and a rule hit in
+// the filled text makes any snippet dangerous there, as for exec.
 func snippetTierStop(cl *call, st *store.State, b snippet.Builtin, conns []*store.Conn) error {
 	why := "snippet " + b.Name + " cannot be undone"
 	switch {

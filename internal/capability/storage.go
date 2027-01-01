@@ -29,6 +29,9 @@ var storageLeaves = connecting(each(storageProviders, func(p provider) []Leaf {
 			l.Options = append(l.Options, Option{Name: "mode", Kind: String, Help: "change the mode of PATH, as chmod does (SFTP only); no DST then"})
 			l.Synonyms = []string{"mv"}
 			l.Carries = []string{"storage.chmod"}
+			if p.name != "sftp" { // --mode there stops before anything is contacted
+				l.Stops = []string{"refuseNoModes"}
+			}
 		}
 		out = append(out, l)
 	}

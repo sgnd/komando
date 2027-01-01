@@ -34,7 +34,7 @@ type inventory struct {
 	today   ids
 	carries ids
 	twin    string // the stop that compares addresses: protectedTwinHost or protectedTwinConn
-	guard   string // the stop for a protected entry: guardProtection or guardConns
+	guard   string // the stop for a protected entry: guardProtection
 	edit    []Option
 }
 
@@ -77,7 +77,7 @@ func (inv inventory) leaves(p provider) []Leaf {
 		case "rename":
 			l.Args = []Arg{{Name: "NAME"}, {Name: "NEW"}}
 		case "remove":
-			l.Stops = nonEmpty(inv.guard, "protectedTargets")
+			l.Stops = nonEmpty(inv.guard)
 			if inv.extra {
 				l.Args = []Arg{{Name: "TARGET", Selector: true, Many: true}}
 			}
@@ -143,7 +143,7 @@ func conns(typ, todayAdd string) inventory {
 		carries: ids{"add": {"conn.add"}, "edit": {"conn.edit"}, "list": {"conn.list"}, "rename": {"conn.rename"},
 			"remove": {"conn.rm"}, "show": {"conn.show"}, "test": {"conn.test"}},
 		twin:  "protectedTwinConn",
-		guard: "guardConns",
+		guard: "guardProtection",
 	}
 }
 
