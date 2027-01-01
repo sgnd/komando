@@ -231,9 +231,16 @@ func (c *WGConfig) UAPI() (string, error) {
 type wgCloser struct {
 	dev *device.Device
 	stackLookup
+	release func() // gives back a per-command key claim; nil for none
 }
 
-func (w wgCloser) Close() error { w.dev.Close(); return nil }
+func (w wgCloser) Close() error {
+	w.dev.Close()
+	if w.release != nil {
+		w.release()
+	}
+	return nil
+}
 
 // WGStats is what a WireGuard device reports about its peers: the newest
 // handshake (zero before the first), the bytes sent to all peers, and the
@@ -300,10 +307,10 @@ func StartWG(c *WGConfig) (Dialer, io.Closer, error) {
 	}
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		return tnet.DialContext(ctx, network, addr)
-	}, wgCloser{dev, stackLookup{tnet}}, nil
+	}, wgCloser{dev: dev, stackLookup: stackLookup{tnet}}, nil
 }
 
-func openWireGuard(v *store.Vpn) (Dialer, io.Closer, error) {
+func openWireGuard(ctx context.Context, v *store.Vpn) (Dialer, io.Closer, error) {
 	c, err := ParseWG(v.Config)
 	if err != nil {
 		return nil, nil, configErr(v, err)
@@ -318,9 +325,22 @@ func openWireGuard(v *store.Vpn) (Dialer, io.Closer, error) {
 		}
 		c.UsePSK(psk)
 	}
-	d, closer, err := StartWG(c)
+	pub, err := WGPublicKey(c.PrivateKey)
 	if err != nil {
 		return nil, nil, configErr(v, err)
+	}
+	release, err := claimCommandKey(ctx, v, pub)
+	if err != nil {
+		return nil, nil, err
+	}
+	d, closer, err := StartWG(c)
+	if err != nil {
+		release()
+		return nil, nil, configErr(v, err)
+	}
+	if wc, ok := closer.(wgCloser); ok {
+		wc.release = release
+		closer = wc
 	}
 	endpoint := ""
 	if len(c.Peers) > 0 {

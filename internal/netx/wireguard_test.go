@@ -157,7 +157,7 @@ AllowedIPs = 10.77.0.0/24
 		v.PSKRef = "env:KOMANDO_TEST_WG_PSK"
 		t.Setenv("KOMANDO_TEST_WG_PSK", psk)
 	}
-	dial, closer, err := openWireGuard(v)
+	dial, closer, err := openWireGuard(context.Background(), v)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -799,6 +799,9 @@ var catalogSite = map[string]string{
 	"WRONG_PASSPHRASE":    "that passphrase does not open the vault; nothing was changed",
 	"NO_FOLDER":           "cannot find the folder: …",
 	"RENAME_FAILED":       "the vault cannot rename the VPN's secrets: …; nothing was renamed",
+	// netx.KeyInUseErr has two sites: another command, then a session; the
+	// session one is the general case
+	"VPN_KEY_IN_USE": "VPN …: its WireGuard key is in use by komando process … (VPN …, komando home …)",
 	// the entry of one provider or type used on another's path, and a URL
 	// given to another provider's add
 	"WRONG_KIND": "… is a … …, not a … …",

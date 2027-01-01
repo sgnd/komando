@@ -169,6 +169,12 @@ How long a VPN stays up depends on its kind:
   removes only its own entry: the session keeps running for the others,
   and the last one's `vpn KIND stop` stops it. The answer and its `--dry-run`
   say which.
+  Without a session, each command takes the same key lock for as long as
+  its tunnel runs, because two tunnels with one key break each other. A
+  second command with the same key waits up to 30 seconds for the first
+  to end, then stops with `VPN_KEY_IN_USE`, which names that command's
+  process; it does not wait for a session. To run many commands at once
+  on one key, start a session first: every command shares it.
 - **SOCKS, HTTP proxy and `system`** VPNs are already running; komando
   only uses them.
 
@@ -710,7 +716,7 @@ most once a minute per code.
 | `VPN_RECONNECT_REQUIRED` (exit 6) | a tunnel through a session that an older komando started; the session keeps running | a person reconnects the VPN when nothing needs it: `komando vpn KIND stop NAME`, then `komando vpn KIND start NAME` ([what a route's proxy does not connect to](#what-a-routes-proxy-does-not-connect-to)) |
 | `VPN_CLIENT_MISSING` (exit 3) | `openconnect` or `ocproxy` is not installed | install the program the message names |
 | `VPN_IN_USE` (exit 8) | `vpn KIND remove` on a VPN still on a `--via` path | change those `--via` paths first |
-| `VPN_KEY_IN_USE` (exit 8) | another komando session runs the same WireGuard key (another home, or one that does not answer) | stop it with the `vpn KIND stop` command the hint names, or give this VPN its own key |
+| `VPN_KEY_IN_USE` (exit 8) | another komando session runs the same WireGuard key (another home, or one that does not answer), or another command still uses it after 30 seconds | stop it with the `vpn KIND stop` command the hint names, or give this VPN its own key; for a command, run it again when that command ends, or start a session that every command shares |
 | `OWN_ADDRESS_DENIED` (exit 5) | the proxy of a route was asked for an address of this computer (see above) | reach that service directly, not through the VPN |
 | `FAR_OWN_ADDRESS_DENIED` (exit 5) | the proxy of a route was asked for the far end's own address, or for a name a server without `getent` cannot resolve (see above) | save a forward for that service (`-L PORT:127.0.0.1:PORT`), or give an address |
 | `VPN_CONFIG` (exit 2) | the stored settings or config file are wrong | fix them with `komando vpn wireguard add NAME ... --overwrite` |

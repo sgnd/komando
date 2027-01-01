@@ -420,7 +420,7 @@ func Open(ctx context.Context, v *store.Vpn, timeout time.Duration) (Dialer, io.
 func OpenDirect(ctx context.Context, v *store.Vpn, timeout time.Duration) (Dialer, io.Closer, error) {
 	switch v.Kind {
 	case "wireguard":
-		return openWireGuard(v)
+		return openWireGuard(ctx, v)
 	case "socks":
 		var auth *proxy.Auth
 		if v.User != "" {

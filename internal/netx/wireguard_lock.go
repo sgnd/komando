@@ -1,6 +1,7 @@
 package netx
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -9,10 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"golang.org/x/crypto/curve25519"
 
 	"github.com/sgnd/komando/internal/flock"
+	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/store"
 )
 
 // A WireGuard interface key may run in one session at a time on this
@@ -32,6 +36,9 @@ type KeyHolder struct {
 	// Users are the VPN entries of Home that use this session (the same
 	// key); the last one's `vpn down` stops it.
 	Users []string `json:"users,omitempty"`
+	// Command is true for a plain command that opened the tunnel itself
+	// (no `vpn wireguard start` session); it gives the key back when it ends.
+	Command bool `json:"command,omitempty"`
 }
 
 // KeyLockDir is the per-user folder of key locks; tests point it elsewhere.
@@ -178,4 +185,75 @@ func ReleaseKey(pub string, pid int) error {
 		}
 		return os.Remove(path)
 	})
+}
+
+// KeyInUseErr is the error (VPN_KEY_IN_USE) for v when holder h, another
+// live process, runs v's WireGuard key.
+func KeyInUseErr(v *store.Vpn, h *KeyHolder) error {
+	if h.Command {
+		// the session to start is this home's own VPN v, so no KOMANDO_HOME
+		return out.Errf(out.ExitConflict, "VPN_KEY_IN_USE",
+			"one WireGuard key runs in one tunnel at a time: run it again when the other command ends, or start one session that every command shares with `komando vpn wireguard start "+v.Name+"`",
+			"VPN %s: its WireGuard key is in use by another komando command, process %d (VPN %s, komando home %s)", v.Name, h.PID, h.Vpn, h.Home)
+	}
+	env := ""
+	if filepath.Clean(h.Home) != filepath.Clean(store.Home()) {
+		env = "KOMANDO_HOME=" + h.Home + " "
+	}
+	return out.Errf(out.ExitConflict, "VPN_KEY_IN_USE",
+		"one WireGuard key runs in one session at a time: stop the other with `"+env+"komando vpn wireguard stop "+h.Vpn+"`, or give this VPN a key of its own with `komando vpn wireguard add "+v.Name+" --config FILE`",
+		"VPN %s: its WireGuard key is in use by komando process %d (VPN %s, komando home %s)", v.Name, h.PID, h.Vpn, h.Home)
+}
+
+// CommandKeyWait bounds how long a plain command waits for another plain
+// command that holds the same WireGuard key; tests shorten it.
+var CommandKeyWait = 30 * time.Second
+
+// claimCommandKey claims pub for a plain command that opens v's tunnel
+// itself. Two tunnels with one key break each other (the server answers
+// one of them), so a second command waits up to CommandKeyWait for another
+// command to end, and is VPN_KEY_IN_USE for a session or when the wait
+// runs out. When this process already holds the key (`vpn serve`) nothing
+// is claimed. release gives the claim back. A cancel during the wait
+// returns ctx's error.
+//
+// One process that opens two tunnels on the same key (two targets of one
+// command) claims it once: the second open sees its own claim and claims
+// nothing, so closing the first tunnel gives the key back while the second
+// still runs. Two tunnels with one key break each other anyway; this lock
+// is only between processes.
+func claimCommandKey(ctx context.Context, v *store.Vpn, pub string) (release func(), err error) {
+	pid := os.Getpid()
+	me := KeyHolder{PublicKey: pub, PID: pid, ProcStart: ProcessStart(pid), Home: store.Home(), Vpn: v.Name, Command: true}
+	deadline := time.Now().Add(CommandKeyWait)
+	for {
+		var other *KeyHolder
+		own := false
+		err := withKeyRecord(pub, func(path string, cur *KeyHolder) error {
+			if cur.Alive() {
+				if cur.PID == pid {
+					own = true
+				} else {
+					other = cur
+				}
+				return nil
+			}
+			return writeKeyRecord(path, me)
+		})
+		switch {
+		case err != nil:
+			return nil, err
+		case own:
+			return func() {}, nil
+		case other == nil:
+			return func() { _ = ReleaseKey(pub, pid) }, nil
+		case !other.Command || !time.Now().Before(deadline):
+			return nil, KeyInUseErr(v, other)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
 }
