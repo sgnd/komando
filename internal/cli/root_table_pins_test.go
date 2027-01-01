@@ -47,10 +47,6 @@ var safetyStops = []string{
 	"refuseEncodedSecret", "reservedSecret",
 }
 
-// stopsWithNoFunction are names the table still gives though no function has
-// them. An entry goes when the table or the code is put right.
-var stopsWithNoFunction = map[string]bool{"protectedTargets": true}
-
 // Every stop a leaf names is a function of the program, so a stop that is
 // renamed or removed fails here until the table follows.
 func TestStopsNamed(t *testing.T) {
@@ -66,7 +62,7 @@ func TestStopsNamed(t *testing.T) {
 			if l.State == capability.Built {
 				named[s] = true
 			}
-			if !funcs[lowerFirst(s)] && !stopsWithNoFunction[s] {
+			if !funcs[lowerFirst(s)] {
 				t.Errorf("%s: names the stop %s, and no function has that name", l.Key, s)
 			}
 		}
@@ -74,11 +70,6 @@ func TestStopsNamed(t *testing.T) {
 	for _, s := range safetyStops {
 		if !named[s] {
 			t.Errorf("no built leaf names the stop %s", s)
-		}
-	}
-	for s := range stopsWithNoFunction {
-		if funcs[lowerFirst(s)] || !named[s] {
-			t.Errorf("%s is no gap any more: take it out of stopsWithNoFunction", s)
 		}
 	}
 }
