@@ -16,6 +16,7 @@ import (
 	"github.com/sgnd/komando/internal/cachex"
 	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/driver"
+	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
 	"github.com/sgnd/komando/internal/store"
 )
@@ -273,6 +274,9 @@ func init() {
 	for _, p := range []string{"redis", "memcached"} {
 		leafBodies[capability.Key{Type: "cache", Provider: p, Verb: "raw"}] = cacheRunCmd
 		handlers[capability.Key{Type: "cache", Provider: p, Verb: "raw"}] = func(cl *call, ctx context.Context, in leafInput) error {
+			if err := rawCacheIsOf(cl, in.Args[0], p); err != nil {
+				return err
+			}
 			return runBody(cl, ctx, cacheRunCmd(), in, nil)
 		}
 	}
@@ -284,6 +288,27 @@ func init() {
 	details["komando cache redis key list"] = keyListLong
 	details["komando cache redis key read"] = keyReadLong
 	groupShorts["cache memcached"] = "Memcached caches: save them, and send them a command"
+}
+
+// rawCacheIsOf is nil when the one cache that target picks is of this
+// provider; other entries of a group are skipped, as every cache command
+// does. The name of an entry that is no cache is WRONG_KIND with the
+// commands that work on it. A target that picks no cache, or several, is
+// left to the body, which says so after the checks it makes first.
+func rawCacheIsOf(cl *call, target, provider string) error {
+	st, err := loadState()
+	if err != nil {
+		return err
+	}
+	if c := st.Conns[target]; c != nil && inventory.ConnFamily(c) != "cache" {
+		return out.Errf(out.ExitUsage, "WRONG_KIND", "use `komando "+connCommand(c)+"`",
+			"%s is a %s conn, not a cache", c.Name, c.Kind)
+	}
+	c, err := singleConn(cl, st, target, "cache")
+	if err != nil {
+		return nil
+	}
+	return connIsOf(c, "cache", provider, "raw")
 }
 
 // keyPageTimeout is the time box of one page of keys: --timeout, else 10 s.

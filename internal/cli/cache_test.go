@@ -304,6 +304,40 @@ func TestCacheLeavesFollowTheProvider(t *testing.T) {
 	mustRun(t, "cache", "redis", "remove", "r2")
 }
 
+// raw runs only on a cache of its provider, whichever way the target names
+// it: a name, a group or a label. Nothing is sent to a cache of the other
+// one (both addresses are closed, so a run that went on is CACHE_CONNECT).
+func TestCacheRawChecksTheProvider(t *testing.T) {
+	invHome(t)
+	for _, c := range []struct{ provider, name, url string }{
+		{"redis", "r1", "redis://127.0.0.1:1/0"}, {"memcached", "m1", "memcached://127.0.0.1:1"},
+	} {
+		mustRun(t, "cache", c.provider, "add", c.name, c.url, "--group", "g-"+c.name, "--label", "role="+c.name)
+	}
+	for _, c := range []struct{ provider, other, command string }{{"memcached", "r1", "version"}, {"redis", "m1", "PING"}} {
+		for _, target := range []string{c.other, "@g-" + c.other, "label:role=" + c.other} {
+			e := wantCode(t, "WRONG_KIND", "cache", c.provider, "raw", target, "--", c.command)
+			own := map[string]string{"r1": "redis", "m1": "memcached"}[c.other]
+			if want := "komando cache " + own + " raw " + c.other; !strings.Contains(e.Hint, want) {
+				t.Errorf("cache %s raw %s: the hint %q does not name %q", c.provider, target, e.Hint, want)
+			}
+		}
+	}
+	wantCode(t, "CACHE_CONNECT", "cache", "redis", "raw", "@g-r1", "--", "PING") // its own provider runs
+
+	// a group with one cache runs on the cache, whatever else it holds
+	mustRun(t, "database", "postgres", "add", "db1", "postgres://app@127.0.0.1:1/app", "--group", "g-r1")
+	wantCode(t, "CACHE_CONNECT", "cache", "redis", "raw", "@g-r1", "--", "PING")
+	wantCode(t, "WRONG_KIND", "cache", "memcached", "raw", "@g-r1", "--", "version")
+	// a database by its name: the hint is a command that exists
+	for _, provider := range []string{"redis", "memcached"} {
+		e := wantCode(t, "WRONG_KIND", "cache", provider, "raw", "db1", "--", "PING")
+		if e.Hint != "use `komando database postgres`" {
+			t.Errorf("cache %s raw db1: hint %q", provider, e.Hint)
+		}
+	}
+}
+
 // raw takes the command after `--`, as `cache run` did: a command with no
 // `--` is a usage error, never half of a command sent to the server.
 func TestCacheRawNeedsTheDash(t *testing.T) {

@@ -188,6 +188,10 @@ func valid(b Builtin) error {
 		return fmt.Errorf("has neither a text nor a client call")
 	case b.Text != nil && b.Parse == nil:
 		return fmt.Errorf("has a text but no parse function")
+	case b.Run != nil && b.Tier == capability.Safety:
+		// the question of a safety step names no entry, so a protected one
+		// would be changed without being named
+		return fmt.Errorf("a client call cannot have the safety tier: its question would not name the entry")
 	}
 	if _, ok := b.Text[Unix]; b.Sudo && !ok {
 		return fmt.Errorf("sudo is set but there is no Unix text to run with it")
@@ -317,13 +321,15 @@ func RunClient(ctx context.Context, b Builtin, c Client, given map[string]string
 	return b.Run(ctx, c, v)
 }
 
-// sudoWord finds sudo as a command word of a shell text: at the start, or
-// after a space, a separator or an opening bracket.
-var sudoWord = regexp.MustCompile(`(^|[\s;&|(])sudo(\s|$)`)
+// elevateWord finds a program that runs a command as another user (sudo,
+// doas, pkexec, runuser, or su with -c) as a command word of a shell text:
+// at the start, or after a space, a separator, an opening bracket or a
+// backtick.
+var elevateWord = regexp.MustCompile("(^|[\\s;&|(`])((sudo|doas|pkexec|runuser)(\\s|$)|su\\s([^;&|\\n]*\\s)?(-[a-z]*c|--command)[\\s=])")
 
-// SelfElevates reports whether the snippet's Unix text raises itself with
-// sudo (`exec sudo -n sh -c '...'`), as the package reads do.
-func SelfElevates(b Builtin) bool { return sudoWord.MatchString(b.Text[Unix]) }
+// SelfElevates reports whether the snippet's Unix text raises itself
+// (`exec sudo -n sh -c '...'`), as the package reads do.
+func SelfElevates(b Builtin) bool { return elevateWord.MatchString(b.Text[Unix]) }
 
 // RefuseNoSudo is the error for --no-sudo on a snippet that raises itself
 // (Audit A-457-1): the flag only drops the sudo the runner adds for
