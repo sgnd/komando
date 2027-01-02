@@ -141,3 +141,20 @@ func TestNotWeakerJudgesEachCall(t *testing.T) {
 		}
 	}
 }
+
+// `snippet exec TARGET NAME` says the order is the other way round, for a
+// built-in snippet too; a word that names no snippet gets no such hint.
+func TestSnippetExecSwappedArgumentsHint(t *testing.T) {
+	invHome(t)
+	mustRun(t, "host", "ssh", "add", "web1", "root@10.0.0.5")
+	const order = "the snippet name goes first, then the target: `komando snippet exec "
+	for _, name := range []string{"logs", "disk"} { // a built-in snippet, a built-in recipe
+		e := mainErr(t, "snippet", "exec", "web1", name)
+		if want := order + name + " web1`"; e.Hint != want {
+			t.Errorf("snippet exec web1 %s: hint %q, want %q", name, e.Hint, want)
+		}
+	}
+	if e := mainErr(t, "snippet", "exec", "web1", "no-such-snippet"); strings.Contains(e.Hint, order) {
+		t.Errorf("an unknown name gets the swap hint: %q", e.Hint)
+	}
+}

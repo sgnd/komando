@@ -420,7 +420,11 @@ func recipeRunCmd() *cobra.Command {
 			r, ok := findRecipe(st, args[0])
 			if !ok {
 				e := recipeNotFound(args[0])
-				if _, swapped := findRecipe(st, args[1]); swapped && knownTarget(cl, args[0]) {
+				_, swapped := findRecipe(st, args[1])
+				if !swapped && snippetsOn {
+					_, swapped = builtinSnippets.Lookup(args[1])
+				}
+				if swapped && knownTarget(cl, args[0]) {
 					e.Hint = "the snippet name goes first, then the target: `komando snippet exec " + args[1] + " " + args[0] + "`"
 				}
 				return e
