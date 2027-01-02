@@ -171,7 +171,7 @@ func TestGroupRmMembershipChangedAsksAgain(t *testing.T) {
 	}
 }
 
-// vpn rm of a protected VPN asks before the lock; a no changes nothing.
+// vpn KIND remove of a protected VPN asks before the lock; a no changes nothing.
 func TestVpnRmAsksBeforeLock(t *testing.T) {
 	invHome(t)
 	mustRun(t, "vpn", "socks", "add", "lab", "--proxy-address", "127.0.0.1:1080", "--protected")

@@ -247,7 +247,7 @@ func TestImportReplacingATrustSecretNeedsAPerson(t *testing.T) {
 
 // A profile renamed over another secret is named by that secret, never by
 // the servers in it (the agent cannot read it); and a VPN whose login a
-// person types at `vpn up` gets a new profile only from a person.
+// person types at `vpn KIND start` gets a new profile only from a person.
 func TestOvpnProfileCopyAndTypedLogin(t *testing.T) {
 	secretHome(t)
 	putVpn(t, &store.Vpn{Name: "corp", Kind: "openvpn", ConfigRef: "credential:corp-config", KeyRef: "credential:corp-pass", User: "ana"},

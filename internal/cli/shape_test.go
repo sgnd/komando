@@ -59,7 +59,7 @@ var shapeCases = [][]string{
 	{"copy", "web:/etc/hosts", "-", "--dry-run"},
 	{"copy", "-", "web:/tmp/motd", "--size", "12", "--dry-run"},
 	// a dry run names what it would remove would_remove, never removed;
-	// vpn rm lists the VPNs it removed; host trust answers with results
+	// vpn KIND remove lists the VPNs it removed; host trust answers with results
 	// for one server or many
 	{"host", "ssh", "remove", "web", "--dry-run"},
 	{"database", "postgres", "remove", "pg", "--dry-run"},

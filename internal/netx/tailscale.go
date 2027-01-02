@@ -62,7 +62,7 @@ var tsEnv = []string{"TS_CONTROL_URL", "TS_AUTHKEY", "TS_AUTH_KEY", "TS_CLIENT_S
 	"TS_ID_TOKEN", "TS_AUDIENCE", "TSNET_FORCE_LOGIN"}
 
 // openTailscale joins the tailnet and dials through it. It needs a node
-// that is logged in (an auth key, or an earlier `komando vpn up`).
+// that is logged in (an auth key, or an earlier `komando vpn KIND start`).
 func openTailscale(ctx context.Context, v *store.Vpn, timeout time.Duration) (Dialer, io.Closer, error) {
 	srv, err := newTailscale(v)
 	if err != nil {

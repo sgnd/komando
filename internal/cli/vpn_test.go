@@ -19,7 +19,7 @@ import (
 	"github.com/sgnd/komando/internal/store"
 )
 
-// `vpn up` on a running session never shows its SOCKS login: with it an
+// `vpn KIND start` on a running session never shows its SOCKS login: with it an
 // agent could use the tunnel without komando's checks or audit.
 func TestVpnUpHidesSocksLogin(t *testing.T) {
 	invHome(t)
@@ -239,7 +239,7 @@ func TestAcceptLoopSurvivesErrors(t *testing.T) {
 	}
 }
 
-// sessionView, what `vpn up` prints for a new session too, drops only the
+// sessionView, what `vpn KIND start` prints for a new session too, drops only the
 // SOCKS login and leaves the stored session as it is
 func TestSessionViewHidesLogin(t *testing.T) {
 	now := time.Now().UTC()
@@ -362,7 +362,7 @@ func TestVpnChangeText(t *testing.T) {
 	}
 }
 
-// TestVpnTestProxyMustAnswer: `vpn test` and `vpn up` of a SOCKS or HTTP
+// TestVpnTestProxyMustAnswer: `vpn test` and `vpn KIND start` of a SOCKS or HTTP
 // proxy without --check connect to the proxy itself; they said ok for a
 // proxy that does not answer, while `vpn status` said it was down.
 func TestVpnTestProxyMustAnswer(t *testing.T) {
@@ -400,8 +400,8 @@ func TestVpnTestProxyMustAnswer(t *testing.T) {
 	}
 }
 
-// TestVpnDownSaysWhatStops: vpn down names the servers and conns that use
-// the VPN, and whether they stop answering until a person's `vpn up` (a
+// TestVpnDownSaysWhatStops: vpn KIND stop names the servers and conns that use
+// the VPN, and whether they stop answering until a person's `vpn KIND start` (a
 // login with MFA) or connect it again on their next command.
 func TestVpnDownSaysWhatStops(t *testing.T) {
 	invHome(t)

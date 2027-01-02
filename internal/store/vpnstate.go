@@ -86,7 +86,7 @@ func SetVPNState(vpn string, values map[string][]byte) error {
 	})
 }
 
-// DeleteVPNState forgets vpn's state (vpn rm).
+// DeleteVPNState forgets vpn's state (vpn KIND remove).
 func DeleteVPNState(vpn string) error {
 	d, err := DB(false)
 	if errors.Is(err, ErrNoStore) {

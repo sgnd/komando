@@ -64,7 +64,7 @@ func TestVpnAddAskPassword(t *testing.T) {
 	if rec["command"] != "vpn.socks.add" || rec["event"] != "secret.set" || rec["for"] != "vpn lab" || strings.Contains(fmtAny(rec), "Typed-Vpn-1") {
 		t.Errorf("the password's audit record: %v", rec)
 	}
-	// an l2tp login: the password is stored, so no person is needed at vpn up
+	// an l2tp login: the password is stored, so no person is needed at vpn KIND start
 	setSecret(t, "office-psk", "k3y-0ffice-psk")
 	d = mustRun(t, "vpn", "l2tp", "add", "office", "--server", "vpn.example.com", "--psk-credential", "office-psk", "--user", "budi", "--ask-password")
 	if v, _ := d["vpn"].(map[string]any); v["key_ref"] != "credential:office-pass" || v["mfa"] == true {

@@ -27,7 +27,7 @@ import (
 // which already ran every check (a person for an --mfa VPN or a login, a
 // protected server's yes) and wrote the audit record. Run by hand they
 // would skip all of that: an AI agent would get a SOCKS port into a VPN
-// `vpn up` refuses it, with no record. So each runs only with a ticket its
+// `vpn KIND start` refuses it, with no record. So each runs only with a ticket its
 // parent sends first on its stdin: a random nonce, the time, and an HMAC
 // of both and of the child's whole command line (flags too) under a key
 // made from the store's master key. Only a process that can open the
