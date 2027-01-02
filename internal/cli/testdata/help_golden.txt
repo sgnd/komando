@@ -12764,7 +12764,7 @@ Global Flags (all of them: komando --help):
 exit 0
 --- stdout
 Changes only the settings you pass. Give one name, several names, or a
-selector (@group, tag:prod, 'web-*') to change many storages at once;
+selector (@group, tag:prod, 'web-*') to change many file storages at once;
 several at once take only their marks: --protected, --notes, --label,
 --add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
 Try --dry-run first.
@@ -13222,7 +13222,7 @@ Global Flags (all of them: komando --help):
 exit 0
 --- stdout
 Changes only the settings you pass. Give one name, several names, or a
-selector (@group, tag:prod, 'web-*') to change many storages at once;
+selector (@group, tag:prod, 'web-*') to change many file storages at once;
 several at once take only their marks: --protected, --notes, --label,
 --add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
 Try --dry-run first.
@@ -13650,7 +13650,7 @@ Global Flags (all of them: komando --help):
 exit 0
 --- stdout
 Changes only the settings you pass. Give one name, several names, or a
-selector (@group, tag:prod, 'web-*') to change many storages at once;
+selector (@group, tag:prod, 'web-*') to change many file storages at once;
 several at once take only their marks: --protected, --notes, --label,
 --add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
 Try --dry-run first.
@@ -14108,7 +14108,7 @@ Global Flags (all of them: komando --help):
 exit 0
 --- stdout
 Changes only the settings you pass. Give one name, several names, or a
-selector (@group, tag:prod, 'web-*') to change many storages at once;
+selector (@group, tag:prod, 'web-*') to change many file storages at once;
 several at once take only their marks: --protected, --notes, --label,
 --add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
 Try --dry-run first.
@@ -14566,7 +14566,7 @@ Global Flags (all of them: komando --help):
 exit 0
 --- stdout
 Changes only the settings you pass. Give one name, several names, or a
-selector (@group, tag:prod, 'web-*') to change many storages at once;
+selector (@group, tag:prod, 'web-*') to change many file storages at once;
 several at once take only their marks: --protected, --notes, --label,
 --add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
 Try --dry-run first.
@@ -14995,7 +14995,7 @@ Global Flags (all of them: komando --help):
 exit 0
 --- stdout
 Changes only the settings you pass. Give one name, several names, or a
-selector (@group, tag:prod, 'web-*') to change many storages at once;
+selector (@group, tag:prod, 'web-*') to change many file storages at once;
 several at once take only their marks: --protected, --notes, --label,
 --add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
 Try --dry-run first.
@@ -15423,7 +15423,7 @@ Global Flags (all of them: komando --help):
 exit 0
 --- stdout
 Changes only the settings you pass. Give one name, several names, or a
-selector (@group, tag:prod, 'web-*') to change many storages at once;
+selector (@group, tag:prod, 'web-*') to change many file storages at once;
 several at once take only their marks: --protected, --notes, --label,
 --add-group, --rm-group, --add-tag, --rm-tag and --unset notes or protected.
 Try --dry-run first.
