@@ -395,11 +395,11 @@ release says it is closed:
   option, `GIT_CONFIG`, `GIT_CONFIG_GLOBAL`, `GIT_DIR`), a gh alias whose
   expansion comes from the input, and a LaunchAgents file written by
   `defaults write`.
-- A start file that a shell's option names (`bash --rcfile FILE -i`) is not
-  read, unless the same line writes it. `HOME` set in front of a shell is not
-  noticed when an option with a value (`-o`, `+o`, `-O`) stands before `-i`
-  or `-l`, nor in front of `csh` and `tcsh`, whose start files are then read
-  from the other folder; the text a line gives those two is read.
+- A shell started with an option that names a start file to run is not read.
+  Neither is `HOME` or `ENV` set in front of a shell when the value of `-o`,
+  `+o` or `-O` comes before `-i` or `-l`. `csh` and `tcsh` are not read as
+  shells everywhere: the text a line gives them is read, their start files
+  and a file they run are not.
 - On Linux, a folder on a file system that ignores case (ext4 with casefold)
   is read in the case it is written: `~/.SSH` is not read as `~/.ssh`. On
   macOS and Windows every case is read.
