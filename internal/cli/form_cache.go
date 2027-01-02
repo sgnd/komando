@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/store"
+	"github.com/sgnd/komando/internal/vault"
 )
 
 // cacheForms are the Add forms for caches. The usual path is short: a
@@ -235,9 +235,26 @@ func cacheCARows(st *store.State, a formAnswers) []pickRow {
 	return append([]pickRow{{label: "None", detail: "trust the usual certificate authorities", value: ""}}, cacheSecretRows(st, a)...)
 }
 
+// formCredentialNames are the saved credentials the --credential options
+// take (credentialRef): passwords and tokens. An SSH key and komando's own
+// approval code are neither.
+func formCredentialNames() []string {
+	saved, err := vault.List()
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, i := range saved {
+		if i.Kind != store.CredKey && reservedSecret(i.Name) == nil {
+			names = append(names, i.Name)
+		}
+	}
+	return names
+}
+
 func cacheSecretRows(*store.State, formAnswers) []pickRow {
 	var rows []pickRow
-	for _, n := range secretNames() {
+	for _, n := range formCredentialNames() {
 		rows = append(rows, pickRow{label: n, value: n})
 	}
 	return rows
@@ -253,23 +270,15 @@ func cacheCAProblem(_ *store.State, _ formAnswers, v string) string {
 	return formSavedSecretProblem(v, "pick a name from komando credential list, or type credential:NAME; save it first with komando credential token add NAME < ca.crt")
 }
 
-// formSavedSecretProblem checks the answer to "which saved credential": a name
-// komando credential list has, or credential:NAME. A command keeps it as a
-// credential, which never names an outside store. Anything else may be the
-// token itself, pasted: it is refused with msg, which never repeats it.
+// formSavedSecretProblem checks the answer to "which saved credential": the
+// name of a saved password or token (formCredentialNames), bare or as
+// credential:NAME. Anything else may be the token itself, pasted: it is
+// refused with msg, which never repeats it.
 func formSavedSecretProblem(v, msg string) string {
-	switch {
-	case strings.ContainsAny(v, " \t"):
-		return msg
-	case slices.Contains(secretNames(), v):
+	if slices.Contains(formCredentialNames(), strings.TrimPrefix(v, "credential:")) {
 		return ""
-	case !strings.HasPrefix(v, "credential:"):
-		return msg
 	}
-	if n, ok := strings.CutPrefix(v, "credential:"); ok && inventory.ValidName("secret", n) != nil {
-		return msg
-	}
-	return ""
+	return msg
 }
 
 // formSecretRef is a picked or typed saved secret as a reference: a name

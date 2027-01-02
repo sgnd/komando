@@ -245,13 +245,13 @@ func registryLoginQ(k registryKind) formQ {
 		}}
 }
 
-// registrySecretQ picks a secret from komando's vault, or takes a typed
-// reference (credential:NAME, env:VAR, op://...); a pasted token is refused.
+// registrySecretQ picks a saved password or token, or takes its name as
+// credential:NAME; a pasted token is refused.
 func registrySecretQ(key, label, ask, help string) formQ {
 	return formQ{key: key, label: label, ask: ask, help: help, free: true, check: cacheSecretProblem,
 		choices: func(*store.State, formAnswers) []pickRow {
 			var rows []pickRow
-			for _, n := range secretNames() {
+			for _, n := range formCredentialNames() {
 				rows = append(rows, pickRow{label: n, detail: "saved password", value: n})
 			}
 			return rows
