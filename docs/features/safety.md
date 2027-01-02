@@ -442,6 +442,23 @@ The approval window speaks English or Indonesian. `komando config set approval_l
 
 The command, the script, server names and the agent's name are never translated. A rule you added yourself keeps your words. When a built-in rule's English reason changes, the window shows the new English reason until its Indonesian words are written again, so a translation never says less than the rule.
 
+### Compared with Teleport's per-session MFA
+
+Teleport can ask for a second factor when a person starts a session
+([per-session MFA](https://goteleport.com/docs/zero-trust-access/authentication/per-session-mfa/),
+read on 2027-01-02). It and komando's approval window answer different
+questions, and you can use both.
+
+| | Teleport per-session MFA | komando's approval window |
+|---|---|---|
+| Asks when | a new connection starts: one `tsh ssh` call, each `kubectl` command, a `tsh db connect` | an AI agent adds `--yes`, `--allow-dangerous` or `--reveal` to a command |
+| Protects against | a stolen Teleport certificate on disk | a risky command from an agent that works through komando |
+| The person proves who they are with | a WebAuthn device or a check by the identity provider; a one-time code is not accepted | Touch ID, an Apple Watch or the login password on macOS; the approval code (a one-time code) on Linux and BSD; on Windows a click, and the approval code where it is set up |
+| Where it holds | on the Teleport cluster, by role or for the whole cluster (`require_session_mfa`) | on the computer komando runs on; a program that runs freely as you can go around it ([Limits](#limits)) |
+
+komando's window shows the whole command and why it was stopped. It is not a
+login check: a command that needs none of those flags opens no window.
+
 ## Add your own rules
 
 ```bash
