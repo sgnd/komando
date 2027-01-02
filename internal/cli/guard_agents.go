@@ -459,6 +459,9 @@ func installAgentHook(path string, add func(map[string]any, string), command str
 				return f, fmt.Errorf("%s is not valid JSON, so komando left it alone: %v", path, err)
 			}
 		}
+		if settings == nil { // the file holds only null: no settings yet
+			settings = map[string]any{}
+		}
 		f.Action = "updated"
 	case !errors.Is(err, fs.ErrNotExist):
 		return f, err
@@ -511,6 +514,9 @@ func installGuardHook(path, komandoPath string, dryRun bool) (skillFile, error) 
 	case err == nil:
 		if err := json.Unmarshal(old, &settings); err != nil {
 			return f, fmt.Errorf("%s is not valid JSON, so komando left it alone: %v", path, err)
+		}
+		if settings == nil { // the file holds only null: no settings yet
+			settings = map[string]any{}
 		}
 		f.Action = "updated"
 	case !errors.Is(err, fs.ErrNotExist):

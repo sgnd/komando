@@ -126,7 +126,7 @@ func skillStatus() (installed, stale []string) {
 		bases = append(bases, wd)
 	}
 	for _, base := range bases {
-		for _, d := range skillDirs {
+		for _, d := range allSkillDirs() {
 			p := filepath.Join(base, d, "komando", "SKILL.md")
 			b, err := os.ReadFile(p)
 			if err != nil {
@@ -144,6 +144,25 @@ func skillStatus() (installed, stale []string) {
 // skillDirs are the folders AI agents read skills from: Claude Code reads
 // .claude/skills, Codex, Cursor, Gemini CLI and others read .agents/skills.
 var skillDirs = []string{".claude/skills", ".agents/skills"}
+
+// ownSkillDirs are the skill folders of agents with one of their own: Cline,
+// Kiro and Factory Droid. The skill goes there only where the agent's
+// folder exists.
+var ownSkillDirs = []string{".cline/skills", ".kiro/skills", ".factory/skills"}
+
+// allSkillDirs are the folders the skill may be in.
+func allSkillDirs() []string { return slices.Concat(skillDirs, ownSkillDirs) }
+
+// skillDirsFor are the folders an install into base writes the skill to.
+func skillDirsFor(base string) []string {
+	dirs := slices.Clone(skillDirs)
+	for _, d := range ownSkillDirs {
+		if fi, err := os.Stat(filepath.Join(base, filepath.Dir(d))); err == nil && fi.IsDir() {
+			dirs = append(dirs, d)
+		}
+	}
+	return dirs
+}
 
 type skillFile struct {
 	Path   string `json:"path"`
@@ -180,6 +199,11 @@ skills from: ~/.claude/skills (Claude Code) and ~/.agents/skills (Codex,
 Cursor, Gemini CLI and others). The agent then uses komando by itself whenever
 a task touches a server, database, cache or storage.
 
+Cline, Kiro and Factory Droid get the skill too, without the guard, in
+~/.cline/skills, ~/.kiro/skills and ~/.factory/skills, where the agent's
+folder exists. OpenCode, Jules and Goose read AGENTS.md: copy the one in
+komando's repository into your project.
+
 It also adds a guard: before the agent reads a file or runs a shell command
 on this computer, komando checks it and stops the ones that would read
 secrets (~/.komando, private keys, .env files, other tools' secret folders, all
@@ -214,7 +238,7 @@ func guideInstallCmd() *cobra.Command {
 				}
 			}
 			var files []skillFile
-			for _, d := range skillDirs {
+			for _, d := range skillDirsFor(base) {
 				f, err := installSkill(filepath.Join(base, d, "komando", "SKILL.md"), cl.dryRun())
 				if err != nil {
 					return out.Errf(out.ExitError, "WRITE_FAILED", "check that you may write to this folder", "%v", err)
@@ -390,7 +414,7 @@ func noLinksUnder(base string, paths ...string) error {
 // takes SKILL.md.bak away too).
 func projectFiles(base string) []string {
 	var ps []string
-	for _, d := range skillDirs {
+	for _, d := range allSkillDirs() {
 		p := filepath.Join(base, d, "komando", "SKILL.md")
 		ps = append(ps, p, p+".bak")
 	}

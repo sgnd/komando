@@ -2,7 +2,7 @@ package inventory
 
 import (
 	"net/url"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,85 +25,99 @@ func ProtectedUsers(st *store.State, users []string) []string {
 }
 
 // SecretUsers lists the servers, conns, keys and VPNs whose references point
-// at the vault secret name.
+// at the vault secret name. For many names, build SecretUserIndex once.
 func SecretUsers(st *store.State, name string) []string {
-	return walkSecretRefs(st, name, "")
+	return SecretUserIndex(st)[name]
 }
 
-// RenameSecretRefs points every reference to credential:from at credential:to and
-// returns what it changed.
-func RenameSecretRefs(st *store.State, from, to string) []string {
-	return walkSecretRefs(st, from, to)
-}
-
-// walkSecretRefs finds every reference to credential:name in the state - the
+// SecretUserIndex maps each vault secret name the state refers to to its
+// users, sorted, in one walk of the state. The references are the
 // password, sudo and passphrase refs, a server's environment variables and
-// WinRM CA (?ca=credential:NAME), a conn URL's options (?ca=credential:NAME) and
-// a VPN's key, preshared key and config - and, when rename is set, points
-// it at credential:rename.
-func walkSecretRefs(st *store.State, name, rename string) []string {
-	ref := "credential:" + name
-	now := time.Now().UTC()
-	users := map[string]bool{}
-	visit := func(user string, touch func(), ps ...*string) {
-		hit := false
-		for _, p := range ps {
-			if *p == ref {
-				hit = true
-				if rename != "" {
-					*p = "credential:" + rename
-				}
+// WinRM CA (?ca=credential:NAME), a conn URL's options (?ca=credential:NAME)
+// and a VPN's key, preshared key and config.
+func SecretUserIndex(st *store.State) map[string][]string {
+	index := map[string][]string{}
+	add := func(user string, refs ...string) {
+		for _, r := range refs {
+			name, ok := strings.CutPrefix(r, "credential:")
+			if !ok {
+				continue
 			}
-		}
-		if hit {
-			users[user] = true
-			if rename != "" && touch != nil {
-				touch()
+			// one entry's references are added in a row, so it can only be the last
+			if by := index[name]; len(by) == 0 || by[len(by)-1] != user {
+				index[name] = append(by, user)
 			}
 		}
 	}
 	for _, h := range st.Hosts {
-		ps := []*string{&h.PasswordRef, &h.SudoRef}
+		user := "host " + h.Name
+		add(user, h.PasswordRef, h.SudoRef)
 		if h.WinRMOpts != nil {
-			ps = append(ps, &h.WinRMOpts.CA) // winrm://...?ca=credential:NAME
+			add(user, h.WinRMOpts.CA) // winrm://...?ca=credential:NAME
 		}
-		env := make([]string, 0, len(h.Env))
-		for k := range h.Env {
-			env = append(env, k)
-		}
-		sort.Strings(env)
-		vals := make([]string, len(env))
-		for i, k := range env {
-			vals[i] = h.Env[k]
-			ps = append(ps, &vals[i])
-		}
-		visit("host "+h.Name, func() { h.UpdatedAt = now }, ps...)
-		for i, k := range env {
-			h.Env[k] = vals[i]
+		for _, v := range h.Env {
+			add(user, v)
 		}
 	}
 	for _, c := range st.Conns {
-		visit("conn "+c.Name, func() { c.UpdatedAt = now }, &c.PasswordRef)
-		// a URL option such as a registry's ?ca=credential:NAME
-		if u, hit := renameURLSecretRefs(c.URL, name, rename); hit {
-			users["conn "+c.Name] = true
-			if rename != "" {
-				c.URL, c.UpdatedAt = u, now
-			}
+		add("conn "+c.Name, c.PasswordRef)
+		for _, r := range URLSecretRefs(c.URL) { // such as a registry's ?ca=credential:NAME
+			add("conn "+c.Name, "credential:"+r.Name)
 		}
 	}
 	for _, k := range st.Keys {
-		visit("key "+k.Name, nil, &k.PassphraseRef)
+		add("key "+k.Name, k.PassphraseRef)
 	}
 	for _, v := range st.Vpns {
-		visit("vpn "+v.Name, func() { v.UpdatedAt = now }, &v.KeyRef, &v.PSKRef, &v.ConfigRef)
+		add("vpn "+v.Name, v.KeyRef, v.PSKRef, v.ConfigRef)
 	}
-	list := make([]string, 0, len(users))
-	for u := range users {
-		list = append(list, u)
+	for _, users := range index {
+		slices.Sort(users)
 	}
-	sort.Strings(list)
-	return list
+	return index
+}
+
+// RenameSecretRefs points every reference to credential:from (the ones
+// SecretUserIndex lists) at credential:to and returns what it changed.
+func RenameSecretRefs(st *store.State, from, to string) []string {
+	users := SecretUsers(st, from)
+	ref, now := "credential:"+from, time.Now().UTC()
+	point := func(ps ...*string) {
+		for _, p := range ps {
+			if *p == ref {
+				*p = "credential:" + to
+			}
+		}
+	}
+	for _, u := range users {
+		kind, name, _ := strings.Cut(u, " ")
+		switch kind {
+		case "host":
+			h := st.Hosts[name]
+			point(&h.PasswordRef, &h.SudoRef)
+			if h.WinRMOpts != nil {
+				point(&h.WinRMOpts.CA)
+			}
+			for k, v := range h.Env {
+				if v == ref {
+					h.Env[k] = "credential:" + to
+				}
+			}
+			h.UpdatedAt = now
+		case "conn":
+			c := st.Conns[name]
+			point(&c.PasswordRef)
+			c.URL, _ = renameURLSecretRefs(c.URL, from, to)
+			c.UpdatedAt = now
+		case "key":
+			point(&st.Keys[name].PassphraseRef)
+		case "vpn":
+			v := st.Vpns[name]
+			point(&v.KeyRef, &v.PSKRef, &v.ConfigRef)
+			v.UpdatedAt = now
+		}
+	}
+	return users
 }
 
 // URLSecretRef is a conn URL option whose value is credential:NAME, such as

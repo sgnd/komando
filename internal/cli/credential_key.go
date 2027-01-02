@@ -500,14 +500,12 @@ func keyListCmd() *cobra.Command {
 				return err
 			}
 			l := sshKeyList{Keys: []sshKeyRow{}}
+			users := map[string][]string{} // key name → its servers, in one walk
+			for _, h := range st.SortedHosts() {
+				users[h.Key] = append(users[h.Key], h.Name)
+			}
 			for _, k := range st.Keys {
-				r := sshKeyRow{Key: k, UsedBy: []string{}}
-				for _, h := range st.SortedHosts() {
-					if h.Key == k.Name {
-						r.UsedBy = append(r.UsedBy, h.Name)
-					}
-				}
-				l.Keys = append(l.Keys, r)
+				l.Keys = append(l.Keys, sshKeyRow{Key: k, UsedBy: orEmpty(users[k.Name])})
 			}
 			sort.Slice(l.Keys, func(i, j int) bool { return l.Keys[i].Name < l.Keys[j].Name })
 			l.Keys = cutRows(cl, l.Keys, limit)

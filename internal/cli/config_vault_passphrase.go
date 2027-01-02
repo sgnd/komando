@@ -125,9 +125,9 @@ it already, say), komando asks for the current passphrase. Then it asks for
 the new one twice, hidden; it needs 15 or more characters. Every secret is
 decrypted before anything is written: if one cannot be, nothing changes.
 
-Afterwards, put the new passphrase in KOMANDO_VAULT_PASS wherever you set it
-(your shell profile, a password manager, a launch agent), and restart any
-background tunnel or VPN session komando runs: they still hold the old key.
+Afterwards, set KOMANDO_VAULT_PASS to the new passphrase only in a terminal no
+AI agent uses, never in a shell profile, which every shell reads. Then restart
+any background tunnel or VPN session komando runs: they still hold the old key.
 
 --off goes back to a new random key in store.key (needs --yes): a copy of
 ` + "~/.komando" + ` then opens the vault again. ` + "`komando config vault keychain`" + ` can move that
@@ -162,7 +162,7 @@ func passphraseNextSteps(to string) []string {
 		}
 	}
 	return []string{
-		"put the new passphrase in KOMANDO_VAULT_PASS wherever you set it (your shell profile, a password manager, a launch agent); until then komando cannot open the vault",
+		"set KOMANDO_VAULT_PASS to the new passphrase only in a terminal no AI agent uses, never in a shell profile, which every shell reads; until then komando cannot open the vault",
 		"restart background tunnels and VPN sessions komando runs (`komando host ssh tunnel list`, `komando vpn KIND status`): they still hold the old key",
 	}
 }

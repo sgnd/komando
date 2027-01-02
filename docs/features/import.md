@@ -78,6 +78,10 @@ appear in komando's list, output or history.
   exists here. Otherwise it is left out with a note, so a file cannot
   send a secret you already have to an address it names. Set it yourself
   with the conn's `edit` command.
+- A server, conn or VPN that names a secret which is not in the vault still
+  comes in, with a note in `data.notes`: using it fails until you store that
+  secret with `komando credential password add NAME`. A plain komando export
+  lists every secret to set in one line instead.
 - With `--overwrite`, the result lists what it replaced. Without a yes, a
   protected server, conn or VPN is skipped, in the dry run too. With a yes it
   is replaced and stays protected; only its `edit` with `--protected=false`

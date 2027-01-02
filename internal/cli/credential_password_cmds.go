@@ -192,8 +192,9 @@ func secretListCmd() *cobra.Command {
 			}
 			l = cutRows(cl, l, limit)
 			res := secretList{Count: len(l), Credentials: []secretRow{}}
+			users := inventory.SecretUserIndex(st) // once, not a walk of the list for each secret
 			for _, i := range l {
-				res.Credentials = append(res.Credentials, secretRow{Name: i.Name, Kind: i.Kind, UpdatedAt: i.UpdatedAt, UsedBy: orEmpty(inventory.SecretUsers(st, i.Name))})
+				res.Credentials = append(res.Credentials, secretRow{Name: i.Name, Kind: i.Kind, UpdatedAt: i.UpdatedAt, UsedBy: orEmpty(users[i.Name])})
 			}
 			cl.out.Print("secret.list", res, nil)
 			return nil
