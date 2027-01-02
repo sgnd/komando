@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/sgnd/komando/internal/store"
@@ -168,5 +169,35 @@ func TestImportLeavesOutAProxyCommandServer(t *testing.T) {
 	setGate(tcl, false, gateDryRun)
 	if blockedCode(d) != "" {
 		t.Fatalf("a script's preview: %v", d)
+	}
+}
+
+// The reason an import gives for a server it leaves out tells an AI agent
+// to ask its person before it names the flag, and so does the stop's hint.
+func TestProxyCommandSkipSendsAnAgentToItsPerson(t *testing.T) {
+	for proxy, flag := range map[string]string{"nc %h %p": "--yes", "rm -rf /": "--allow-dangerous"} {
+		t.Run(flag, func(t *testing.T) {
+			invHome(t)
+			asAgent(t, true, true)
+			askFirst := func(what, text string) {
+				t.Helper()
+				ask, add := strings.Index(text, "the user"), strings.Index(text, flag)
+				if !strings.Contains(text, "ask") || ask < 0 || add < ask {
+					t.Errorf("%s does not name the person before %s: %q", what, flag, text)
+				}
+			}
+			f := writeTemp(t, "ssh_config", "Host imp\n  HostName 10.0.0.7\n  ProxyCommand "+proxy+"\n")
+			d, _ := invRun(t, "import", "ssh-config", f)
+			skipped, _ := d["skipped"].([]any)
+			if len(skipped) != 1 {
+				t.Fatalf("skipped %v", d["skipped"])
+			}
+			askFirst("the reason", skipped[0].(map[string]any)["reason"].(string))
+			e := proxyCommandSkip(tcl, proxy)
+			if e == nil {
+				t.Fatal("no stop")
+			}
+			askFirst("the hint", e.Hint)
+		})
 	}
 }

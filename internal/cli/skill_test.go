@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -143,5 +144,44 @@ func TestInstallSkillNeverFollowsLinks(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(f.Backup); string(b) != "attacker text" {
 		t.Errorf("backup holds %q", b)
+	}
+}
+
+// Cline, Kiro and Factory Droid read a skill folder of their own: the skill
+// goes there only where the agent's folder exists, doctor's check sees it,
+// and uninstall takes it out again.
+func TestSkillInAgentsOwnFolders(t *testing.T) {
+	invHome(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir reads USERPROFILE on Windows
+	noAgent(t)
+	for _, d := range []string{".cline", ".kiro"} {
+		if err := os.Mkdir(filepath.Join(home, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	skill := func(dir string) string { return filepath.Join(home, dir, "skills", "komando", "SKILL.md") }
+	mustRun(t, "agent", "skill", "install", "--no-guard")
+	installed, stale := skillStatus()
+	for _, d := range []string{".claude", ".agents", ".cline", ".kiro"} {
+		if b, err := os.ReadFile(skill(d)); err != nil || string(b) != skillText {
+			t.Errorf("%s: skill not written: %v", d, err)
+		}
+		if !slices.Contains(installed, skill(d)) {
+			t.Errorf("%s is not among the installed: %v", d, installed)
+		}
+	}
+	if len(stale) != 0 {
+		t.Errorf("stale %v", stale)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".factory")); !os.IsNotExist(err) {
+		t.Errorf("a folder was made for an agent that is not here: %v", err)
+	}
+	mustRun(t, "agent", "skill", "uninstall")
+	for _, d := range []string{".cline", ".kiro"} {
+		if _, err := os.Stat(skill(d)); !os.IsNotExist(err) {
+			t.Errorf("%s: the skill is still there: %v", d, err)
+		}
 	}
 }

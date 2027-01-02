@@ -176,6 +176,11 @@ skills from: ~/.claude/skills (Claude Code) and ~/.agents/skills (Codex,
 Cursor, Gemini CLI and others). The agent then uses komando by itself
 whenever a task touches a server, database, cache or storage.
 
+Cline, Kiro and Factory Droid get the skill too, without the guard, in
+~/.cline/skills, ~/.kiro/skills and ~/.factory/skills, where the agent's
+folder exists. OpenCode, Jules and Goose read AGENTS.md: copy the one in
+komando's repository into your project.
+
 It also adds a guard: before the agent reads a file or runs a shell command
 on this computer, komando checks it and stops the ones that would read
 secrets (~/.komando, private keys, .env files, other tools' secret folders,
@@ -214,11 +219,12 @@ Global Flags (all of them: komando --help):
 exit 0
 --- stdout
 Removes what `komando agent skill install` added: komando/SKILL.md in
-~/.claude/skills and ~/.agents/skills, and komando's guard entries in
-.claude/settings.json, .cursor/hooks.json, .gemini/settings.json and
-.codex/hooks.json. Everything else in those files stays; a changed file is
-kept as .bak. Taking the guard away from an AI agent lets it read secret
-files on this computer again, so an agent needs a person's yes (--yes).
+~/.claude/skills, ~/.agents/skills, ~/.cline/skills, ~/.kiro/skills and
+~/.factory/skills, and komando's guard entries in .claude/settings.json,
+.cursor/hooks.json, .gemini/settings.json and .codex/hooks.json. Everything
+else in those files stays; a changed file is kept as .bak. Taking the guard
+away from an AI agent lets it read secret files on this computer again, so
+an agent needs a person's yes (--yes).
 
 Safety: a change; try it with --dry-run first; when it removes komando's
 guard from an AI agent's settings: it weakens a safety check: a person's yes
@@ -1947,9 +1953,10 @@ asks for the new one twice, hidden; it needs 15 or more characters. Every
 secret is decrypted before anything is written: if one cannot be, nothing
 changes.
 
-Afterwards, put the new passphrase in KOMANDO_VAULT_PASS wherever you set it
-(your shell profile, a password manager, a launch agent), and restart any
-background tunnel or VPN session komando runs: they still hold the old key.
+Afterwards, set KOMANDO_VAULT_PASS to the new passphrase only in a terminal
+no AI agent uses, never in a shell profile, which every shell reads. Then
+restart any background tunnel or VPN session komando runs: they still hold
+the old key.
 
 --off goes back to a new random key in store.key (needs --yes): a copy of
 ~/.komando then opens the vault again. `komando config vault keychain` can
