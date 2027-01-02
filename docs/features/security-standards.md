@@ -124,7 +124,10 @@ not a person in the middle, who would hold the key.
 | TLS certificates | the signature the server's certificate carries, in practice RSA or ECDSA | Not yet: it depends on the certificate authorities |
 | SSH host and user keys, the phone's key | Ed25519, ECDSA, RSA | Not yet: OpenSSH 10.4's hybrid signature is experimental and not in komando's SSH library |
 | Release signature, build provenance | Ed25519 (`checksums.txt.sig`), GitHub's attestation (ECDSA) | Not yet: an ML-DSA signature next to Ed25519 is planned |
-| Snowflake key login, signed Google Cloud Storage links | RSA with SHA-256 | Not met: the service sets the signature format |
+| Snowflake key login, Google service account login (BigQuery, Cloud Storage, Pub/Sub), signed Cloud Storage links | RSA with SHA-256 signature | Not met: the service sets the signature format |
+| NATS login with a `.creds` file | Ed25519 signature | Not met: NATS sets the signature format |
+| Bitwarden organization key | RSA-OAEP opens the organization's key | Not met: Bitwarden sets the format |
+| MySQL password login without TLS | RSA-OAEP with the key the server sends | Not met: the protocol sets it. Use TLS |
 | Sync between devices: sealing | HPKE with X-Wing (ML-KEM-768 and X25519), AES-256-GCM | Met in the format of the [sync library](../design/sync-prototype.md), a prototype for the apps; the komando command line does not sync |
 | Sync between devices: signatures | ECDSA P-256 | Not yet: the sync library signs with P-256 only |
 | Approval code | TOTP (HMAC-SHA1) with a 280-bit secret (160 bits when it was set up before v0.21.0) | Met: symmetric |
