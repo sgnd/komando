@@ -59,7 +59,9 @@ komando checks what you save: the port (1-65535), the user name, that the
 address does not start with `-` (ssh would read it as an option), that
 every `--via` step exists and does not loop back, and that an `--identity`
 file is there. A path that names a step twice (`--via a,b,a`) stops with
-`VIA_CYCLE`. A server at the same address and port as a protected one (in
+`VIA_CYCLE`. The `--via` paths of those steps count too: a path whose VPN
+would come second, or that goes through a server twice, is refused when you
+save it and not at the first connection. A server at the same address and port as a protected one (in
 another case, with a trailing `.`, or a name that resolves to the same IP)
 is protected too, with a warning. `komando doctor` checks the whole list
 the same way. Turning protection off on one of them takes its own mark off;
@@ -73,6 +75,12 @@ plus much more ([Health](health.md)). It also says which key exchange the
 server chose (`key_exchange` in JSON), and under the table, when it is not
 post-quantum, what to change on the server ([Security standards](security-standards.md#post-quantum)).
 A database, cache, queue or registry gets the same for its TLS group.
+
+In `-o json`, `host ssh show`, the `show` of a database or other conn, `list` and the dry
+runs of `shell` and `tunnel start` give the whole way there in `route`: a
+list of steps in order, each with its `name` and `kind` (`vpn` or `host`),
+the jump hosts' own `--via` included. `via` stays the path as you wrote it.
+A server reached directly has no `route`.
 
 Servers behind the same `--via` hosts share one connection to them within a
 command: `komando host ssh exec @db -P 10` logs in to the bastion once and reaches

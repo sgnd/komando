@@ -142,6 +142,21 @@ komando host ssh tunnel start prod-db                                           
 komando host ssh tunnel start office -D 1080                                     # a SOCKS proxy on port 1080 that goes through the VPN
 ```
 
+A path uses one VPN, and it comes first: a VPN after another step stops with
+`VIA_ORDER`. To reach a network that needs a second VPN:
+
+- **A server that is already in the second network** goes after the VPN:
+  `--via office,bastion`, where `bastion` itself is connected to the second
+  network. komando needs no second VPN.
+- **Without such a server**, connect one of the two VPNs on this computer
+  with its own app, and put only the other one in `--via`. komando opens it
+  over the connection this computer has, so through the first one. Connect
+  the one that the other VPN's server is behind.
+
+When the VPN is down and the first server behind it has a public IP address,
+the `VPN_DOWN` hint says so and names the edit that takes the VPN off the
+path. Use it only when that server also answers without the VPN.
+
 How long a VPN stays up depends on its kind:
 
 - **Session VPNs** (OpenVPN, AnyConnect and the other SSL VPNs, L2TP,
