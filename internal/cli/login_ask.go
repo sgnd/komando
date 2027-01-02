@@ -220,12 +220,15 @@ func (cl *call) typeLoginPassword(a askTarget) (string, error) {
 	if person := terminalPerson(); person != nil {
 		return person(a.name, "Password: ", true)
 	}
+	if cl.gated() { // the person is not at this screen, whatever window there is
+		return "", a.needsPerson(cl.isAgent())
+	}
 	text := loginWindowText(cl, a)
 	if cl.io.AskPassword != nil {
 		pw, given, shown := cl.io.AskPassword(text)
 		return windowAnswer(a, pw, given, shown, false, cl.isAgent())
 	}
-	if !cl.isAgent() || cl.gated() {
+	if !cl.isAgent() {
 		return "", a.needsPerson(cl.isAgent())
 	}
 	if err := loginCoolingDown(a); err != nil {

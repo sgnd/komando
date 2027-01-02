@@ -2066,7 +2066,7 @@ title: Save a azblob storage under a short name
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando storage azblob edit
 title: Change saved azblob storages (only the flags you pass change)
-- arg0 | Target | Which storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
+- arg0 | Target | Which file storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | azblob://ACCOUNT@my-container/backups | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
@@ -2083,7 +2083,7 @@ title: Change saved azblob storages (only the flags you pass change)
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
 ### komando storage azblob list
 title: List the saved azblob storages
-- arg0 | Target | Which storages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
+- arg0 | Target | Which file storages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando storage azblob object
 title: Files and folders of azblob storage
@@ -2125,7 +2125,7 @@ title: Show the text of an object in an azblob storage
 - flag:max-bytes | --max-bytes | Read at most this many bytes, like 4MiB |  |  | optional,advanced,default,check
 ### komando storage azblob remove
 title: Forget a saved azblob storage (the storage is not touched)
-- arg0 | Target | Which storages should come off your list? | Only komando's list changes; the storage itself is not touched. |  | free,choices,check
+- arg0 | Target | Which file storages should come off your list? | Only komando's list changes; the storage itself is not touched. |  | free,choices,check
 ### komando storage azblob rename
 title: Rename a saved azblob storage and every reference to it
 - arg0 | Name | Which storage do you want to rename? | Groups, notes and everything else that names it are changed too. |  | choices,check
@@ -2135,7 +2135,7 @@ title: Show a saved azblob storage's settings (credentials as names)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage azblob add. |  | choices,check
 ### komando storage azblob test
 title: Check that a saved azblob storage answers and lets you in
-- arg0 | Target | Which storages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
+- arg0 | Target | Which file storages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
 ### komando storage ftp
@@ -2157,7 +2157,7 @@ title: Save a ftp storage under a short name
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando storage ftp edit
 title: Change saved ftp storages (only the flags you pass change)
-- arg0 | Target | Which storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
+- arg0 | Target | Which file storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | ftps://deploy@files.example.com/public_html | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
@@ -2174,7 +2174,7 @@ title: Change saved ftp storages (only the flags you pass change)
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
 ### komando storage ftp list
 title: List the saved ftp storages
-- arg0 | Target | Which storages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
+- arg0 | Target | Which file storages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando storage ftp object
 title: Files and folders of ftp storage
@@ -2210,7 +2210,7 @@ title: Show the text of an object in a ftp storage
 - flag:max-bytes | --max-bytes | Read at most this many bytes, like 4MiB |  |  | optional,advanced,default,check
 ### komando storage ftp remove
 title: Forget a saved ftp storage (the storage is not touched)
-- arg0 | Target | Which storages should come off your list? | Only komando's list changes; the storage itself is not touched. |  | free,choices,check
+- arg0 | Target | Which file storages should come off your list? | Only komando's list changes; the storage itself is not touched. |  | free,choices,check
 ### komando storage ftp rename
 title: Rename a saved ftp storage and every reference to it
 - arg0 | Name | Which storage do you want to rename? | Groups, notes and everything else that names it are changed too. |  | choices,check
@@ -2220,7 +2220,7 @@ title: Show a saved ftp storage's settings (credentials as names)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage ftp add. |  | choices,check
 ### komando storage ftp test
 title: Check that a saved ftp storage answers and lets you in
-- arg0 | Target | Which storages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
+- arg0 | Target | Which file storages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
 ### komando storage gcs
@@ -2242,7 +2242,7 @@ title: Save a gcs storage under a short name
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando storage gcs edit
 title: Change saved gcs storages (only the flags you pass change)
-- arg0 | Target | Which storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
+- arg0 | Target | Which file storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | gs://my-bucket/backups | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
@@ -2259,7 +2259,7 @@ title: Change saved gcs storages (only the flags you pass change)
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
 ### komando storage gcs list
 title: List the saved gcs storages
-- arg0 | Target | Which storages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
+- arg0 | Target | Which file storages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando storage gcs object
 title: Files and folders of gcs storage
@@ -2301,7 +2301,7 @@ title: Show the text of an object in a gcs storage
 - flag:max-bytes | --max-bytes | Read at most this many bytes, like 4MiB |  |  | optional,advanced,default,check
 ### komando storage gcs remove
 title: Forget a saved gcs storage (the storage is not touched)
-- arg0 | Target | Which storages should come off your list? | Only komando's list changes; the storage itself is not touched. |  | free,choices,check
+- arg0 | Target | Which file storages should come off your list? | Only komando's list changes; the storage itself is not touched. |  | free,choices,check
 ### komando storage gcs rename
 title: Rename a saved gcs storage and every reference to it
 - arg0 | Name | Which storage do you want to rename? | Groups, notes and everything else that names it are changed too. |  | choices,check
@@ -2311,7 +2311,7 @@ title: Show a saved gcs storage's settings (credentials as names)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage gcs add. |  | choices,check
 ### komando storage gcs test
 title: Check that a saved gcs storage answers and lets you in
-- arg0 | Target | Which storages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
+- arg0 | Target | Which file storages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
 ### komando storage s3
@@ -2333,7 +2333,7 @@ title: Save a s3 storage under a short name
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando storage s3 edit
 title: Change saved s3 storages (only the flags you pass change)
-- arg0 | Target | Which storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
+- arg0 | Target | Which file storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | s3://ACCESS_KEY_ID@my-bucket/backups?region=us-east-1 | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
@@ -2350,7 +2350,7 @@ title: Change saved s3 storages (only the flags you pass change)
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
 ### komando storage s3 list
 title: List the saved s3 storages
-- arg0 | Target | Which storages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
+- arg0 | Target | Which file storages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando storage s3 object
 title: Files and folders of s3 storage
@@ -2394,7 +2394,7 @@ title: Show the text of an object in a s3 storage
 - flag:max-bytes | --max-bytes | Read at most this many bytes, like 4MiB |  |  | optional,advanced,default,check
 ### komando storage s3 remove
 title: Forget a saved s3 storage (the storage is not touched)
-- arg0 | Target | Which storages should come off your list? | Only komando's list changes; the storage itself is not touched. |  | free,choices,check
+- arg0 | Target | Which file storages should come off your list? | Only komando's list changes; the storage itself is not touched. |  | free,choices,check
 ### komando storage s3 rename
 title: Rename a saved s3 storage and every reference to it
 - arg0 | Name | Which storage do you want to rename? | Groups, notes and everything else that names it are changed too. |  | choices,check
@@ -2404,7 +2404,7 @@ title: Show a saved s3 storage's settings (credentials as names)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage s3 add. |  | choices,check
 ### komando storage s3 test
 title: Check that a saved s3 storage answers and lets you in
-- arg0 | Target | Which storages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
+- arg0 | Target | Which file storages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
 ### komando storage sftp
@@ -2426,7 +2426,7 @@ title: Save a sftp storage under a short name
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando storage sftp edit
 title: Change saved sftp storages (only the flags you pass change)
-- arg0 | Target | Which storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
+- arg0 | Target | Which file storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | sftp://deploy@files.example.com/uploads | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
@@ -2443,7 +2443,7 @@ title: Change saved sftp storages (only the flags you pass change)
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
 ### komando storage sftp list
 title: List the saved sftp storages
-- arg0 | Target | Which storages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
+- arg0 | Target | Which file storages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando storage sftp object
 title: Files and folders of sftp storage
@@ -2480,7 +2480,7 @@ title: Show the text of an object in a sftp storage
 - flag:max-bytes | --max-bytes | Read at most this many bytes, like 4MiB |  |  | optional,advanced,default,check
 ### komando storage sftp remove
 title: Forget a saved sftp storage (the storage is not touched)
-- arg0 | Target | Which storages should come off your list? | Only komando's list changes; the storage itself is not touched. |  | free,choices,check
+- arg0 | Target | Which file storages should come off your list? | Only komando's list changes; the storage itself is not touched. |  | free,choices,check
 ### komando storage sftp rename
 title: Rename a saved sftp storage and every reference to it
 - arg0 | Name | Which storage do you want to rename? | Groups, notes and everything else that names it are changed too. |  | choices,check
@@ -2490,7 +2490,7 @@ title: Show a saved sftp storage's settings (credentials as names)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage sftp add. |  | choices,check
 ### komando storage sftp test
 title: Check that a saved sftp storage answers and lets you in
-- arg0 | Target | Which storages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
+- arg0 | Target | Which file storages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
 ### komando storage smb
@@ -2512,7 +2512,7 @@ title: Save a smb storage under a short name
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando storage smb edit
 title: Change saved smb storages (only the flags you pass change)
-- arg0 | Target | Which storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
+- arg0 | Target | Which file storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | smb://alice@fileserver.corp.lan/team/reports | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
@@ -2529,7 +2529,7 @@ title: Change saved smb storages (only the flags you pass change)
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
 ### komando storage smb list
 title: List the saved smb storages
-- arg0 | Target | Which storages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
+- arg0 | Target | Which file storages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando storage smb object
 title: Files and folders of smb storage
@@ -2565,7 +2565,7 @@ title: Show the text of an object in a smb storage
 - flag:max-bytes | --max-bytes | Read at most this many bytes, like 4MiB |  |  | optional,advanced,default,check
 ### komando storage smb remove
 title: Forget a saved smb storage (the storage is not touched)
-- arg0 | Target | Which storages should come off your list? | Only komando's list changes; the storage itself is not touched. |  | free,choices,check
+- arg0 | Target | Which file storages should come off your list? | Only komando's list changes; the storage itself is not touched. |  | free,choices,check
 ### komando storage smb rename
 title: Rename a saved smb storage and every reference to it
 - arg0 | Name | Which storage do you want to rename? | Groups, notes and everything else that names it are changed too. |  | choices,check
@@ -2575,7 +2575,7 @@ title: Show a saved smb storage's settings (credentials as names)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage smb add. |  | choices,check
 ### komando storage smb test
 title: Check that a saved smb storage answers and lets you in
-- arg0 | Target | Which storages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
+- arg0 | Target | Which file storages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
 ### komando storage webdav
@@ -2597,7 +2597,7 @@ title: Save a webdav storage under a short name
 - flag:via | --via | Reach it through these servers (bastions) or a VPN first, comma-separated path; no local port is opened |  |  | optional,advanced,free,choices
 ### komando storage webdav edit
 title: Change saved webdav storages (only the flags you pass change)
-- arg0 | Target | Which storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
+- arg0 | Target | Which file storages? | Pick one from your list, or type @group, tag:prod or several names separated by spaces or commas. |  | free,choices,check
 - flag:url | --url | New address (URL)? | Like the one you added it with, without the password. Leave empty to keep it. | webdavs://alice@cloud.example.com/remote.php/dav/files/alice | optional,check
 - flag:ask-password | --ask-password | Change the password? | Yes makes the command ask for it, hidden, when it runs. It is saved as a saved password, never on the command line. |  | optional,choices
 - flag:protected | --protected | Can a mistake on it hurt real users or real data? | Yes means komando asks you before every change there, also changes an AI agent wants to make. No takes that away. |  | optional,choices
@@ -2614,7 +2614,7 @@ title: Change saved webdav storages (only the flags you pass change)
 - flag:unset | --unset | Clear these settings: via, credential, notes, protected |  |  | optional,advanced,check
 ### komando storage webdav list
 title: List the saved webdav storages
-- arg0 | Target | Which storages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
+- arg0 | Target | Which file storages? (leave empty for all) | Pick one, or type @group or several names separated by commas. |  | optional,free,choices,check
 - flag:limit | --limit | Show at most this many (0 = all) |  |  | optional,advanced,check
 ### komando storage webdav object
 title: Files and folders of webdav storage
@@ -2650,7 +2650,7 @@ title: Show the text of an object in a webdav storage
 - flag:max-bytes | --max-bytes | Read at most this many bytes, like 4MiB |  |  | optional,advanced,default,check
 ### komando storage webdav remove
 title: Forget a saved webdav storage (the storage is not touched)
-- arg0 | Target | Which storages should come off your list? | Only komando's list changes; the storage itself is not touched. |  | free,choices,check
+- arg0 | Target | Which file storages should come off your list? | Only komando's list changes; the storage itself is not touched. |  | free,choices,check
 ### komando storage webdav rename
 title: Rename a saved webdav storage and every reference to it
 - arg0 | Name | Which storage do you want to rename? | Groups, notes and everything else that names it are changed too. |  | choices,check
@@ -2660,7 +2660,7 @@ title: Show a saved webdav storage's settings (credentials as names)
 - arg0 | Name | Which storage? | A storage from your list. Add one first: komando storage webdav add. |  | choices,check
 ### komando storage webdav test
 title: Check that a saved webdav storage answers and lets you in
-- arg0 | Target | Which storages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
+- arg0 | Target | Which file storages? | Pick one, or type @group, tag:prod or several names separated by commas. |  | free,choices,check
 - flag:wait | --wait | Keep trying for how long? | Like 2m: it tests again every few seconds until everything answers, handy right after a server starts. Leave empty to test once. | 2m | optional,check
 - flag:end | --end | End the session a person's login keeps open |  |  | advanced,default,choices
 ### komando test

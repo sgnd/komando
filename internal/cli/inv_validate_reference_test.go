@@ -11,6 +11,7 @@ import (
 
 	"github.com/sgnd/komando/internal/capability"
 	"github.com/sgnd/komando/internal/store"
+	"github.com/sgnd/komando/internal/vault"
 )
 
 // Owner O-09: a reference is spelled credential:NAME. The spelling of
@@ -66,7 +67,16 @@ func TestOutsideStoreOnServerCredentialRefused(t *testing.T) {
 // a credential: an outside store is not offered and not taken.
 func TestFormsTakeSavedSecretOnly(t *testing.T) {
 	invHome(t)
-	for _, v := range []string{"env:PW", "op://ops/db/password", "file:/tmp/pw", "secret:db-pw"} {
+	saveSecrets(t, "db-pw")
+	mustRun(t, "credential", "key", "create", "deploy")
+	if err := vault.Set(store.Save(), "deploy", "v"); err != nil { // a key can hold a value too
+		t.Fatal(err)
+	}
+	if rows := cacheSecretRows(nil, nil); len(rows) != 1 || rows[0].value != "db-pw" {
+		t.Errorf("the forms offer %+v, want db-pw alone: an SSH key is no password", rows)
+	}
+	for _, v := range []string{"env:PW", "op://ops/db/password", "file:/tmp/pw", "secret:db-pw",
+		"deploy", "credential:deploy", "not-saved", "credential:not-saved", "credential:", ""} {
 		if cacheSecretProblem(nil, nil, v) == "" {
 			t.Errorf("cache and database forms take %q", v)
 		}
@@ -74,7 +84,7 @@ func TestFormsTakeSavedSecretOnly(t *testing.T) {
 			t.Errorf("the VPN form takes %q", v)
 		}
 	}
-	for _, v := range []string{"credential:db-pw"} {
+	for _, v := range []string{"db-pw", "credential:db-pw"} {
 		if p := cacheSecretProblem(nil, nil, v); p != "" {
 			t.Errorf("cache form refuses %q: %s", v, p)
 		}

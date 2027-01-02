@@ -45,16 +45,17 @@ func ReadAnswer(in io.Reader, errw io.Writer, interrupted *bool, label string, h
 		}
 	}
 	defer restore()
-	fmt.Fprint(errw, label)
 	read := func() (string, error) { return bufio.NewReader(in).ReadString('\n') }
 	if hidden {
-		// echo goes off before ReadPassword turns it off, so it is still
-		// off after the line, while moreWaiting looks for a second one
+		// echo goes off before the label shows, so an answer typed or
+		// pasted at once stays hidden, and it is still off after the line,
+		// while moreWaiting looks for a second one
 		if err := echoOff(fd); err != nil {
 			return "", err
 		}
 		read = func() (string, error) { b, err := xterm.ReadPassword(fd); return string(b), err }
 	}
+	fmt.Fprint(errw, label)
 	type answer struct {
 		s   string
 		err error

@@ -84,8 +84,13 @@ func cacheRawHint(word, what string, pick formArg) formHint {
 			help: "No sends only commands known to just read, so nothing can change. Say yes only for SET, DEL, EXPIRE and the like."}}}
 }
 
-// formPlural is the plural of an entry noun: registry gives registries.
+// formPlural is the plural of an entry noun: registry gives registries,
+// and storage, which has no plural of its own, gives file storages as
+// promptKinds says it.
 func formPlural(noun string) string {
+	if noun == "storage" {
+		return "file storages"
+	}
 	if stem, ok := strings.CutSuffix(noun, "y"); ok {
 		return stem + "ies"
 	}

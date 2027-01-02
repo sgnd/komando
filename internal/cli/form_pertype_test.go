@@ -198,7 +198,7 @@ func TestFormRemoveCmdFollowsTheAdd(t *testing.T) {
 
 // A question about several entries names them in the plural a person says.
 func TestEntryQuestionsUseTheRightPlural(t *testing.T) {
-	for noun, want := range map[string]string{"registry": "registries", "cache": "caches", "database": "databases", "queue": "queues"} {
+	for noun, want := range map[string]string{"registry": "registries", "cache": "caches", "database": "databases", "queue": "queues", "storage": "file storages"} {
 		if got := formPlural(noun); got != want {
 			t.Errorf("%s: %q, want %q", noun, got, want)
 		}

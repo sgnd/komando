@@ -1,9 +1,13 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/sgnd/komando/internal/snippet"
 )
 
 // facts --only runs the probes of the sections named, for a phone that
@@ -57,5 +61,18 @@ func TestFactsOnlySystem(t *testing.T) {
 	}
 	if want := []string{"os", "os_version", "os_pretty", "uptime_sec"}; !slices.Equal(keys, want) {
 		t.Errorf("keys %v, want %v", keys, want)
+	}
+}
+
+// health.md says facts-only on Windows runs the whole facts script: when it
+// gets a short one of its own, that sentence goes.
+func TestFactsOnlyWindowsCostIsDocumented(t *testing.T) {
+	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "features", "health.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := strings.Contains(string(doc), "On Windows it runs the whole `facts` script")
+	if whole := production("facts-only").Text[snippet.Windows] == production("facts").Text[snippet.Windows]; whole != said {
+		t.Errorf("facts-only runs the whole Windows script: %v; health.md says so: %v", whole, said)
 	}
 }

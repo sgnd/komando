@@ -1098,6 +1098,28 @@ func TestSnippetLogsTruncated(t *testing.T) {
 	}
 }
 
+// A result read from output that --max-output cut warns that it may miss
+// entries; whole output brings no such warning.
+func TestSnippetCutOutputWarns(t *testing.T) {
+	for _, name := range []string{"svc-list", "pkg-upgradable", "facts", "docker-prune-preview"} {
+		for _, limit := range []string{"64B", "64KiB"} {
+			withSnippets(t, registered()...)
+			startReplayServerWith(t, nil, replayStep{stdout: strings.Repeat("a.service loaded active running A\n", 100)})
+			raw, e := snippetData(t, name, "dev", "--max-output", limit)
+			var d struct {
+				Warnings []string `json:"warnings"`
+			}
+			if err := json.Unmarshal(raw, &d); e != nil || err != nil {
+				t.Fatalf("%s at %s: %v %v %s", name, limit, e, err, raw)
+			}
+			cut := slices.ContainsFunc(d.Warnings, func(w string) bool { return strings.Contains(w, "raise --max-output") })
+			if cut != (limit == "64B") {
+				t.Errorf("%s at %s: warnings %q", name, limit, d.Warnings)
+			}
+		}
+	}
+}
+
 // The values logs and docker-logs take: today's container names, a
 // systemd unit, and a count.
 func TestSnippetLogsValues(t *testing.T) {

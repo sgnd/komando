@@ -53,7 +53,9 @@ script that polls: `load` (`load` 1, 5 and 15 minutes, `cpus`), `mem`
 ports, units or sudo; the keys of the other sections are left out. A
 read-only ssh-gate key runs it. A value the server does not have is null; a
 server without `/etc/os-release` (macOS, BSD) gives `os` and `os_version`
-from `uname`.
+from `uname`. On Windows it runs the whole `facts` script, its search for
+missing updates included, and keeps only these keys: that can take tens of
+seconds, so poll a Windows server less often.
 
 `facts` only reads. It never refreshes a package index or starts anything,
 and it uses sudo only when sudo already works without a password (it never

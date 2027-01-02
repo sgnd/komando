@@ -37,7 +37,7 @@ const (
 	unlessReadOnly = "changes things unless --read-only says the command only reads (the policy checks it either way)"
 	unlessWrite    = "only reads unless --write"
 	localProgram   = "decided by the program it starts on this computer"
-	shellNote      = "an shellNote shell for a person: whatever they type"
+	shellNote      = "an interactive shell for a person: whatever they type"
 )
 
 // commandKinds is keyed by the command's (type, area, verb) (risk_keys.go).

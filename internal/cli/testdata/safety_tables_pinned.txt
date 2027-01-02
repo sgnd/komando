@@ -36,7 +36,7 @@ cluster.kubernetes.list	kind=read|	target="clusters"
 cluster.kubernetes.raw	kind=depends|only reads unless --write	target="clusters"	dangerous|||the cluster command deletes something or scales to 0|||
 cluster.kubernetes.remove	kind=change|	target="clusters"	
 cluster.kubernetes.rename	kind=change|	target="clusters"	
-cluster.kubernetes.shell	kind=depends|an shellNote shell for a person: whatever they type	target="clusters"	person||||||
+cluster.kubernetes.shell	kind=depends|an interactive shell for a person: whatever they type	target="clusters"	person||||||
 cluster.kubernetes.show	kind=read|	target="clusters"	
 cluster.kubernetes.test	kind=read|	target="clusters"	
 cluster.kubernetes.tunnel	kind=read|	target="clusters"	
@@ -92,7 +92,7 @@ database.bigquery.list	kind=read|	target=""
 database.bigquery.query	kind=depends|only reads unless --write	target=""	dangerous|||the query deletes data (DROP, DELETE without WHERE, KILL, ...)|||
 database.bigquery.remove	kind=change|	target=""	
 database.bigquery.rename	kind=change|	target=""	
-database.bigquery.shell	kind=depends|an shellNote shell for a person: whatever they type; read-only unless --write	target=""	person||||||
+database.bigquery.shell	kind=depends|an interactive shell for a person: whatever they type; read-only unless --write	target=""	person||||||
 database.bigquery.show	kind=read|	target=""	
 database.bigquery.test	kind=read|	target=""	
 database.clickhouse	kind=read|	target=""	
@@ -102,7 +102,7 @@ database.clickhouse.list	kind=read|	target=""
 database.clickhouse.query	kind=depends|only reads unless --write	target=""	dangerous|||the query deletes data (DROP, DELETE without WHERE, KILL, ...)|||
 database.clickhouse.remove	kind=change|	target=""	
 database.clickhouse.rename	kind=change|	target=""	
-database.clickhouse.shell	kind=depends|an shellNote shell for a person: whatever they type; read-only unless --write	target=""	person||||||
+database.clickhouse.shell	kind=depends|an interactive shell for a person: whatever they type; read-only unless --write	target=""	person||||||
 database.clickhouse.show	kind=read|	target=""	
 database.clickhouse.test	kind=read|	target=""	
 database.clickhouse.user	kind=read|	target=""	
@@ -126,7 +126,7 @@ database.mysql.query	kind=depends|only reads unless --write	target=""	dangerous|
 database.mysql.remove	kind=change|	target=""	
 database.mysql.rename	kind=change|	target=""	
 database.mysql.restore	kind=change|	target=""	dangerous||replaces what is in the database now||||
-database.mysql.shell	kind=depends|an shellNote shell for a person: whatever they type; read-only unless --write	target=""	person||||||
+database.mysql.shell	kind=depends|an interactive shell for a person: whatever they type; read-only unless --write	target=""	person||||||
 database.mysql.show	kind=read|	target=""	
 database.mysql.test	kind=read|	target=""	
 database.mysql.user	kind=read|	target=""	
@@ -139,7 +139,7 @@ database.oracle.list	kind=read|	target=""
 database.oracle.query	kind=depends|only reads unless --write	target=""	dangerous|||the query deletes data (DROP, DELETE without WHERE, KILL, ...)|||
 database.oracle.remove	kind=change|	target=""	
 database.oracle.rename	kind=change|	target=""	
-database.oracle.shell	kind=depends|an shellNote shell for a person: whatever they type; read-only unless --write	target=""	person||||||
+database.oracle.shell	kind=depends|an interactive shell for a person: whatever they type; read-only unless --write	target=""	person||||||
 database.oracle.show	kind=read|	target=""	
 database.oracle.test	kind=read|	target=""	
 database.oracle.user	kind=read|	target=""	
@@ -154,7 +154,7 @@ database.postgres.query	kind=depends|only reads unless --write	target=""	dangero
 database.postgres.remove	kind=change|	target=""	
 database.postgres.rename	kind=change|	target=""	
 database.postgres.restore	kind=change|	target=""	dangerous||replaces what is in the database now||||
-database.postgres.shell	kind=depends|an shellNote shell for a person: whatever they type; read-only unless --write	target=""	person||||||
+database.postgres.shell	kind=depends|an interactive shell for a person: whatever they type; read-only unless --write	target=""	person||||||
 database.postgres.show	kind=read|	target=""	
 database.postgres.test	kind=read|	target=""	
 database.postgres.user	kind=read|	target=""	
@@ -167,7 +167,7 @@ database.snowflake.list	kind=read|	target=""
 database.snowflake.query	kind=depends|only reads unless --write	target=""	dangerous|||the query deletes data (DROP, DELETE without WHERE, KILL, ...)|||
 database.snowflake.remove	kind=change|	target=""	
 database.snowflake.rename	kind=change|	target=""	
-database.snowflake.shell	kind=depends|an shellNote shell for a person: whatever they type; read-only unless --write	target=""	person||||||
+database.snowflake.shell	kind=depends|an interactive shell for a person: whatever they type; read-only unless --write	target=""	person||||||
 database.snowflake.show	kind=read|	target=""	
 database.snowflake.test	kind=read|	target=""	
 database.sqlite	kind=read|	target=""	
@@ -178,7 +178,7 @@ database.sqlite.list	kind=read|	target=""
 database.sqlite.query	kind=depends|only reads unless --write	target=""	dangerous|||the query deletes data (DROP, DELETE without WHERE, KILL, ...)|||
 database.sqlite.remove	kind=change|	target=""	
 database.sqlite.rename	kind=change|	target=""	
-database.sqlite.shell	kind=depends|an shellNote shell for a person: whatever they type; read-only unless --write	target=""	person||||||
+database.sqlite.shell	kind=depends|an interactive shell for a person: whatever they type; read-only unless --write	target=""	person||||||
 database.sqlite.show	kind=read|	target=""	
 database.sqlite.test	kind=read|	target=""	
 database.sqlserver	kind=read|	target=""	
@@ -188,7 +188,7 @@ database.sqlserver.list	kind=read|	target=""
 database.sqlserver.query	kind=depends|only reads unless --write	target=""	dangerous|||the query deletes data (DROP, DELETE without WHERE, KILL, ...)|||
 database.sqlserver.remove	kind=change|	target=""	
 database.sqlserver.rename	kind=change|	target=""	
-database.sqlserver.shell	kind=depends|an shellNote shell for a person: whatever they type; read-only unless --write	target=""	person||||||
+database.sqlserver.shell	kind=depends|an interactive shell for a person: whatever they type; read-only unless --write	target=""	person||||||
 database.sqlserver.show	kind=read|	target=""	
 database.sqlserver.test	kind=read|	target=""	
 database.sqlserver.user	kind=read|	target=""	
@@ -212,7 +212,7 @@ host.ssh.exec	kind=depends|changes things unless --read-only says the command on
 host.ssh.list	kind=read|	target="servers"	
 host.ssh.remove	kind=change|	target="servers"	
 host.ssh.rename	kind=change|	target="servers"	
-host.ssh.shell	kind=depends|an shellNote shell for a person: whatever they type	target="servers"	person||||||
+host.ssh.shell	kind=depends|an interactive shell for a person: whatever they type	target="servers"	person||||||
 host.ssh.show	kind=read|	target="servers"	
 host.ssh.test	kind=read|	target="servers"	
 host.ssh.trust	kind=change|	target="servers"	safety|||an AI agent pins a first host key while host keys are strict||| ; person|with --reset|replaces a pinned host key||||
@@ -227,7 +227,7 @@ host.winrm.exec	kind=depends|changes things unless --read-only says the command 
 host.winrm.list	kind=read|	target="servers"	
 host.winrm.remove	kind=change|	target="servers"	
 host.winrm.rename	kind=change|	target="servers"	
-host.winrm.shell	kind=depends|an shellNote shell for a person: whatever they type	target="servers"	person||||||
+host.winrm.shell	kind=depends|an interactive shell for a person: whatever they type	target="servers"	person||||||
 host.winrm.show	kind=read|	target="servers"	
 host.winrm.test	kind=read|	target="servers"	
 import	kind=change|	target=""	safety|SOURCE kubeconfig||an AI agent imports a context whose login runs a program or sends a file of this computer||| ; person|SOURCE komando||the file is sealed (export --sealed): a person types its passphrase||| ; dangerous|||an imported proxy command matches a destructive rule||| ; safety|||an AI agent imports a server with a proxy command|||

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -45,6 +46,17 @@ func TestEveryCommandHasKind(t *testing.T) {
 	for k := range commandKinds {
 		if key := strings.ReplaceAll(keyID(k), ".", " "); !seen[key] {
 			t.Errorf("commandKinds has %q, but there is no such command: remove it", key)
+		}
+	}
+}
+
+// A kind's note is a sentence people read in `schema`: no name of a Go
+// constant (shellNote) and no unfilled {placeholder} is left in it.
+func TestKindNotesAreFilledIn(t *testing.T) {
+	left := regexp.MustCompile(`\b[a-z]+Note\b|\{[^}]*\}`)
+	for key, k := range commandKinds {
+		if w := left.FindString(k.Note); w != "" {
+			t.Errorf("the note of %v still has %q: %q", key, w, k.Note)
 		}
 	}
 }
