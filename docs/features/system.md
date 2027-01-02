@@ -165,9 +165,9 @@ komando host ssh exec web1 --sudo -- apt-get remove -y htop
 - Three things differ from the `pkg` command that v0.19.0 removed:
   `pkg-upgradable` has no `--limit` and lists every pending upgrade; it has no
   way to refresh the package index first (run `pkg-security-refresh` before
-  it); and a server with no package manager komando knows is an error, not a
-  skipped server (`SECURITY_UNSUPPORTED` from `pkg-security` and
-  `pkg-security-refresh`, `NO_PACKAGE_MANAGER` from `pkg-upgradable`).
+  it); and on several servers, `pkg-security` gives `SECURITY_UNSUPPORTED` for
+  one with no package manager komando knows, where `pkg security` skipped it
+  beside the others.
 - Removing packages a server needs (openssh-server, sudo, systemd, libc
   and the like), or an upgrade that removes packages it does not name
   (`dist-upgrade`, `autoremove`), stops with `POLICY_BLOCKED` until a person
