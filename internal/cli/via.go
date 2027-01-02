@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/sgnd/komando/internal/inventory"
 	"github.com/sgnd/komando/internal/out"
+	"github.com/sgnd/komando/internal/sshx"
 	"github.com/sgnd/komando/internal/store"
 )
 
@@ -46,6 +48,34 @@ func resolveVia(st *store.State, via string) (*store.Host, *store.Vpn, error) {
 		h = &cp
 	}
 	return h, nil, nil
+}
+
+// checkConnVia checks a conn's --via path to its end, the paths of the
+// servers on it included.
+func checkConnVia(st *store.State, via string) error {
+	h, _, err := resolveVia(st, via)
+	if err != nil || h == nil {
+		return err
+	}
+	return sshx.CheckRoute(st, h)
+}
+
+// checkWholeWay checks the way to h through the --via paths of the servers
+// in steps (h's own path). A step that one of them brings along is named
+// with the path that works: both together would go through it twice.
+func checkWholeWay(st *store.State, h *store.Host, steps []string) error {
+	for _, step := range steps {
+		for _, o := range steps {
+			on := st.Hosts[o]
+			if on == nil || o == step || !slices.Contains(inventory.WaySteps(st, on.Via, map[string]bool{}), step) {
+				continue
+			}
+			rest := slices.DeleteFunc(slices.Clone(steps), func(n string) bool { return n == step })
+			return out.Errf(out.ExitUsage, "VIA_CYCLE", "leave it out: --via "+strings.Join(rest, ","),
+				"%s already goes through %s, so the --via path %s would use it twice", o, step, strings.Join(steps, ","))
+		}
+	}
+	return sshx.CheckRoute(st, h)
 }
 
 // viaTwice refuses a --via path that names a step twice (office,office or

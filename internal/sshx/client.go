@@ -102,6 +102,14 @@ func (c *Client) Close() error {
 // VPN; it is opened inside this process. The jump hosts are shared with
 // other servers behind them (one login per jump host per command).
 func Dial(ctx context.Context, st *store.State, h *store.Host, o Options) (*Client, error) {
+	c, err := dialRoute(ctx, st, h, o)
+	if err != nil {
+		return nil, pastVPNHint(st, h, err)
+	}
+	return c, nil
+}
+
+func dialRoute(ctx context.Context, st *store.State, h *store.Host, o Options) (*Client, error) {
 	if h.WinRM() {
 		return dialWinRM(ctx, st, h, o)
 	}
@@ -205,8 +213,7 @@ func keepaliveChain(c *ssh.Client) {
 // command), which can only start a path.
 func dialHop(ctx context.Context, st *store.State, hop *store.Host, o Options, first netx.Dialer, prev *ssh.Client, reached bool) (*ssh.Client, error) {
 	if hop.WinRM() {
-		return nil, out.Errf(out.ExitUsage, "NOT_SUPPORTED", "take "+hop.Name+" out of the --via path: only SSH servers carry other connections",
-			"%s is reached over WinRM, which cannot carry other connections", hop.Name)
+		return nil, carriesNothing(hop)
 	}
 	if c := useHeld(ctx, st, hop, o); c != nil {
 		return c, nil // a jump host a person logged in to with `komando test`
@@ -223,8 +230,7 @@ func dialHop(ctx context.Context, st *store.State, hop *store.Host, o Options, f
 	var c *ssh.Client
 	switch {
 	case hop.ProxyCommand != "" && reached:
-		return nil, out.Errf(out.ExitUsage, "PROXY_NOT_FIRST", "a proxy command can only start a path; put that server first in --via",
-			"%s has a proxy command but is reached through another hop", hop.Name)
+		return nil, proxyNotFirst(hop)
 	case builtinSSM(hop):
 		// AWS Session Manager, spoken by komando itself
 		sc, serr := cloud.SSMDial(ctx, os.Getenv("AWS_PROFILE"), "", hop.Address, strconv.Itoa(hop.EffectivePort()))

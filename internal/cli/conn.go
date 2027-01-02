@@ -110,7 +110,7 @@ func checkConn(s *store.State, c *store.Conn) error {
 		if t.Kind.File {
 			return out.Usage("%s conns are files on this computer, so they take no --via", t.Kind.Name)
 		}
-		if _, _, err := resolveVia(s, c.Via); err != nil {
+		if err := checkConnVia(s, c.Via); err != nil {
 			return err
 		}
 	}

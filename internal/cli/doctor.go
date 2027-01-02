@@ -130,7 +130,7 @@ func inventoryChecks(cl *call, st *store.State) []securityCheck {
 	for _, c := range st.SortedConns() {
 		name := "conn:" + c.Name
 		if c.Via != "" {
-			if _, _, err := resolveVia(st, c.Via); err != nil {
+			if err := checkConnVia(st, c.Via); err != nil {
 				fail(name, toErr(err).Message)
 			}
 		}

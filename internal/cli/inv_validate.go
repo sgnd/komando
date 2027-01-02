@@ -63,7 +63,8 @@ func errText(err error) string {
 }
 
 // checkHostVia: every step of the --via path exists, a VPN comes first,
-// the host is not on its own path, and no step's own path leads back.
+// the host is not on its own path, no step's own path leads back, and the
+// whole way, with the steps' own paths, can be used (checkWholeWay).
 func checkHostVia(cl *call, s *store.State, h *store.Host) error {
 	steps := inventory.ViaChain(h.Via)
 	if err := viaTwice(steps); err != nil {
@@ -116,7 +117,7 @@ func checkHostVia(cl *call, s *store.State, h *store.Host) error {
 			return err
 		}
 	}
-	return nil
+	return checkWholeWay(s, h, steps)
 }
 
 func viaNames(s *store.State) []string {

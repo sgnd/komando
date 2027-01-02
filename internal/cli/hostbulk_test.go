@@ -110,13 +110,14 @@ func TestVpnMv(t *testing.T) {
 	invHome(t)
 	mustRun(t, "vpn", "socks", "add", "lab", "--proxy-address", "127.0.0.1:1080")
 	mustRun(t, "host", "ssh", "add", "h1", "u@10.0.0.1", "--via", "lab")
-	mustRun(t, "host", "ssh", "add", "h2", "u@10.0.0.2", "--via", "lab,h1")
+	mustRun(t, "host", "ssh", "add", "h0", "u@10.0.0.3")
+	mustRun(t, "host", "ssh", "add", "h2", "u@10.0.0.2", "--via", "lab,h0")
 	d := mustRun(t, "vpn", "socks", "rename", "lab", "office")
 	if d["action"] != "renamed" || len(d["updated"].([]any)) != 2 {
 		t.Errorf("vpn mv: %v", d)
 	}
 	st, _ := store.Load()
-	if st.Vpns["office"] == nil || st.Vpns["lab"] != nil || st.Hosts["h1"].Via != "office" || st.Hosts["h2"].Via != "office,h1" {
+	if st.Vpns["office"] == nil || st.Vpns["lab"] != nil || st.Hosts["h1"].Via != "office" || st.Hosts["h2"].Via != "office,h0" {
 		t.Errorf("vpn references: %+v %+v", st.Hosts["h1"], st.Hosts["h2"])
 	}
 	wantCode(t, "TARGET_NOT_FOUND", "vpn", "socks", "rename", "lab", "x")
