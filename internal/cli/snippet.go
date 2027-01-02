@@ -553,7 +553,11 @@ func runSnippet(cl *call, ctx context.Context, b snippet.Builtin, target string,
 	}
 	parse := func(f snippet.Family) func(*store.Host, *sshx.RunResult) (any, *out.Error) {
 		return func(_ *store.Host, r *sshx.RunResult) (any, *out.Error) {
-			return snippet.Parse(b, f, snippet.Output{Stdout: r.Stdout, Stderr: r.Stderr, ExitCode: r.ExitCode, Truncated: r.StdoutTruncated, KeyExchange: r.KeyExchange})
+			d, perr := snippet.Parse(b, f, snippet.Output{Stdout: r.Stdout, Stderr: r.Stderr, ExitCode: r.ExitCode, Truncated: r.StdoutTruncated, KeyExchange: r.KeyExchange})
+			if r.StdoutTruncated {
+				d = cutWarning(d)
+			}
+			return d, perr
 		}
 	}
 	data, worst, fails, err := collectOps(cl, ctx, opsSpec{name: "snippet.exec", target: target, display: "snippet " + b.Name,
@@ -571,6 +575,21 @@ func runSnippet(cl *call, ctx context.Context, b snippet.Builtin, target string,
 		shown = rows[0]
 	}
 	return finishFleet(cl, "snippet.exec", shown, runSummary{fleetSummary: data.Summary}, worst, fails)
+}
+
+// cutWarning adds to a snippet's result d, read from output the cap cut,
+// the warning that it is not whole. The log snippets say so in their own
+// truncated field, and no result has nothing to warn about.
+func cutWarning(d any) any {
+	w, ok := d.(opsWarnings)
+	if !ok {
+		w = opsWarnings{data: d}
+	}
+	if _, log := w.data.(logResult); log || w.data == nil {
+		return d
+	}
+	w.warnings = append(slices.Clone(w.warnings), "the server's output was cut at the output limit, so this result may miss entries; raise --max-output")
+	return w
 }
 
 // snippetFleet is the answer for several targets (design 5.1).
