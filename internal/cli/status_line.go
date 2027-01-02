@@ -89,20 +89,80 @@ var colorOK = func(cl *call) bool {
 	return term.VTOK && cl.getenv("NO_COLOR") == "" && cl.getenv("TERM") != "dumb" && isTerminal(cl.out.Err)
 }
 
-// hostRoute is the way to h for a status line: "vpn NAME" first, then the
-// bastions. It reads the inventory only. A broken path shows as written;
-// connecting reports the real error.
-func hostRoute(st *store.State, h *store.Host) []string {
+// routeStep is one step on the way to a server or a conn: a VPN (only as
+// the first step) or a server it goes through.
+type routeStep struct {
+	Name string `json:"name"`
+	Kind string `json:"kind"` // vpn or host
+}
+
+// hostWay is the whole way to h, in order and without h itself: the --via
+// paths of its jump hosts are followed too. It reads the inventory only;
+// nil for a direct server and for a path that cannot be used.
+func hostWay(st *store.State, h *store.Host) []routeStep {
 	vpn, hops, err := sshx.Route(st, h)
 	if err != nil {
-		return inventory.ViaChain(h.Via)
+		return nil
 	}
-	var r []string
+	var way []routeStep
 	if vpn != nil {
-		r = append(r, "vpn "+vpn.Name)
+		way = append(way, routeStep{vpn.Name, "vpn"})
 	}
 	for _, hop := range hops[:len(hops)-1] {
-		r = append(r, hop.Name)
+		way = append(way, routeStep{hop.Name, "host"})
+	}
+	return way
+}
+
+// viaWay is hostWay for what is reached through via, a conn's --via path:
+// the server it ends with is on the way too.
+func viaWay(st *store.State, via string) []routeStep {
+	if via == "" {
+		return nil
+	}
+	h, vpn, err := resolveVia(st, via)
+	switch {
+	case err != nil:
+		return nil
+	case vpn != nil:
+		return []routeStep{{vpn.Name, "vpn"}}
+	}
+	way := hostWay(st, h)
+	if way == nil && h.Via != "" {
+		return nil // a path that cannot be used
+	}
+	return append(way, routeStep{h.Name, "host"})
+}
+
+// tunnelWay is the way a tunnel takes: through via, or to server h.
+func tunnelWay(st *store.State, h *store.Host, via string) []routeStep {
+	if via != "" {
+		return viaWay(st, via)
+	}
+	return hostWay(st, h)
+}
+
+// withRoute adds the way there to the answer of a dry run.
+func withRoute(answer map[string]any, way []routeStep) map[string]any {
+	if len(way) > 0 {
+		answer["route"] = way
+	}
+	return answer
+}
+
+// hostRoute is the way to h for a status line: "vpn NAME" first, then the
+// bastions. A broken path shows as written; connecting reports the real
+// error.
+func hostRoute(st *store.State, h *store.Host) []string {
+	way := hostWay(st, h)
+	if way == nil {
+		return inventory.ViaChain(h.Via)
+	}
+	r := make([]string, len(way))
+	for i, step := range way {
+		if r[i] = step.Name; step.Kind == "vpn" {
+			r[i] = "vpn " + step.Name
+		}
 	}
 	return r
 }

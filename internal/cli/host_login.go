@@ -255,15 +255,19 @@ type hostView struct {
 	Login string `json:"login"`
 	// HostCA: host show only, the trusted host CA that vouches for this
 	// server's host certificate (no pin needed)
-	HostCA string `json:"host_ca,omitempty"`
+	HostCA string      `json:"host_ca,omitempty"`
+	Route  []routeStep `json:"route,omitempty"` // the whole way there, jump hosts' own --via included
 }
 
-func viewOf(h *store.Host) hostView { return hostView{Host: h, Login: h.LoginMode()} }
+func viewOf(st *store.State, h *store.Host) hostView {
+	return hostView{Host: h, Login: h.LoginMode(), Route: hostWay(st, h)}
+}
 
 // connView is a conn as its show prints it: its settings and how it logs
 // in (login: ask, password or none).
 type connView struct {
 	*store.Conn
-	Login  string `json:"login"`
-	Origin string `json:"origin,omitempty"` // a site's: scheme, host and port
+	Login  string      `json:"login"`
+	Origin string      `json:"origin,omitempty"` // a site's: scheme, host and port
+	Route  []routeStep `json:"route,omitempty"`  // the whole way there, jump hosts' own --via included
 }

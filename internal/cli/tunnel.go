@@ -70,7 +70,9 @@ type tunnelInfo struct {
 	Target       string `json:"target,omitempty"`
 	PID          int    `json:"pid,omitempty"`
 	Log          string `json:"log,omitempty"`
-	would        bool
+	// Route: tunnel start only, the whole way to the far end of the tunnel
+	Route []routeStep `json:"route,omitempty"`
+	would bool
 }
 
 func (t tunnelInfo) Text() string {
@@ -185,7 +187,7 @@ point your database app or psql at the local address it prints. With a server, g
 				}
 			}
 			if cl.dryRun() {
-				cl.out.Print("tunnel.start", tunnelInfo{Host: hostName, Via: via, Conn: conn, Kind: kind, Spec: spec, Target: ts.TargetAddr, would: true}, nil)
+				cl.out.Print("tunnel.start", tunnelInfo{Host: hostName, Via: via, Conn: conn, Kind: kind, Spec: spec, Target: ts.TargetAddr, Route: tunnelWay(st, h, via), would: true}, nil)
 				return nil
 			}
 			if err := localPortFree(kind, ts.BindAddr); err != nil {
@@ -221,7 +223,7 @@ point your database app or psql at the local address it prints. With a server, g
 			if err := recordTunnel(cl, id, p.Process); err != nil {
 				return err
 			}
-			info := tunnelInfo{ID: id, Host: hostName, Via: via, Conn: conn, Kind: kind, Spec: spec, Target: ts.TargetAddr, PID: pid, Log: logPath}
+			info := tunnelInfo{ID: id, Host: hostName, Via: via, Conn: conn, Kind: kind, Spec: spec, Target: ts.TargetAddr, PID: pid, Log: logPath, Route: tunnelWay(st, h, via)}
 			return tunnelWait(cl, cmd.Context(), st, info, ts.BindAddr, sshOpts(cl, st).ConnectTimeout+5*time.Second)
 		}),
 	}

@@ -725,7 +725,7 @@ func hostShowCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			v := viewOf(h)
+			v := viewOf(st, h)
 			if !h.AskLogin() { // a login-ask server is never trusted through a CA
 				if ca, err := sshx.HostCAFor(cmd.Context(), h.Address); err == nil && ca != nil {
 					v.HostCA = ca.Name

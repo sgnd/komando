@@ -29,7 +29,8 @@ type targetRow struct {
 	Name      string            `json:"name"`
 	Kind      string            `json:"kind"` // host, or the conn kind
 	Where     string            `json:"where"`
-	Via       string            `json:"via,omitempty"` // the --via path (bastions)
+	Via       string            `json:"via,omitempty"`   // the --via path (bastions)
+	Route     []routeStep       `json:"route,omitempty"` // the whole way there, jump hosts' own --via included
 	Groups    []string          `json:"groups,omitempty"`
 	Tags      []string          `json:"tags,omitempty"`
 	Labels    map[string]string `json:"labels,omitempty"`
@@ -174,7 +175,7 @@ func listCmdKind(only, kind string) *cobra.Command {
 			l := targetList{Targets: []targetRow{}, empty: len(st.Hosts)+len(st.Conns)+len(st.Vpns) == 0, only: only, kind: kind}
 			for _, h := range sel.Hosts {
 				l.Targets = append(l.Targets, targetRow{Name: h.Name, Kind: "host",
-					Where: net.JoinHostPort(h.Address, strconv.Itoa(h.EffectivePort())), Via: h.Via,
+					Where: net.JoinHostPort(h.Address, strconv.Itoa(h.EffectivePort())), Via: h.Via, Route: hostWay(st, h),
 					Groups: h.Groups, Tags: h.Tags, Labels: h.Labels, Transport: hostTransport(h), CreatedAt: addedAt(h.CreatedAt), Protected: h.Protected, Login: h.LoginMode()})
 			}
 			for _, c := range sel.Conns {
@@ -182,7 +183,7 @@ func listCmdKind(only, kind string) *cobra.Command {
 				if t, err := driver.Parse(c.URL); err == nil {
 					where = t.Where()
 				}
-				l.Targets = append(l.Targets, targetRow{Name: c.Name, Kind: c.Kind, Where: where, Via: c.Via,
+				l.Targets = append(l.Targets, targetRow{Name: c.Name, Kind: c.Kind, Where: where, Via: c.Via, Route: viaWay(st, c.Via),
 					Groups: c.Groups, Tags: c.Tags, Labels: c.Labels, CreatedAt: addedAt(c.CreatedAt), Protected: c.Protected, Login: c.LoginMode(), Origin: siteOrigin(c)})
 			}
 			for _, v := range sel.Vpns {

@@ -366,7 +366,7 @@ func connShowCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			cl.out.Print(runningLeaf(cl), connView{Conn: c, Login: c.LoginMode(), Origin: siteOrigin(c)}, nil)
+			cl.out.Print(runningLeaf(cl), connView{Conn: c, Login: c.LoginMode(), Origin: siteOrigin(c), Route: viaWay(st, c.Via)}, nil)
 			return nil
 		}),
 	}
