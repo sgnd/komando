@@ -806,6 +806,23 @@ func TestLoginAskGateNeedsPerson(t *testing.T) {
 	}
 }
 
+// A key's command opens no window of an app either: the key is looked at
+// before any window.
+func TestLoginAskGateComesBeforeTheAppWindow(t *testing.T) {
+	invHome(t)
+	cl := testCall()
+	setTestCaller(cl, engine.Caller{Kind: engine.Agent, Agent: "ssh-gate key phone"})
+	asked := 0
+	cl.io.AskPassword = func(string) (string, bool, bool) { asked++; return "pw", true, true }
+	a := askTarget{name: "web1", label: "web1", where: "u@10.0.0.5:22", needsPerson: func(bool) *out.Error {
+		return out.Errf(out.ExitPolicy, "NEEDS_PERSON", "", "a person types it")
+	}}
+	pw, err := cl.typeLoginPassword(a)
+	if e := toErr(err); pw != "" || e == nil || e.Code != "NEEDS_PERSON" || asked != 0 {
+		t.Errorf("password given: %v, error %v, windows %d; want NEEDS_PERSON and no window", pw != "", err, asked)
+	}
+}
+
 // An app's call asks in the app's own window (engine.Call.AskPassword); on
 // a first connection the window says so.
 func TestLoginAskAppWindow(t *testing.T) {
