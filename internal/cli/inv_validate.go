@@ -447,6 +447,10 @@ func setHostAddress(h *store.Host, args []string, flagAddr string) error {
 	if err != nil {
 		return err
 	}
+	if len(args) == 2 && flagAddr != "" && flagAddr != arg && (isWinRMAddress(flagAddr) || !sameAddress(a.Address, flagAddr)) {
+		return out.Errf(out.ExitUsage, "USAGE", "give the address once, after the name or with --address",
+			"the address after the name and --address disagree")
+	}
 	h.Address, h.Transport, h.WinRMOpts = a.Address, a.Transport, a.WinRMOpts
 	if len(args) == 2 && a.User != "" && h.User != "" && a.User != h.User {
 		return out.Errf(out.ExitUsage, "USAGE", "give the user once, in the address or with --user",

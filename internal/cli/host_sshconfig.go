@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -54,16 +55,44 @@ func sshConfigErr(path string, err error) error {
 	return localFileErr("FILE_NOT_FOUND", err, "")
 }
 
+// sshBlock is one Host block of an OpenSSH config.
+type sshBlock struct {
+	patterns []string
+	opts     map[string]string
+	keys     []string // every IdentityFile: ssh tries them all
+}
+
+// sshConfigNotes says what of a server's settings komando did not take: the
+// directives it does not use, and each IdentityFile after the first.
+func sshConfigNotes(name string, opts map[string]string, keys []string) []string {
+	var notes, dropped []string
+	for k := range opts {
+		if !sshUsed[k] && !sshHarmless[k] {
+			dropped = append(dropped, k)
+		}
+	}
+	if len(dropped) > 0 {
+		sort.Strings(dropped)
+		notes = append(notes, fmt.Sprintf("%s: not carried over: %s", name, strings.Join(dropped, ", ")))
+	}
+	var others []string // in the order ssh tries them
+	for _, k := range keys {
+		if k != keys[0] && !slices.Contains(others, k) {
+			others = append(others, k)
+		}
+	}
+	if len(others) > 0 {
+		notes = append(notes, fmt.Sprintf("%s: a server here has one key file, %s; not carried over: %s (to use another: `komando host ssh edit %s --identity FILE`)",
+			name, keys[0], strings.Join(others, ", "), name))
+	}
+	return notes
+}
+
 // parseSSHConfig reads an OpenSSH config into hosts, following Include;
 // wildcard Host patterns become defaults. notes lists what it could not
 // carry over (Match blocks, ProxyCommand, ...), per host.
 func parseSSHConfig(path string) (hosts []*store.Host, notes []string, err error) {
-	type block struct {
-		patterns []string
-		opts     map[string]string
-		raw      map[string]string // directive names as written, for notes
-	}
-	var blocks []*block
+	var blocks []*sshBlock
 	matches := 0
 	var read func(p string, depth int) error
 	read = func(p string, depth int) error {
@@ -78,7 +107,7 @@ func parseSSHConfig(path string) (hosts []*store.Host, notes []string, err error
 			return nil
 		}
 		defer f.Close()
-		var cur *block
+		var cur *sshBlock
 		sc := bufio.NewScanner(f)
 		for sc.Scan() {
 			line := strings.TrimSpace(sc.Text())
@@ -102,7 +131,7 @@ func parseSSHConfig(path string) (hosts []*store.Host, notes []string, err error
 					}
 				}
 			case "host":
-				cur = &block{patterns: strings.Fields(val), opts: map[string]string{}, raw: map[string]string{}}
+				cur = &sshBlock{patterns: strings.Fields(val), opts: map[string]string{}}
 				blocks = append(blocks, cur)
 			case "match":
 				cur = nil
@@ -112,7 +141,9 @@ func parseSSHConfig(path string) (hosts []*store.Host, notes []string, err error
 					k := strings.ToLower(key)
 					if _, set := cur.opts[k]; !set { // first value wins, like ssh
 						cur.opts[k] = strings.Trim(val, `"`)
-						cur.raw[k] = key
+					}
+					if k == "identityfile" {
+						cur.keys = append(cur.keys, strings.Trim(val, `"`))
 					}
 				}
 			}
@@ -134,11 +165,13 @@ func parseSSHConfig(path string) (hosts []*store.Host, notes []string, err error
 				continue
 			}
 			opts := map[string]string{}
+			var keys []string
 			// later wildcard blocks only fill unset values (ssh: first match wins)
 			for _, ob := range blocks {
 				if !blockMatches(ob.patterns, pat) {
 					continue
 				}
+				keys = append(keys, ob.keys...)
 				for k, v := range ob.opts {
 					if _, ok := opts[k]; !ok {
 						opts[k] = v
@@ -168,16 +201,7 @@ func parseSSHConfig(path string) (hosts []*store.Host, notes []string, err error
 			if h.Via == "none" {
 				h.Via = ""
 			}
-			var dropped []string
-			for k := range opts {
-				if !sshUsed[k] && !sshHarmless[k] {
-					dropped = append(dropped, k)
-				}
-			}
-			if len(dropped) > 0 {
-				sort.Strings(dropped)
-				notes = append(notes, fmt.Sprintf("%s: not carried over: %s", name, strings.Join(dropped, ", ")))
-			}
+			notes = append(notes, sshConfigNotes(name, opts, keys)...)
 			hosts = append(hosts, h)
 		}
 	}

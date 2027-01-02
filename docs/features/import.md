@@ -100,6 +100,8 @@ appear in komando's list, output or history.
   `.pgpass` line with `*`, a URL kind komando does not know, a `Host *`
   pattern (its settings become defaults for the other servers), or an
   `Include` file that is missing. `HostName %h.example.com` is understood.
+  A `Host` with several `IdentityFile` lines keeps the first; a note names
+  the others.
 - A `ProxyCommand` runs on this computer, so an AI agent needs a person's
   yes (`--yes` and the approval window) to import one. Without it, that server is left out with the
   reason, the other servers still come in, and the import ends with
