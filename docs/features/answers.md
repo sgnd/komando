@@ -19,20 +19,44 @@ of a dry run are in the sections below.
 
 ## A dry run's answer
 
-`--dry-run` changes nothing and answers with the plan. `data` keeps the fields
-of the real answer, with `dry_run: true`, and `meta` says what the real run
-would meet:
+`--dry-run` changes nothing and answers with the plan. `meta` says what the real
+run would meet:
 
 | Field | Meaning |
 |---|---|
 | `meta.dry_run` | `true` on a dry run |
 | `meta.would_need` | the approval flags the real run needs (`--yes`, `--allow-dangerous`) |
 | `meta.would_be_blocked` | `code`, `message` and `hint` of the stop the real run would hit, for example `POLICY_BLOCKED`; absent when nothing would stop it |
+| `meta.not_simulated` | the steps the dry run could not try without making them, for example a MySQL `CREATE TABLE`; absent when there are none |
 | `meta.body_sha256` | restore: the SHA-256 of the file the real run would send, the hash the approval window shows |
 
 For an AI agent a dry run of a command a person must allow shows the plan only
 and reaches no server: `data` is `conn`, `risk`, `dry_run` and `note` (`nothing
 sent: the real run needs a person's yes first`).
+
+`data` keeps the fields of the real answer, with `dry_run: true`, for backup,
+restore, a user change, a SQL or MongoDB query and the queue commands. These
+commands have no result to show before they run, so `data` holds the plan alone.
+Where the table does not list `dry_run`, read `meta.dry_run`:
+
+| Command | `data` of a dry run |
+|---|---|
+| `host ssh exec` | `would_run`: a list with `host`, `address`, `remote_command` and `stdin_bytes` for each server; `would_be_blocked` when a stop waits |
+| `host ssh shell` | `host`, `address`, `user`, `via`, `protected`, `dry_run` |
+| `copy` with a server, without `--sync` | `src`, `dst`, `direction`, `hosts`; between two remote places also `conns` |
+| `database KIND shell` | `conn`, `kind`, `via`, `write`, `dry_run` |
+| `database mongodb query --write` | the query's own fields, `dry_run`, and `note`: nothing was sent, and how the command was rated |
+| `cache KIND raw --write` | `conn`, `risk`, `dry_run`, `note` |
+| `cluster kubernetes raw`, a change the server cannot try | `conn`, `would_run` (the kubectl line as text), `dry_run` |
+| `cluster kubernetes raw NAME --write -- apply -f FILE` | `conn`, `would_apply` (the objects' names), `changes` (one entry for each object), `dry_run` |
+| `cluster kubernetes shell` | `conn`, `pod`, `container`, `command`, `dry_run` |
+| `registry oci image delete` | `conn`, `tags`, `would_delete`, `would_remove_tags`, `dry_run`; `tags_note` when not every tag was checked |
+| `registry oci image copy` | `from`, `to`, `source`, `would_replace`, `dry_run` |
+| `credential run` | `program`, `args`, `env` (each value as its reference or `[value]`), `dry_run` |
+| `vpn KIND start` | `vpn`, `kind`, `would_connect` |
+| `vpn KIND stop` | `would_disconnect`, `notes`, `affects` |
+| `remove` of servers, conns, VPNs or saved passwords | `would_remove`: the list of names |
+| `snippet remove` | `would_remove`: the one name, as text |
 
 The text answer of a backup or restore dry run is one sentence made from
 `tool`, `runs_on` and `file` (`dry run: would run TOOL on RUNS_ON for FILE`);
