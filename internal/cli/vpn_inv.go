@@ -18,9 +18,9 @@ import (
 	"github.com/sgnd/komando/internal/vault"
 )
 
-// vpn edit and vpn KIND remove take one VPN or many (NAME|TARGET...), and vpn add
-// and edit take --label and --protected (edit also --unset), as host and
-// conn do (S-10.2). A protected VPN needs a person's yes before it is
+// vpn KIND edit and vpn KIND remove take one VPN or many (NAME|TARGET...),
+// and vpn KIND add and edit take --label and --protected (edit also
+// --unset), as host and conn do (S-10.2). A protected VPN needs a person's yes before it is
 // changed or removed; turning its protection or its --mfa off weakens a
 // check, so that needs the yes too (T3s).
 
