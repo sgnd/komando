@@ -148,17 +148,25 @@ func blockLen(s string) (int, error) {
 	return n, nil
 }
 
-// block reads a value of n bytes and its closing line end. Memory grows
-// with the bytes that arrive, not with the length the server announced.
-func (m *memcache) block(n int) ([]byte, error) {
+// block reads a value of n bytes and its closing line end, and keeps its
+// first keep bytes (0: all of them); the rest is read and dropped, so the
+// next answer starts where it should. Memory grows with the bytes that
+// arrive, not with the length the server announced.
+func (m *memcache) block(n, keep int) ([]byte, error) {
 	if n < 0 || n > mcMaxBlock {
 		return nil, fmt.Errorf("the server sent a value length komando cannot use: %d", n)
 	}
+	if keep <= 0 || keep > n {
+		keep = n
+	}
 	var b bytes.Buffer
-	if _, err := io.CopyN(&b, m.r, int64(n)+2); err != nil {
+	if _, err := io.CopyN(&b, m.r, int64(keep)); err != nil {
 		return nil, err
 	}
-	return b.Bytes()[:n], nil
+	if _, err := io.CopyN(io.Discard, m.r, int64(n-keep)+2); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
 }
 
 func (m *memcache) Get(ctx context.Context, key string, _ int64, maxBytes int) (*Value, error) {
@@ -184,20 +192,17 @@ func (m *memcache) Get(ctx context.Context, key string, _ int64, maxBytes int) (
 	if err != nil {
 		return nil, mcErr(err)
 	}
-	data, err := m.block(n)
+	data, err := m.block(n, maxBytes)
 	if err != nil {
 		return nil, mcErr(err)
 	}
-	v := &Value{Key: key, Type: "string", Size: int64(n)}
+	v := &Value{Key: key, Type: "string", Size: int64(n), Truncated: len(data) < n}
 	for _, fl := range f[2:] {
 		if s, ok := strings.CutPrefix(fl, "t"); ok {
 			if ttl, err := strconv.ParseInt(s, 10, 64); err == nil && ttl >= 0 {
 				v.TTL = &ttl
 			}
 		}
-	}
-	if maxBytes > 0 && len(data) > maxBytes {
-		data, v.Truncated = data[:maxBytes], true
 	}
 	v.Value = text(string(data))
 	return v, nil
@@ -219,17 +224,14 @@ func (m *memcache) classicGet(ctx context.Context, key string, maxBytes int) (*V
 	if err != nil {
 		return nil, mcErr(err)
 	}
-	data, err := m.block(n)
+	data, err := m.block(n, maxBytes)
 	if err != nil {
 		return nil, mcErr(err)
 	}
 	if _, err := m.line(); err != nil { // END
 		return nil, mcErr(err)
 	}
-	v := &Value{Key: key, Type: "string", Size: int64(n)}
-	if maxBytes > 0 && len(data) > maxBytes {
-		data, v.Truncated = data[:maxBytes], true
-	}
+	v := &Value{Key: key, Type: "string", Size: int64(n), Truncated: len(data) < n}
 	v.Value = text(string(data))
 	return v, nil
 }
@@ -482,7 +484,7 @@ func (m *memcache) Run(ctx context.Context, args []string) (any, error) {
 			if err != nil {
 				return nil, mcErr(err)
 			}
-			data, err := m.block(n)
+			data, err := m.block(n, 0)
 			if err != nil {
 				return nil, mcErr(err)
 			}
@@ -493,7 +495,7 @@ func (m *memcache) Run(ctx context.Context, args []string) (any, error) {
 			if err != nil {
 				return nil, mcErr(err)
 			}
-			data, err := m.block(n)
+			data, err := m.block(n, 0)
 			if err != nil {
 				return nil, mcErr(err)
 			}
