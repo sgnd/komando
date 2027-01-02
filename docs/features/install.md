@@ -113,6 +113,28 @@ too, or run the assistant inside WSL. [Safety](safety.md) says more.
   gh attestation verify komando_linux_amd64.tar.gz --repo sgnd/komando
   ```
 
+## Connect your AI agent
+
+`komando agent skill install` gives the AI agents on this computer the
+komando skill, and some of them also the guard that keeps secret files away
+from them. Restart the agent afterwards.
+
+| AI agent | Skill | Guard |
+|----------|-------|-------|
+| Claude Code | `~/.claude/skills` | yes |
+| Codex, Cursor, Gemini CLI | `~/.agents/skills` | yes, where the agent's own folder exists |
+| Cline | `~/.cline/skills`, where `~/.cline` exists | no |
+| Kiro | `~/.kiro/skills`, where `~/.kiro` exists | no |
+| Factory Droid | `~/.factory/skills`, where `~/.factory` exists | no |
+
+With `--project` it uses the same folders inside the folder you are in.
+`komando doctor` says when a skill is from another version.
+
+OpenCode, Jules and Goose read an `AGENTS.md` file in your project: copy
+[komando's](../../AGENTS.md) into it. komando knows Claude Code, Codex,
+Cursor and Gemini CLI by itself; for every other agent, set
+`KOMANDO_AGENT=1` in the agent's environment. [Safety](safety.md) says what the guard does.
+
 ## Update
 
 ```bash

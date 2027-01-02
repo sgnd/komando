@@ -886,3 +886,42 @@ func TestGuardHookInstallStopsWhenTheBackupFails(t *testing.T) {
 		check(t, path, f, err)
 	})
 }
+
+// A settings file that holds only null has no settings yet: each install
+// adds the guard and keeps the old file as a copy. A null inside the file
+// is no reason to lose what else it holds.
+func TestInstallHooksIntoNullSettings(t *testing.T) {
+	const prog = "/opt/komando"
+	installs := map[string]func(path string) (skillFile, error){
+		"claude": func(path string) (skillFile, error) { return installGuardHook(path, prog, false) },
+	}
+	for _, h := range agentHooks {
+		installs[h.name] = func(path string) (skillFile, error) {
+			return installAgentHook(path, h.add, guardHookLine(prog, h.name), false)
+		}
+	}
+	for name, install := range installs {
+		for _, old := range []string{"null", " null\n", `{"hooks":null,"theme":"dark","list":[1,null]}`} {
+			t.Run(name+" "+old, func(t *testing.T) {
+				path := filepath.Join(t.TempDir(), "settings.json")
+				if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				f, err := install(path)
+				if err != nil || f.Action != "updated" || f.Backup == "" {
+					t.Fatalf("%+v, %v", f, err)
+				}
+				if b, err := os.ReadFile(f.Backup); err != nil || string(b) != old {
+					t.Errorf("backup %q: %q, %v", f.Backup, b, err)
+				}
+				got := readJSONFile(t, path)
+				if hooks, _ := got["hooks"].(map[string]any); len(hooks) == 0 {
+					t.Errorf("no guard in %v", got)
+				}
+				if strings.Contains(old, "theme") && (got["theme"] != "dark" || !reflect.DeepEqual(got["list"], []any{float64(1), nil})) {
+					t.Errorf("the person's settings are gone: %v", got)
+				}
+			})
+		}
+	}
+}

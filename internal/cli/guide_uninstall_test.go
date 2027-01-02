@@ -96,3 +96,34 @@ func TestGuideInstallProjectUsesThePathName(t *testing.T) {
 		t.Errorf("home folder: %q %v", prog, err)
 	}
 }
+
+// Two agents' skill folders that are links to one folder hold one skill:
+// uninstall names it once and removes it.
+func TestGuideUninstallLinkedSkillFolders(t *testing.T) {
+	unixOnly(t, "symbolic links")
+	invHome(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	noAgent(t)
+	for _, d := range []string{".claude/skills", ".cline"} {
+		if err := os.MkdirAll(filepath.Join(home, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(home, ".claude", "skills"), filepath.Join(home, ".cline", "skills")); err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, "agent", "skill", "install", "--no-guard")
+	files, _ := mustRun(t, "agent", "skill", "uninstall")["files"].([]any)
+	if len(files) != 2 { // .claude (with .cline) and .agents
+		t.Errorf("files %v, want two", files)
+	}
+	for _, f := range files {
+		if a := f.(map[string]any)["action"]; a != "removed" {
+			t.Errorf("action %q in %v", a, f)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(home, ".claude", "skills", "komando", "SKILL.md")); !os.IsNotExist(err) {
+		t.Errorf("the skill is still there: %v", err)
+	}
+}

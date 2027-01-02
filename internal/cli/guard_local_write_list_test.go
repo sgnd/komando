@@ -74,7 +74,7 @@ var writesOwnFiles = map[string]string{
 	"ticketLine":           "a spawn ticket in komando's own spawn folder, named by komando",
 	"checkTicket":          "removes that ticket once it is used",
 	"saveBackup":           "a free name next to an agent settings or skill file (agent skill install)",
-	"installSkill":         "the skill in ~/.claude/skills or ~/.agents/skills, or in the project (noLinksUnder)",
+	"installSkill":         "the skill in an agent's skill folder at home (allSkillDirs), or in the project (noLinksUnder)",
 	"installAgentHook":     "an agent harness's settings file (agent skill install)",
 	"installGuardHook":     "Claude Code's settings file (agent skill install)",
 	"removeGuard":          "an agent harness's settings file (agent skill uninstall)",

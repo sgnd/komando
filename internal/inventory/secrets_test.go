@@ -1,6 +1,11 @@
 package inventory
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+
+	"github.com/sgnd/komando/internal/store"
+)
 
 func TestRenameURLSecretRefs(t *testing.T) {
 	for _, c := range []struct {
@@ -68,5 +73,36 @@ func TestPageQueryHoldsNoSecretRefs(t *testing.T) {
 	}
 	if refs := URLSecretRefs("registry://u@h?ca=credential:pw"); len(refs) != 1 {
 		t.Errorf("a registry's ca: %v", refs)
+	}
+}
+
+// One walk of the state gives every secret's users, sorted and each once,
+// for every kind of reference.
+func TestSecretUserIndex(t *testing.T) {
+	st := &store.State{
+		Hosts: map[string]*store.Host{
+			"b": {Name: "b", PasswordRef: "credential:pw", SudoRef: "credential:pw", Env: map[string]string{"T": "credential:tok", "P": "plain"}},
+			"a": {Name: "a", PasswordRef: "credential:pw", WinRMOpts: &store.WinRMOpts{CA: "credential:ca"}},
+			"n": {Name: "n", PasswordRef: "env:PW"},
+		},
+		Conns: map[string]*store.Conn{"reg": {Name: "reg", URL: "registry://u@h?ca=credential:ca", PasswordRef: "credential:pw"}},
+		Keys:  map[string]*store.Key{"k": {Name: "k", PassphraseRef: "credential:tok"}},
+		Vpns:  map[string]*store.Vpn{"v": {Name: "v", KeyRef: "credential:pw", PSKRef: "credential:psk", ConfigRef: "credential:conf"}},
+	}
+	want := map[string][]string{
+		"pw":   {"conn reg", "host a", "host b", "vpn v"},
+		"tok":  {"host b", "key k"},
+		"ca":   {"conn reg", "host a"},
+		"psk":  {"vpn v"},
+		"conf": {"vpn v"},
+	}
+	if got := SecretUserIndex(st); !reflect.DeepEqual(got, want) {
+		t.Errorf("index %v\nwant  %v", got, want)
+	}
+	if got := RenameSecretRefs(st, "ca", "ca2"); !reflect.DeepEqual(got, want["ca"]) {
+		t.Errorf("renamed %v", got)
+	}
+	if st.Hosts["a"].WinRMOpts.CA != "credential:ca2" || st.Conns["reg"].URL != "registry://u@h?ca=credential:ca2" || len(SecretUsers(st, "ca")) != 0 {
+		t.Errorf("a reference still says ca: %+v %+v", st.Hosts["a"].WinRMOpts, st.Conns["reg"])
 	}
 }
