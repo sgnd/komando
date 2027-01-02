@@ -81,7 +81,7 @@ func TestVpnCAKeepsOnlyCertificates(t *testing.T) {
 	wantCode(t, "USAGE", "--dry-run", "vpn", "ikev2", "add", "x", "--server", "vpn.example.com", "--user", "alice", "--ca", notCA)
 }
 
-// A VPN without a stored login gets the one a person types at `vpn up`.
+// A VPN without a stored login gets the one a person types at `vpn KIND start`.
 // An AI agent that moves where it goes would get that login, so the move
 // is for a person: NEEDS_PERSON, and no window. A stored reference keeps
 // its SECRET_DESTINATION; other edits go on.

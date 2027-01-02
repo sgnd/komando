@@ -256,7 +256,7 @@ step.`,
 	f.StringVar(&config, "config", "", "WireGuard: the .conf file; OpenVPN: the .ovpn file (both kept in the vault)")
 	f.StringVar(&address, "proxy-address", "", "SOCKS: host:port of the proxy; proxy: host:port or http(s)://host:port")
 	f.StringVar(&portal, "portal", "", "GlobalProtect, Fortinet, AnyConnect, Pulse, F5: the VPN server or portal")
-	f.StringVar(&service, "service", "", "System VPN: its name in your computer's settings, so 'vpn up' can connect it")
+	f.StringVar(&service, "service", "", "System VPN: its name in your computer's settings, so 'vpn KIND start' can connect it")
 	f.StringVar(&server, "server", "", "L2TP, IPsec, IKEv2: the VPN server (host or host:port); Tailscale: a Headscale login server URL")
 	f.StringVar(&pskRef, "psk-ref", "", "L2TP, IPsec, IKEv2: the pre-shared key (IPsec: the group password), as a reference like --credential")
 	bindVpnIDFlags(f, &localID, &remoteID, &authGroup, &ca)
@@ -264,10 +264,10 @@ step.`,
 	f.StringVar(&passwordRef, "password-ref", "", "where the password is (Tailscale: the auth key): credential:NAME (saved with komando credential password add NAME)")
 	askPasswordFlag(c, &askPw)
 	f.BoolVar(&askPsk, "ask-psk", false, "L2TP, IPsec, IKEv2: type the pre-shared key now (hidden, a person at a terminal); it is stored in the vault as credential:NAME-psk and used as --psk-credential")
-	f.BoolVar(&mfa, "mfa", false, "the login needs a person (MFA, SSO): only 'vpn up' run by a person connects it")
+	f.BoolVar(&mfa, "mfa", false, "the login needs a person (MFA, SSO): only 'vpn KIND start' run by a person connects it")
 	f.BoolVar(&legacyCrypto, "legacy-crypto", false, "L2TP, IPsec: also offer 3DES and DH groups 2 and 5, for old servers (weak; needs a person's yes)")
 	f.BoolVar(&allowPAP, "allow-pap", false, "L2TP: let the server pick a login that does not prove it is the server: PAP, which hands it your password itself, CHAP-MD5 or none (needs a person's yes)")
-	f.StringVar(&check, "check", "", "host:port reachable only through this VPN (vpn up and test connect to it; needed for system and openvpn)")
+	f.StringVar(&check, "check", "", "host:port reachable only through this VPN (vpn KIND start and test connect to it; needed for system and openvpn)")
 	f.StringSliceVarP(&groups, "group", "g", nil, "put it in these groups (comma-separated)")
 	f.StringSliceVarP(&tags, "tag", "t", nil, "tags, like prod (comma-separated)")
 	f.StringVar(&notes, "notes", "", "free-form notes")
@@ -328,9 +328,9 @@ func vpnAddIPsec(cl *call, v *store.Vpn, server, pskRef, localID, remoteID, ca s
 	return nil
 }
 
-// vpnAskPasswordRef is the --password-ref that vpn add --ask-password
+// vpnAskPasswordRef is the password reference that vpn KIND add --ask-password
 // gives the VPN: credential:NAME-pass, stored once the other checks pass. It
-// is refused with --password-ref, and for the kinds that take no password.
+// is refused with --credential, and for the kinds that take no password.
 func vpnAskPasswordRef(cmd *cobra.Command, name, kind string, askPw bool, ref *string) error {
 	if !askPw {
 		return nil
@@ -475,7 +475,7 @@ func vpnAddSave(cl *call, v *store.Vpn, secrets map[string]string, overwrite boo
 
 // forgetReplacedTailscale removes the node state of old, a Tailscale VPN
 // that --overwrite or an import replaced: the new VPN of that name starts
-// as a new node, not with the old one's keys, as after `vpn rm`.
+// as a new node, not with the old one's keys, as after `vpn KIND remove`.
 func forgetReplacedTailscale(cl *call, olds ...*store.Vpn) {
 	for _, old := range olds {
 		if old == nil || old.Kind != "tailscale" {

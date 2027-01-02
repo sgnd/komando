@@ -195,7 +195,7 @@ func TestVpnAddOverwriteReusesOwnSecrets(t *testing.T) {
 	}
 }
 
-// After `vpn rm`, adding the VPN again from the same file reuses the key
+// After `vpn KIND remove`, adding the VPN again from the same file reuses the key
 // it left behind: the value is the same, so nothing that uses it changes.
 // A different file still stops.
 func TestVpnReAddAfterRm(t *testing.T) {

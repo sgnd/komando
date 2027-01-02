@@ -450,7 +450,7 @@ func checkOptions(l capability.Leaf, in leafInput) error {
 
 // runBody runs body, today's command, with what the leaf was given. A
 // table option that the body names differently is in renames; the
-// credential option is the body's --password-ref (credentialRef).
+// credential option is the body's password-ref flag (credentialRef).
 func runBody(cl *call, ctx context.Context, body *cobra.Command, in leafInput, renames map[string]string) error {
 	argv, err := bodyArgv(in, renames)
 	if err != nil {

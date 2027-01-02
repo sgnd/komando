@@ -19,7 +19,7 @@ q $K vpn wireguard stop "$W"
 # the same keys, but the far end is gone: up must not claim success
 sed 's/^Endpoint = 127.0.0.1:[0-9]*/Endpoint = 127.0.0.1:9/' "$TMP/wg.conf" >"$TMP/wg-dead.conf"
 q $K vpn wireguard add "$W-dead" --config "$TMP/wg-dead.conf" --check 10.77.0.1:7
-check "vpn up with no answer from the far end is VPN_DOWN" VPN_DOWN "$($K vpn wireguard start "$W-dead" --timeout 20s | jget 'd["error"]["code"]' || true)"
+check "vpn KIND start with no answer from the far end is VPN_DOWN" VPN_DOWN "$($K vpn wireguard start "$W-dead" --timeout 20s | jget 'd["error"]["code"]' || true)"
 
 kill "$WGPID" 2>/dev/null || true
 q $K vpn wireguard remove "$W" "$W-dead"

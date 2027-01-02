@@ -47,7 +47,7 @@ func (s *sealedTSState) WriteState(id ipn.StateKey, bs []byte) error {
 	return store.SetVPNState(s.id, map[string][]byte{string(id): append([]byte{}, bs...)})
 }
 
-// ForgetTailscale removes a VPN's node state and folder (vpn rm).
+// ForgetTailscale removes a VPN's node state and folder (vpn KIND remove).
 func ForgetTailscale(v *store.Vpn) error {
 	err := store.DeleteVPNState(tsStateID(v))
 	if rerr := os.RemoveAll(TailscaleDir(v)); err == nil {

@@ -80,7 +80,7 @@ func TestSessionUseOpenConnIsNotIdle(t *testing.T) {
 	}
 }
 
-// TestSpawnServeCtrlC: Ctrl-C while vpn up waits (up to 75 s) for the
+// TestSpawnServeCtrlC: Ctrl-C while vpn KIND start waits (up to 75 s) for the
 // session's server stops it at once; it used to wait on, and the VPN could
 // come up after the person cancelled.
 func TestSpawnServeCtrlC(t *testing.T) {

@@ -292,7 +292,7 @@ func addHint(cl *call, family, wanted string) string {
 // step should be one to copy (S-8.7). target is the command's first
 // argument. TARGET is filled with a server or conn, SERVER only with a
 // server, CONN only with a conn, and NAME only in a command of the
-// target's own noun (`komando host ssh edit NAME` with a server), so `vpn up
+// target's own noun (`komando host ssh edit NAME` with a server), so `vpn KIND start
 // corp` never turns into `komando host ssh exec corp`. `komando test TARGET` takes
 // any of them or a VPN. An entry's path written without the entry (`komando TYPE
 // PROVIDER show NAME`, entryCmd) gets the conn's type and provider.

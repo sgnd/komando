@@ -19,20 +19,63 @@ of a dry run are in the sections below.
 
 ## A dry run's answer
 
-`--dry-run` changes nothing and answers with the plan. `data` keeps the fields
-of the real answer, with `dry_run: true`, and `meta` says what the real run
-would meet:
+`--dry-run` changes nothing and answers with the plan. `meta` says what the real
+run would meet:
 
 | Field | Meaning |
 |---|---|
 | `meta.dry_run` | `true` on a dry run |
 | `meta.would_need` | the approval flags the real run needs (`--yes`, `--allow-dangerous`) |
 | `meta.would_be_blocked` | `code`, `message` and `hint` of the stop the real run would hit, for example `POLICY_BLOCKED`; absent when nothing would stop it |
+| `meta.not_simulated` | the steps the dry run could not try without making them, for example a MySQL `CREATE TABLE`; absent when there are none |
 | `meta.body_sha256` | restore: the SHA-256 of the file the real run would send, the hash the approval window shows |
 
 For an AI agent a dry run of a command a person must allow shows the plan only
 and reaches no server: `data` is `conn`, `risk`, `dry_run` and `note` (`nothing
 sent: the real run needs a person's yes first`).
+
+`data` keeps the fields of the real answer, with `dry_run: true`, for backup,
+restore, a user change, a SQL or MongoDB query and the queue commands. These
+commands have no result to show before they run, so `data` holds the plan alone.
+Where the table does not list `dry_run`, read `meta.dry_run`:
+
+| Command | `data` of a dry run |
+|---|---|
+| `host ssh exec` | `would_run`: a list with `host`, `address`, `remote_command` and `stdin_bytes` for each server; `would_be_blocked` when a stop waits |
+| `host ssh shell` | `host`, `address`, `user`, `via`, `protected`, `dry_run` |
+| `host ssh trust` | `results`: a list with `host`, `address`, `would_fetch_from`, and when they apply `expected_fingerprint` and `would_remove_entries` |
+| `host ssh tunnel start` | `host`, `kind`, `spec`, and when there are any `via`, `conn`, `target` |
+| `host ssh tunnel stop` | `would_stop`: the list of tunnel IDs |
+| `copy` with a server, without `--sync` | `src`, `dst`, `direction`, `hosts`; between two remote places `hosts` and `conns` only when one of the places is of that kind |
+| `database KIND shell` | `conn`, `kind`, `via`, `write`, `dry_run` |
+| `database mongodb query --write` | the query's own fields, `dry_run`, and `note`: nothing was sent, and how the command was rated |
+| `cache KIND raw --write` | `conn`, `risk`, `dry_run`, `note` |
+| `cluster kubernetes raw`, a change the server cannot try | `conn`, `would_run` (the kubectl line as text), `dry_run` |
+| `cluster kubernetes raw NAME --write -- apply -f FILE` | `conn`, `would_apply` (the objects' names), `changes` (one entry for each object), `dry_run` |
+| `cluster kubernetes exec` | `conn`, `pod`, `container`, `command`, `would_run` (as text) |
+| `cluster kubernetes shell` | `conn`, `pod`, `container`, `command`, `dry_run` |
+| `cluster kubernetes tunnel start` | `conn`, `object`, `local`, `remote`, `would_run` (as text) |
+| `registry oci image delete` | `conn`, `tags`, `would_delete`, `would_remove_tags`, `dry_run`; `tags_note` when not every tag was checked |
+| `registry oci image prune` | `conn`, `repo`, `tags` (how many), `delete` (a list with `digest`, `tags`, `created`), `keep` (a list with `tag`, `reason`), `dry_run` |
+| `registry oci image copy` | `from`, `to`, `source`, `dry_run`; `would_replace` when the tag points at another image now |
+| `credential run` | `program`, `args`, `env` (each value as its reference or `[value]`), `dry_run` |
+| `credential password add` | `name`, `ref`, `replaced`, `would_set`, `action`: `would_store` or `would_replace`; `warning` when there is one |
+| `credential password rename` | `from`, `to`, `ref`, `replaced`, `would_move`, `would_update` (what uses it) |
+| `credential key add` and `edit` | the key's own fields, `action`: `would_add` or `would_change` |
+| `credential key install` | `hosts`, `would_run` (the script as text); with `--public-key-file` the fields of the real answer, `status`: `would_add` |
+| `credential key uninstall` | `key`, `results` (a list with `host`, `ok`, `would_remove`), `summary` |
+| `credential key remove` | `would_remove`: the one name, as text; `would_delete_file` and `note` when they apply |
+| `credential certificate add` and `remove` | the fields of the real answer, `action`: `would_add`, `would_revoke` or `would_remove` |
+| `add` of a server or conn, `import` | the fields of the real answer, `action`: `would_add`, for a server or conn also `would_replace` |
+| `rename` of a server, conn, VPN, key or group | the fields of the real answer, `action`: `would_rename` |
+| `vpn KIND add` | `would_add` (the VPN), `warnings` when there are any |
+| `vpn KIND edit` | `would_change`: the VPN, or a list of them for a selector or several names |
+| `vpn KIND start` | `vpn`, `kind`, `would_connect` |
+| `vpn KIND stop` | `would_disconnect`; `notes` and `affects` when there are any |
+| `remove` of servers, conns, VPNs or saved passwords | `would_remove`: the list of names; for servers and conns also `host_keys_kept`, `secrets_unused` and `note` when there are any |
+| `group remove` | `group`, `would_remove`: the list of members that leave |
+| `snippet remove` | `would_remove`: the one name, as text |
+| `logout aws` | `would_log_out`: the list of profiles |
 
 The text answer of a backup or restore dry run is one sentence made from
 `tool`, `runs_on` and `file` (`dry run: would run TOOL on RUNS_ON for FILE`);

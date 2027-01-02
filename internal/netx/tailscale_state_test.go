@@ -26,7 +26,7 @@ func tsHome(t *testing.T) {
 }
 
 // A Tailscale node's keys are sealed in the store, nothing in the folder
-// holds them in the clear, and vpn rm forgets them.
+// holds them in the clear, and vpn KIND remove forgets them.
 func TestTailscaleStateSealed(t *testing.T) {
 	tsHome(t)
 	v := &store.Vpn{Name: "tnet", Kind: "tailscale", Rec: store.Rec{ID: "abc"}}
@@ -71,10 +71,10 @@ func TestTailscaleStateSealed(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.ReadState("_machinekey"); !errors.Is(err, ipn.ErrStateNotExist) {
-		t.Fatalf("vpn rm kept the node key: %v", err)
+		t.Fatalf("vpn KIND remove kept the node key: %v", err)
 	}
 	if _, err := os.Stat(TailscaleDir(v)); !os.IsNotExist(err) {
-		t.Fatal("vpn rm kept the folder")
+		t.Fatal("vpn KIND remove kept the folder")
 	}
 }
 

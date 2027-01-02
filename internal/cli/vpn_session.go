@@ -29,7 +29,7 @@ import (
 )
 
 // VPN sessions: a VPN kept up in the background between commands, so a
-// login (and its MFA) happens once. `vpn up` starts one; commands whose
+// login (and its MFA) happens once. `vpn KIND start` starts one; commands whose
 // --via path needs a VPN without MFA start one by themselves. A session
 // unused for the vpn_idle setting (30m) is disconnected.
 
@@ -49,7 +49,7 @@ func startVpnFor(cl *call, ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	// started by a command, not by `vpn up`: say it now stays up
+	// started by a command, not by `vpn KIND start`: say it now stays up
 	if idle, _ := time.ParseDuration(st.Settings.VpnIdle); idle > 0 {
 		noticef(cl, "vpn %s connected; it stays up until unused for %s (`komando vpn %s stop %s` stops it)", name, humanAge(idle), v.Kind, name)
 	} else {
@@ -326,7 +326,7 @@ func saveSession(cl *call, v *store.Vpn, s *store.VpnSession) error {
 	return nil
 }
 
-// auditVpnUp records a vpn up, or a session a command started, with how
+// auditVpnUp records a vpn KIND start, or a session a command started, with how
 // it ended: a session that started but failed its --check is a failure.
 func auditVpnUp(cl *call, st *store.State, v *store.Vpn, interactive bool, err error) {
 	rec := map[string]any{"kind": v.Kind, "interactive": interactive}
@@ -423,7 +423,7 @@ func systemVPN(cl *call, v *store.Vpn, up bool) error {
 	return nil
 }
 
-// sessionView is a session as `vpn up` shows it: without the SOCKS login,
+// sessionView is a session as `vpn KIND start` shows it: without the SOCKS login,
 // which only komando itself uses (an agent with it could use the tunnel
 // without komando's checks or audit).
 func sessionView(s *store.VpnSession) store.VpnSession {

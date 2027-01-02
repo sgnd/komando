@@ -596,8 +596,8 @@ func keyUsers(uses []keyUse) []string {
 }
 
 // loginFields are the fields of a format-2 record that hold the reference
-// to a login secret: what --password-ref, --sudo-ref, --psk-ref and
-// --passphrase-ref (and a VPN's key and config) set.
+// to a login secret: what --credential, --sudo-credential, --psk-credential
+// and --passphrase-credential (and a VPN's key and config) set.
 var loginFields = map[string]bool{
 	"password_ref": true, "sudo_ref": true, "key_ref": true, "psk_ref": true, "config_ref": true, "passphrase": true,
 }

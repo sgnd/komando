@@ -32,7 +32,7 @@ import (
 type Dialer func(ctx context.Context, network, addr string) (net.Conn, error)
 
 // Kind describes a VPN kind. Session kinds run a client in the background
-// (`komando vpn up`), reused by later commands; Client names the program
+// (`komando vpn KIND start`), reused by later commands; Client names the program
 // that must be installed for it.
 type Kind struct {
 	Desc     string

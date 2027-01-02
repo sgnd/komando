@@ -306,6 +306,13 @@ komando cache memcached raw prod-memcached -- stats slabs
   (`MONITOR`, `SUBSCRIBE`, `PSUBSCRIBE`, `XREAD ... BLOCK`) stop with
   `NOT_SUPPORTED`. On memcached, `watch` never returns, so it stops the
   same way.
+- Streaming stays out of komando on purpose. An answer is one JSON document
+  that ends, and a stream has no end to wait for. It does not go into a
+  background session of `host ssh exec` either: every client's commands,
+  values included, would then be kept in that session's output. To watch a
+  cache, a person opens `komando host ssh shell` on a server that reaches it
+  and runs `redis-cli` there. To read a stream without waiting, leave `BLOCK`
+  out of `XREAD`.
 - On memcached, a newline or other control character in a `cache memcached raw`
   line stops with `USAGE` (it would start a second command).
 - A Cluster has only database 0.

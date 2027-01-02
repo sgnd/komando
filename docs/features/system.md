@@ -162,6 +162,12 @@ komando host ssh exec web1 --sudo -- apt-get remove -y htop
 - `pkg-upgradable` says how old the package index is, and warns when it is
   more than a day old. `pkg-security-refresh` rewrites the server's package
   index as root, so it is a change: on a protected server it needs a yes.
+- Three things differ from the `pkg` command that v0.19.0 removed:
+  `pkg-upgradable` has no `--limit` and lists every pending upgrade; it has no
+  way to refresh the package index first (run `pkg-security-refresh` before
+  it); and on several servers, `pkg-security` gives `SECURITY_UNSUPPORTED` for
+  one with no package manager komando knows, where `pkg security` skipped it
+  beside the others.
 - Removing packages a server needs (openssh-server, sudo, systemd, libc
   and the like), or an upgrade that removes packages it does not name
   (`dist-upgrade`, `autoremove`), stops with `POLICY_BLOCKED` until a person

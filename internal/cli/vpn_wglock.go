@@ -51,7 +51,7 @@ func startWGSession(cl *call, ctx context.Context, v *store.Vpn, logFile string,
 	}
 	pid, addr, err := spawnServe(ctx, v.Name, logFile, 15*time.Second, s)
 	if err != nil {
-		// The serve lost the key to another `vpn up`: reuse that session or
+		// The serve lost the key to another `vpn KIND start`: reuse that session or
 		// name it. Any other VPN_DOWN keeps its own log.
 		if e := toErr(err); e.Code == "VPN_DOWN" && strings.Contains(e.Message, "ERROR VPN_KEY_IN_USE") {
 			if shared, err2 := wgSharedSession(cl, ctx, v); err2 != nil || shared != nil {
@@ -70,7 +70,7 @@ func startWGSession(cl *call, ctx context.Context, v *store.Vpn, logFile string,
 	return s, nil
 }
 
-// wgStartWait bounds how long `vpn up` waits for a session of this home
+// wgStartWait bounds how long `vpn KIND start` waits for a session of this home
 // that holds the key but is not READY yet; tests shorten it.
 var wgStartWait = 5 * time.Second
 
@@ -107,7 +107,7 @@ func wgSharedSession(cl *call, ctx context.Context, v *store.Vpn) (*store.VpnSes
 }
 
 // wgStarting reports whether holder h is a session of this home on its
-// way up: no SOCKS address yet, or one that answers before `vpn up` has
+// way up: no SOCKS address yet, or one that answers before `vpn KIND start` has
 // saved its session.
 func wgStarting(h *netx.KeyHolder) bool {
 	if filepath.Clean(h.Home) != filepath.Clean(store.Home()) {
@@ -337,9 +337,9 @@ func liveKeyUsers(users []string, s *store.VpnSession, skip string) []string {
 }
 
 // sessionKeptFor names the other VPNs that use the session process of VPN
-// name (one WireGuard key, shared_with) and are not in stopping: `vpn
-// down` removes only name's entry and the process keeps running for them.
-// The last user's `vpn down` stops it.
+// name (one WireGuard key, shared_with) and are not in stopping: `vpn KIND
+// stop` removes only name's entry and the process keeps running for them.
+// The last user's `vpn KIND stop` stops it.
 func sessionKeptFor(st *store.State, name string, stopping []string) []string {
 	s := st.Sessions[name]
 	if s == nil {
@@ -371,7 +371,7 @@ func keptNote(name string, keep []string) string {
 	return name + ": the session stays up for " + strings.Join(keep, ", ") + " (the same WireGuard key)"
 }
 
-// keptNotes says for each VPN in names with a session whether `vpn down`
+// keptNotes says for each VPN in names with a session whether `vpn KIND stop`
 // leaves the session up for others or stops it.
 func keptNotes(st *store.State, names []string) []string {
 	var notes []string

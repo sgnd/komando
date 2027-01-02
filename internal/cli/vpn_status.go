@@ -248,7 +248,7 @@ func usedByText(names []string) string {
 	return fmt.Sprintf("%d (%s, %s, +%d)", len(names), names[0], names[1], len(names)-2)
 }
 
-// vpnUpPlan is what vpn up --dry-run prints. A VPN that needs a person,
+// vpnUpPlan is what vpn KIND start --dry-run prints. A VPN that needs a person,
 // with nobody at the terminal, would not connect: VPN_LOGIN_REQUIRED goes
 // to meta.would_be_blocked.
 func vpnUpPlan(cl *call, v *store.Vpn, viaApp bool) map[string]any {

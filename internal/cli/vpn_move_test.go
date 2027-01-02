@@ -81,7 +81,7 @@ func TestVpnMoveNeighbours(t *testing.T) {
 		if _, ok := st.Vpns["lab"]; !ok {
 			t.Fatalf("an agent removed a VPN with a stored password behind it: db1 via %q", st.Hosts["db1"].Via)
 		}
-		t.Logf("vpn rm with db1 behind it: %v", e)
+		t.Logf("vpn KIND remove with db1 behind it: %v", e)
 	})
 	t.Run("the VPN renamed", func(t *testing.T) {
 		setup(t)

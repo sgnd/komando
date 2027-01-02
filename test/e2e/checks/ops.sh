@@ -40,7 +40,7 @@ check "pkg-security on Alpine says apk has no security notices" "False True" "$(
 
 # vpn: status sees a working SOCKS proxy, dry-run makes the real checks
 set +e
-$K vpn socks remove lab --dry-run >/dev/null; check "vpn rm --dry-run sees VPN_IN_USE" 8 $?
+$K vpn socks remove lab --dry-run >/dev/null; check "vpn KIND remove --dry-run sees VPN_IN_USE" 8 $?
 $K vpn socks add lab --proxy-address 127.0.0.1:1 --dry-run >/dev/null; check "vpn add --dry-run sees VPN_EXISTS" 8 $?
 $K vpn socks add direct --proxy-address 127.0.0.1:1 --dry-run >/dev/null; check "vpn add --dry-run sees NAME_TAKEN" 8 $?
 set -e

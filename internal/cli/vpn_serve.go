@@ -401,7 +401,7 @@ func vpnServeCmd() *cobra.Command {
 		}),
 	}
 	c.Flags().BoolVar(&passwordStdin, "password-stdin", false, "read the SOCKS login and a typed VPN password from stdin")
-	c.Flags().BoolVar(&passStdin, strings.TrimPrefix(vault.PassStdinFlag, "--"), false, "then read the vault passphrase from stdin (vpn up passes it)")
+	c.Flags().BoolVar(&passStdin, strings.TrimPrefix(vault.PassStdinFlag, "--"), false, "then read the vault passphrase from stdin (vpn KIND start passes it)")
 	c.Flags().BoolVar(&relay, strings.TrimPrefix(loginq.RelayFlag, "--"), false, "tell the start that began this process what the login needs, on descriptor 3")
 	c.Flags().BoolVar(&ask, strings.TrimPrefix(loginq.AskFlag, "--"), false, "a person is waiting: ask them the VPN server's questions (answers come on descriptor 4)")
 	return c

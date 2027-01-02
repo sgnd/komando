@@ -188,7 +188,7 @@ func TestWGKeySameHomeStartingTimesOut(t *testing.T) {
 	}
 }
 
-// A `vpn serve` that lost the key to another `vpn up` (VPN_DOWN) leads to
+// A `vpn serve` that lost the key to another `vpn KIND start` (VPN_DOWN) leads to
 // reuse of the winner's session, not VPN_DOWN.
 func TestStartWGSessionLostClaimReuses(t *testing.T) {
 	pub := wgKeyHome(t, "office")
@@ -316,7 +316,7 @@ func TestWGHealthWriter(t *testing.T) {
 	}
 }
 
-// vpn down on one of two VPNs sharing a session removes only its entry
+// vpn KIND stop on one of two VPNs sharing a session removes only its entry
 // and leaves the process running for the other; the last one's stops it.
 // The dry run says which.
 func TestVpnDownSharedSession(t *testing.T) {

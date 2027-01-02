@@ -30,7 +30,7 @@ type KeyHolder struct {
 	Home      string `json:"home"`
 	Vpn       string `json:"vpn"`
 	// Users are the VPN entries of Home that use this session (the same
-	// key); the last one's `vpn down` stops it.
+	// key); the last one's `vpn KIND stop` stops it.
 	Users []string `json:"users,omitempty"`
 }
 
